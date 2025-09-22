@@ -1,0 +1,7 @@
+{
+  "port": 8998,
+  "postgresql": {
+    "client": "pg",
+    "connection": "postgres://postgres:changeme@localhost:5432/undangon-test-db"
+  }
+}
