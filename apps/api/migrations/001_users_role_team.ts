@@ -10,9 +10,11 @@ export async function up(knex: Knex): Promise<void> {
     t.string('password').nullable() // nullable for OAuth-only accounts
     t.string('name').nullable()
     t.string('avatar_asset_id').nullable()
-    t.timestamp('email_verified_at').nullable()
     t.string('stripe_customer_id').nullable()
     t.jsonb('meta').defaultTo('{}')
+    t.boolean('is_deleted').nullable()
+    t.timestamp('deleted_at').nullable()
+    t.timestamp('email_verified_at').nullable()
     t.timestamp('created_at').notNullable().defaultTo(knex.fn.now())
     t.timestamp('updated_at').notNullable().defaultTo(knex.fn.now())
   })
@@ -54,6 +56,28 @@ export async function up(knex: Knex): Promise<void> {
     t.foreign('team_id').references('teams.id').onDelete('CASCADE')
     t.foreign('user_id').references('users.id').onDelete('CASCADE')
   })
+
+  // Inserting default data
+  const admin_id = 'c590983b-2065-40ea-a156-6d81e4e539cb'
+  await knex('users').insert([
+    {
+      id: admin_id,
+      username: 'admin',
+      email: 'dev.admin@example.com',
+      password: null,
+      name: 'Dev Admin',
+      stripe_customer_id: null,
+      meta: JSON.stringify({ super: true })
+    }
+  ])
+
+  await knex('roles').insert([
+    { id: 1, name: 'user', description: 'Regular end user' },
+    { id: 2, name: 'designer', description: 'Template creator / designer' },
+    { id: 3, name: 'admin', description: 'Platform administrator' }
+  ])
+
+  await knex('user_roles').insert([{ user_id: admin_id, role_id: 3 }])
 }
 
 export async function down(knex: Knex): Promise<void> {

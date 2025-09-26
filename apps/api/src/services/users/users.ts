@@ -17,9 +17,48 @@ import {
 import type { Application } from '../../declarations'
 import { UserService, getOptions } from './users.class'
 import { userPath, userMethods } from './users.shared'
+import { debug, softDelete } from 'feathers-hooks-common'
+import { manyToManyHookFactory, RelationConfig } from '../../hooks/many-to-many'
+import { populateManyToManyRelations } from '../../hooks/populate-many-to-many-relation'
 
 export * from './users.class'
 export * from './users.schema'
+
+const doSoftDelete = softDelete({
+  deletedQuery: async context => {
+    return {
+      is_deleted: null,
+      deleted_at: null
+    }
+  },
+  removeData: async context => {
+    return {
+      is_deleted: true,
+      deleted_at: new Date()
+    }
+  }
+})
+
+const userRelations: RelationConfig[] = [
+  {
+    as: 'roles',
+    joinTable: 'user_roles',
+    sourceKey: 'user_id',
+    targetKey: 'role_id',
+    targetTable: 'roles',
+    targetLookupField: 'name',
+    allowLookupByName: true
+  }
+]
+
+const handleManyToMany = manyToManyHookFactory({
+  relations: userRelations,
+  knexGetter: ctx => ctx.app.get('postgresqlClient'),
+  cleanupOnRemove: true,
+  throwOnMissingTarget: true
+})
+
+const populateManyToMany = populateManyToManyRelations(userRelations)
 
 // A configure function that registers the service and its hooks via `app.configure`
 export const user = (app: Application) => {
@@ -42,7 +81,12 @@ export const user = (app: Application) => {
       remove: [authenticate('jwt')]
     },
     before: {
-      all: [schemaHooks.validateQuery(userQueryValidator), schemaHooks.resolveQuery(userQueryResolver)],
+      all: [
+        schemaHooks.validateQuery(userQueryValidator),
+        schemaHooks.resolveQuery(userQueryResolver),
+        doSoftDelete,
+        handleManyToMany.before
+      ],
       find: [],
       get: [],
       create: [schemaHooks.validateData(userDataValidator), schemaHooks.resolveData(userDataResolver)],
@@ -50,7 +94,12 @@ export const user = (app: Application) => {
       remove: []
     },
     after: {
-      all: []
+      all: [],
+      create: [handleManyToMany.after, populateManyToMany],
+      patch: [handleManyToMany.after, populateManyToMany],
+      update: [handleManyToMany.after, populateManyToMany],
+      find: [populateManyToMany],
+      get: [populateManyToMany]
     },
     error: {
       all: []

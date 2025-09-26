@@ -7,6 +7,9 @@ import { passwordHash } from '@feathersjs/authentication-local'
 import type { HookContext } from '../../declarations'
 import { dataValidator, queryValidator } from '../../validators'
 import type { UserService } from './users.class'
+import { roleSchema } from '../roles/roles.schema'
+import { includeSchema } from '../../hooks/populate-many-to-many-relation'
+
 /**
  * User data model schema
  *
@@ -26,6 +29,11 @@ export const userSchema = Type.Object(
 
     auth0_id: Type.Optional(Type.String()),
 
+    roles: Type.Optional(Type.Array(Type.Ref(roleSchema))),
+
+    is_deleted: Type.Optional(Type.Boolean()),
+    deleted_at: Type.Optional(Type.String({ format: 'date-time' })),
+
     email_verified_at: Type.Optional(Type.String({ format: 'date-time' })),
     created_at: Type.Optional(Type.String({ format: 'date-time' })),
     updated_at: Type.Optional(Type.String({ format: 'date-time' }))
@@ -42,8 +50,9 @@ export const userExternalResolver = resolve<User, HookContext<UserService>>({
   password: async () => undefined
 })
 
+// Create Method
 // Schema for creating new entries
-export const userDataSchema = Type.Pick(userSchema, ['email', 'username', 'password', 'auth0_id'], {
+export const userDataSchema = Type.Pick(userSchema, ['email', 'username', 'password', 'auth0_id', 'roles'], {
   $id: 'UserData'
 })
 export type UserData = Static<typeof userDataSchema>
@@ -52,6 +61,7 @@ export const userDataResolver = resolve<User, HookContext<UserService>>({
   password: passwordHash({ strategy: 'local' })
 })
 
+// Patch Method
 // Schema for updating existing entries
 export const userPatchSchema = Type.Partial(userSchema, {
   $id: 'UserPatch'
@@ -62,13 +72,24 @@ export const userPatchResolver = resolve<User, HookContext<UserService>>({
   password: passwordHash({ strategy: 'local' })
 })
 
+// Remove Method
+export const userRemoveResolver = resolve<User, HookContext<UserService>>({
+  password: passwordHash({ strategy: 'local' })
+})
+
+// All Method
 // Schema for allowed query properties
-export const userQueryProperties = Type.Pick(userSchema, ['id', 'email', 'auth0_id'])
+export const userQueryProperties = Type.Pick(userSchema, ['id', 'email', 'username', 'auth0_id'])
 export const userQuerySchema = Type.Intersect(
   [
     querySyntax(userQueryProperties),
     // Add additional query properties here
-    Type.Object({}, { additionalProperties: false })
+    Type.Object(
+      {
+        $include: Type.Optional(Type.Array(includeSchema))
+      },
+      { additionalProperties: false }
+    )
   ],
   { additionalProperties: false }
 )
@@ -77,6 +98,7 @@ export const userQueryValidator = getValidator(userQuerySchema, queryValidator)
 export const userQueryResolver = resolve<UserQuery, HookContext<UserService>>({
   // If there is a user (e.g. with authentication), they are only allowed to see their own data
   id: async (value, user, context) => {
+    console.log(context.params.user)
     if (context.params.user) {
       return context.params.user.id
     }
