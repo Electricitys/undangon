@@ -12,10 +12,30 @@ export const Teams: CollectionConfig = {
       required: true,
     },
     {
-      name: 'owner',
-      type: 'relationship',
-      relationTo: 'users',
-      required: true,
+      name: 'members',
+      type: 'array',
+      fields: [
+        {
+          name: 'role',
+          type: 'select',
+          hasMany: true,
+          options: [
+            {
+              label: 'Owner',
+              value: 'owner',
+            },
+            {
+              label: 'Member',
+              value: 'member',
+            },
+          ],
+        },
+        {
+          name: 'member',
+          type: 'relationship',
+          relationTo: 'users',
+        },
+      ],
     },
   ],
 }

@@ -44,10 +44,13 @@ export const Templates: CollectionConfig = {
       name: 'assets',
       type: 'upload',
       relationTo: 'media',
+      hasMany: true,
+      defaultValue: [],
     },
     {
       name: 'data',
       type: 'json',
+      required: true,
     },
     {
       name: 'meta',
@@ -57,11 +60,13 @@ export const Templates: CollectionConfig = {
       name: 'tags',
       type: 'relationship',
       relationTo: 'tags',
+      hasMany: true,
     },
     {
       name: 'owner',
       type: 'relationship',
       relationTo: 'users',
+      required: true,
     },
   ],
 }

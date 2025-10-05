@@ -6,7 +6,7 @@ import { User } from '@/payload-types'
 
 let payload: Payload
 
-describe('API', () => {
+describe('Users Service', () => {
   let user: User
   beforeAll(async () => {
     const payloadConfig = await config
@@ -43,11 +43,10 @@ describe('API', () => {
   })
 
   it('delete user', async () => {
-    const res = await payload.delete({
+    await payload.delete({
       collection: 'users',
       id: user.id,
     })
-
     const users = await payload.find({
       collection: 'users',
       where: {
@@ -60,7 +59,6 @@ describe('API', () => {
         ],
       },
     })
-
     expect(users.totalDocs).toEqual(0)
   })
 })

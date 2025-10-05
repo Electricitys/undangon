@@ -70,7 +70,6 @@ export interface Config {
     users: User;
     media: Media;
     teams: Team;
-    'team-members': TeamMember;
     plans: Plan;
     tags: Tag;
     templates: Template;
@@ -84,7 +83,6 @@ export interface Config {
     users: UsersSelect<false> | UsersSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     teams: TeamsSelect<false> | TeamsSelect<true>;
-    'team-members': TeamMembersSelect<false> | TeamMembersSelect<true>;
     plans: PlansSelect<false> | PlansSelect<true>;
     tags: TagsSelect<false> | TagsSelect<true>;
     templates: TemplatesSelect<false> | TemplatesSelect<true>;
@@ -191,18 +189,13 @@ export interface Media {
 export interface Team {
   id: number;
   name: string;
-  owner: number | User;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "team-members".
- */
-export interface TeamMember {
-  id: number;
-  team?: (number | null) | Team;
-  user?: (number | null) | User;
+  members?:
+    | {
+        role?: ('owner' | 'member')[] | null;
+        member?: (number | null) | User;
+        id?: string | null;
+      }[]
+    | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -252,8 +245,8 @@ export interface Template {
   visibility?: ('private' | 'public' | 'unlisted') | null;
   coverAsset?: (number | null) | Media;
   thumbnailAsset?: (number | null) | Media;
-  assets?: (number | null) | Media;
-  data?:
+  assets?: (number | Media)[] | null;
+  data:
     | {
         [k: string]: unknown;
       }
@@ -271,8 +264,8 @@ export interface Template {
     | number
     | boolean
     | null;
-  tags?: (number | null) | Tag;
-  owner?: (number | null) | User;
+  tags?: (number | Tag)[] | null;
+  owner: number | User;
   updatedAt: string;
   createdAt: string;
 }
@@ -284,8 +277,8 @@ export interface Invitation {
   id: number;
   title: string;
   slug: string;
-  assets?: (number | null) | Media;
-  data?:
+  assets?: (number | Media)[] | null;
+  data:
     | {
         [k: string]: unknown;
       }
@@ -303,8 +296,8 @@ export interface Invitation {
     | number
     | boolean
     | null;
-  tags?: (number | null) | Tag;
-  owner?: (number | null) | User;
+  tags?: (number | Tag)[] | null;
+  owner: number | User;
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
@@ -327,10 +320,6 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'teams';
         value: number | Team;
-      } | null)
-    | ({
-        relationTo: 'team-members';
-        value: number | TeamMember;
       } | null)
     | ({
         relationTo: 'plans';
@@ -444,17 +433,13 @@ export interface MediaSelect<T extends boolean = true> {
  */
 export interface TeamsSelect<T extends boolean = true> {
   name?: T;
-  owner?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "team-members_select".
- */
-export interface TeamMembersSelect<T extends boolean = true> {
-  team?: T;
-  user?: T;
+  members?:
+    | T
+    | {
+        role?: T;
+        member?: T;
+        id?: T;
+      };
   updatedAt?: T;
   createdAt?: T;
 }

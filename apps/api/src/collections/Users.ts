@@ -13,6 +13,7 @@ export const Users: CollectionConfig = {
       type: 'text',
       unique: true,
       required: true,
+      minLength: 3,
     },
     {
       name: 'name',
@@ -42,6 +43,7 @@ export const Users: CollectionConfig = {
         { label: 'Designer', value: 'designer' },
       ],
       hasMany: true,
+      defaultValue: ['user'],
     },
     {
       name: 'deletedAt',
