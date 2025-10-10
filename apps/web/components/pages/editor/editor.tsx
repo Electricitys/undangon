@@ -1,0 +1,99 @@
+"use client";
+
+import { grapesjs, type Editor as GEditor } from "grapesjs";
+import GJSEditor, { Canvas } from "@grapesjs/react";
+import { FC } from "react";
+import Topbar from "./top-bar";
+import RightSidebar from "./right-sidebar";
+
+export const Editor: FC = () => {
+  const handleEditor = (editor: GEditor) => {
+    console.log("Editor loaded", { editor });
+    const commands = editor.Commands;
+
+    commands.add("core:designer-mode", {
+      run: (editor) => {
+        editor.setDragMode("absolute");
+      },
+      stop: (editor) => {
+        editor.setDragMode("");
+      },
+    });
+  };
+  return (
+    <GJSEditor
+      grapesjs={grapesjs}
+      grapesjsCss="./grapes.min.css"
+      options={{
+        storageManager: false,
+        undoManager: {
+          trackSelection: false,
+        },
+        parser: {
+          optionsHtml: {
+            allowScripts: true,
+          },
+        },
+        canvas: {
+          scripts: ["https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"],
+        },
+        selectorManager: { componentFirst: true },
+        projectData: {
+          pages: [
+            {
+              name: "Home page",
+              component: `<h1>GrapesJS React Custom UI</h1>`,
+            },
+          ],
+        },
+        deviceManager: {
+          devices: [
+            {
+              id: "desktop",
+              name: "Desktop",
+              width: "",
+            },
+            {
+              id: "tablet",
+              name: "Tablet",
+              width: "770px",
+              widthMedia: "992px",
+            },
+            {
+              name: "Mobile landscape",
+              width: "568px",
+              height: "360px",
+              widthMedia: "768px",
+              priority: 768,
+              id: "mobileLandscape",
+            },
+            {
+              name: "Mobile portrait",
+              width: "320px",
+              height: "480px",
+              widthMedia: "480px",
+              priority: 480,
+              id: "mobilePortrait",
+            },
+          ],
+        },
+      }}
+      plugins={[
+        {
+          id: "gjs-blocks-basic",
+          src: "https://unpkg.com/grapesjs-blocks-basic",
+        },
+      ]}
+      onEditor={handleEditor}
+    >
+      <div className="flex h-full">
+        <div className="gjs-column-m flex flex-col flex-grow">
+          <Topbar className="border-b" />
+          <Canvas className="bg-muted" />
+        </div>
+
+        <RightSidebar className={"gjs-column-r w-[300px] border-l"} />
+      </div>
+    </GJSEditor>
+  );
+};

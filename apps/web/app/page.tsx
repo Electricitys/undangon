@@ -1,6 +1,7 @@
 import Image, { type ImageProps } from "next/image";
 import styles from "./page.module.css";
 import { Button } from "@repo/ui/components/ui/button";
+import { ReactElement } from "react";
 
 type Props = Omit<ImageProps, "src"> & {
   srcLight: string;
@@ -18,7 +19,7 @@ const ThemeImage = (props: Props) => {
   );
 };
 
-export default function Home() {
+export default function Home(): ReactElement {
   return (
     <div className={styles.page}>
       <main className={styles.main}>
@@ -63,7 +64,7 @@ export default function Home() {
             Read our docs
           </a>
         </div>
-        <Button className={styles.secondary}>Open alert</Button>
+        <Button>Open alert</Button>
       </main>
       <footer className={styles.footer}>
         <a
