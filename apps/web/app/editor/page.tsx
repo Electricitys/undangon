@@ -1,13 +1,14 @@
-import Image, { type ImageProps } from "next/image";
-import styles from "./page.module.css";
-import { Button } from "@repo/ui/components/ui/button";
 import { ReactElement } from "react";
 import { Editor } from "../../components/pages/editor/editor";
+import { ProjectData } from "grapesjs";
 
 export default function EditorPage(): ReactElement {
+  const handleSave = (data: ProjectData) => {
+    console.log(data);
+  };
   return (
     <div className="fixed inset-0">
-      <Editor />
+      <Editor onSave={handleSave} />
     </div>
   );
 }

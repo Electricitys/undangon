@@ -1,16 +1,34 @@
 "use client";
 
-import { grapesjs, type Editor as GEditor } from "grapesjs";
+import { grapesjs, ProjectData, type Editor as GEditor } from "grapesjs";
+import gjsPluginBlockBasic from "grapesjs-blocks-basic";
 import GJSEditor, { Canvas } from "@grapesjs/react";
 import { FC } from "react";
 import Topbar from "./top-bar";
 import RightSidebar from "./right-sidebar";
 
-export const Editor: FC = () => {
-  const handleEditor = (editor: GEditor) => {
-    console.log("Editor loaded", { editor });
-    const commands = editor.Commands;
+type EditorProps = {
+  initialData?: ProjectData;
+  onSave?: (data: ProjectData) => void;
+  onSaveAsHTML?: (data: { html: string; css?: string }) => void;
+};
 
+export const Editor: FC<EditorProps> = ({
+  initialData,
+  onSave,
+  onSaveAsHTML,
+}) => {
+  const defaultData = initialData || {
+    pages: [
+      {
+        name: "Home page",
+        component: `<h1>Start to styling, double click me to edit</h1>`,
+      },
+    ],
+  };
+
+  const handleEditor = (editor: GEditor) => {
+    const commands = editor.Commands;
     commands.add("core:designer-mode", {
       run: (editor) => {
         editor.setDragMode("absolute");
@@ -19,7 +37,19 @@ export const Editor: FC = () => {
         editor.setDragMode("");
       },
     });
+    commands.add("core:save-project", {
+      run: (editor) => {
+        if (onSave) onSave(editor.getProjectData());
+      },
+    });
+    commands.add("core:save-project-as-html", {
+      run: (editor) => {
+        if (onSaveAsHTML)
+          onSaveAsHTML({ html: editor.getHtml(), css: editor.getCss() });
+      },
+    });
   };
+
   return (
     <GJSEditor
       grapesjs={grapesjs}
@@ -38,14 +68,7 @@ export const Editor: FC = () => {
           scripts: ["https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"],
         },
         selectorManager: { componentFirst: true },
-        projectData: {
-          pages: [
-            {
-              name: "Home page",
-              component: `<h1>GrapesJS React Custom UI</h1>`,
-            },
-          ],
-        },
+        projectData: defaultData,
         deviceManager: {
           devices: [
             {
@@ -78,12 +101,7 @@ export const Editor: FC = () => {
           ],
         },
       }}
-      plugins={[
-        {
-          id: "gjs-blocks-basic",
-          src: "https://unpkg.com/grapesjs-blocks-basic",
-        },
-      ]}
+      plugins={[(editor) => gjsPluginBlockBasic(editor, {})]}
       onEditor={handleEditor}
     >
       <div className="flex h-full">
