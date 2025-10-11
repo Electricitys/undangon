@@ -35,16 +35,14 @@ describe('Invitations Service', () => {
     invitation = await payload.create({
       collection: 'invitations',
       data: {
-        slug: 'test-invitation',
         title: 'Test Invitation',
-        tags: [tag.id],
-        owner: user.id,
-        data: {},
       },
+      user: user,
     })
     expect(invitation).toBeDefined()
-    expect(invitation.slug).toEqual('test-invitation')
+    expect(invitation.slug).toContain('test-invitation')
     expect(invitation.title).toEqual('Test Invitation')
+    expect((invitation.owner as User).username).toEqual('test.invitation')
   })
 
   it('fetches invitations', async () => {

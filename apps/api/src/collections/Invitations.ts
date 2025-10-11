@@ -1,4 +1,5 @@
 import type { CollectionConfig } from 'payload'
+import { beforeOperationHook } from './Invitations.hooks'
 
 export const Invitations: CollectionConfig = {
   slug: 'invitations',
@@ -8,6 +9,9 @@ export const Invitations: CollectionConfig = {
   versions: {
     maxPerDoc: 10,
     drafts: true,
+  },
+  access: {
+    read: () => true,
   },
   fields: [
     {
@@ -19,7 +23,6 @@ export const Invitations: CollectionConfig = {
       name: 'slug',
       type: 'text',
       unique: true,
-      required: true,
     },
     {
       name: 'assets',
@@ -31,11 +34,12 @@ export const Invitations: CollectionConfig = {
     {
       name: 'data',
       type: 'json',
-      required: true,
+      defaultValue: {},
     },
     {
       name: 'meta',
       type: 'json',
+      defaultValue: {},
     },
     {
       name: 'tags',
@@ -47,7 +51,13 @@ export const Invitations: CollectionConfig = {
       name: 'owner',
       type: 'relationship',
       relationTo: 'users',
-      required: true,
+      defaultValue: (props) => {
+        const { user, req } = props
+        return req.user?.id || user?.id
+      },
     },
   ],
+  hooks: {
+    beforeOperation: [beforeOperationHook],
+  },
 }

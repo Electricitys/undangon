@@ -1,4 +1,5 @@
 import type { CollectionConfig } from 'payload'
+import { beforeOperationHook } from './Templates.hooks'
 
 export const Templates: CollectionConfig = {
   slug: 'templates',
@@ -22,7 +23,6 @@ export const Templates: CollectionConfig = {
       name: 'slug',
       type: 'text',
       unique: true,
-      required: true,
     },
     {
       name: 'visibility',
@@ -50,11 +50,12 @@ export const Templates: CollectionConfig = {
     {
       name: 'data',
       type: 'json',
-      required: true,
+      defaultValue: {},
     },
     {
       name: 'meta',
       type: 'json',
+      defaultValue: {},
     },
     {
       name: 'tags',
@@ -66,7 +67,13 @@ export const Templates: CollectionConfig = {
       name: 'owner',
       type: 'relationship',
       relationTo: 'users',
-      required: true,
+      defaultValue: (props) => {
+        const { user, req } = props
+        return req.user?.id || user?.id
+      },
     },
   ],
+  hooks: {
+    beforeOperation: [beforeOperationHook],
+  },
 }

@@ -19,6 +19,7 @@ export const Teams: CollectionConfig = {
           name: 'role',
           type: 'select',
           hasMany: true,
+          defaultValue: 'member',
           options: [
             {
               label: 'Owner',

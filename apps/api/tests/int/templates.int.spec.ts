@@ -6,7 +6,7 @@ import { Tag, Template, User } from '@/payload-types'
 
 let payload: Payload
 
-describe('Templates Service', () => {
+describe.only('Templates Service', () => {
   let template: Template
   let tag: Tag
   let user: User
@@ -35,17 +35,15 @@ describe('Templates Service', () => {
     template = await payload.create({
       collection: 'templates',
       data: {
-        slug: 'test-template',
         title: 'Test Template',
         tags: [tag.id],
-        owner: user.id,
-        assets: [],
-        data: {},
       },
+      user: user,
     })
     expect(template).toBeDefined()
-    expect(template.slug).toEqual('test-template')
+    expect(template.slug).toContain('test-template')
     expect(template.title).toEqual('Test Template')
+    expect((template.owner as User).username).toEqual('test.template')
   })
 
   it('fetches templates', async () => {

@@ -3,7 +3,7 @@ import { ButtonGroup } from "@repo/ui/components/ui/button-group";
 import { Selector } from "grapesjs";
 import { XIcon } from "lucide-react";
 import { ChangeEvent, FC, KeyboardEvent, useState } from "react";
-import { useDisclosure } from "../../../use-disclosure";
+import { useDisclosure } from "../../../hooks/use-disclosure";
 import { Input } from "@repo/ui/components/ui/input";
 import { useEditor } from "@grapesjs/react";
 

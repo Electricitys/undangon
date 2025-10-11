@@ -1,0 +1,115 @@
+"use client";
+
+import type {
+  AuthActionResponse,
+  AuthProvider,
+  CheckResponse,
+  OnErrorResponse,
+} from "@refinedev/core";
+import type { Auth, User } from "./payload-types";
+import { clientSDK } from "./client-sdk";
+import { useLocalStorage } from "../hooks/use-local-storage";
+
+type LoginResult = {
+  exp?: number;
+  message: string;
+  token?: string;
+  user: User;
+  errors?: { message: string }[];
+};
+
+type LoginParams =
+  | {
+      provider: "local";
+      email: string;
+      password: string;
+      rememberMe: boolean;
+    }
+  | { provider: "google" }
+  | { provider: "github" };
+
+export const authProvider = (): AuthProvider => {
+  const client = clientSDK;
+  const [token, setToken, removeToken] = useLocalStorage("undangon-token", "");
+  return {
+    // required methods
+    login: async (params: LoginParams): Promise<AuthActionResponse> => {
+      console.log(params);
+      let result: AuthActionResponse = {
+        success: false,
+      };
+      try {
+        if (params.provider === "local") {
+          const res = (await client.login({
+            collection: "users",
+            data: {
+              email: params.email,
+              password: params.password,
+            },
+          })) as LoginResult;
+          if (res.errors) {
+            result.success = false;
+            result.error = new Error(res.errors[0]?.message);
+          } else {
+            result.success = true;
+            if (res.token) setToken(res.token);
+          }
+        }
+      } catch (err) {
+        console.log("error", err);
+      }
+      return result;
+    },
+    check: async (params: any): Promise<CheckResponse> => {
+      console.log("CHECK", params);
+      const result: CheckResponse = {
+        authenticated: false,
+      };
+      const res = await client.me(
+        { collection: "users" },
+        { headers: { Authorization: `JWT ${token}` } }
+      );
+
+      if (res.user) {
+        result.authenticated = true;
+      }
+      return result;
+    },
+    logout: async (params: any): Promise<AuthActionResponse> => {
+      return {
+        success: true,
+      };
+    },
+    onError: async (params: any): Promise<OnErrorResponse> => {
+      return {};
+    },
+    // optional methods
+    register: async (params: any): Promise<AuthActionResponse> => {
+      return {
+        success: true,
+      };
+    },
+    forgotPassword: async (params: any): Promise<AuthActionResponse> => {
+      return {
+        success: true,
+      };
+    },
+    updatePassword: async (params: any): Promise<AuthActionResponse> => {
+      return {
+        success: true,
+      };
+    },
+    getPermissions: async (params: any): Promise<unknown> => {
+      return {
+        success: true,
+      };
+    },
+    getIdentity: async (params: any): Promise<unknown> => {
+      const res = await client.me(
+        { collection: "users" },
+        { headers: { Authorization: `JWT ${token}` } }
+      );
+      return res.user;
+    },
+  };
+};

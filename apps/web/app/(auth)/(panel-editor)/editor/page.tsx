@@ -1,5 +1,7 @@
+"use client";
+
 import { ReactElement } from "react";
-import { Editor } from "../../components/pages/editor/editor";
+import { Editor } from "@/components/pages/editor/editor";
 import { ProjectData } from "grapesjs";
 
 export default function EditorPage(): ReactElement {

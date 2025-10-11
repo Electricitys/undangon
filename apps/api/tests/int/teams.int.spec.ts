@@ -17,8 +17,8 @@ describe('Teams Service', () => {
     user = await payload.create({
       collection: 'users',
       data: {
-        email: 'test.team@example.com',
-        username: 'test.team',
+        email: 'test.team.user@example.com',
+        username: 'test.team.user',
         password: 'changeme',
         roles: ['user', 'designer'],
       },
@@ -26,8 +26,8 @@ describe('Teams Service', () => {
     user2 = await payload.create({
       collection: 'users',
       data: {
-        email: 'test.user2.team@example.com',
-        username: 'test.user2',
+        email: 'test.team.user2.team@example.com',
+        username: 'test.team.user2',
         password: 'changeme',
         roles: ['user', 'designer'],
       },
@@ -39,22 +39,33 @@ describe('Teams Service', () => {
       collection: 'teams',
       data: {
         name: 'Test Team',
-        owner: user.id,
+        members: [
+          {
+            member: user.id,
+            role: ['owner'],
+          },
+        ],
       },
     })
     team = await payload.update({
       collection: 'teams',
       id: team.id,
       data: {
-        members: [user.id, user2.id],
+        members: [
+          {
+            member: user.id,
+          },
+          {
+            member: user2.id,
+          },
+        ],
       },
     })
     console.log(team)
     expect(team).toBeDefined()
     expect(team.name).toEqual('Test Team')
-    expect(((team.members as User[]).find(({ id }) => id === user?.id) as User).username).toEqual(
-      'test.user',
-    )
+    const users = team.members?.map((member) => member.member) as User[]
+    expect((users.find(({ id }) => id === user?.id) as User).username).toEqual('test.team.user')
   })
 
   it('fetches teams', async () => {
@@ -76,7 +87,7 @@ describe('Teams Service', () => {
     expect(teams).toBeDefined()
   })
 
-  it.skip('delete team', async () => {
+  it('delete team', async () => {
     await payload.delete({
       collection: 'teams',
       id: team.id,
@@ -91,7 +102,6 @@ describe('Teams Service', () => {
   })
 
   afterAll(async function () {
-    return
     await payload.delete({
       collection: 'users',
       id: user.id,

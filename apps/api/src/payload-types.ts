@@ -241,12 +241,12 @@ export interface Template {
   id: number;
   title: string;
   description?: string | null;
-  slug: string;
+  slug?: string | null;
   visibility?: ('private' | 'public' | 'unlisted') | null;
   coverAsset?: (number | null) | Media;
   thumbnailAsset?: (number | null) | Media;
   assets?: (number | Media)[] | null;
-  data:
+  data?:
     | {
         [k: string]: unknown;
       }
@@ -265,7 +265,7 @@ export interface Template {
     | boolean
     | null;
   tags?: (number | Tag)[] | null;
-  owner: number | User;
+  owner?: (number | null) | User;
   updatedAt: string;
   createdAt: string;
 }
@@ -276,9 +276,9 @@ export interface Template {
 export interface Invitation {
   id: number;
   title: string;
-  slug: string;
+  slug?: string | null;
   assets?: (number | Media)[] | null;
-  data:
+  data?:
     | {
         [k: string]: unknown;
       }
@@ -297,7 +297,7 @@ export interface Invitation {
     | boolean
     | null;
   tags?: (number | Tag)[] | null;
-  owner: number | User;
+  owner?: (number | null) | User;
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
