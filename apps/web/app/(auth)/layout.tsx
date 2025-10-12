@@ -8,6 +8,7 @@ import { dataProvider } from "@/components/providers/data-provider";
 import { authProvider } from "@/components/providers/auth-provider";
 import { useNotificationProvider } from "@/components/refine-ui/notification/use-notification-provider";
 import { Toaster } from "@/components/refine-ui/notification/toaster";
+// import { ThemeProvider } from "@/components/refine-ui/theme/theme-provider";
 
 const geistSans = localFont({
   src: "../fonts/GeistVF.woff",
@@ -25,6 +26,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
+      {/* <ThemeProvider defaultTheme="system" storageKey="rf-ui-theme"> */}
       <body className={`${geistSans.variable} ${geistMono.variable}`}>
         <Refine
           options={{
@@ -39,18 +41,21 @@ export default function RootLayout({
               name: "users",
               list: "/users",
               show: "/users/show/:id",
+              edit: "/users/edit/:id",
               create: "/users/create",
             },
             {
               name: "templates",
               list: "/templates",
               show: "/templates/show/:id",
+              edit: "/templates/edit/:id",
               create: "/templates/create",
             },
             {
               name: "invitations",
               list: "/invitations",
               show: "/invitations/show/:id",
+              edit: "/invitations/edit/:id",
               create: "/invitations/create",
             },
           ]}
@@ -59,6 +64,7 @@ export default function RootLayout({
         </Refine>
         <Toaster />
       </body>
+      {/* </ThemeProvider> */}
     </html>
   );
 }

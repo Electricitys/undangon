@@ -69,9 +69,7 @@ export default function UserCreatePage() {
   const handleSubmit = (values: UserFormData) => {
     console.log(values);
     mutate(
-      {
-        values,
-      },
+      { values },
       {
         onSettled(data: unknown) {
           const { id } = data as User;

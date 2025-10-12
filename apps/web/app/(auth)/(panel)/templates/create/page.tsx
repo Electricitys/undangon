@@ -36,8 +36,6 @@ export default function TemplateCreatePage() {
     resource: "templates",
   });
 
-  const user = useGetIdentity();
-
   const form = useForm<TemplateFormData>({
     resolver: zodResolver(templateSchema),
     defaultValues: {

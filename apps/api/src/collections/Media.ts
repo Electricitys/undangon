@@ -16,6 +16,10 @@ export const Media: CollectionConfig = {
       type: 'relationship',
       relationTo: 'users',
       required: false,
+      defaultValue: (props) => {
+        const { user, req } = props
+        return req.user?.id || user?.id
+      },
     },
   ],
   upload: true,

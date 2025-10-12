@@ -42,6 +42,7 @@ export default function UserList() {
         id: "actions",
         accessorKey: "id",
         header: () => null,
+        maxSize: 24,
         cell: ({ cell }) => {
           const id = cell.getValue() as string;
           return (
@@ -78,11 +79,11 @@ export default function UserList() {
             </DropdownMenu>
           );
         },
-        maxSize: 24,
       },
       {
         id: "id",
         accessorKey: "id",
+        maxSize: 24,
         header: ({ column }) => (
           <div className="flex items-center gap-1">
             <span>ID</span>
@@ -134,7 +135,7 @@ export default function UserList() {
   return (
     <ListView>
       <ListViewHeader />
-      <div className="px-2">
+      <div className="px-11">
         <DataTable table={table} />
       </div>
     </ListView>

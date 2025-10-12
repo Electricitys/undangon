@@ -9,14 +9,16 @@ import RightSidebar from "./right-sidebar";
 
 type EditorProps = {
   initialData?: ProjectData;
-  onSave?: (data: ProjectData) => void;
+  onSave?: (data: ProjectData, editor: GEditor) => void;
   onSaveAsHTML?: (data: { html: string; css?: string }) => void;
+  onExit?: () => void;
 };
 
 export const Editor: FC<EditorProps> = ({
   initialData,
   onSave,
   onSaveAsHTML,
+  onExit,
 }) => {
   const defaultData = initialData || {
     pages: [
@@ -39,7 +41,12 @@ export const Editor: FC<EditorProps> = ({
     });
     commands.add("core:save-project", {
       run: (editor) => {
-        if (onSave) onSave(editor.getProjectData());
+        if (onSave) onSave(editor.getProjectData(), editor);
+      },
+    });
+    commands.add("core:exit-project", {
+      run: () => {
+        if (onExit) onExit();
       },
     });
     commands.add("core:save-project-as-html", {
@@ -53,7 +60,7 @@ export const Editor: FC<EditorProps> = ({
   return (
     <GJSEditor
       grapesjs={grapesjs}
-      grapesjsCss="./grapes.min.css"
+      grapesjsCss="/grapes.min.css"
       options={{
         storageManager: false,
         undoManager: {

@@ -109,7 +109,7 @@ export default function TemplateList() {
   return (
     <ListView>
       <ListViewHeader />
-      <div className="px-2">
+      <div className="px-11">
         <DataTable table={table} />
       </div>
     </ListView>

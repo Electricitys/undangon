@@ -29,6 +29,7 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@repo/ui/components/ui/sidebar";
+import { useLogout } from "@refinedev/core";
 
 export function NavUser({
   user,
@@ -39,6 +40,7 @@ export function NavUser({
     avatar: string;
   };
 }) {
+  const { mutate: handleLogout } = useLogout();
   const { isMobile } = useSidebar();
 
   return (
@@ -102,7 +104,9 @@ export function NavUser({
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={() => handleLogout({ redirectPath: "/login" })}
+            >
               <LogOut />
               Log out
             </DropdownMenuItem>

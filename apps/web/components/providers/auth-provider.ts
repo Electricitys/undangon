@@ -34,7 +34,6 @@ export const authProvider = (): AuthProvider => {
   return {
     // required methods
     login: async (params: LoginParams): Promise<AuthActionResponse> => {
-      console.log(params);
       let result: AuthActionResponse = {
         success: false,
       };
@@ -61,10 +60,12 @@ export const authProvider = (): AuthProvider => {
       return result;
     },
     check: async (params: any): Promise<CheckResponse> => {
-      console.log("CHECK", params);
       const result: CheckResponse = {
         authenticated: false,
       };
+
+      if (!token) return result;
+
       const res = await client.me(
         { collection: "users" },
         { headers: { Authorization: `JWT ${token}` } }
@@ -76,6 +77,13 @@ export const authProvider = (): AuthProvider => {
       return result;
     },
     logout: async (params: any): Promise<AuthActionResponse> => {
+      const res = await client.request({
+        path: `/users/logout`,
+        method: "POST",
+        init: { headers: { Authorization: `JWT ${token}` } },
+      });
+      removeToken();
+      console.log("LogOut", res);
       return {
         success: true,
       };

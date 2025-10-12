@@ -3,6 +3,7 @@ import { useEditor } from "@grapesjs/react";
 import type {
   Property,
   PropertyComposite,
+  PropertyNumber,
   PropertyRadio,
   PropertySelect,
   PropertySlider,
@@ -24,6 +25,18 @@ import { Button } from "@repo/ui/components/ui/button";
 import { ChevronDownIcon, ChevronUpIcon, PlusIcon, XIcon } from "lucide-react";
 import { cn } from "@repo/ui/lib/utils";
 import { Separator } from "@repo/ui/components/ui/separator";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@repo/ui/components/ui/input-group";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@repo/ui/components/ui/dropdown-menu";
 
 interface StylePropertyFieldProps extends React.HTMLProps<HTMLDivElement> {
   prop: Property;
@@ -36,6 +49,7 @@ export default function StylePropertyField({
   const editor = useEditor();
   const handleChange = (value: string) => {
     prop.upValue(value);
+    // prop.up
   };
 
   const onChange = (value: any) => {
@@ -65,14 +79,51 @@ export default function StylePropertyField({
 
   let inputToRender = (
     <Input
-      placeholder={defValue}
       value={valueString}
+      placeholder={valueWithDef}
       onChange={(e) => onChange(e.target.value)}
       className="h-8"
     />
   );
 
   switch (type) {
+    case "number":
+      {
+        const property = prop as PropertyNumber;
+        const units = property.getUnits();
+        const unit = property.getUnit();
+        const handleSelect = (unit: string) => {
+          property.upUnit(unit);
+        };
+        inputToRender = (
+          <InputGroup>
+            <InputGroupInput
+              value={valueString}
+              placeholder={valueWithDef}
+              onChange={(e) => onChange(e.target.value)}
+              className="h-8"
+            />
+            <InputGroupAddon align={"inline-end"}>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <InputGroupButton>{unit || "-"}</InputGroupButton>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent>
+                  {units.map((unit) => (
+                    <DropdownMenuItem
+                      key={unit}
+                      onClick={() => handleSelect(unit)}
+                    >
+                      {unit}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </InputGroupAddon>
+          </InputGroup>
+        );
+      }
+      break;
     case "radio":
       {
         const radioProp = prop as PropertyRadio;
@@ -111,7 +162,7 @@ export default function StylePropertyField({
             }}
           >
             <SelectTrigger size="sm" className="w-full">
-              <SelectValue placeholder={selectProp.getName()} />
+              <SelectValue placeholder={valueWithDef} />
             </SelectTrigger>
             <SelectContent>
               {selectProp.getOptions().map((option) => {
@@ -148,7 +199,7 @@ export default function StylePropertyField({
             min={sliderProp.getMin()}
             max={sliderProp.getMax()}
             step={sliderProp.getStep()}
-            onChange={onChange}
+            onValueChange={(v) => onChange(v[0])}
           />
         );
       }
@@ -190,13 +241,15 @@ export default function StylePropertyField({
         const isTextShadow = stackProp.getName() === "text-shadow";
         inputToRender = (
           <div className="flex flex-col gap-2 border rounded min-h-[54px]">
-            {layers.map((layer) => (
+            {layers.map((layer, idx) => (
               <div key={layer.getId()}>
                 <div className="flex gap-1 mx-2 pr-2 py-1 rounded-md items-center">
-                  <div>
+                  <div className="flex flex-col">
                     <Button
                       size={"icon-sm"}
                       variant={"ghost"}
+                      className="h-4"
+                      disabled={idx === 0}
                       onClick={() => layer.move(layer.getIndex() - 1)}
                     >
                       <ChevronUpIcon size={0.7} />
@@ -204,6 +257,8 @@ export default function StylePropertyField({
                     <Button
                       size={"icon-sm"}
                       variant={"ghost"}
+                      className="h-4"
+                      disabled={layers.length === idx + 1}
                       onClick={() => layer.move(layer.getIndex() + 1)}
                     >
                       <ChevronDownIcon size={0.7} />

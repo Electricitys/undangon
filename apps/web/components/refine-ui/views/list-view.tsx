@@ -73,7 +73,7 @@ export const ListViewHeader = ({
           "flex",
           "justify-between",
           "gap-4",
-          "px-4",
+          "px-11",
           headerClassName
         )}
       >
