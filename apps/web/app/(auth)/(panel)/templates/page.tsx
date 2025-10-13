@@ -12,6 +12,7 @@ import { useTable } from "@refinedev/react-table";
 import { ColumnDef } from "@tanstack/react-table";
 import Link from "next/link";
 import { useMemo } from "react";
+import dayjs from "dayjs";
 
 export default function TemplateList() {
   const columns = useMemo<ColumnDef<Template>[]>(
@@ -48,7 +49,7 @@ export default function TemplateList() {
         cell(props) {
           return (
             <Link
-              href={`/templates/show/${props.row.original.id}`}
+              href={`/templates/edit/${props.row.original.id}`}
               className="hover:underline"
             >
               {props.renderValue() as string}
@@ -96,6 +97,16 @@ export default function TemplateList() {
               {user.email}
             </Link>
           );
+        },
+      },
+      {
+        // Column for status field
+        id: "updatedAt",
+        accessorKey: "updatedAt", // Maps to the 'status' field in your data
+        header: "Last Update at",
+        cell(props) {
+          const template = props.row.original;
+          return dayjs(template.updatedAt).format("DD-MM-YYYY HH:mm:ss");
         },
       },
     ],

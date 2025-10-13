@@ -61,7 +61,6 @@ describe('Teams Service', () => {
         ],
       },
     })
-    console.log(team)
     expect(team).toBeDefined()
     expect(team.name).toEqual('Test Team')
     const users = team.members?.map((member) => member.member) as User[]

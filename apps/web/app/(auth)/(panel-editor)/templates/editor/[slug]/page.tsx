@@ -7,7 +7,6 @@ import { Template } from "@/components/providers/payload-types";
 import { useApiUrl, useCreate, useShow, useUpdate } from "@refinedev/core";
 import { useParams, useRouter } from "next/navigation";
 import { LoadingOverlay } from "@/components/refine-ui/layout/loading-overlay";
-import { useTheme } from "@/components/refine-ui/theme/theme-provider";
 import html2canvas from "html2canvas-pro";
 import { generateId } from "@repo/ui/lib/generate-id";
 import { clientSDK } from "@/components/providers/client-sdk";
@@ -15,7 +14,6 @@ import { clientSDK } from "@/components/providers/client-sdk";
 const client = clientSDK;
 
 export default function EditorPage(): ReactElement {
-  const theme = useTheme();
   const params = useParams();
   const route = useRouter();
   const apiUrl = useApiUrl();
@@ -85,11 +83,6 @@ export default function EditorPage(): ReactElement {
   const handleExit = () => {
     route.back();
   };
-
-  useEffect(() => {
-    console.log("SET THEME");
-    theme.setTheme("light");
-  }, []);
 
   const assetManagerConfig: AssetManagerConfig = {
     upload: `${apiUrl}media/`,

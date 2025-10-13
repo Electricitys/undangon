@@ -1,5 +1,30 @@
-import type { CollectionConfig } from 'payload'
+import type { Access, CollectionConfig } from 'payload'
 import { beforeOperationHook } from './Templates.hooks'
+import { checkRBAC } from '@/utils/check-rbac'
+
+const accessStrictByRole: Access = (props) => {
+  const user = props.req.user
+  const id = props.id
+  const data = props.data
+  if (!user) return false
+
+  if (checkRBAC(user.roles || [], ['admin'])) {
+    return true
+  }
+  if (checkRBAC(user.roles || [], ['user', 'designer'])) {
+    if (id && data) {
+      // Patch
+      return true
+    }
+    // Read
+    return {
+      owner: {
+        equals: user.id,
+      },
+    }
+  }
+  return false
+}
 
 export const Templates: CollectionConfig = {
   slug: 'templates',
@@ -8,6 +33,12 @@ export const Templates: CollectionConfig = {
   },
   versions: {
     maxPerDoc: 10,
+  },
+  access: {
+    update: accessStrictByRole,
+    delete: accessStrictByRole,
+    create: accessStrictByRole,
+    read: accessStrictByRole,
   },
   fields: [
     {

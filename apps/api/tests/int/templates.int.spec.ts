@@ -23,8 +23,8 @@ describe.only('Templates Service', () => {
     user = await payload.create({
       collection: 'users',
       data: {
-        email: 'test.template@example.com',
-        username: 'test.template',
+        email: 'test.user-template@example.com',
+        username: 'test.user-template',
         password: 'changeme',
         roles: ['user', 'designer'],
       },
@@ -43,7 +43,7 @@ describe.only('Templates Service', () => {
     expect(template).toBeDefined()
     expect(template.slug).toContain('test-template')
     expect(template.title).toEqual('Test Template')
-    expect((template.owner as User).username).toEqual('test.template')
+    expect((template.owner as User).username).toEqual('test.user-template')
   })
 
   it('fetches templates', async () => {

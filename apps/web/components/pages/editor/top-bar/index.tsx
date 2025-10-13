@@ -20,7 +20,6 @@ export default function Topbar({
       <div
         className={cn("gjs-top-sidebar flex items-center p-1 h-11", className)}
       >
-        <AppIcon className="mr-2" />
         <TopMenuBar />
         <DevicesProvider>
           {({ selected, select, devices }) => {

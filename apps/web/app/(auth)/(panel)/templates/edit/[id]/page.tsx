@@ -11,6 +11,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -34,7 +35,7 @@ import { PencilIcon } from "lucide-react";
 const templateSchema = z.object({
   title: z.string(),
   description: z.string().optional(),
-  slug: z.string(),
+  slug: z.string().readonly(),
 });
 
 type TemplateFormData = z.infer<typeof templateSchema>;
@@ -46,6 +47,7 @@ export default function TemplateEditPage() {
 
   const {
     onFinish,
+    formLoading,
     mutation: { isPending, mutate },
     query,
   } = useFormDispatch<TemplateFormData>({
@@ -58,9 +60,11 @@ export default function TemplateEditPage() {
   const defaultValues = query?.data?.data as unknown as Template;
   const thumbnailUrl = useMemo(() => {
     const serverOrigin = new URL(apiUrl).origin;
+    if (!defaultValues || !defaultValues.thumbnailAsset) {
+      return undefined;
+    }
     const thumbnailUrl = (
-      ((defaultValues && defaultValues.thumbnailAsset) ||
-        {}) as unknown as Media
+      (defaultValues.thumbnailAsset || {}) as unknown as Media
     ).url;
     return `${serverOrigin}${thumbnailUrl}`;
   }, [defaultValues]);
@@ -86,6 +90,7 @@ export default function TemplateEditPage() {
   };
 
   useEffect(() => {
+    if (form.formState.isDirty) return;
     if (!defaultValues) return;
     console.log(defaultValues);
     form.setValue("title", defaultValues.title || "");
@@ -96,7 +101,7 @@ export default function TemplateEditPage() {
   return (
     <EditView>
       <EditViewHeader />
-      <LoadingOverlay loading={isPending}>
+      <LoadingOverlay loading={formLoading || isPending}>
         <Form {...form}>
           <form
             onSubmit={form.handleSubmit(handleSubmit)}
@@ -104,11 +109,16 @@ export default function TemplateEditPage() {
           >
             <div className="w-full max-w-sm flex flex-col gap-2">
               <FormLabel>Template Preview</FormLabel>
-              <AspectRatio ratio={4 / 5}>
+              <AspectRatio
+                style={{
+                  backgroundImage: "var(--srg-bg-checker)",
+                }}
+              >
                 <img
-                  className="size-full object-cover rounded-sm border"
+                  className="size-full object-contain rounded-sm border"
                   src={
-                    thumbnailUrl || "https://placehold.co/384x480?text=Preview"
+                    thumbnailUrl ||
+                    "https://placehold.co/384x480?text=No+preview+yet"
                   }
                 />
                 <Button
@@ -150,9 +160,13 @@ export default function TemplateEditPage() {
                 render={({ field }) => {
                   return (
                     <FormItem>
-                      <FormLabel>Slug</FormLabel>
+                      <FormLabel>
+                        Slug
+                        <FormDescription>(readonly)</FormDescription>
+                      </FormLabel>
                       <FormControl>
                         <Input
+                          readOnly={true}
                           placeholder="Enter your template slug"
                           {...field}
                         />

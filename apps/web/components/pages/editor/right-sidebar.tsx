@@ -44,15 +44,6 @@ export default function RightSidebar({
         <TabsTrigger value="settings" title="Settings">
           <CogIcon />
         </TabsTrigger>
-        <TabsTrigger value="layers" title="Layers">
-          <Layers2Icon />
-        </TabsTrigger>
-        <TabsTrigger value="blocks" title="Blocks">
-          <Grid2X2Icon />
-        </TabsTrigger>
-        <TabsTrigger value="pages" title="Pages">
-          <FilesIcon />
-        </TabsTrigger>
       </TabsList>
       <ScrollArea className={"flex-grow h-[1px]"}>
         <TabsContent value="styles" forceMount={true}>
@@ -68,19 +59,6 @@ export default function RightSidebar({
           <TraitsProvider>
             {(props) => <TraitManager {...props} />}
           </TraitsProvider>
-        </TabsContent>
-        <TabsContent value="layers">
-          <LayersProvider>
-            {(props) => <LayerManager {...props} />}
-          </LayersProvider>
-        </TabsContent>
-        <TabsContent value="blocks">
-          <BlocksProvider>
-            {(props) => <BlockManager {...props} />}
-          </BlocksProvider>
-        </TabsContent>
-        <TabsContent value="pages">
-          <PagesProvider>{(props) => <PageManager {...props} />}</PagesProvider>
         </TabsContent>
       </ScrollArea>
     </Tabs>

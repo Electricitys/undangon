@@ -7,11 +7,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@repo/ui/components/ui/select";
-import { PlusIcon, XIcon } from "lucide-react";
+import { PlusIcon } from "lucide-react";
 import { Button } from "@repo/ui/components/ui/button";
-import { ButtonGroup } from "@repo/ui/components/ui/button-group";
 import { Separator } from "@repo/ui/components/ui/separator";
-import { Selector } from "grapesjs";
 import { SelectorItem } from "./selectors-item";
 
 export default function SelectorManager({
@@ -25,11 +23,7 @@ export default function SelectorManager({
 }: Omit<SelectorsResultProps, "Container">) {
   const addNewSelector = () => {
     const next = selectors.length + 1;
-    addSelector({ name: `new-${next}`, label: `New ${next}` });
-  };
-
-  const handleChange = (selector: Selector) => {
-    console.log(selector);
+    addSelector({ name: `new-${next}` });
   };
 
   const targetStr = targets.join(", ");
@@ -83,6 +77,7 @@ export default function SelectorManager({
           <SelectorItem
             key={selector.toString()}
             selector={selector}
+            onAdd={addSelector}
             onRemove={() => removeSelector(selector)}
           />
         ))}

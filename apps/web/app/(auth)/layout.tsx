@@ -47,7 +47,6 @@ export default function RootLayout({
             {
               name: "templates",
               list: "/templates",
-              show: "/templates/show/:id",
               edit: "/templates/edit/:id",
               create: "/templates/create",
             },

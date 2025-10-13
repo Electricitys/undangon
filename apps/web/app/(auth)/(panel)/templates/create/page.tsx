@@ -20,6 +20,8 @@ import { Input } from "@repo/ui/components/ui/input";
 import { Button } from "@repo/ui/components/ui/button";
 import { useRouter } from "next/navigation";
 import { Template } from "@/components/providers/payload-types";
+import { isDev } from "@/components/hooks/utils";
+import { fakerID_ID as faker } from "@faker-js/faker";
 
 const templateSchema = z.object({
   title: z.string(),
@@ -39,7 +41,7 @@ export default function TemplateCreatePage() {
   const form = useForm<TemplateFormData>({
     resolver: zodResolver(templateSchema),
     defaultValues: {
-      title: "",
+      title: isDev ? faker.book.title() : "",
     },
   });
 
@@ -53,7 +55,7 @@ export default function TemplateCreatePage() {
       {
         onSettled(data: unknown) {
           const { id } = data as Template;
-          router.replace(`/templates/show/${id}`);
+          router.replace(`/templates/edit/${id}`);
         },
       }
     );

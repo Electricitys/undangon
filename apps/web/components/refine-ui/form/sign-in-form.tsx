@@ -25,6 +25,7 @@ import {
 import { Separator } from "@repo/ui/components/ui/separator";
 import { InputPassword } from "@/components/refine-ui/form/input-password";
 import { cn } from "@repo/ui/lib/utils";
+import { Spinner } from "@repo/ui/components/ui/spinner";
 
 export const SignInForm = () => {
   const [rememberMe, setRememberMe] = useState(false);
@@ -36,7 +37,7 @@ export const SignInForm = () => {
 
   const { title } = useRefineOptions();
 
-  const { mutate: login } = useLogin();
+  const { mutate: login, isPending } = useLogin();
 
   const handleSignIn = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -177,7 +178,7 @@ export const SignInForm = () => {
             </div>
 
             <Button type="submit" size="lg" className={cn("w-full", "mt-6")}>
-              Sign in
+              {isPending ? <Spinner /> : "Sign in"}
             </Button>
 
             <div className={cn("flex", "items-center", "gap-4", "mt-6")}>

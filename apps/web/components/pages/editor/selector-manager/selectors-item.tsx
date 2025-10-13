@@ -5,14 +5,19 @@ import { XIcon } from "lucide-react";
 import { ChangeEvent, FC, KeyboardEvent, useState } from "react";
 import { useDisclosure } from "../../../hooks/use-disclosure";
 import { Input } from "@repo/ui/components/ui/input";
-import { useEditor } from "@grapesjs/react";
+import { SelectorsResultProps, useEditor } from "@grapesjs/react";
 
 type SelectorItemProps = {
   selector: Selector;
+  onAdd: SelectorsResultProps["addSelector"];
   onRemove: (selector: Selector) => void;
 };
 
-export const SelectorItem: FC<SelectorItemProps> = ({ selector, onRemove }) => {
+export const SelectorItem: FC<SelectorItemProps> = ({
+  selector,
+  onAdd,
+  onRemove,
+}) => {
   const editor = useEditor();
   const [label, setLabel] = useState(selector.getLabel());
   const [isEdit, { open, close }] = useDisclosure(false);
@@ -21,7 +26,9 @@ export const SelectorItem: FC<SelectorItemProps> = ({ selector, onRemove }) => {
   };
   const handleSubmit = () => {
     const selectorManager = editor.SelectorManager;
-    selectorManager.rename(selector, label);
+    const s = selectorManager.get(selector.id as string) as Selector;
+    onRemove(s);
+    onAdd(label);
     close();
   };
   const handleBlur = () => {

@@ -1,0 +1,58 @@
+import * as React from "react";
+import { BlocksProvider, LayersProvider, PagesProvider } from "@grapesjs/react";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@repo/ui/components/ui/tabs";
+import { Grid2X2Icon, Layers2Icon } from "lucide-react";
+import { cn } from "@repo/ui/lib/utils";
+import { ScrollArea } from "@repo/ui/components/ui/scroll-area";
+import BlockManager from "../blocks-manager";
+import LayerManager from "../layer-manager";
+import PageManager from "../page-manager";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@repo/ui/components/ui/accordion";
+import { useLeftSidebarContext } from "./left-sidebar-provider";
+
+export default function LeftSidebar({
+  className,
+}: React.HTMLAttributes<HTMLDivElement>) {
+  const { selected, isSelected } = useLeftSidebarContext();
+  if (!selected) return null;
+  return (
+    <div className={cn("gjs-left-sidebar flex flex-col", className)}>
+      <ScrollArea className={"flex-grow h-[1px]"}>
+        {isSelected("layers") && (
+          <Accordion type="multiple" defaultValue={["layers", "pages"]}>
+            <AccordionItem value="pages">
+              <PagesProvider>
+                {(props) => <PageManager {...props} />}
+              </PagesProvider>
+            </AccordionItem>
+            <AccordionItem value="layers">
+              <AccordionTrigger className="px-2 py-2">
+                <div className="flex items-center gap-2">Layers</div>
+              </AccordionTrigger>
+              <AccordionContent>
+                <LayersProvider>
+                  {(props) => <LayerManager {...props} />}
+                </LayersProvider>
+              </AccordionContent>
+            </AccordionItem>
+          </Accordion>
+        )}
+        {isSelected("blocks") && (
+          <BlocksProvider>
+            {(props) => <BlockManager {...props} />}
+          </BlocksProvider>
+        )}
+      </ScrollArea>
+    </div>
+  );
+}

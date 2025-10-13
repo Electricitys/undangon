@@ -4,6 +4,7 @@ import {
   EditorConfig,
   grapesjs,
   ProjectData,
+  usePlugin,
   type Editor as GEditor,
 } from "grapesjs";
 import gjsPluginBlockBasic from "grapesjs-blocks-basic";
@@ -18,6 +19,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@repo/ui/components/ui/dialog";
+import { GjsPluginBasicBlocks } from "./plugins/basic-blocks";
+import LeftSidebar from "./side-bar/left-sidebar";
+import { SidebarInset, SidebarProvider } from "@repo/ui/components/ui/sidebar";
+import { EditorSidebar } from "./side-bar/sidebar";
+import { TabsProvider } from "@repo/ui/components/ui/tabs";
+import { LeftSidebarContextProvider } from "./side-bar/left-sidebar-provider";
 
 type EditorProps = {
   initialData?: ProjectData;
@@ -30,7 +37,7 @@ type EditorProps = {
 
 const DEFAULT_OPTIONS: EditorConfig = {
   storageManager: false,
-  selectorManager: { componentFirst: true },
+  selectorManager: { componentFirst: false },
   assetManager: {
     custom: {
       open: () => {},
@@ -134,17 +141,29 @@ export const Editor: FC<EditorProps> = ({
         ...options,
         projectData: defaultData,
       }}
-      plugins={[(editor) => gjsPluginBlockBasic(editor, {})]}
+      plugins={[
+        usePlugin(gjsPluginBlockBasic, {}),
+        usePlugin(GjsPluginBasicBlocks, {}),
+      ]}
       onEditor={handleEditor}
     >
-      <div className="flex h-full">
-        <div className="gjs-column-m flex flex-col flex-grow">
-          <Topbar className="border-b" />
-          <Canvas className="bg-muted" />
-        </div>
+      <SidebarProvider open={false}>
+        <LeftSidebarContextProvider>
+          <EditorSidebar />
+          <SidebarInset>
+            <div className="flex h-full">
+              <LeftSidebar className={"gjs-column-r w-[300px] border-r"} />
 
-        <RightSidebar className={"gjs-column-r w-[300px] border-l"} />
-      </div>
+              <div className="gjs-column-m flex flex-col flex-grow">
+                <Topbar className="border-b" />
+                <Canvas className="bg-muted" />
+              </div>
+
+              <RightSidebar className={"gjs-column-r w-[300px] border-l"} />
+            </div>
+          </SidebarInset>
+        </LeftSidebarContextProvider>
+      </SidebarProvider>
 
       <AssetsProvider>
         {({ assets, select, close, open }) => (

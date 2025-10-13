@@ -3,6 +3,8 @@ import * as TabsPrimitive from "@radix-ui/react-tabs";
 
 import { cn } from "@repo/ui/lib/utils";
 
+export const TabsProvider = TabsPrimitive.Root;
+
 function Tabs({
   className,
   ...props
