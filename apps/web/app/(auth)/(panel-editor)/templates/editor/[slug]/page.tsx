@@ -2,25 +2,29 @@
 
 import { ReactElement, useCallback, useEffect } from "react";
 import { Editor } from "@/components/pages/editor/editor";
-import { Editor as GEditor, ProjectData } from "grapesjs";
+import { AssetManagerConfig, Editor as GEditor, ProjectData } from "grapesjs";
 import { Template } from "@/components/providers/payload-types";
-import { useCreate, useShow, useUpdate } from "@refinedev/core";
+import { useApiUrl, useCreate, useShow, useUpdate } from "@refinedev/core";
 import { useParams, useRouter } from "next/navigation";
 import { LoadingOverlay } from "@/components/refine-ui/layout/loading-overlay";
 import { useTheme } from "@/components/refine-ui/theme/theme-provider";
 import html2canvas from "html2canvas-pro";
 import { generateId } from "@repo/ui/lib/generate-id";
+import { clientSDK } from "@/components/providers/client-sdk";
+
+const client = clientSDK;
 
 export default function EditorPage(): ReactElement {
   const theme = useTheme();
   const params = useParams();
   const route = useRouter();
+  const apiUrl = useApiUrl();
   const {
     result: template,
     query: { isLoading, error },
   } = useShow<Template>({
     resource: "templates",
-    id: "",
+    id: 0,
     meta: {
       slug: params.slug as string,
     },
@@ -87,6 +91,32 @@ export default function EditorPage(): ReactElement {
     theme.setTheme("light");
   }, []);
 
+  const assetManagerConfig: AssetManagerConfig = {
+    upload: `${apiUrl}media/`,
+    async customFetch(url, options) {
+      console.log(url, options);
+      const form = options.body as FormData;
+      const file = form.get("files[]") as File;
+      const res = await new Promise((resolve) => {
+        handleUploadImage(
+          {
+            values: {
+              _file: file,
+              filename: "coba",
+              alt: "aslkasndkj",
+            },
+          },
+          {
+            onSettled(props) {
+              resolve({ data: props } as any);
+            },
+          }
+        );
+      });
+      console.log(res);
+    },
+  };
+
   if (error) return <div>Something error</div>;
 
   return (
@@ -97,6 +127,9 @@ export default function EditorPage(): ReactElement {
             onSave={handleSave}
             onExit={handleExit}
             initialData={template.data as ProjectData}
+            // options={{
+            //   assetManager: assetManagerConfig,
+            // }}
           />
         )}
       </LoadingOverlay>

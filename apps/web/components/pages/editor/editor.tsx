@@ -1,17 +1,84 @@
 "use client";
 
-import { grapesjs, ProjectData, type Editor as GEditor } from "grapesjs";
+import {
+  EditorConfig,
+  grapesjs,
+  ProjectData,
+  type Editor as GEditor,
+} from "grapesjs";
 import gjsPluginBlockBasic from "grapesjs-blocks-basic";
-import GJSEditor, { Canvas } from "@grapesjs/react";
+import GJSEditor, { AssetsProvider, Canvas } from "@grapesjs/react";
 import { FC } from "react";
 import Topbar from "./top-bar";
 import RightSidebar from "./right-sidebar";
+import AssetManager from "./asset-manager";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@repo/ui/components/ui/dialog";
 
 type EditorProps = {
   initialData?: ProjectData;
   onSave?: (data: ProjectData, editor: GEditor) => void;
   onSaveAsHTML?: (data: { html: string; css?: string }) => void;
   onExit?: () => void;
+
+  options?: EditorConfig;
+};
+
+const DEFAULT_OPTIONS: EditorConfig = {
+  storageManager: false,
+  selectorManager: { componentFirst: true },
+  assetManager: {
+    custom: {
+      open: () => {},
+      close: () => {},
+    },
+  },
+  undoManager: {
+    trackSelection: false,
+  },
+  parser: {
+    optionsHtml: {
+      allowScripts: true,
+    },
+  },
+  canvas: {
+    scripts: ["https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"],
+  },
+  deviceManager: {
+    devices: [
+      {
+        id: "desktop",
+        name: "Desktop",
+        width: "",
+      },
+      {
+        id: "tablet",
+        name: "Tablet",
+        width: "770px",
+        widthMedia: "992px",
+      },
+      {
+        name: "Mobile landscape",
+        width: "568px",
+        height: "360px",
+        widthMedia: "768px",
+        priority: 768,
+        id: "mobileLandscape",
+      },
+      {
+        name: "Mobile portrait",
+        width: "320px",
+        height: "480px",
+        widthMedia: "480px",
+        priority: 480,
+        id: "mobilePortrait",
+      },
+    ],
+  },
 };
 
 export const Editor: FC<EditorProps> = ({
@@ -19,6 +86,7 @@ export const Editor: FC<EditorProps> = ({
   onSave,
   onSaveAsHTML,
   onExit,
+  options,
 }) => {
   const defaultData = initialData || {
     pages: [
@@ -62,51 +130,9 @@ export const Editor: FC<EditorProps> = ({
       grapesjs={grapesjs}
       grapesjsCss="/grapes.min.css"
       options={{
-        storageManager: false,
-        undoManager: {
-          trackSelection: false,
-        },
-        parser: {
-          optionsHtml: {
-            allowScripts: true,
-          },
-        },
-        canvas: {
-          scripts: ["https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"],
-        },
-        selectorManager: { componentFirst: true },
+        ...DEFAULT_OPTIONS,
+        ...options,
         projectData: defaultData,
-        deviceManager: {
-          devices: [
-            {
-              id: "desktop",
-              name: "Desktop",
-              width: "",
-            },
-            {
-              id: "tablet",
-              name: "Tablet",
-              width: "770px",
-              widthMedia: "992px",
-            },
-            {
-              name: "Mobile landscape",
-              width: "568px",
-              height: "360px",
-              widthMedia: "768px",
-              priority: 768,
-              id: "mobileLandscape",
-            },
-            {
-              name: "Mobile portrait",
-              width: "320px",
-              height: "480px",
-              widthMedia: "480px",
-              priority: 480,
-              id: "mobilePortrait",
-            },
-          ],
-        },
       }}
       plugins={[(editor) => gjsPluginBlockBasic(editor, {})]}
       onEditor={handleEditor}
@@ -119,6 +145,30 @@ export const Editor: FC<EditorProps> = ({
 
         <RightSidebar className={"gjs-column-r w-[300px] border-l"} />
       </div>
+
+      <AssetsProvider>
+        {({ assets, select, close, open }) => (
+          <Dialog
+            open={open}
+            onOpenChange={(open) => {
+              !open && close();
+            }}
+          >
+            <DialogContent
+              className="w-full flex flex-col"
+              style={{
+                maxWidth: "768px",
+                height: "95vh",
+              }}
+            >
+              <DialogHeader>
+                <DialogTitle>Select image</DialogTitle>
+              </DialogHeader>
+              <AssetManager assets={assets} select={select} close={close} />
+            </DialogContent>
+          </Dialog>
+        )}
+      </AssetsProvider>
     </GJSEditor>
   );
 };
