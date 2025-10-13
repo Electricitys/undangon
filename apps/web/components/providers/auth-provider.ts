@@ -31,6 +31,8 @@ type LoginParams =
 export const authProvider = (): AuthProvider => {
   const client = clientSDK;
   const [token, setToken, removeToken] = useLocalStorage("undangon-token", "");
+  const [tokenExpireDate, setTokenExpireDate, removeTokenExpireDate] =
+    useLocalStorage<number | undefined>("undangon-token-expire", undefined);
   return {
     // required methods
     login: async (params: LoginParams): Promise<AuthActionResponse> => {
@@ -51,7 +53,11 @@ export const authProvider = (): AuthProvider => {
             result.error = new Error(res.errors[0]?.message);
           } else {
             result.success = true;
-            if (res.token) setToken(res.token);
+
+            if (res.token) {
+              setTokenExpireDate(res.exp);
+              setToken(res.token);
+            }
           }
         }
       } catch (err) {
@@ -65,13 +71,17 @@ export const authProvider = (): AuthProvider => {
       };
 
       if (!token) return result;
+      if (Date.now() / 1000 > tokenExpireDate!) {
+        const res = await client.refreshToken(
+          { collection: "users" },
+          { headers: { Authorization: `JWT ${token}` } }
+        );
 
-      const res = await client.me(
-        { collection: "users" },
-        { headers: { Authorization: `JWT ${token}` } }
-      );
-
-      if (res.user) {
+        if (res.refreshedToken) {
+          setTokenExpireDate(res.exp);
+          setToken(res.refreshedToken);
+        }
+      } else {
         result.authenticated = true;
       }
       return result;

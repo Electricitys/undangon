@@ -8,8 +8,6 @@ export default function AuthRouteLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const pathname = usePathname();
-  console.log(pathname);
   return (
     <Authenticated
       key={"main"}

@@ -8,9 +8,17 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@repo/ui/components/ui/dropdown-menu";
-import { Button } from "@repo/ui/components/ui/button";
+import { Button, ButtonProps } from "@repo/ui/components/ui/button";
 import { Moon, Sun, Monitor, ChevronDown, Check } from "lucide-react";
 import { cn } from "@repo/ui/lib/utils";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectTriggerProps,
+  SelectValue,
+} from "@repo/ui/components/ui/select";
 
 type ThemeOption = {
   value: "light" | "dark" | "system";
@@ -36,52 +44,34 @@ const themeOptions: ThemeOption[] = [
   },
 ];
 
-export function ThemeSelect() {
+export function ThemeSelect(props: Omit<SelectTriggerProps, "children">) {
   const { theme, setTheme } = useTheme();
 
   const currentTheme = themeOptions.find((option) => option.value === theme);
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          size="lg"
-          className={cn(
-            "w-full",
-            "justify-between",
-            "px-3",
-            "text-left",
-            "text-sm",
-            "font-normal",
-            "text-foreground",
-            "hover:bg-accent",
-            "hover:text-accent-foreground",
-            "focus-visible:outline-none",
-            "focus-visible:ring-2",
-            "focus-visible:ring-ring",
-          )}
-        >
+    <Select value={theme} onValueChange={(value) => setTheme(value as any)}>
+      <SelectTrigger {...props}>
+        <SelectValue>
           <div className="flex items-center gap-2">
             {currentTheme?.icon}
             <span>{currentTheme?.label}</span>
           </div>
-          <ChevronDown className="h-4 w-4 opacity-50" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-40 space-y-1">
+        </SelectValue>
+      </SelectTrigger>
+      <SelectContent align="end" className="min-w-40 space-y-1">
         {themeOptions.map((option) => {
           const isSelected = theme === option.value;
 
           return (
-            <DropdownMenuItem
+            <SelectItem
               key={option.value}
-              onClick={() => setTheme(option.value)}
+              value={option.value}
               className={cn(
                 "flex items-center gap-2 cursor-pointer relative pr-8",
                 {
                   "bg-accent text-accent-foreground": isSelected,
-                },
+                }
               )}
             >
               {option.icon}
@@ -89,11 +79,11 @@ export function ThemeSelect() {
               {isSelected && (
                 <Check className="h-4 w-4 absolute right-2 text-primary" />
               )}
-            </DropdownMenuItem>
+            </SelectItem>
           );
         })}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      </SelectContent>
+    </Select>
   );
 }
 

@@ -30,6 +30,7 @@ import {
 } from "@repo/ui/components/ui/tags";
 import useSelections from "@/components/hooks/use-selections";
 import { useRouter } from "next/navigation";
+import { ROLE_OPTIONS } from "@/components/constants";
 
 const userSchema = z.object({
   email: z.email(),
@@ -37,13 +38,6 @@ const userSchema = z.object({
   password: z.string(),
   roles: z.array(z.number()).optional(),
 });
-
-const ROLE_OPTIONS = [
-  { label: "SysAdmin", value: "system-admin" },
-  { label: "Admin", value: "admin" },
-  { label: "User", value: "user" },
-  { label: "Designer", value: "designer" },
-];
 
 type UserFormData = z.infer<typeof userSchema>;
 

@@ -1,4 +1,32 @@
-import type { CollectionConfig } from 'payload'
+import { checkRBAC } from '@/utils/check-rbac'
+import type { Access, CollectionConfig } from 'payload'
+
+const accessStrictByRole: Access = (props) => {
+  const user = props.req.user
+  const id = props.id
+  const data = props.data
+  if (!user) return false
+
+  if (checkRBAC(user.roles || [], ['admin'])) {
+    return true
+  }
+  if (checkRBAC(user.roles || [], ['user', 'designer'])) {
+    if (id && data) {
+      // Patch
+      return true
+    }
+    if (id) {
+      return user.id === id
+    }
+    // Read
+    return {
+      id: {
+        equals: user.id,
+      },
+    }
+  }
+  return false
+}
 
 export const Users: CollectionConfig = {
   slug: 'users',
@@ -7,7 +35,7 @@ export const Users: CollectionConfig = {
   },
   auth: true,
   access: {
-    read: () => true,
+    read: accessStrictByRole,
   },
   fields: [
     // Email added by default

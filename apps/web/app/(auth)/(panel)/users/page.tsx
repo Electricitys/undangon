@@ -42,6 +42,7 @@ export default function UserList() {
         id: "actions",
         accessorKey: "id",
         header: () => null,
+        size: 24,
         maxSize: 24,
         cell: ({ cell }) => {
           const id = cell.getValue() as string;
@@ -110,7 +111,7 @@ export default function UserList() {
         cell(props) {
           return (
             <Link
-              href={`/users/show/${props.row.original.id}`}
+              href={`/users/edit/${props.row.original.id}`}
               className="hover:underline"
             >
               {props.renderValue() as string}

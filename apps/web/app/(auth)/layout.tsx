@@ -40,7 +40,6 @@ export default function RootLayout({
             {
               name: "users",
               list: "/users",
-              show: "/users/show/:id",
               edit: "/users/edit/:id",
               create: "/users/create",
             },
@@ -53,7 +52,6 @@ export default function RootLayout({
             {
               name: "invitations",
               list: "/invitations",
-              show: "/invitations/show/:id",
               edit: "/invitations/edit/:id",
               create: "/invitations/create",
             },
