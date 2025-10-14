@@ -125,6 +125,13 @@ export default function UserList() {
         accessorKey: "name", // Maps to the 'status' field in your data
         header: "Name",
       },
+      {
+        // Column for status field
+        id: "roles",
+        accessorKey: "roles", // Maps to the 'status' field in your data
+        header: "Roles",
+        
+      },
     ],
     []
   );

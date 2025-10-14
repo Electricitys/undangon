@@ -26,12 +26,15 @@ import { Separator } from "@repo/ui/components/ui/separator";
 import { InputPassword } from "@/components/refine-ui/form/input-password";
 import { cn } from "@repo/ui/lib/utils";
 import { Spinner } from "@repo/ui/components/ui/spinner";
+import { useSearchParams } from "next/navigation";
 
 export const SignInForm = () => {
   const [rememberMe, setRememberMe] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const { open } = useNotification();
+  const searchparams = useSearchParams();
+  const redirectTo = searchparams.get("to") || "/users";
 
   const Link = useLink();
 
@@ -41,13 +44,13 @@ export const SignInForm = () => {
 
   const handleSignIn = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-
     login(
       {
         provider: "local",
         email,
         password,
         rememberMe,
+        redirectTo,
       },
       {
         onSuccess: (data) => {
@@ -66,12 +69,14 @@ export const SignInForm = () => {
   const handleSignInWithGoogle = () => {
     login({
       provider: "google",
+      redirectTo,
     });
   };
 
   const handleSignInWithGitHub = () => {
     login({
       provider: "github",
+      redirectTo,
     });
   };
 

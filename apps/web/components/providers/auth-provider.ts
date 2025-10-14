@@ -24,20 +24,22 @@ type LoginParams =
       email: string;
       password: string;
       rememberMe: boolean;
+      redirectTo: string;
     }
-  | { provider: "google" }
-  | { provider: "github" };
+  | { provider: "google"; redirectTo: string }
+  | { provider: "github"; redirectTo: string };
 
 export const authProvider = (): AuthProvider => {
   const client = clientSDK;
   const [token, setToken, removeToken] = useLocalStorage("undangon-token", "");
   const [tokenExpireDate, setTokenExpireDate, removeTokenExpireDate] =
     useLocalStorage<number | undefined>("undangon-token-expire", undefined);
-  return {
+  const result = {
     // required methods
     login: async (params: LoginParams): Promise<AuthActionResponse> => {
       let result: AuthActionResponse = {
         success: false,
+        redirectTo: params.redirectTo,
       };
       try {
         if (params.provider === "local") {
@@ -53,7 +55,10 @@ export const authProvider = (): AuthProvider => {
             result.error = new Error(res.errors[0]?.message);
           } else {
             result.success = true;
-
+            result.successNotification = {
+              message: "Login Successful",
+              description: "You have successfully logged in.",
+            };
             if (res.token) {
               setTokenExpireDate(res.exp);
               setToken(res.token);
@@ -93,6 +98,7 @@ export const authProvider = (): AuthProvider => {
         init: { headers: { Authorization: `JWT ${token}` } },
       });
       removeToken();
+      removeTokenExpireDate();
       console.log("LogOut", res);
       return {
         success: true,
@@ -122,7 +128,8 @@ export const authProvider = (): AuthProvider => {
         success: true,
       };
     },
-    getIdentity: async (params: any): Promise<unknown> => {
+    getIdentity: async (params: any): Promise<User> => {
+      await result.check(params);
       const res = await client.me(
         { collection: "users" },
         { headers: { Authorization: `JWT ${token}` } }
@@ -130,4 +137,5 @@ export const authProvider = (): AuthProvider => {
       return res.user;
     },
   };
+  return result;
 };
