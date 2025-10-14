@@ -1,5 +1,6 @@
 import type { CollectionConfig } from 'payload'
 import { beforeOperationHook } from './Invitations.hooks'
+import { canReadPage } from './Invitations.access'
 
 export const Invitations: CollectionConfig = {
   slug: 'invitations',
@@ -11,7 +12,7 @@ export const Invitations: CollectionConfig = {
     drafts: true,
   },
   access: {
-    read: () => true,
+    read: canReadPage,
   },
   fields: [
     {

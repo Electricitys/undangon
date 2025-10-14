@@ -1,9 +1,13 @@
 import type { CollectionConfig } from 'payload'
+import { canReadPage } from './Teams.access'
 
 export const Teams: CollectionConfig = {
   slug: 'teams',
   admin: {
     useAsTitle: 'name',
+  },
+  access: {
+    read: canReadPage,
   },
   fields: [
     {

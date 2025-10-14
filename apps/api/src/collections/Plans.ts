@@ -1,4 +1,5 @@
 import type { CollectionConfig } from 'payload'
+import { canReadPage } from './Plans.access'
 
 export const Plans: CollectionConfig = {
   slug: 'plans',
@@ -7,6 +8,9 @@ export const Plans: CollectionConfig = {
   },
   versions: {
     drafts: true,
+  },
+  access: {
+    read: canReadPage,
   },
   fields: [
     {

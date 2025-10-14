@@ -92,7 +92,6 @@ export const dataProvider = (): DataProvider => {
       const res = await client.find(q, {
         headers: { Authorization: `JWT ${token}` },
       });
-      console.log(res);
       return {
         data: res.docs,
         total: res.totalDocs,

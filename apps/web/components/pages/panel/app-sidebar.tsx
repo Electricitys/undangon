@@ -1,9 +1,8 @@
 "use client";
 
-import * as React from "react";
+import { ComponentProps, useMemo } from "react";
 import {
   AudioWaveform,
-  BookOpen,
   Bot,
   Command,
   Frame,
@@ -12,12 +11,10 @@ import {
   PieChart,
   Settings2,
   SquareTerminal,
-  UserIcon,
   Users2Icon,
 } from "lucide-react";
 
 import { NavMain } from "./nav-main";
-import { NavProjects } from "./nav-projects";
 import { NavUser } from "./nav-user";
 import { TeamSwitcher } from "./team-switcher";
 import {
@@ -27,14 +24,11 @@ import {
   SidebarHeader,
   SidebarRail,
 } from "@repo/ui/components/ui/sidebar";
+import { useGetIdentity } from "@refinedev/core";
+import { Media, User } from "@/components/providers/payload-types";
 
 // This is sample data.
-const data = {
-  user: {
-    name: "shadcn",
-    email: "m@example.com",
-    avatar: "/avatars/shadcn.jpg",
-  },
+const menu = {
   teams: [
     {
       name: "Acme Inc",
@@ -93,18 +87,28 @@ const data = {
   ],
 };
 
-export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
+export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
+  const { data, isLoading } = useGetIdentity<User>();
+  const user = useMemo(() => {
+    if (!data) return null;
+    const avatarAsset = data.avatarAsset as Media;
+    return {
+      name: data.name || data.username,
+      email: data.email,
+      avatar: (avatarAsset && avatarAsset.url) || "https://placehold.co/64x64",
+    };
+  }, [data]);
   return (
     <Sidebar collapsible="icon" {...props}>
       <SidebarHeader>
-        <TeamSwitcher teams={data.teams} />
+        <TeamSwitcher teams={menu.teams} />
       </SidebarHeader>
       <SidebarContent>
-        <NavMain items={data.navMain} />
+        <NavMain items={menu.navMain} />
         {/* <NavProjects projects={data.projects} /> */}
       </SidebarContent>
       <SidebarFooter>
-        <NavUser user={data.user} />
+        {user && <NavUser user={user} loading={isLoading} />}
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>

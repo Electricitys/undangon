@@ -1,9 +1,13 @@
 import type { CollectionConfig } from 'payload'
+import { canAccessAdminPage } from './Tags.access'
 
 export const Tags: CollectionConfig = {
   slug: 'tags',
   admin: {
     useAsTitle: 'name',
+  },
+  access: {
+    admin: canAccessAdminPage,
   },
   fields: [
     {
