@@ -43,6 +43,7 @@ import { RefreshButton } from "@/components/refine-ui/buttons/refresh";
 import { ThemeToggle } from "@/components/refine-ui/theme/theme-toggle";
 import { ThemeSelect } from "@/components/refine-ui/theme/theme-select";
 import { Label } from "@repo/ui/components/ui/label";
+import { ApplicationSettings } from "@/components/pages/panel/settings/application-settings";
 
 const settingSchema = z.object({
   email: z.email(),
@@ -228,12 +229,7 @@ export default function SettingsPage() {
 
             <Separator />
 
-            <h3 className="text-xl font-medium">Application Settings</h3>
-
-            <FormItem className="max-w-md">
-              <Label>Change Theme</Label>
-              <ThemeSelect className="w-full" />
-            </FormItem>
+            <ApplicationSettings />
           </form>
         </Form>
       </LoadingOverlay>

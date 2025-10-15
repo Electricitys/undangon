@@ -31,11 +31,13 @@ import { useForm } from "react-hook-form";
 import { useEffect, useMemo } from "react";
 import { Media, Template } from "@/components/providers/payload-types";
 import { PencilIcon } from "lucide-react";
+import { FormInput } from "@/components/pages/panel/form-input";
 
 const templateSchema = z.object({
   title: z.string(),
   description: z.string().optional(),
   slug: z.string().readonly(),
+  tags: z.array(z.string()),
 });
 
 type TemplateFormData = z.infer<typeof templateSchema>;
@@ -107,96 +109,66 @@ export default function TemplateEditPage() {
             onSubmit={form.handleSubmit(handleSubmit)}
             className="px-4 flex flex-row-reverse gap-5"
           >
-            <div className="w-full max-w-sm flex flex-col gap-2">
-              <FormLabel>Template Preview</FormLabel>
-              <AspectRatio
-                style={{
-                  backgroundImage: "var(--srg-bg-checker)",
-                }}
-              >
-                <img
-                  className="size-full object-contain rounded-sm border"
-                  src={
-                    thumbnailUrl ||
-                    "https://placehold.co/384x480?text=No+preview+yet"
-                  }
-                />
-                <Button
-                  type="button"
-                  size={"icon"}
-                  className="absolute bottom-4 right-4"
-                  onClick={() => {
-                    router.push(`/templates/editor/${defaultValues.slug}`);
-                  }}
-                >
-                  <PencilIcon />
-                </Button>
-              </AspectRatio>
-            </div>
-
             <div className="flex flex-col grow gap-5">
-              <FormField
+              <div className="flex flex-col gap-2 w-2xs">
+                <FormLabel>Template Preview</FormLabel>
+                <AspectRatio className="bg-muted dark:bg-muted-foreground rounded-xl overflow-hidden">
+                  <img
+                    className="size-full object-contain border"
+                    style={{ backgroundImage: "var(--srg-bg-checker)" }}
+                    src={
+                      thumbnailUrl ||
+                      "https://placehold.co/384x480?text=No+preview+yet"
+                    }
+                  />
+                  <Button
+                    type="button"
+                    size={"icon"}
+                    className="absolute bottom-4 right-4 dark:border-2"
+                    onClick={() => {
+                      router.push(`/templates/editor/${defaultValues.slug}`);
+                    }}
+                  >
+                    <PencilIcon />
+                  </Button>
+                </AspectRatio>
+              </div>
+              <FormInput
                 control={form.control}
+                type="input"
                 name="title"
-                render={({ field }) => {
-                  return (
-                    <FormItem>
-                      <FormLabel>Title</FormLabel>
-                      <FormControl>
-                        <Input
-                          placeholder="Enter your template title"
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  );
-                }}
+                label="Title"
+                placeholder="Enter your template title"
               />
-
-              <FormField
+              <FormInput
                 control={form.control}
+                type="input"
                 name="slug"
-                render={({ field }) => {
-                  return (
-                    <FormItem>
-                      <FormLabel>
-                        Slug
-                        <FormDescription>(readonly)</FormDescription>
-                      </FormLabel>
-                      <FormControl>
-                        <Input
-                          readOnly={true}
-                          placeholder="Enter your template slug"
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  );
-                }}
+                label="Slug"
+                helperText="(readonly)"
+                readOnly
               />
-
-              <FormField
+              <FormInput
                 control={form.control}
+                type="textarea"
                 name="description"
-                render={({ field }) => {
-                  return (
-                    <FormItem>
-                      <FormLabel>Description</FormLabel>
-                      <FormControl>
-                        <Textarea
-                          placeholder="Enter your template title"
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  );
-                }}
+                label="Description"
+                placeholder="Enter your template description"
+              />
+              <FormInput
+                control={form.control}
+                type="tags"
+                name="tags"
+                label="Tags"
+                options={[
+                  {
+                    label: "coba",
+                    value: "coba",
+                  },
+                ]}
               />
 
-              <div className="flex justify-end space-x-2">
+              <div className="flex space-x-2">
                 <Button type="button" variant="outline">
                   Cancel
                 </Button>

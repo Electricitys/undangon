@@ -3,6 +3,8 @@ import { Access } from 'payload'
 
 export const canReadPage: Access = (props) => {
   const user = props.req.user
+  const filename = props.data?.filename
+  if (filename) return true
   if (!user) return false
 
   if (checkRBAC(user.roles || [], ['system-admin'])) {
