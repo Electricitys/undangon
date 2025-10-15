@@ -1,6 +1,13 @@
 "use client";
 
-import { ChevronRight, type LucideIcon } from "lucide-react";
+import {
+  BotIcon,
+  ChevronRight,
+  Settings2Icon,
+  SquareTerminalIcon,
+  Users2Icon,
+  type LucideIcon,
+} from "lucide-react";
 
 import {
   Collapsible,
@@ -19,52 +26,54 @@ import {
 } from "@repo/ui/components/ui/sidebar";
 import { FC } from "react";
 import Link from "next/link";
+import { checkRBAC } from "@/components/providers/utils/check-rbac";
+import { useUser } from "./auth-route";
 
 type Item = {
   title: string;
   url: string;
   icon?: LucideIcon;
   isActive?: boolean;
-  items?: {
-    title: string;
-    url: string;
-  }[];
+  can: (roles: string[]) => boolean;
 };
 
-export function NavMain({ items }: { items: Item[] }) {
+const navMain: Item[] = [
+  {
+    title: "Invitations",
+    url: "/invitations",
+    icon: SquareTerminalIcon,
+    can: () => true,
+  },
+  {
+    title: "Templates",
+    url: "/templates",
+    icon: BotIcon,
+    can: () => true,
+  },
+  {
+    title: "Users",
+    url: "/users",
+    icon: Users2Icon,
+    can: (roles: string[]) => !checkRBAC(roles, ["user", "designer"]),
+  },
+  {
+    title: "Settings",
+    url: "/settings",
+    icon: Settings2Icon,
+    can: () => true,
+  },
+];
+
+export function NavMain() {
+  const { user } = useUser();
   return (
     <SidebarGroup>
       <SidebarGroupLabel>Platform</SidebarGroupLabel>
       <SidebarMenu>
-        {items.map((item) => {
-          if (!item.items) return <MenuButton key={item.title} item={item} />;
-          return (
-            <Collapsible
-              key={item.title}
-              asChild
-              defaultOpen={item.isActive}
-              className="group/collapsible"
-            >
-              <SidebarMenuItem>
-                <CollapsibleTrigger asChild>
-                  <MenuButton item={item} />
-                </CollapsibleTrigger>
-                <CollapsibleContent>
-                  <SidebarMenuSub>
-                    {item.items?.map((subItem) => (
-                      <SidebarMenuSubItem key={subItem.title}>
-                        <SidebarMenuSubButton asChild>
-                          <Link href={subItem.url}>
-                            <span>{subItem.title}</span>
-                          </Link>
-                        </SidebarMenuSubButton>
-                      </SidebarMenuSubItem>
-                    ))}
-                  </SidebarMenuSub>
-                </CollapsibleContent>
-              </SidebarMenuItem>
-            </Collapsible>
-          );
+        {navMain.map((item) => {
+          const allowed = item.can(user?.roles as string[]);
+          if (!allowed) return null;
+          return <MenuButton key={item.title} item={item} />;
         })}
       </SidebarMenu>
     </SidebarGroup>
@@ -79,9 +88,6 @@ const MenuButton: FC<{
       <Link href={item.url}>
         {item.icon && <item.icon />}
         <span>{item.title}</span>
-        {item.items && (
-          <ChevronRight className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
-        )}
       </Link>
     </SidebarMenuButton>
   );

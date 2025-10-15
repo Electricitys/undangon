@@ -17,12 +17,16 @@ type TagsInputProps = {
   values: string[];
   options: Option[];
   onChange?: (value: string[]) => void;
+
+  placeholder?: string;
 };
 
 export const TagsInput: FC<TagsInputProps> = ({
   values = [],
   onChange,
   options,
+
+  placeholder,
 }) => {
   const [localOptions, setLocalOptions] = useState<Option[]>(options);
   const [newTag, setNewTag] = useState("");
@@ -76,7 +80,7 @@ export const TagsInput: FC<TagsInputProps> = ({
             }
           }}
           value={newTag}
-          placeholder="Search tag..."
+          placeholder={placeholder}
         />
         <TagsEmpty>
           {newTag ? (

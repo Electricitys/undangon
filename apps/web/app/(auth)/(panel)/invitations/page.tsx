@@ -1,6 +1,6 @@
 "use client";
 
-import { Invitation } from "@/components/providers/payload-types";
+import { Invitation, User } from "@/components/providers/payload-types";
 import { DataTable } from "@/components/refine-ui/data-table/data-table";
 import { DataTableFilterDropdownText } from "@/components/refine-ui/data-table/data-table-filter";
 import { DataTableSorter } from "@/components/refine-ui/data-table/data-table-sorter";
@@ -10,6 +10,7 @@ import {
 } from "@/components/refine-ui/views/list-view";
 import { useTable } from "@refinedev/react-table";
 import { ColumnDef } from "@tanstack/react-table";
+import dayjs from "dayjs";
 import Link from "next/link";
 import { useMemo } from "react";
 
@@ -26,6 +27,7 @@ export default function InvitationList() {
             <DataTableSorter column={column} />
           </div>
         ),
+        maxSize: 24,
       },
       {
         // Column for title field
@@ -47,10 +49,38 @@ export default function InvitationList() {
         cell(props) {
           return (
             <Link
-              href={`/invitations/show/${props.row.original.id}`}
+              href={`/invitations/edit/${props.row.original.id}`}
               className="hover:underline"
             >
               {props.renderValue() as string}
+            </Link>
+          );
+        },
+      },
+      {
+        id: "slug",
+        accessorKey: "slug",
+        header: ({ column, table }) => (
+          <div className="flex items-center gap-1">
+            <span>Slug</span>
+            <div>
+              <DataTableFilterDropdownText
+                defaultOperator="contains"
+                column={column}
+                table={table}
+                placeholder="Filter by slug"
+              />
+            </div>
+          </div>
+        ),
+        cell(props) {
+          const slug = props.renderValue() as string;
+          return (
+            <Link
+              href={`/invitations/editor/${slug}`}
+              className="hover:underline"
+            >
+              {slug}
             </Link>
           );
         },
@@ -60,6 +90,24 @@ export default function InvitationList() {
         id: "owner",
         accessorKey: "owner", // Maps to the 'status' field in your data
         header: "Owner",
+        cell(props) {
+          const user = props.row.original.owner as User;
+          return (
+            <Link href={`/users/show/${user.id}`} className="hover:underline">
+              {user.email}
+            </Link>
+          );
+        },
+      },
+      {
+        // Column for status field
+        id: "updatedAt",
+        accessorKey: "updatedAt", // Maps to the 'status' field in your data
+        header: "Last Update at",
+        cell(props) {
+          const template = props.row.original;
+          return dayjs(template.updatedAt).format("DD-MM-YYYY HH:mm:ss");
+        },
       },
     ],
     []

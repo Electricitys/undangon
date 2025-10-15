@@ -34,6 +34,11 @@ export const Invitations: CollectionConfig = {
       defaultValue: [],
     },
     {
+      name: 'thumbnailAsset',
+      type: 'upload',
+      relationTo: 'media',
+    },
+    {
       name: 'data',
       type: 'json',
       defaultValue: {},

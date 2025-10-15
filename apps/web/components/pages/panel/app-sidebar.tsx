@@ -24,12 +24,14 @@ import {
   SidebarHeader,
   SidebarRail,
 } from "@repo/ui/components/ui/sidebar";
-import { useGetIdentity } from "@refinedev/core";
+import { useApiUrl, useGetIdentity } from "@refinedev/core";
 import { Media, User } from "@/components/providers/payload-types";
+import { useUser } from "./auth-route";
+import { checkRBAC } from "@/components/providers/utils/check-rbac";
 
 // This is sample data.
-const menu = {
-  teams: [
+const menu = (roles: string[]) => {
+  const teams = [
     {
       name: "Acme Inc",
       logo: GalleryVerticalEnd,
@@ -45,8 +47,8 @@ const menu = {
       logo: Command,
       plan: "Free",
     },
-  ],
-  navMain: [
+  ];
+  const navMain = [
     {
       title: "Invitations",
       url: "/invitations",
@@ -61,14 +63,15 @@ const menu = {
       title: "Users",
       url: "/users",
       icon: Users2Icon,
+      can: () => checkRBAC(roles, ["user", "designer"]),
     },
     {
       title: "Settings",
       url: "/settings",
       icon: Settings2,
     },
-  ],
-  projects: [
+  ];
+  const projects = [
     {
       name: "Design Engineering",
       url: "#",
@@ -84,32 +87,43 @@ const menu = {
       url: "#",
       icon: Map,
     },
-  ],
+  ];
+  return {
+    teams,
+    navMain,
+    projects,
+  };
 };
 
 export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
-  const { data, isLoading } = useGetIdentity<User>();
+  const { user: userCtx } = useUser();
+  const ApiUrl = useApiUrl();
+  const menuItems = useMemo<any>(() => {
+    if (!userCtx) return {};
+    return menu(userCtx?.roles as string[]);
+  }, [userCtx]);
   const user = useMemo(() => {
-    if (!data) return null;
-    const avatarAsset = data.avatarAsset as Media;
+    if (!userCtx) return null;
+    const url = new URL(ApiUrl);
+    const avatarAsset = userCtx.avatarAsset as Media;
     return {
-      name: data.name || data.username,
-      email: data.email,
-      avatar: (avatarAsset && avatarAsset.url) || "https://placehold.co/64x64",
+      name: userCtx.name || userCtx.username,
+      email: userCtx.email,
+      avatar:
+        (avatarAsset && `${url.origin}${avatarAsset.url}`) ||
+        "https://placehold.co/64x64",
     };
-  }, [data]);
+  }, [userCtx]);
   return (
     <Sidebar collapsible="icon" {...props}>
       <SidebarHeader>
-        <TeamSwitcher teams={menu.teams} />
+        <TeamSwitcher teams={menuItems.teams} />
       </SidebarHeader>
       <SidebarContent>
-        <NavMain items={menu.navMain} />
+        <NavMain />
         {/* <NavProjects projects={data.projects} /> */}
       </SidebarContent>
-      <SidebarFooter>
-        {user && <NavUser user={user} loading={isLoading} />}
-      </SidebarFooter>
+      <SidebarFooter>{user && <NavUser user={user} />}</SidebarFooter>
       <SidebarRail />
     </Sidebar>
   );

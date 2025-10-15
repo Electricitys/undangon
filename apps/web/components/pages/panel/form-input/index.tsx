@@ -48,7 +48,7 @@ export const FormInput = <
   switch (type) {
     case "input": {
       renderInput = ({ field }) => {
-        return <Input {...field} {...rest} />;
+        return <Input {...field} value={field.value || ""} {...rest} />;
       };
       break;
     }
@@ -63,13 +63,15 @@ export const FormInput = <
     case "select": {
       const { options } = props as SelectFormInput;
       renderInput = ({ field }) => (
-        <Select {...field}>
-          <SelectTrigger>
+        <Select onValueChange={(value) => field.onChange(value)}>
+          <SelectTrigger className="w-full">
             <SelectValue placeholder={rest.placeholder} />
           </SelectTrigger>
           <SelectContent>
             {options.map(({ label, value }) => (
-              <SelectItem value={value as string}>{label}</SelectItem>
+              <SelectItem key={value} value={value as string}>
+                {label}
+              </SelectItem>
             ))}
           </SelectContent>
         </Select>
@@ -98,6 +100,7 @@ export const FormInput = <
               field.onChange(v);
             }}
             options={options}
+            {...rest}
           />
         );
       };
@@ -116,7 +119,7 @@ export const FormInput = <
               {helperText && <FormDescription>{helperText}</FormDescription>}
             </FormLabel>
             <FormControl>{renderInput(prop as any)}</FormControl>
-            <FormDescription>{description}</FormDescription>
+            {description && <FormDescription>{description}</FormDescription>}
             <FormMessage />
           </FormItem>
         );

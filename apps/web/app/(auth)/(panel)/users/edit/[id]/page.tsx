@@ -40,12 +40,15 @@ import {
   EditView,
   EditViewHeader,
 } from "@/components/refine-ui/views/edit-view";
+import { FormInput } from "@/components/pages/panel/form-input";
 
 const userSchema = z.object({
+  avatarAsset: z.number().optional(),
   email: z.email(),
+  name: z.string().optional(),
   username: z.string(),
-  password: z.string(),
-  password_confirm: z.string(),
+  password: z.string().optional(),
+  password_confirm: z.string().optional(),
   roles: z.array(z.string()).optional(),
 });
 
@@ -65,34 +68,42 @@ export default function UserEdit() {
     action: "edit",
     id: id as string,
   });
-  const selection = useSelections(ROLE_OPTIONS.map(({ value }) => value));
 
   const defaultValues = query?.data?.data as unknown as User;
 
   const form = useForm<UserFormData>({
     resolver: zodResolver(userSchema),
-    defaultValues: {},
   });
 
-  const handleSubmit = (values: UserFormData) => {
+  const handleSubmit = (type: "password" | "general", values: UserFormData) => {
     console.log("Submit", values);
-    onFinish({
-      values: {
-        email: values.email,
-        username: values.username,
-        password: values.password,
-      },
-    });
+    switch (type) {
+      case "general": {
+        onFinish({
+          email: values.email,
+          username: values.username,
+          name: values.name,
+        });
+        break;
+      }
+      case "password": {
+        onFinish({
+          password: values.password,
+        });
+        break;
+      }
+    }
   };
 
   useEffect(() => {
     // if (form.formState.isDirty) return;
-    // console.log(defaultValues, form.formState.isDirty);
     if (!defaultValues) return;
-    console.log(defaultValues);
-    form.setValue("email", defaultValues.email || "");
-    form.setValue("username", defaultValues.username || "");
-    selection.setSelected(defaultValues.roles || []);
+    form.reset({
+      email: defaultValues.email || "",
+      name: defaultValues.name || "",
+      username: defaultValues.username || "",
+      roles: defaultValues.roles || [],
+    });
   }, [defaultValues]);
 
   return (
@@ -100,124 +111,76 @@ export default function UserEdit() {
       <EditViewHeader />
       <LoadingOverlay loading={formLoading}>
         <Form {...form}>
-          <form
-            onSubmit={form.handleSubmit(handleSubmit)}
-            className="px-4 flex flex-col gap-5"
-          >
-            <FormField
+          <form className="px-4 flex flex-col gap-5 mb-36">
+            <FormInput
               control={form.control}
               name="email"
-              render={({ field }) => {
-                return (
-                  <FormItem className="max-w-md">
-                    <FormLabel>Email</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Enter your email" {...field} />
-                    </FormControl>
-                  </FormItem>
-                );
-              }}
+              type="input"
+              label="Email"
+              placeholder="Enter your email"
             />
-
-            <FormField
+            <FormInput
               control={form.control}
               name="username"
-              render={({ field }) => {
-                return (
-                  <FormItem className="max-w-md">
-                    <FormLabel>Username</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Enter your username" {...field} />
-                    </FormControl>
-                  </FormItem>
-                );
-              }}
+              type="input"
+              label="Username"
+              placeholder="Enter your username"
+            />
+            <FormInput
+              control={form.control}
+              name="name"
+              type="input"
+              label="Name"
+              placeholder="Enter your Name"
             />
 
-            <FormField
+            <FormInput
               control={form.control}
-              name="password"
-              render={({ field }) => {
-                return (
-                  <FormItem className="max-w-md">
-                    <FormLabel>Password</FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder="Enter your password"
-                        type="password"
-                        {...field}
-                      />
-                    </FormControl>
-                  </FormItem>
-                );
-              }}
-            />
-            <FormField
-              control={form.control}
-              name="password_confirm"
-              render={({ field }) => {
-                return (
-                  <FormItem className="max-w-md">
-                    <FormLabel>Confirm Password</FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder="Re-enter your password"
-                        type="password"
-                        {...field}
-                      />
-                    </FormControl>
-                  </FormItem>
-                );
-              }}
-            />
-
-            <Separator />
-
-            <FormField
-              control={form.control}
+              type="tags"
               name="roles"
-              render={({ field }) => (
-                <FormItem className="max-w-md">
-                  <FormLabel>Roles</FormLabel>
-                  <FormControl>
-                    <Tags>
-                      <TagsTrigger>
-                        {selection.selected.map((role) => (
-                          <TagsValue
-                            key={role}
-                            onRemove={() => selection.unSelect(role)}
-                          >
-                            {
-                              ROLE_OPTIONS.find(({ value }) => role === value)
-                                ?.label
-                            }
-                          </TagsValue>
-                        ))}
-                      </TagsTrigger>
-                      <TagsContent>
-                        <TagsEmpty />
-                        {ROLE_OPTIONS.map((role) => (
-                          <TagsItem
-                            key={role.value}
-                            value={role.value}
-                            onSelect={() => selection.select(role.value)}
-                          >
-                            {role.label}
-                          </TagsItem>
-                        ))}
-                      </TagsContent>
-                    </Tags>
-                  </FormControl>
-                </FormItem>
-              )}
+              label="Roles"
+              placeholder="Select some roles"
+              options={ROLE_OPTIONS}
             />
 
             <div className="flex space-x-2">
               <Button type="button" variant="outline">
                 Cancel
               </Button>
-              <Button type="submit" disabled={isPending}>
+              <Button
+                type="submit"
+                onClick={form.handleSubmit((v) => handleSubmit("general", v))}
+                disabled={isPending}
+              >
                 {isPending ? "Updating..." : "Update User"}
+              </Button>
+            </div>
+
+            <Separator />
+
+            <h2 className="text-xl font-medium">Change password</h2>
+
+            <FormInput
+              control={form.control}
+              name="password"
+              type="input"
+              label="New Password"
+              placeholder="Enter your Password"
+            />
+            <FormInput
+              control={form.control}
+              name="password_confirm"
+              type="input"
+              label="Confirm Password"
+              placeholder="Enter your Confirm Password"
+            />
+            <div className="flex space-x-2">
+              <Button
+                type="submit"
+                onClick={form.handleSubmit((v) => handleSubmit("password", v))}
+                disabled={isPending}
+              >
+                {isPending ? "Updating..." : "Update password"}
               </Button>
             </div>
           </form>

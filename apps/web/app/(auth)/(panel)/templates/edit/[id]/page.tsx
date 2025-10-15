@@ -51,7 +51,7 @@ export default function TemplateEditPage() {
   const {
     onFinish,
     formLoading,
-    mutation: { isPending, mutate },
+    mutation: { isPending },
     query,
   } = useFormDispatch<TemplateFormData>({
     redirect: "show",
@@ -61,10 +61,12 @@ export default function TemplateEditPage() {
     meta: {
       select: {
         title: true,
+        thumbnailAsset: true,
         description: true,
         slug: true,
         tags: true,
       },
+      depth: 0,
     },
   });
 
@@ -109,18 +111,16 @@ export default function TemplateEditPage() {
   const handleSubmit = (values: TemplateFormData) => {
     console.log("Submit", values);
     onFinish({
-      values: {
-        title: values.title,
-        slug: values.slug,
-        description: values.description,
-        tags: values.tags.map((v) => Number(v)),
-      },
+      title: values.title,
+      slug: values.slug,
+      description: values.description,
+      tags: values.tags.map((v) => Number(v)),
     });
   };
 
   useEffect(() => {
     if (!defaultValues) return;
-    const tags = (defaultValues?.tags as Tag[])?.map(({ id }) => {
+    const tags = (defaultValues?.tags as number[])?.map((id) => {
       return String(id);
     });
     form.reset({

@@ -5,31 +5,20 @@ import {
   CreateViewHeader,
 } from "@/components/refine-ui/views/create-view";
 import { LoadingOverlay } from "@/components/refine-ui/layout/loading-overlay";
-import { useCreate, useGetIdentity, useList } from "@refinedev/core";
+import { useCreate, useList } from "@refinedev/core";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-} from "@repo/ui/components/ui/form";
+import { Form } from "@repo/ui/components/ui/form";
 import * as z from "zod";
-import { Input } from "@repo/ui/components/ui/input";
 import { Button } from "@repo/ui/components/ui/button";
 import { useRouter } from "next/navigation";
 import { Template } from "@/components/providers/payload-types";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@repo/ui/components/ui/select";
+import { FormInput } from "@/components/pages/panel/form-input";
+import { fakerID_ID as faker } from "@faker-js/faker";
+import { isDev } from "@/components/hooks/utils";
 
 const invitationSchema = z.object({
-  title: z.string(),
+  title: z.string().min(10, "Must contain title"),
   template: z.string(),
 });
 
@@ -58,7 +47,7 @@ export default function TemplateCreatePage() {
   const form = useForm<InvitationFormData>({
     resolver: zodResolver(invitationSchema),
     defaultValues: {
-      title: "",
+      title: isDev ? faker.book.title() : "",
     },
   });
 
@@ -92,48 +81,21 @@ export default function TemplateCreatePage() {
             onSubmit={form.handleSubmit(handleSubmit)}
             className="px-4 flex flex-col gap-5"
           >
-            <FormField
+            <FormInput
               control={form.control}
+              type="input"
               name="title"
-              render={({ field }) => {
-                return (
-                  <FormItem>
-                    <FormLabel>Title</FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder="Enter your template title"
-                        {...field}
-                      />
-                    </FormControl>
-                  </FormItem>
-                );
-              }}
+              label="Title"
+              placeholder="Enter your invitation title"
             />
 
-            <FormField
+            <FormInput
               control={form.control}
+              type="select"
               name="template"
-              render={({ field }) => {
-                return (
-                  <FormItem>
-                    <FormLabel>Template</FormLabel>
-                    <FormControl>
-                      <Select {...field}>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select your base template" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {templateOptions.map(({ label, value }) => (
-                            <SelectItem key={value} value={value}>
-                              {label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </FormControl>
-                  </FormItem>
-                );
-              }}
+              label="Template"
+              placeholder="Choose your template"
+              options={templateOptions}
             />
 
             <div className="flex justify-end space-x-2">

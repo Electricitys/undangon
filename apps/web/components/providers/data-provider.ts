@@ -27,6 +27,7 @@ export const dataProvider = (): DataProvider => {
     update: async (props) => {
       const resource = props.resource as any;
       const values = props.variables as any;
+      console.log("UPDATE", values);
       const res = await client.update(
         {
           collection: resource,
@@ -52,6 +53,8 @@ export const dataProvider = (): DataProvider => {
     },
     getOne: async (props) => {
       const resource = props.resource as any;
+      const select = props.meta?.select as { [k: string]: boolean };
+      const depth = props.meta?.depth as number;
       const result: any = {
         data: null,
       };
@@ -64,6 +67,8 @@ export const dataProvider = (): DataProvider => {
                 equals: props.meta?.slug,
               },
             },
+            select: select as any,
+            depth,
           },
           { headers: { Authorization: `JWT ${token}` } }
         );
@@ -73,6 +78,8 @@ export const dataProvider = (): DataProvider => {
           {
             collection: resource,
             id: props.id,
+            select: select as any,
+            depth,
           },
           { headers: { Authorization: `JWT ${token}` } }
         );

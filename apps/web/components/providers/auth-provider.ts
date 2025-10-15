@@ -86,6 +86,11 @@ export const authProvider = (): AuthProvider => {
           setTokenExpireDate(res.exp);
           setToken(res.refreshedToken);
         }
+        if ((res as any).errors) {
+          result.authenticated = false;
+          result.redirectTo = "/login";
+        }
+        console.log(res);
       } else {
         result.authenticated = true;
       }

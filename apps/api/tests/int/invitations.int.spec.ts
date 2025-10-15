@@ -8,18 +8,20 @@ let payload: Payload
 
 describe('Invitations Service', () => {
   let invitation: Invitation
-  let tag: Tag
+  let tags: Tag[] = []
   let user: User
   beforeAll(async () => {
     const payloadConfig = await config
     payload = await getPayload({ config: payloadConfig })
-    tag = await payload.create({
-      collection: 'tags',
-      data: {
-        name: 'test',
-        slug: 'test-invitation',
-      },
-    })
+    tags.push(
+      await payload.create({
+        collection: 'tags',
+        data: {
+          name: 'test',
+          slug: 'test-invitation',
+        },
+      }),
+    )
     user = await payload.create({
       collection: 'users',
       data: {
@@ -64,6 +66,22 @@ describe('Invitations Service', () => {
     expect(invitations).toBeDefined()
   })
 
+  it('patch invitations with new tags', async () => {
+    const invitations = await payload.update({
+      collection: 'invitations',
+      id: invitation.id,
+      data: {
+        tags: [tags[0].id, { name: 'Tag Baru', slug: 'tag-baru' }, { name: 'Tag Baru 2' }],
+      },
+    })
+    expect(invitations).toBeDefined()
+    expect(invitations.tags?.[0]).toBeDefined()
+    expect(invitations.tags?.length).toEqual(3)
+    for (let inv of invitations.tags!) {
+      tags.push(inv as Tag)
+    }
+  })
+
   it('delete invitation', async () => {
     await payload.delete({
       collection: 'invitations',
@@ -81,11 +99,19 @@ describe('Invitations Service', () => {
   afterAll(async () => {
     await payload.delete({
       collection: 'tags',
-      id: tag.id,
+      where: {
+        id: {
+          in: tags.map(({ id }) => id),
+        },
+      },
     })
     await payload.delete({
       collection: 'users',
-      id: user.id,
+      where: {
+        id: {
+          in: [user.id],
+        },
+      },
     })
   })
 })

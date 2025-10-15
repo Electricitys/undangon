@@ -278,6 +278,7 @@ export interface Invitation {
   title: string;
   slug?: string | null;
   assets?: (number | Media)[] | null;
+  thumbnailAsset?: (number | null) | Media;
   data?:
     | {
         [k: string]: unknown;
@@ -494,6 +495,7 @@ export interface InvitationsSelect<T extends boolean = true> {
   title?: T;
   slug?: T;
   assets?: T;
+  thumbnailAsset?: T;
   data?: T;
   meta?: T;
   tags?: T;

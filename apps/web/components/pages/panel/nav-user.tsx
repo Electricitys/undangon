@@ -30,18 +30,15 @@ import {
   useSidebar,
 } from "@repo/ui/components/ui/sidebar";
 import { useLogout } from "@refinedev/core";
-import { LoadingOverlay } from "@/components/refine-ui/layout/loading-overlay";
 
 export function NavUser({
   user,
-  loading,
 }: {
   user: {
     name: string;
     email: string;
     avatar: string;
   };
-  loading: boolean;
 }) {
   const { mutate: handleLogout } = useLogout();
   const { isMobile } = useSidebar();
@@ -55,12 +52,10 @@ export function NavUser({
               size="lg"
               className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
             >
-              <LoadingOverlay loading={loading}>
-                <Avatar className="h-8 w-8 rounded-lg">
-                  <AvatarImage src={user.avatar} alt={user.name} />
-                  <AvatarFallback className="rounded-lg">CN</AvatarFallback>
-                </Avatar>
-              </LoadingOverlay>
+              <Avatar className="h-8 w-8 rounded-lg">
+                <AvatarImage src={user.avatar} alt={user.name} />
+                <AvatarFallback className="rounded-lg">CN</AvatarFallback>
+              </Avatar>
               <div className="grid flex-1 text-left text-sm leading-tight">
                 <span className="truncate font-medium">{user.name}</span>
                 <span className="truncate text-xs">{user.email}</span>
