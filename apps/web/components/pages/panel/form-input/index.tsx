@@ -47,7 +47,9 @@ export const FormInput = <
   );
   switch (type) {
     case "input": {
-      renderInput = ({ field }) => <Input {...field} {...rest} />;
+      renderInput = ({ field }) => {
+        return <Input {...field} {...rest} />;
+      };
       break;
     }
     case "file": {
@@ -67,7 +69,7 @@ export const FormInput = <
           </SelectTrigger>
           <SelectContent>
             {options.map(({ label, value }) => (
-              <SelectItem value={value}>{label}</SelectItem>
+              <SelectItem value={value as string}>{label}</SelectItem>
             ))}
           </SelectContent>
         </Select>
@@ -79,7 +81,7 @@ export const FormInput = <
       renderInput = ({ field }) => (
         <RadioGroup {...field}>
           {options.map(({ label, value }) => (
-            <RadioGroupItem value={value}>{label}</RadioGroupItem>
+            <RadioGroupItem value={value as string}>{label}</RadioGroupItem>
           ))}
         </RadioGroup>
       );
@@ -89,25 +91,12 @@ export const FormInput = <
       const { options } = props as TagsFormInput;
       renderInput = ({ field }) => {
         const values = (field.value || []) as string[];
-        const handleAdd = (value: string) => {
-          if (values.indexOf(value) > -1) {
-            handleRemove(value);
-          } else {
-            field.onChange([...values, value]);
-          }
-        };
-        const handleRemove = (value: string) => {
-          field.onChange([...values.filter((v) => v !== value)]);
-        };
-        const handleCreate = (value: string) => {
-          field.onChange([...values, value]);
-        };
         return (
           <TagsInput
             values={values}
-            onAdd={handleAdd}
-            onRemove={handleRemove}
-            onCreate={handleCreate}
+            onChange={(v) => {
+              field.onChange(v);
+            }}
             options={options}
           />
         );

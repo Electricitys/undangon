@@ -54,6 +54,7 @@ export const Templates: CollectionConfig = {
       name: 'slug',
       type: 'text',
       unique: true,
+      index: true,
     },
     {
       name: 'visibility',

@@ -24,6 +24,7 @@ export const Invitations: CollectionConfig = {
       name: 'slug',
       type: 'text',
       unique: true,
+      index: true,
     },
     {
       name: 'assets',

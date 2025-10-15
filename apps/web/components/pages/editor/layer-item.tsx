@@ -3,7 +3,26 @@ import { useEditor } from "@grapesjs/react";
 import type { Component } from "grapesjs";
 import { MouseEvent, useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@repo/ui/lib/utils";
-import { ChevronDownIcon, EyeIcon, EyeOffIcon } from "lucide-react";
+import {
+  Item,
+  ItemContent,
+  ItemMedia,
+  ItemTitle,
+} from "@repo/ui/components/ui/item";
+import {
+  ChevronDownIcon,
+  CircleIcon,
+  EyeIcon,
+  EyeOffIcon,
+  ImageIcon,
+  Link2Icon,
+  SquareIcon,
+} from "lucide-react";
+import { Accordion } from "@repo/ui/components/ui/accordion";
+import {
+  Collapsible,
+  CollapsibleContent,
+} from "@repo/ui/components/ui/collapsible";
 
 export declare interface LayerItemProps
   extends React.HTMLProps<HTMLDivElement> {
@@ -31,6 +50,7 @@ export default function LayerItem({
   const cmpHash = componentsIds.join("-");
   const level = props.level + 1;
   const isHovered = hovered || dragParent === component;
+  const tagName = component.attributes.tagName || "div";
 
   useEffect(() => {
     level === 0 && setLayerData(Layers.getLayerData(component));
@@ -63,78 +83,93 @@ export default function LayerItem({
     ));
   }, [cmpHash, draggingCmp, dragParent]);
 
-  const toggleOpen = (ev: MouseEvent) => {
-    ev.stopPropagation();
+  const toggleOpen = () => {
     Layers.setLayerData(component, { open: !open });
   };
 
   const toggleVisibility = (ev: MouseEvent) => {
-    ev.stopPropagation();
     Layers.setLayerData(component, { visible: !visible });
   };
 
   const select = (event: MouseEvent) => {
-    event.stopPropagation();
     Layers.setLayerData(component, { selected: true }, { event });
   };
 
-  const hover = (hovered: boolean) => {
-    if (!hovered || !draggingCmp) {
-      Layers.setLayerData(component, { hovered });
+  const hover = (value: boolean) => {
+    Layers.setLayerData(component, { hovered: value });
+  };
+
+  const hasChild = components.length === 0;
+
+  const Icon = () => {
+    switch (tagName) {
+      case "img":
+        return <ImageIcon size={14} />;
+      case "a":
+        return <Link2Icon size={14} />;
+      default:
+        return <SquareIcon size={14} />;
     }
   };
 
-  const wrapperCls = cn(
-    "layer-item flex flex-col",
-    selected && "bg-sky-900",
-    (!visible || isDragging) && "opacity-50"
-  );
-
   return (
-    <div className={wrapperCls}>
-      <div
-        onClick={select}
-        onMouseEnter={() => hover(true)}
-        onMouseLeave={() => hover(false)}
-        className="group max-w-full"
-        data-layer-item
-        ref={layerRef}
+    <Collapsible open={open}>
+      <Item
+        data-active={selected}
+        data-visible={visible}
+        data-dragging={isDragging}
+        data-hover={isHovered}
+        className={
+          "p-0 w-full flex gap-2 text-red cursor-pointer data-[active=true]:bg-accent opacity-50 data-[visible=true]:opacity-100 data-[hover=true]:bg-primary-foreground data-[hover=true]:border-accent-foreground rounded-none"
+        }
       >
-        <div
-          className={cn(
-            "flex items-center p-1 pr-2 border-b gap-1",
-            level === 0 && "border-t",
-            isHovered && "bg-sky-700",
-            selected && "bg-sky-500"
-          )}
+        <ItemMedia
+          className="pl-2"
+          onClick={() => !visible || (!hasChild && toggleOpen())}
+          style={{ marginLeft: `${level * 10}px` }}
         >
-          <div
-            style={{ marginLeft: `${level * 10}px` }}
+          <ChevronDownIcon
+            size={14}
             className={cn(
-              "cursor-pointer",
-              !components.length && "pointer-events-none opacity-0"
+              "transition-all -rotate-90",
+              open && "rotate-0",
+              hasChild && "opacity-0"
             )}
-            onClick={toggleOpen}
-          >
-            <ChevronDownIcon size={0.7} rotate={open ? 0 : -90} />
+          />
+          <Icon />
+        </ItemMedia>
+        <ItemContent
+          onClick={select}
+          onMouseEnter={() => hover(true)}
+          onMouseLeave={() => hover(false)}
+          className={cn("max-w-full border-b", level === 0 && "border-t")}
+          data-layer-item
+          ref={layerRef}
+        >
+          <div className={"flex p-1 pr-2 gap-1 items-center"}>
+            <ItemTitle className="truncate flex-grow" style={itemStyle}>
+              {name}
+            </ItemTitle>
+            <div
+              data-hover={selected || hovered}
+              className={cn(
+                "data-[hover=true]:opacity-100 cursor-pointer",
+                visible ? "opacity-0" : "opacity-100"
+              )}
+              onClick={toggleVisibility}
+            >
+              {visible ? <EyeIcon size={14} /> : <EyeOffIcon size={14} />}
+            </div>
           </div>
-          <div className="truncate flex-grow" style={itemStyle}>
-            {name}
+        </ItemContent>
+      </Item>
+      <CollapsibleContent>
+        {!!(open && components.length) && (
+          <div className={cn("max-w-full", !open && "hidden")}>
+            {cmpToRender}
           </div>
-          <div
-            className={cn(
-              "group-hover:opacity-100 cursor-pointer",
-              visible ? "opacity-0" : "opacity-100"
-            )}
-            onClick={toggleVisibility}
-          >
-            {visible ? <EyeIcon size={0.7} /> : <EyeOffIcon size={0.7} />}
-          </div>
-        </div>
-      </div>
-      {!!(open && components.length) && (
-        <div className={cn("max-w-full", !open && "hidden")}>{cmpToRender}</div>
-      )}
-    </div>
+        )}
+      </CollapsibleContent>
+    </Collapsible>
   );
 }

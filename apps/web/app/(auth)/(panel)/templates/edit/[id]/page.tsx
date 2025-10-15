@@ -5,6 +5,7 @@ import {
   useUpdate,
   useForm as useFormDispatch,
   useApiUrl,
+  useList,
 } from "@refinedev/core";
 // import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -29,7 +30,7 @@ import { Textarea } from "@repo/ui/components/ui/textarea";
 import { AspectRatio } from "@repo/ui/components/ui/aspect-ratio";
 import { useForm } from "react-hook-form";
 import { useEffect, useMemo } from "react";
-import { Media, Template } from "@/components/providers/payload-types";
+import { Media, Tag, Template } from "@/components/providers/payload-types";
 import { PencilIcon } from "lucide-react";
 import { FormInput } from "@/components/pages/panel/form-input";
 
@@ -57,7 +58,31 @@ export default function TemplateEditPage() {
     resource: "templates",
     action: "edit",
     id: id as string,
+    meta: {
+      select: {
+        title: true,
+        description: true,
+        slug: true,
+        tags: true,
+      },
+    },
   });
+
+  const {
+    result: { data: tags },
+  } = useList<Tag>({
+    resource: "tags",
+    meta: {
+      select: {
+        name: true,
+      },
+    },
+  });
+
+  const tagOptions = tags.map((tag) => ({
+    label: tag.name,
+    value: `${tag.id}`,
+  }));
 
   const defaultValues = query?.data?.data as unknown as Template;
   const thumbnailUrl = useMemo(() => {
@@ -77,6 +102,7 @@ export default function TemplateEditPage() {
       title: "",
       slug: "",
       description: "",
+      tags: [],
     },
   });
 
@@ -87,17 +113,21 @@ export default function TemplateEditPage() {
         title: values.title,
         slug: values.slug,
         description: values.description,
+        tags: values.tags.map((v) => Number(v)),
       },
     });
   };
 
   useEffect(() => {
-    if (form.formState.isDirty) return;
     if (!defaultValues) return;
-    console.log(defaultValues);
-    form.setValue("title", defaultValues.title || "");
-    form.setValue("slug", defaultValues.slug || "");
-    form.setValue("description", defaultValues.description || "");
+    const tags = (defaultValues?.tags as Tag[])?.map(({ id }) => {
+      return String(id);
+    });
+    form.reset({
+      title: defaultValues.title,
+      slug: defaultValues.slug || "",
+      tags: tags || [],
+    });
   }, [defaultValues]);
 
   return (
@@ -160,12 +190,7 @@ export default function TemplateEditPage() {
                 type="tags"
                 name="tags"
                 label="Tags"
-                options={[
-                  {
-                    label: "coba",
-                    value: "coba",
-                  },
-                ]}
+                options={tagOptions}
               />
 
               <div className="flex space-x-2">

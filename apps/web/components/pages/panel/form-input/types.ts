@@ -2,7 +2,7 @@ import { Control, FieldPath, FieldValues } from "react-hook-form";
 
 export type Option = {
   label: string;
-  value: string;
+  value: string | number;
 };
 
 export type GeneralFormInput<

@@ -20,6 +20,7 @@ export const Tags: CollectionConfig = {
       type: 'text',
       unique: true,
       required: true,
+      index: true,
     },
   ],
 }

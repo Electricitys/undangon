@@ -10,38 +10,6 @@ export const dataProvider = (): DataProvider => {
   const client = clientSDK;
   const [token] = useLocalStorage("undangon-token", "");
   return {
-    getOne: async (props) => {
-      const resource = props.resource as any;
-      const result: any = {
-        data: null,
-      };
-      if (props.meta?.slug) {
-        const res = await client.find(
-          {
-            collection: resource,
-            where: {
-              slug: {
-                equals: props.meta?.slug,
-              },
-            },
-          },
-          { headers: { Authorization: `JWT ${token}` } }
-        );
-        result.data = res.docs[0];
-      } else {
-        const res = await client.findByID(
-          {
-            collection: resource,
-            id: props.id,
-          },
-          { headers: { Authorization: `JWT ${token}` } }
-        );
-        result.data = res;
-      }
-
-      return result;
-    },
-
     create: async (props) => {
       const resource = props.resource as any;
       const values = props.variables as any;
@@ -82,16 +50,53 @@ export const dataProvider = (): DataProvider => {
       );
       return { data: res };
     },
+    getOne: async (props) => {
+      const resource = props.resource as any;
+      const result: any = {
+        data: null,
+      };
+      if (props.meta?.slug) {
+        const res = await client.find(
+          {
+            collection: resource,
+            where: {
+              slug: {
+                equals: props.meta?.slug,
+              },
+            },
+          },
+          { headers: { Authorization: `JWT ${token}` } }
+        );
+        result.data = res.docs[0];
+      } else {
+        const res = await client.findByID(
+          {
+            collection: resource,
+            id: props.id,
+          },
+          { headers: { Authorization: `JWT ${token}` } }
+        );
+        result.data = res;
+      }
+
+      return result;
+    },
     getList: async (props) => {
       const resource = props.resource as any;
-      const q = {
-        collection: resource,
-        sort: convertRefineSortToPayload(props.sorters),
-        where: convertRefineFilterToPayload(props.filters),
-      };
-      const res = await client.find(q, {
-        headers: { Authorization: `JWT ${token}` },
-      });
+      const select = props.meta?.select as { [k: string]: boolean };
+      const depth = props.meta?.depth as number;
+      const res = await client.find(
+        {
+          collection: resource,
+          sort: convertRefineSortToPayload(props.sorters),
+          where: convertRefineFilterToPayload(props.filters),
+          select: select as any,
+          depth,
+        },
+        {
+          headers: { Authorization: `JWT ${token}` },
+        }
+      );
       return {
         data: res.docs,
         total: res.totalDocs,

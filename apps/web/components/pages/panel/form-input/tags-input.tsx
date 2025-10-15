@@ -1,4 +1,4 @@
-import { FC, useState } from "react";
+import { FC, useEffect, useState } from "react";
 import { Option } from "./types";
 import {
   Tags,
@@ -16,30 +16,51 @@ import { CheckIcon, PlusIcon } from "lucide-react";
 type TagsInputProps = {
   values: string[];
   options: Option[];
-  onCreate: (value: string) => void;
-  onAdd: (value: string) => void;
-  onRemove: (value: string) => void;
+  onChange?: (value: string[]) => void;
 };
 
 export const TagsInput: FC<TagsInputProps> = ({
   values = [],
-  onCreate,
-  onAdd,
-  onRemove,
+  onChange,
   options,
 }) => {
+  const [localOptions, setLocalOptions] = useState<Option[]>(options);
   const [newTag, setNewTag] = useState("");
+  const [localValues, setLocalValues] = useState<string[]>(values);
+
+  const handleAdd = (value: string) => {
+    if (values.indexOf(value) > -1) {
+      handleRemove(value);
+    } else {
+      setLocalValues([...values, value]);
+    }
+  };
+
+  const handleRemove = (value: string) => {
+    setLocalValues([...values.filter((v) => v !== value)]);
+  };
   const handleNewTag = () => {
-    onCreate(newTag);
+    setLocalOptions((s) => {
+      return [...s, { label: newTag, value: newTag }];
+    });
+    handleAdd(newTag);
     setNewTag("");
   };
+
+  useEffect(() => {
+    onChange?.(localValues);
+  }, [localValues]);
+
   return (
     <Tags>
       <TagsTrigger>
         {(values as string[]).map((value, idx) => {
-          const option = options.find(({ value: v }) => v === value);
+          const option = localOptions.find(({ value: v }) => v === value);
           return (
-            <TagsValue key={`${idx}-${value}`} onRemove={() => onRemove(value)}>
+            <TagsValue
+              key={`${idx}-${value}`}
+              onRemove={() => handleRemove(value)}
+            >
               {option?.label}
             </TagsValue>
           );
@@ -48,20 +69,30 @@ export const TagsInput: FC<TagsInputProps> = ({
       <TagsContent>
         <UiTagsInput
           onValueChange={setNewTag}
+          onKeyDown={(e) => {
+            if (e.code === "Enter") {
+              if (!localOptions.find(({ value }) => value === newTag))
+                handleNewTag();
+            }
+          }}
           value={newTag}
           placeholder="Search tag..."
         />
         <TagsEmpty>
-          <Button onClick={handleNewTag}>
-            <PlusIcon />
-            Create new tag {newTag}
-          </Button>
+          {newTag ? (
+            <Button variant={"ghost"} onClick={handleNewTag}>
+              <PlusIcon />
+              Create new tag {newTag}
+            </Button>
+          ) : (
+            "Type something..."
+          )}
         </TagsEmpty>
         <TagsGroup>
-          {options.map(({ label, value }) => (
-            <TagsItem key={`${value}`} value={value} onSelect={onAdd}>
+          {localOptions.map(({ label, value }) => (
+            <TagsItem key={`${value}`} value={`${value}`} onSelect={handleAdd}>
               {label}
-              {values.includes(value) && (
+              {values.includes(`${value}`) && (
                 <CheckIcon className="text-muted-foreground" size={14} />
               )}
             </TagsItem>
