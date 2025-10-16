@@ -1,8 +1,8 @@
 "use client";
 
-import { ReactElement, useCallback, useEffect } from "react";
+import { ReactElement, useCallback } from "react";
 import { Editor } from "@/components/pages/editor/editor";
-import { AssetManagerConfig, Editor as GEditor, ProjectData } from "grapesjs";
+import { AssetAddInput, Editor as GEditor, ProjectData } from "grapesjs";
 import { Invitation } from "@/components/providers/payload-types";
 import { useApiUrl, useCreate, useShow, useUpdate } from "@refinedev/core";
 import { useParams, useRouter } from "next/navigation";
@@ -10,6 +10,8 @@ import { LoadingOverlay } from "@/components/refine-ui/layout/loading-overlay";
 import html2canvas from "html2canvas-pro";
 import { generateId } from "@repo/ui/lib/generate-id";
 import { clientSDK } from "@/components/providers/client-sdk";
+import { useLocalStorage } from "@/components/hooks/use-local-storage";
+import { toast } from "sonner";
 
 const client = clientSDK;
 
@@ -17,6 +19,7 @@ export default function EditorPage(): ReactElement {
   const params = useParams();
   const route = useRouter();
   const apiUrl = useApiUrl();
+  const [token] = useLocalStorage("undangon-token", "");
   const {
     result: invitation,
     query: { isLoading, error },
@@ -44,7 +47,7 @@ export default function EditorPage(): ReactElement {
         el?.getElementsByClassName("gjs-frame")[0] as HTMLIFrameElement
       ).contentDocument?.body as HTMLBodyElement;
       if (!el) return;
-      const canvas = await html2canvas(html);
+      const canvas = await html2canvas(html, { useCORS: true });
       const blob: Blob = await new Promise((resolve) =>
         canvas.toBlob((b) => resolve(b as Blob), "image/png")
       );
@@ -83,30 +86,48 @@ export default function EditorPage(): ReactElement {
     route.back();
   };
 
-  const assetManagerConfig: AssetManagerConfig = {
-    upload: `${apiUrl}media/`,
-    async customFetch(url, options) {
-      console.log(url, options);
-      const form = options.body as FormData;
-      const file = form.get("files[]") as File;
-      const res = await new Promise((resolve) => {
-        handleUploadImage(
-          {
-            values: {
-              _file: file,
-              filename: "coba",
-              alt: "aslkasndkj",
-            },
+  const handleAssetUpload = async (
+    files: File[]
+  ): Promise<AssetAddInput[] | undefined> => {
+    if (!invitation) return;
+    const url = new URL(apiUrl);
+    const result = [];
+    for (let file of files) {
+      const filename = `${invitation?.slug}_assets_${generateId()}.png`;
+      const res = await client.create(
+        {
+          collection: "media",
+          data: {
+            filename,
+            alt: `${invitation?.title}`,
           },
+          file,
+        },
+        { headers: { Authorization: `JWT ${token}` } }
+      );
+      if (res.url) {
+        result.push({ assetId: res.id, src: `${url.origin}${res.url}` });
+      }
+    }
+    return result;
+  };
+
+  const handleAssetRemove = async (id: string | number) => {
+    toast.promise(
+      async () =>
+        await client.delete(
           {
-            onSettled(props) {
-              resolve({ data: props } as any);
-            },
-          }
-        );
-      });
-      console.log(res);
-    },
+            collection: "media",
+            id: id,
+          },
+          { headers: { Authorization: `JWT ${token}` } }
+        ),
+      {
+        loading: "Removing asset...",
+        success: "progress",
+        error: "Error while removing asset",
+      }
+    );
   };
 
   if (error) return <div>Something error</div>;
@@ -119,9 +140,10 @@ export default function EditorPage(): ReactElement {
             onSave={handleSave}
             onExit={handleExit}
             initialData={invitation.data as ProjectData}
-            // options={{
-            //   assetManager: assetManagerConfig,
-            // }}
+            assetManager={{
+              onUpload: handleAssetUpload,
+              onRemove: handleAssetRemove,
+            }}
           />
         )}
       </LoadingOverlay>

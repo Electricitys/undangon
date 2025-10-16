@@ -1,4 +1,4 @@
-import { FC, useEffect, useState } from "react";
+import { FC, KeyboardEvent, useEffect, useState } from "react";
 import { Option } from "./types";
 import {
   Tags,
@@ -51,6 +51,12 @@ export const TagsInput: FC<TagsInputProps> = ({
     setNewTag("");
   };
 
+  const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.code === "Enter" && newTag !== "") {
+      if (!localOptions.find(({ value }) => value === newTag)) handleNewTag();
+    }
+  };
+
   useEffect(() => {
     onChange?.(localValues);
   }, [localValues]);
@@ -73,12 +79,7 @@ export const TagsInput: FC<TagsInputProps> = ({
       <TagsContent>
         <UiTagsInput
           onValueChange={setNewTag}
-          onKeyDown={(e) => {
-            if (e.code === "Enter") {
-              if (!localOptions.find(({ value }) => value === newTag))
-                handleNewTag();
-            }
-          }}
+          onKeyDown={handleKeyDown}
           value={newTag}
           placeholder={placeholder}
         />

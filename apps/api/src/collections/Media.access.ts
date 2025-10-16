@@ -6,7 +6,6 @@ export const canReadPage: Access = (props) => {
   const filename = props.data?.filename
   if (filename) return true
   if (!user) return false
-
   if (checkRBAC(user.roles || [], ['system-admin'])) {
     return true
   }
@@ -18,7 +17,12 @@ export const canReadPage: Access = (props) => {
 
   if (checkRBAC(user.roles || [], ['user', 'designer'])) {
     // Read
-    return { or: [{ owner: { equals: user.id } }] }
+    return {
+      or: [
+        { 'owner.roles': { not_in: ['system-admin'] } },
+        { 'owner.roles': { not_in: ['admin'] } },
+      ],
+    }
   }
 
   return false

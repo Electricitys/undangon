@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  AssetAddInput,
   EditorConfig,
   grapesjs,
   ProjectData,
@@ -12,7 +13,7 @@ import GJSEditor, { AssetsProvider, Canvas } from "@grapesjs/react";
 import { FC } from "react";
 import Topbar from "./top-bar";
 import RightSidebar from "./right-sidebar";
-import AssetManager from "./asset-manager";
+import AssetManager, { AssetManagerProps } from "./asset-manager";
 import {
   Dialog,
   DialogContent,
@@ -23,7 +24,6 @@ import { GjsPluginBasicBlocks } from "./plugins/basic-blocks";
 import LeftSidebar from "./side-bar/left-sidebar";
 import { SidebarInset, SidebarProvider } from "@repo/ui/components/ui/sidebar";
 import { EditorSidebar } from "./side-bar/sidebar";
-import { TabsProvider } from "@repo/ui/components/ui/tabs";
 import { LeftSidebarContextProvider } from "./side-bar/left-sidebar-provider";
 
 type EditorProps = {
@@ -31,7 +31,7 @@ type EditorProps = {
   onSave?: (data: ProjectData, editor: GEditor) => void;
   onSaveAsHTML?: (data: { html: string; css?: string }) => void;
   onExit?: () => void;
-
+  assetManager?: Pick<AssetManagerProps, "onLoaded" | "onUpload" | "onRemove">;
   options?: EditorConfig;
 };
 
@@ -94,6 +94,7 @@ export const Editor: FC<EditorProps> = ({
   onSaveAsHTML,
   onExit,
   options,
+  assetManager,
 }) => {
   const defaultData = initialData || {
     pages: [
@@ -183,7 +184,12 @@ export const Editor: FC<EditorProps> = ({
               <DialogHeader>
                 <DialogTitle>Select image</DialogTitle>
               </DialogHeader>
-              <AssetManager assets={assets} select={select} close={close} />
+              <AssetManager
+                {...assetManager}
+                assets={assets}
+                select={select}
+                close={close}
+              />
             </DialogContent>
           </Dialog>
         )}

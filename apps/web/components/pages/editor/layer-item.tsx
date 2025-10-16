@@ -50,7 +50,7 @@ export default function LayerItem({
   const cmpHash = componentsIds.join("-");
   const level = props.level + 1;
   const isHovered = hovered || dragParent === component;
-  const tagName = component.attributes.tagName || "div";
+  const componentType = component.getType() || "default";
 
   useEffect(() => {
     level === 0 && setLayerData(Layers.getLayerData(component));
@@ -102,10 +102,10 @@ export default function LayerItem({
   const hasChild = components.length === 0;
 
   const Icon = () => {
-    switch (tagName) {
-      case "img":
+    switch (componentType) {
+      case "image":
         return <ImageIcon size={14} />;
-      case "a":
+      case "link":
         return <Link2Icon size={14} />;
       default:
         return <SquareIcon size={14} />;

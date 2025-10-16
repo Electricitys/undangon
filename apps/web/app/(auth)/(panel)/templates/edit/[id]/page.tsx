@@ -9,24 +9,14 @@ import {
 } from "@refinedev/core";
 // import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import {
-  Form,
-  FormControl,
-  FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@repo/ui/components/ui/form";
+import { Form, FormLabel } from "@repo/ui/components/ui/form";
 import * as z from "zod";
-import { Input } from "@repo/ui/components/ui/input";
 import { Button } from "@repo/ui/components/ui/button";
 import { useParams, useRouter } from "next/navigation";
 import {
   EditView,
   EditViewHeader,
 } from "@/components/refine-ui/views/edit-view";
-import { Textarea } from "@repo/ui/components/ui/textarea";
 import { AspectRatio } from "@repo/ui/components/ui/aspect-ratio";
 import { useForm } from "react-hook-form";
 import { useEffect, useMemo } from "react";
@@ -66,7 +56,7 @@ export default function TemplateEditPage() {
         slug: true,
         tags: true,
       },
-      depth: 0,
+      depth: 1,
     },
   });
 
@@ -77,6 +67,7 @@ export default function TemplateEditPage() {
     meta: {
       select: {
         name: true,
+        id: true,
       },
     },
   });
@@ -95,6 +86,7 @@ export default function TemplateEditPage() {
     const thumbnailUrl = (
       (defaultValues.thumbnailAsset || {}) as unknown as Media
     ).url;
+    console.log(defaultValues);
     return `${serverOrigin}${thumbnailUrl}`;
   }, [defaultValues]);
 
@@ -110,17 +102,27 @@ export default function TemplateEditPage() {
 
   const handleSubmit = (values: TemplateFormData) => {
     console.log("Submit", values);
+    const tags = values.tags.map((tag) => {
+      const exist = tagOptions.find(({ value }) => tag == value);
+      if (exist) {
+        return Number(tag);
+      }
+      return {
+        name: tag,
+      };
+    });
     onFinish({
       title: values.title,
       slug: values.slug,
       description: values.description,
-      tags: values.tags.map((v) => Number(v)),
+      tags: tags,
     });
   };
 
   useEffect(() => {
+    console.log(defaultValues?.tags);
     if (!defaultValues) return;
-    const tags = (defaultValues?.tags as number[])?.map((id) => {
+    const tags = (defaultValues?.tags as Tag[])?.map(({ id }) => {
       return String(id);
     });
     form.reset({

@@ -9,6 +9,7 @@ import { useLocalStorage } from "../hooks/use-local-storage";
 export const dataProvider = (): DataProvider => {
   const client = clientSDK;
   const [token] = useLocalStorage("undangon-token", "");
+  console.log(client.baseURL);
   return {
     create: async (props) => {
       const resource = props.resource as any;

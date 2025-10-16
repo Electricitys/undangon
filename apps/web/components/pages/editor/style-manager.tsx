@@ -6,14 +6,11 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@repo/ui/components/ui/accordion";
-import { ChevronDownIcon } from "lucide-react";
 import StylePropertyField from "./style-property-field";
-import { Property, Sector } from "grapesjs";
-import { Badge } from "@repo/ui/components/ui/badge";
+import { Property } from "grapesjs";
 
 export default function StyleManager({
   sectors,
-  ...props
 }: Omit<StylesResultProps, "Container">) {
   const hasValue = (properties: Property[]) => {
     return properties.reduce<boolean>((prev, prop) => {

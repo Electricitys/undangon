@@ -2,7 +2,7 @@
 
 import { ReactElement, useCallback, useEffect } from "react";
 import { Editor } from "@/components/pages/editor/editor";
-import { AssetManagerConfig, Editor as GEditor, ProjectData } from "grapesjs";
+import { AssetAddInput, Editor as GEditor, ProjectData } from "grapesjs";
 import { Template } from "@/components/providers/payload-types";
 import { useApiUrl, useCreate, useShow, useUpdate } from "@refinedev/core";
 import { useParams, useRouter } from "next/navigation";
@@ -10,6 +10,7 @@ import { LoadingOverlay } from "@/components/refine-ui/layout/loading-overlay";
 import html2canvas from "html2canvas-pro";
 import { generateId } from "@repo/ui/lib/generate-id";
 import { clientSDK } from "@/components/providers/client-sdk";
+import { useLocalStorage } from "@/components/hooks/use-local-storage";
 
 const client = clientSDK;
 
@@ -17,6 +18,7 @@ export default function EditorPage(): ReactElement {
   const params = useParams();
   const route = useRouter();
   const apiUrl = useApiUrl();
+  const [token] = useLocalStorage("undangon-token", "");
   const {
     result: template,
     query: { isLoading, error },
@@ -38,13 +40,12 @@ export default function EditorPage(): ReactElement {
 
   const handleSave = useCallback(
     async (data: ProjectData, editor: GEditor) => {
-      console.log(template);
       const el = editor.getContainer();
       const html = (
         el?.getElementsByClassName("gjs-frame")[0] as HTMLIFrameElement
       ).contentDocument?.body as HTMLBodyElement;
       if (!el) return;
-      const canvas = await html2canvas(html);
+      const canvas = await html2canvas(html, { useCORS: true });
       const blob: Blob = await new Promise((resolve) =>
         canvas.toBlob((b) => resolve(b as Blob), "image/png")
       );
@@ -52,7 +53,6 @@ export default function EditorPage(): ReactElement {
       const file = new File([blob], filename, {
         type: "image/png",
       });
-      console.log(file);
 
       handleUploadImage(
         {
@@ -84,30 +84,41 @@ export default function EditorPage(): ReactElement {
     route.back();
   };
 
-  const assetManagerConfig: AssetManagerConfig = {
-    upload: `${apiUrl}media/`,
-    async customFetch(url, options) {
-      console.log(url, options);
-      const form = options.body as FormData;
-      const file = form.get("files[]") as File;
-      const res = await new Promise((resolve) => {
-        handleUploadImage(
-          {
-            values: {
-              _file: file,
-              filename: "coba",
-              alt: "aslkasndkj",
-            },
+  const handleAssetUpload = async (
+    files: File[]
+  ): Promise<AssetAddInput[] | undefined> => {
+    if (!template) return;
+
+    const url = new URL(apiUrl);
+    const result = [];
+    for (let file of files) {
+      const filename = `${template?.slug}_asset_${generateId()}.png`;
+      const res = await client.create(
+        {
+          collection: "media",
+          data: {
+            filename,
+            alt: `${template?.title}`,
           },
-          {
-            onSettled(props) {
-              resolve({ data: props } as any);
-            },
-          }
-        );
-      });
-      console.log(res);
-    },
+          file,
+        },
+        { headers: { Authorization: `JWT ${token}` } }
+      );
+      if (res.url) {
+        result.push({ assetId: res.id, src: `${url.origin}${res.url}` });
+      }
+    }
+    return result;
+  };
+
+  const handleAssetRemove = async (id: string | number) => {
+    const res = await client.delete(
+      {
+        collection: "media",
+        id: id,
+      },
+      { headers: { Authorization: `JWT ${token}` } }
+    );
   };
 
   if (error) return <div>Something error</div>;
@@ -120,9 +131,10 @@ export default function EditorPage(): ReactElement {
             onSave={handleSave}
             onExit={handleExit}
             initialData={template.data as ProjectData}
-            // options={{
-            //   assetManager: assetManagerConfig,
-            // }}
+            assetManager={{
+              onUpload: handleAssetUpload,
+              onRemove: handleAssetRemove,
+            }}
           />
         )}
       </LoadingOverlay>
