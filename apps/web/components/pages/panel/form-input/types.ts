@@ -17,6 +17,8 @@ export type GeneralFormInput<
   description?: string;
   name: TName;
   readOnly?: boolean;
+  disabled?: boolean;
+  loading?: boolean;
   // defaultValue?: string;
   placeholder?: string;
   // onChange?: (value: string | number) => void;

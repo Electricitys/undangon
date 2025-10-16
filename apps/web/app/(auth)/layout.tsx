@@ -55,6 +55,12 @@ export default function RootLayout({
               edit: "/invitations/edit/:id",
               create: "/invitations/create",
             },
+            {
+              name: "media",
+              list: "/media",
+              edit: "/media/edit/:id",
+              create: "/media/create",
+            },
           ]}
         >
           {children}

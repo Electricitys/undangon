@@ -30,6 +30,7 @@ import {
   useSidebar,
 } from "@repo/ui/components/ui/sidebar";
 import { useLogout } from "@refinedev/core";
+import Link from "next/link";
 
 export function NavUser({
   user,
@@ -90,9 +91,11 @@ export function NavUser({
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuItem>
-                <BadgeCheck />
-                Account
+              <DropdownMenuItem asChild>
+                <Link href={"/account"}>
+                  <BadgeCheck />
+                  Account
+                </Link>
               </DropdownMenuItem>
               <DropdownMenuItem>
                 <CreditCard />

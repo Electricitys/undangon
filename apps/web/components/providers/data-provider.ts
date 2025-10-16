@@ -4,12 +4,16 @@ import { DataProvider } from "@refinedev/core";
 import { clientSDK } from "./client-sdk";
 import { convertRefineSortToPayload } from "./query-converter/sort";
 import { convertRefineFilterToPayload } from "./query-converter/filter";
-import { useLocalStorage } from "../hooks/use-local-storage";
+// import { useLocalStorage } from "../hooks/use-local-storage";
 
 export const dataProvider = (): DataProvider => {
   const client = clientSDK;
-  const [token] = useLocalStorage("undangon-token", "");
+  // const [token] = useLocalStorage("undangon-token", "");
   console.log(client.baseURL);
+  const config: RequestInit = {
+    credentials: "include",
+    // headers: { Authorization: `JWT ${token}` },
+  };
   return {
     create: async (props) => {
       const resource = props.resource as any;
@@ -21,7 +25,7 @@ export const dataProvider = (): DataProvider => {
           data: values,
           file,
         },
-        { headers: { Authorization: `JWT ${token}` } }
+        config
       );
       return res;
     },
@@ -35,7 +39,7 @@ export const dataProvider = (): DataProvider => {
           id: props.id,
           data: values,
         },
-        { headers: { Authorization: `JWT ${token}` } }
+        config
       );
       return {
         data: res,
@@ -48,7 +52,7 @@ export const dataProvider = (): DataProvider => {
           collection: resource,
           id: props.id,
         },
-        { headers: { Authorization: `JWT ${token}` } }
+        config
       );
       return { data: res };
     },
@@ -71,7 +75,7 @@ export const dataProvider = (): DataProvider => {
             select: select as any,
             depth,
           },
-          { headers: { Authorization: `JWT ${token}` } }
+          config
         );
         result.data = res.docs[0];
       } else {
@@ -82,7 +86,7 @@ export const dataProvider = (): DataProvider => {
             select: select as any,
             depth,
           },
-          { headers: { Authorization: `JWT ${token}` } }
+          config
         );
         result.data = res;
       }
@@ -101,9 +105,7 @@ export const dataProvider = (): DataProvider => {
           select: select as any,
           depth,
         },
-        {
-          headers: { Authorization: `JWT ${token}` },
-        }
+        config
       );
       return {
         data: res.docs,

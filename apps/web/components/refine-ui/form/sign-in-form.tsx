@@ -34,7 +34,7 @@ export const SignInForm = () => {
   const [password, setPassword] = useState("");
   const { open } = useNotification();
   const searchparams = useSearchParams();
-  const redirectTo = searchparams.get("to") || "/users";
+  const redirectTo = searchparams.get("to") || "/dashboard";
 
   const Link = useLink();
 

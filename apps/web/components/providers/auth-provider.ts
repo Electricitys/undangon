@@ -43,13 +43,16 @@ export const authProvider = (): AuthProvider => {
       };
       try {
         if (params.provider === "local") {
-          const res = (await client.login({
-            collection: "users",
-            data: {
-              email: params.email,
-              password: params.password,
+          const res = (await client.login(
+            {
+              collection: "users",
+              data: {
+                email: params.email,
+                password: params.password,
+              },
             },
-          })) as LoginResult;
+            { credentials: "include" }
+          )) as LoginResult;
           if (res.errors) {
             result.success = false;
             result.error = new Error(res.errors[0]?.message);
@@ -79,7 +82,10 @@ export const authProvider = (): AuthProvider => {
       if (Date.now() / 1000 > tokenExpireDate!) {
         const res = await client.refreshToken(
           { collection: "users" },
-          { headers: { Authorization: `JWT ${token}` } }
+          {
+            credentials: "include",
+            // headers: { Authorization: `JWT ${token}` }
+          }
         );
 
         if (res.refreshedToken) {
@@ -100,7 +106,10 @@ export const authProvider = (): AuthProvider => {
       const res = await client.request({
         path: `/users/logout`,
         method: "POST",
-        init: { headers: { Authorization: `JWT ${token}` } },
+        init: {
+          credentials: "include",
+          // headers: { Authorization: `JWT ${token}` }
+        },
       });
       removeToken();
       removeTokenExpireDate();
@@ -137,7 +146,10 @@ export const authProvider = (): AuthProvider => {
       await result.check(params);
       const res = await client.me(
         { collection: "users" },
-        { headers: { Authorization: `JWT ${token}` } }
+        {
+          // headers: { Authorization: `JWT ${token}` },
+          credentials: "include",
+        }
       );
       return res.user;
     },

@@ -13,6 +13,7 @@ export const Users: CollectionConfig = {
   fields: [
     // Email added by default
     {
+      saveToJWT: true,
       name: 'username',
       type: 'text',
       unique: true,
@@ -20,6 +21,7 @@ export const Users: CollectionConfig = {
       minLength: 3,
     },
     {
+      saveToJWT: true,
       name: 'name',
       type: 'text',
     },
@@ -38,6 +40,7 @@ export const Users: CollectionConfig = {
       type: 'checkbox',
     },
     {
+      saveToJWT: true,
       name: 'roles',
       type: 'select',
       options: [

@@ -29,7 +29,7 @@ export default function AuthRouteLayout({
   const go = useGo();
 
   const {
-    isFetching,
+    isLoading,
     data: {
       authenticated: isAuthenticatedStatus,
       redirectTo: authenticatedRedirect,
@@ -42,8 +42,8 @@ export default function AuthRouteLayout({
     return "No `auth-provider` found";
   }
 
-  if (isFetching) {
-    <div>loading ...</div>;
+  if (isLoading) {
+    return <div>loading ...</div>;
   }
 
   if (isAuthenticated) {
@@ -58,25 +58,23 @@ export default function AuthRouteLayout({
   const pathname = `${parsed.pathname}`.replace(/(\?.*|#.*)$/, "");
 
   if (appliedRedirect) {
-    const queryToValue: string | undefined = parsed.params?.to
-      ? parsed.params.to
-      : go({
-          to: pathname,
-          options: { keepQuery: true },
-          type: "path",
-        });
-
-    return (
-      <Redirect
-        config={{
-          to: "/login",
-          query: {
-            to: pathname,
-          },
-          type: "replace",
-        }}
-      />
-    );
+    // Prevent redirect loop: only redirect to login if not already there
+    if (pathname !== "/login") {
+      return (
+        <Redirect
+          config={{
+            to: "/login",
+            query: {
+              to: pathname,
+            },
+            type: "replace",
+          }}
+        />
+      );
+    } else {
+      // Already at login, don't redirect again
+      return null;
+    }
   }
   return null;
 }
@@ -94,7 +92,14 @@ const Redirect = ({ config }: { config: GoConfig }) => {
 const UserContext = createContext<{ user: User | null } | undefined>(undefined);
 
 const UserContextProvider: FC<PropsWithChildren> = ({ children }) => {
-  const { data: user } = useGetIdentity<User>();
+  const { data: user, isLoading, refetch } = useGetIdentity<User>();
+
+  // Refetch user identity on mount to ensure fresh state after login
+  useEffect(() => {
+    refetch();
+  }, [refetch]);
+
+  if (isLoading) return <div>loading ...</div>;
   if (!user) return null;
   return (
     <UserContext.Provider value={{ user }}>{children}</UserContext.Provider>

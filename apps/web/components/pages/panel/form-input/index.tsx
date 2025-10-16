@@ -25,6 +25,7 @@ import {
 } from "./types";
 import { TagsInput } from "./tags-input";
 import { cn } from "@repo/ui/lib/utils";
+import { Skeleton } from "@repo/ui/components/ui/skeleton";
 
 export const FormInput = <
   TFieldValues extends FieldValues = FieldValues,
@@ -40,6 +41,8 @@ export const FormInput = <
     name,
     className,
     type,
+    loading,
+    disabled,
     ...rest
   } = props;
   let renderInput: ControllerProps["render"] = (props) => (
@@ -107,6 +110,7 @@ export const FormInput = <
       break;
     }
   }
+
   return (
     <FormField
       control={control}
@@ -118,7 +122,13 @@ export const FormInput = <
               {label}
               {helperText && <FormDescription>{helperText}</FormDescription>}
             </FormLabel>
-            <FormControl>{renderInput(prop as any)}</FormControl>
+            <FormControl>
+              {loading ? (
+                <Skeleton className="h-11 w-full" />
+              ) : (
+                renderInput(prop as any)
+              )}
+            </FormControl>
             {description && <FormDescription>{description}</FormDescription>}
             <FormMessage />
           </FormItem>

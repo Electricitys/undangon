@@ -3,6 +3,9 @@
 import {
   BotIcon,
   ChevronRight,
+  CreditCardIcon,
+  HomeIcon,
+  LayoutDashboard,
   Settings2Icon,
   SquareTerminalIcon,
   Users2Icon,
@@ -23,6 +26,7 @@ import {
   SidebarMenuSub,
   SidebarMenuSubButton,
   SidebarMenuSubItem,
+  SidebarSeparator,
 } from "@repo/ui/components/ui/sidebar";
 import { FC } from "react";
 import Link from "next/link";
@@ -39,6 +43,12 @@ type Item = {
 
 const navMain: Item[] = [
   {
+    title: "Dashboard",
+    url: "/dashboard",
+    icon: HomeIcon,
+    can: () => true,
+  },
+  {
     title: "Invitations",
     url: "/invitations",
     icon: SquareTerminalIcon,
@@ -48,6 +58,21 @@ const navMain: Item[] = [
     title: "Templates",
     url: "/templates",
     icon: BotIcon,
+    can: () => true,
+  },
+];
+
+const navPlatform: Item[] = [
+  {
+    title: "Media",
+    url: "/media",
+    icon: SquareTerminalIcon,
+    can: () => true,
+  },
+  {
+    title: "Billing",
+    url: "/billing",
+    icon: CreditCardIcon,
     can: () => true,
   },
   {
@@ -67,16 +92,28 @@ const navMain: Item[] = [
 export function NavMain() {
   const { user } = useUser();
   return (
-    <SidebarGroup>
-      <SidebarGroupLabel>Platform</SidebarGroupLabel>
-      <SidebarMenu>
-        {navMain.map((item) => {
-          const allowed = item.can(user?.roles as string[]);
-          if (!allowed) return null;
-          return <MenuButton key={item.title} item={item} />;
-        })}
-      </SidebarMenu>
-    </SidebarGroup>
+    <>
+      <SidebarGroup>
+        <SidebarMenu>
+          {navMain.map((item) => {
+            const allowed = item.can(user?.roles as string[]);
+            if (!allowed) return null;
+            return <MenuButton key={item.title} item={item} />;
+          })}
+        </SidebarMenu>
+      </SidebarGroup>
+      <SidebarSeparator className="mx-0" />
+      <SidebarGroup>
+        <SidebarGroupLabel>Platform</SidebarGroupLabel>
+        <SidebarMenu>
+          {navPlatform.map((item) => {
+            const allowed = item.can(user?.roles as string[]);
+            if (!allowed) return null;
+            return <MenuButton key={item.title} item={item} />;
+          })}
+        </SidebarMenu>
+      </SidebarGroup>
+    </>
   );
 }
 

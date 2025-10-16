@@ -23,6 +23,7 @@ import {
   SidebarFooter,
   SidebarHeader,
   SidebarRail,
+  SidebarSeparator,
 } from "@repo/ui/components/ui/sidebar";
 import { useApiUrl, useGetIdentity } from "@refinedev/core";
 import { Media, User } from "@/components/providers/payload-types";
@@ -116,9 +117,10 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
   }, [userCtx]);
   return (
     <Sidebar collapsible="icon" {...props}>
-      <SidebarHeader>
+      <SidebarHeader className="border-b h-16 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12">
         <TeamSwitcher teams={menuItems.teams} />
       </SidebarHeader>
+
       <SidebarContent>
         <NavMain />
         {/* <NavProjects projects={data.projects} /> */}
