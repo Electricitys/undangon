@@ -1,9 +1,14 @@
 "use client";
 
-import { ReactElement, useCallback, useEffect } from "react";
+import { ReactElement, useCallback, useMemo } from "react";
 import { Editor } from "@/components/pages/editor/editor";
-import { AssetAddInput, Editor as GEditor, ProjectData } from "grapesjs";
-import { Template } from "@/components/providers/payload-types";
+import {
+  AssetAddInput,
+  AssetProps,
+  Editor as GEditor,
+  ProjectData,
+} from "grapesjs";
+import { Media, Template } from "@/components/providers/payload-types";
 import { useApiUrl, useCreate, useShow, useUpdate } from "@refinedev/core";
 import { useParams, useRouter } from "next/navigation";
 import { LoadingOverlay } from "@/components/refine-ui/layout/loading-overlay";
@@ -30,6 +35,19 @@ export default function EditorPage(): ReactElement {
     },
   });
 
+  const initialProjectData = useMemo(() => {
+    if (!template) return null;
+    const assets = (template.assets || []) as Media[];
+    const data = template.data as ProjectData;
+    data.assets = [
+      ...assets.map(({ id, alt, url }) => {
+        return { assetId: id, src: url, alt } as AssetProps;
+      }),
+    ];
+    console.log(data, assets);
+    return data as ProjectData;
+  }, [template]);
+
   const { mutate: handleUpdate } = useUpdate({
     resource: "templates",
   });
@@ -40,6 +58,7 @@ export default function EditorPage(): ReactElement {
 
   const handleSave = useCallback(
     async (data: ProjectData, editor: GEditor) => {
+      console.log(data);
       const el = editor.getContainer();
       const html = (
         el?.getElementsByClassName("gjs-frame")[0] as HTMLIFrameElement
@@ -52,6 +71,10 @@ export default function EditorPage(): ReactElement {
       const filename = `${template?.slug}_thumbnail_${generateId()}.png`;
       const file = new File([blob], filename, {
         type: "image/png",
+      });
+
+      const assets = data.assets.map(({ assetId }: any) => {
+        return assetId;
       });
 
       handleUploadImage(
@@ -69,6 +92,7 @@ export default function EditorPage(): ReactElement {
             await handleUpdate({
               id: template?.id,
               values: {
+                assets,
                 data,
                 thumbnailAsset: thumbnailAsset.id,
               },
@@ -98,14 +122,18 @@ export default function EditorPage(): ReactElement {
           collection: "media",
           data: {
             filename,
-            alt: `${template?.title}`,
+            alt: `asset_${template?.slug}`,
           },
           file,
         },
         { headers: { Authorization: `JWT ${token}` } }
       );
       if (res.url) {
-        result.push({ assetId: res.id, src: `${url.origin}${res.url}` });
+        result.push({
+          assetId: res.id,
+          src: `${url.origin}${res.url}`,
+          alt: res.alt,
+        });
       }
     }
     return result;
@@ -113,10 +141,7 @@ export default function EditorPage(): ReactElement {
 
   const handleAssetRemove = async (id: string | number) => {
     const res = await client.delete(
-      {
-        collection: "media",
-        id: id,
-      },
+      { collection: "media", id: id },
       { headers: { Authorization: `JWT ${token}` } }
     );
   };
@@ -130,7 +155,7 @@ export default function EditorPage(): ReactElement {
           <Editor
             onSave={handleSave}
             onExit={handleExit}
-            initialData={template.data as ProjectData}
+            initialData={initialProjectData as ProjectData}
             assetManager={{
               onUpload: handleAssetUpload,
               onRemove: handleAssetRemove,

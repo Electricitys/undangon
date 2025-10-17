@@ -78,32 +78,61 @@ export const authProvider = (): AuthProvider => {
         authenticated: false,
       };
 
-      if (!token) return result;
-      if (Date.now() / 1000 > tokenExpireDate!) {
-        const res = await client.refreshToken(
-          { collection: "users" },
-          {
-            credentials: "include",
-            // headers: { Authorization: `JWT ${token}` }
-          }
-        );
-
-        if (res.refreshedToken) {
-          setTokenExpireDate(res.exp);
-          setToken(res.refreshedToken);
-        }
-        if ((res as any).errors) {
-          result.authenticated = false;
+      try {
+        // No token -> not authenticated
+        if (!token) {
           result.redirectTo = "/login";
+          return result;
         }
-        console.log(res);
-      } else {
+
+        const nowSec = Math.floor(Date.now() / 1000);
+
+        // If we don't have an expiry or token is expired (or about to expire), try refresh.
+        // Refresh a little earlier (30s) to avoid edge cases.
+        const needsRefresh = !tokenExpireDate || nowSec > tokenExpireDate - 30;
+
+        if (needsRefresh) {
+          // Use a global/shared promise to avoid multiple concurrent refresh calls.
+          const key = "__undangon_refreshPromise";
+          if (!(globalThis as any)[key]) {
+            (globalThis as any)[key] = client
+              .refreshToken({ collection: "users" }, { credentials: "include" })
+              .finally(() => {
+                // cleanup promise once settled
+                delete (globalThis as any)[key];
+              });
+          }
+
+          const res = await (globalThis as any)[key];
+
+          // If refresh failed, clear stored auth and redirect to login
+          if ((res as any).errors || !res.refreshedToken) {
+            removeToken();
+            removeTokenExpireDate();
+            result.authenticated = false;
+            result.redirectTo = "/login";
+            return result;
+          }
+
+          // Save updated token & expiry
+          setToken(res.refreshedToken);
+          setTokenExpireDate(res.exp);
+        }
+
+        // Token valid
         result.authenticated = true;
+        return result;
+      } catch (error) {
+        // On error, clear tokens and require login
+        removeToken();
+        removeTokenExpireDate();
+        result.authenticated = false;
+        result.redirectTo = "/login";
+        return result;
       }
-      return result;
     },
     logout: async (params: any): Promise<AuthActionResponse> => {
-      const res = await client.request({
+      await client.request({
         path: `/users/logout`,
         method: "POST",
         init: {
@@ -113,7 +142,6 @@ export const authProvider = (): AuthProvider => {
       });
       removeToken();
       removeTokenExpireDate();
-      console.log("LogOut", res);
       return {
         success: true,
       };
