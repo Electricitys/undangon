@@ -5,7 +5,7 @@ import {
   SidebarMenu as SBMenu,
   SidebarMenuButton,
 } from "@repo/ui/components/ui/sidebar";
-import { Grid2X2Icon, Layers3Icon } from "lucide-react";
+import { Grid2X2Icon, Layers3Icon, VariableIcon } from "lucide-react";
 import { useLeftSidebarContext } from "./left-sidebar-provider";
 
 export function SidebarMenu() {
@@ -30,6 +30,15 @@ export function SidebarMenu() {
           }}
         >
           <Grid2X2Icon />
+        </SidebarMenuButton>
+        <SidebarMenuButton
+          title="Data Sources"
+          isActive={isSelected("data-sources")}
+          onClick={() => {
+            toggle("data-sources");
+          }}
+        >
+          <VariableIcon />
         </SidebarMenuButton>
       </SBMenu>
     </SidebarGroup>

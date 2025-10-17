@@ -19,6 +19,7 @@ import {
   AccordionTrigger,
 } from "@repo/ui/components/ui/accordion";
 import { useLeftSidebarContext } from "./left-sidebar-provider";
+import { DataSourceManager } from "../data-source-manager";
 
 export default function LeftSidebar({
   className,
@@ -52,6 +53,7 @@ export default function LeftSidebar({
             {(props) => <BlockManager {...props} />}
           </BlocksProvider>
         )}
+        {isSelected("data-sources") && <DataSourceManager />}
       </ScrollArea>
     </div>
   );

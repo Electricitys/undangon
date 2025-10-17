@@ -107,6 +107,7 @@ export const Editor: FC<EditorProps> = ({
 
   const handleEditor = (editor: GEditor) => {
     const commands = editor.Commands;
+    const dsm = editor.DataSources;
     commands.add("core:designer-mode", {
       run: (editor) => {
         editor.setDragMode("absolute");
