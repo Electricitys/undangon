@@ -14,6 +14,7 @@ import { Tags } from './collections/Tags'
 import { Templates } from './collections/Templates'
 import { Invitations } from './collections/Invitations'
 import { openapi, scalar } from 'payload-oapi'
+import { isDev, isTest } from './utils/helper'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -32,7 +33,7 @@ export default buildConfig({
     outputFile: path.resolve(dirname, 'payload-types.ts'),
   },
   db: postgresAdapter({
-    // push: false,
+    push: false,
     pool: {
       connectionString: process.env.DATABASE_URI || '',
     },
@@ -40,8 +41,12 @@ export default buildConfig({
   sharp,
   plugins: [
     // storage-adapter-placeholder
-    openapi({ openapiVersion: '3.0', metadata: { title: 'Dev API', version: '0.0.1' } }),
-    scalar({}),
+    openapi({
+      enabled: isDev || !isTest,
+      openapiVersion: '3.0',
+      metadata: { title: 'Dev API', version: '0.0.1' },
+    }),
+    scalar({ enabled: isDev || !isTest }),
   ],
   cors: '*',
 })
