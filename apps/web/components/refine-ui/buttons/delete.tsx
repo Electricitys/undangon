@@ -9,6 +9,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@repo/ui/components/ui/popover";
+import { useRouter } from "next/navigation";
 
 type DeleteButtonProps = {
   /**
@@ -34,6 +35,8 @@ type DeleteButtonProps = {
    */
   meta?: Record<string, unknown>;
 
+  redirectTo?: string;
+
   asChild?: boolean;
 } & React.ComponentProps<typeof Button>;
 
@@ -48,11 +51,13 @@ export const DeleteButton = React.forwardRef<
       accessControl,
       meta,
       children,
+      redirectTo,
       asChild = false,
       ...rest
     },
     ref
   ) => {
+    const router = useRouter();
     const {
       hidden,
       disabled,
@@ -67,6 +72,11 @@ export const DeleteButton = React.forwardRef<
       id: recordItemId,
       accessControl,
       meta,
+      onSuccess(value) {
+        if (redirectTo) {
+          router.replace(redirectTo || "/");
+        }
+      },
     });
     const [open, setOpen] = React.useState(false);
 

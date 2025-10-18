@@ -1,4 +1,4 @@
-import { SignInForm } from "@/components/refine-ui/form/sign-in-form";
+import { LoginForm } from "@/components/refine-ui/form/login-form";
 import { cn } from "@repo/ui/lib/utils";
 
 export default function LoginPage() {
@@ -12,7 +12,7 @@ export default function LoginPage() {
         "w-screen"
       )}
     >
-      <SignInForm />
+      <LoginForm />
     </div>
   );
 }

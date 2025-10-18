@@ -2,10 +2,9 @@
 
 import {
   BotIcon,
-  ChevronRight,
   CreditCardIcon,
   HomeIcon,
-  LayoutDashboard,
+  ImageIcon,
   Settings2Icon,
   SquareTerminalIcon,
   Users2Icon,
@@ -13,19 +12,10 @@ import {
 } from "lucide-react";
 
 import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@repo/ui/components/ui/collapsible";
-import {
   SidebarGroup,
   SidebarGroupLabel,
   SidebarMenu,
   SidebarMenuButton,
-  SidebarMenuItem,
-  SidebarMenuSub,
-  SidebarMenuSubButton,
-  SidebarMenuSubItem,
   SidebarSeparator,
 } from "@repo/ui/components/ui/sidebar";
 import { FC } from "react";
@@ -66,7 +56,7 @@ const navPlatform: Item[] = [
   {
     title: "Media",
     url: "/media",
-    icon: SquareTerminalIcon,
+    icon: ImageIcon,
     can: () => true,
   },
   {

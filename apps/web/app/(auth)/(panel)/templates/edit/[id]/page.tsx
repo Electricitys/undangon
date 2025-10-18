@@ -23,6 +23,7 @@ import { useEffect, useMemo } from "react";
 import { Media, Tag, Template } from "@/components/providers/payload-types";
 import { PencilIcon } from "lucide-react";
 import { FormInput } from "@/components/pages/panel/form-input";
+import { DeleteButton } from "@/components/refine-ui/buttons/delete";
 
 const templateSchema = z.object({
   title: z.string(),
@@ -61,6 +62,7 @@ export default function TemplateEditPage() {
   });
 
   const {
+    query: { isLoading: tagsLoading },
     result: { data: tags },
   } = useList<Tag>({
     resource: "tags",
@@ -134,7 +136,11 @@ export default function TemplateEditPage() {
 
   return (
     <EditView>
-      <EditViewHeader />
+      <EditViewHeader
+        actionsSlot={[
+          <DeleteButton key={"delete-button"} redirectTo="/templates" />,
+        ]}
+      />
       <LoadingOverlay loading={formLoading || isPending}>
         <Form {...form}>
           <form
@@ -193,6 +199,7 @@ export default function TemplateEditPage() {
                 name="tags"
                 label="Tags"
                 options={tagOptions}
+                loading={tagsLoading}
               />
 
               <div className="flex space-x-2">

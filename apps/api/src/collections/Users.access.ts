@@ -11,6 +11,13 @@ export const canReadPage: Access = (props) => {
     return true
   }
 
+  const routeParams = props.req.routeParams
+  const collection = routeParams?.collection
+
+  if (collection) {
+    return true
+  }
+
   let response: Where = {
     or: [
       {

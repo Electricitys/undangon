@@ -1,5 +1,6 @@
 import type { CollectionConfig } from 'payload'
 import { canReadPage } from './Media.access'
+import { beforeOperationHook } from './Media.hooks'
 
 export const Media: CollectionConfig = {
   slug: 'media',
@@ -24,10 +25,6 @@ export const Media: CollectionConfig = {
       {
         name: 'tablet',
         width: 1024,
-        // By specifying `undefined` or leaving a height undefined,
-        // the image will be sized to a certain width,
-        // but it will retain its original aspect ratio
-        // and calculate a height automatically.
         height: undefined,
         position: 'centre',
       },
@@ -51,5 +48,14 @@ export const Media: CollectionConfig = {
         return req.user?.id || user?.id
       },
     },
+    {
+      name: 'tags',
+      type: 'relationship',
+      relationTo: 'tags',
+      hasMany: true,
+    },
   ],
+  hooks: {
+    beforeOperation: [beforeOperationHook],
+  },
 }

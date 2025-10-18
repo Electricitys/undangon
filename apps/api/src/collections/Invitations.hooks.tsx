@@ -6,17 +6,16 @@ import { createOrUpdateTags } from './Tags.hooks'
 
 export const beforeOperationHook: CollectionBeforeOperationHook = async (props) => {
   const { operation, args } = props
-  if (operation === 'create') {
-    if (!args.data.slug) {
+  const data = args.data as Partial<Invitation>
+  if (['create'].indexOf(operation) > -1) {
+    if (!data.slug) {
       args.data.slug = slugify(`${args.data.title} ${generateId(4)}`, { lower: true })
     }
   }
-  if (operation === 'update') {
-    const data = args.data as Partial<Invitation>
+  if (['create', 'update'].indexOf(operation) > -1) {
     if (data.tags) {
       data.tags = await createOrUpdateTags(props.req.payload, data.tags)
     }
-    console.log(data.tags)
   }
   return args
 }

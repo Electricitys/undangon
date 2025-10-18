@@ -107,7 +107,7 @@ export default function AssetList() {
   return (
     <ListView>
       <ListViewHeader />
-      <div className="px-11">
+      <div className="px-11 pb-20">
         <DataTable table={table} />
       </div>
     </ListView>
