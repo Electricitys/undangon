@@ -16,6 +16,7 @@ import {
   useContext,
   useEffect,
 } from "react";
+import { LoadingPage } from "../loading-page";
 
 export default function AuthRouteLayout({
   children,
@@ -43,7 +44,7 @@ export default function AuthRouteLayout({
   }
 
   if (isLoading) {
-    return <div>loading ...</div>;
+    return <LoadingPage label="Authenticating" />;
   }
 
   if (isAuthenticated) {
@@ -99,7 +100,7 @@ const UserContextProvider: FC<PropsWithChildren> = ({ children }) => {
     refetch();
   }, [refetch]);
 
-  if (isLoading) return <div>loading ...</div>;
+  if (isLoading) return <LoadingPage description="Fetching user data" />;
   if (!user) return null;
   return (
     <UserContext.Provider value={{ user }}>{children}</UserContext.Provider>

@@ -28,7 +28,8 @@ export default function EditorPage(): ReactElement {
   });
 
   if (error) return <div>Something error</div>;
-  if (templateLoading || mediaLoading) return <LoadingPage />;
+  if (templateLoading || mediaLoading)
+    return <LoadingPage label="Fetching data" />;
   return (
     <div className="fixed inset-0">
       <LoadingOverlay loading={templateLoading}>

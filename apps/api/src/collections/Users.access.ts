@@ -1,4 +1,5 @@
 import { checkRBAC } from '@/utils/check-rbac'
+import { parseQueryString } from '@/utils/query-string-parser'
 import { Access, Where } from 'payload'
 
 export const canReadPage: Access = (props) => {
@@ -12,11 +13,10 @@ export const canReadPage: Access = (props) => {
   }
 
   const routeParams = props.req.routeParams
+  // const searchParams = parseQueryString(props.req.searchParams.toString())
   const collection = routeParams?.collection
 
-  if (collection) {
-    return true
-  }
+  // console.log('USER collection', collection)
 
   let response: Where = {
     or: [
@@ -28,11 +28,7 @@ export const canReadPage: Access = (props) => {
 
   if (checkRBAC(user.roles || [], ['user', 'designer'])) {
     response = {
-      or: [
-        {
-          roles: { not_in: ['system-admin', 'admin'] },
-        },
-      ],
+      or: [{ roles: { not_in: ['system-admin', 'admin'] } }],
     }
   }
 

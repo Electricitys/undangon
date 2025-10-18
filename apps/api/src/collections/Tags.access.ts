@@ -1,5 +1,6 @@
-import { Template } from '@/payload-types'
+import { Tag } from '@/payload-types'
 import { checkRBAC } from '@/utils/check-rbac'
+import { parseQueryString } from '@/utils/query-string-parser'
 import { Access, PayloadRequest } from 'payload'
 
 type AccessAdminPage = ({ req }: { req: PayloadRequest }) => boolean | Promise<boolean>
@@ -14,16 +15,34 @@ export const canAccessAdminPage: AccessAdminPage = ({ req }) => {
   return true
 }
 
-export const canReadPage: Access<Template> = (props) => {
+export const canReadPage: Access<Tag> = (props) => {
+  const id = props.id
   const user = props.req.user
+
   if (!user) return false
 
   if (checkRBAC(user.roles || [], ['admin'])) {
     return true
   }
 
-  // if (checkRBAC(user.roles || [], ['user', 'designer'])) {
-  //   return { or: [{ owner: { equals: user.id } }] }
-  // }
-  return false
+  if (id) {
+    return true
+  }
+
+  const routeParams = props.req.routeParams || {}
+  const searchParams = parseQueryString(props.req.searchParams.toString())
+  const collection = routeParams.collection
+  if (searchParams.where) {
+    return true
+  }
+  return {
+    or: [
+      {
+        name: {
+          not_like: '%thumbnail%',
+        },
+      },
+    ],
+  }
+  return true
 }

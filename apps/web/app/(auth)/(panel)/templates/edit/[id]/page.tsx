@@ -44,7 +44,7 @@ export default function TemplateEditPage() {
     formLoading,
     mutation: { isPending },
     query,
-  } = useFormDispatch<TemplateFormData>({
+  } = useFormDispatch<TemplateFormData, any, any, Template>({
     redirect: "show",
     resource: "templates",
     action: "edit",
@@ -62,7 +62,7 @@ export default function TemplateEditPage() {
   });
 
   const {
-    query: { isLoading: tagsLoading },
+    query: { isFetching: tagsLoading },
     result: { data: tags },
   } = useList<Tag>({
     resource: "tags",
