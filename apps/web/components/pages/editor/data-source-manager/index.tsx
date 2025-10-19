@@ -1,6 +1,6 @@
 import { FC } from "react";
 import { DataSourceProvider, useDataSource } from "./provider";
-import { WithEditor } from "@grapesjs/react";
+import { useEditorMaybe, WithEditor } from "@grapesjs/react";
 import { Button } from "@repo/ui/components/ui/button";
 import { ClipboardIcon, PlusIcon } from "lucide-react";
 import { generateId } from "@repo/ui/lib/generate-id";
@@ -18,6 +18,7 @@ import {
   InputGroupInput,
 } from "@repo/ui/components/ui/input-group";
 import { DataRecord, DataSource } from "grapesjs";
+import { createServerSearchParamsForServerPage } from "next/dist/server/request/search-params";
 
 export const DataSourceManager: FC = () => {
   return (
@@ -30,8 +31,10 @@ export const DataSourceManager: FC = () => {
 };
 
 const DataSourceWrapper: FC = () => {
+  const editor = useEditorMaybe();
   const { resources, add } = useDataSource();
   const handleAddSource = () => {
+    console.log(resources);
     add(generateId(), [
       {
         id: "record-1",
@@ -42,13 +45,16 @@ const DataSourceWrapper: FC = () => {
   const handleAddRecord = (source: DataSource) => {
     source.addRecord({
       id: `record-${source.records.length}`,
-      name: "Record 1",
+      name: `Record ${generateId()}`,
     });
-    console.log(source.getRecords());
+    source.trigger("data");
   };
   const handleCopyPath = (record: DataRecord) => {
     const path = record.getPaths();
+    const ds = editor?.DataSources;
     console.log(path);
+    console.log(record.getPath());
+    console.log(ds?.getValue(path[0]!, "DEFAULT VALUE"));
   };
   return (
     <div>
@@ -85,6 +91,7 @@ const DataSourceWrapper: FC = () => {
                       <ClipboardIcon />
                     </InputGroupButton>
                   </InputGroup>
+                  {JSON.stringify(record.toJSON())}
                 </div>
               );
             })}

@@ -17,6 +17,9 @@ import {
   ImageIcon,
   Link2Icon,
   SquareIcon,
+  TextIcon,
+  TypeIcon,
+  VariableIcon,
 } from "lucide-react";
 import { Accordion } from "@repo/ui/components/ui/accordion";
 import {
@@ -53,6 +56,7 @@ export default function LayerItem({
   const componentType = component.getType() || "default";
 
   useEffect(() => {
+    console.log(component.getName());
     level === 0 && setLayerData(Layers.getLayerData(component));
     if (layerRef.current) {
       (layerRef.current as any).__cmp = component;
@@ -107,6 +111,10 @@ export default function LayerItem({
         return <ImageIcon size={14} />;
       case "link":
         return <Link2Icon size={14} />;
+      case "text":
+        return <TypeIcon size={14} />;
+      case "variable":
+        return <VariableIcon size={14} />;
       default:
         return <SquareIcon size={14} />;
     }

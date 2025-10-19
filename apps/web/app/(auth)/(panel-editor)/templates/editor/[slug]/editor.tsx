@@ -41,6 +41,7 @@ export const EditorWrapper: FC<EditorWrapperProps> = ({ template, assets }) => {
           },
         ],
       } as ProjectData);
+
     data.assets = [
       ...templateAssets.map(
         ({ id, alt, url, thumbnailURL }: Media): AssetType => ({
@@ -61,6 +62,24 @@ export const EditorWrapper: FC<EditorWrapperProps> = ({ template, assets }) => {
         })
       ),
     ];
+
+    data.dataSources = [
+      {
+        id: "globalData",
+        records: [
+          {
+            id: "user",
+            firstName: "Alice",
+            isCustomer: true,
+            products: [
+              { name: "Laptop Pro X15", price: 1200.0 },
+              { name: "Wireless Mouse M2", price: 25.99 },
+            ],
+          },
+        ],
+      },
+    ];
+    console.log(data);
     return data;
   }, [template, assets]);
 

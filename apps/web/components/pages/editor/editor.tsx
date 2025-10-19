@@ -25,6 +25,11 @@ import LeftSidebar from "./side-bar/left-sidebar";
 import { SidebarInset, SidebarProvider } from "@repo/ui/components/ui/sidebar";
 import { EditorSidebar } from "./side-bar/sidebar";
 import { LeftSidebarContextProvider } from "./side-bar/left-sidebar-provider";
+import { GjsPluginDynamicDataBlock } from "./plugins/dynamic-data-block";
+import {
+  CommandEssentialType,
+  GjsPluginCommandEssentials,
+} from "./plugins/command-essentials";
 
 type EditorProps = {
   initialData?: ProjectData;
@@ -105,34 +110,33 @@ export const Editor: FC<EditorProps> = ({
     ],
   };
 
-  const handleEditor = (editor: GEditor) => {
-    const commands = editor.Commands;
-    const dsm = editor.DataSources;
-    commands.add("core:designer-mode", {
-      run: (editor) => {
-        editor.setDragMode("absolute");
+  const commands: CommandEssentialType[] = [
+    {
+      command: "core:save-project",
+      handler: {
+        run: (editor) => {
+          if (onSave) onSave(editor.getProjectData(), editor);
+        },
       },
-      stop: (editor) => {
-        editor.setDragMode("");
+    },
+    {
+      command: "core:exit-project",
+      handler: {
+        run: (editor) => {
+          if (onSave) onSave(editor.getProjectData(), editor);
+        },
       },
-    });
-    commands.add("core:save-project", {
-      run: (editor) => {
-        if (onSave) onSave(editor.getProjectData(), editor);
+    },
+    {
+      command: "core:save-project-as-html",
+      handler: {
+        run: (editor) => {
+          if (onSaveAsHTML)
+            onSaveAsHTML({ html: editor.getHtml(), css: editor.getCss() });
+        },
       },
-    });
-    commands.add("core:exit-project", {
-      run: () => {
-        if (onExit) onExit();
-      },
-    });
-    commands.add("core:save-project-as-html", {
-      run: (editor) => {
-        if (onSaveAsHTML)
-          onSaveAsHTML({ html: editor.getHtml(), css: editor.getCss() });
-      },
-    });
-  };
+    },
+  ];
 
   return (
     <GJSEditor
@@ -146,8 +150,12 @@ export const Editor: FC<EditorProps> = ({
       plugins={[
         usePlugin(gjsPluginBlockBasic, {}),
         usePlugin(GjsPluginBasicBlocks, {}),
+        usePlugin(GjsPluginDynamicDataBlock, {}),
+        usePlugin(GjsPluginCommandEssentials, {
+          commands: commands,
+        }),
       ]}
-      onEditor={handleEditor}
+      // onEditor={handleEditor}
     >
       <SidebarProvider open={false}>
         <LeftSidebarContextProvider>
@@ -167,34 +175,36 @@ export const Editor: FC<EditorProps> = ({
         </LeftSidebarContextProvider>
       </SidebarProvider>
 
-      <AssetsProvider>
-        {({ assets, select, close, open }) => (
-          <Dialog
-            open={open}
-            onOpenChange={(open) => {
-              !open && close();
-            }}
-          >
-            <DialogContent
-              className="w-full flex flex-col"
-              style={{
-                maxWidth: "768px",
-                height: "95vh",
+      {assetManager && (
+        <AssetsProvider>
+          {({ assets, select, close, open }) => (
+            <Dialog
+              open={open}
+              onOpenChange={(open) => {
+                !open && close();
               }}
             >
-              <DialogHeader>
-                <DialogTitle>Select image</DialogTitle>
-              </DialogHeader>
-              <AssetManager
-                {...assetManager}
-                assets={assets}
-                select={select}
-                close={close}
-              />
-            </DialogContent>
-          </Dialog>
-        )}
-      </AssetsProvider>
+              <DialogContent
+                className="w-full flex flex-col"
+                style={{
+                  maxWidth: "768px",
+                  height: "95vh",
+                }}
+              >
+                <DialogHeader>
+                  <DialogTitle>Select image</DialogTitle>
+                </DialogHeader>
+                <AssetManager
+                  {...assetManager}
+                  assets={assets}
+                  select={select}
+                  close={close}
+                />
+              </DialogContent>
+            </Dialog>
+          )}
+        </AssetsProvider>
+      )}
     </GJSEditor>
   );
 };

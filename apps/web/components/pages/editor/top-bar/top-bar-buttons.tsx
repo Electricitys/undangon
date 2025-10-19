@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import {
   CodeXmlIcon,
   FullscreenIcon,
+  InspectionPanelIcon,
   PencilRulerIcon,
   RedoIcon,
   SquareRoundCornerIcon,
@@ -34,6 +35,11 @@ export default function TopbarButtons({
 
   const cmdButtons: CommandButton[] = React.useMemo(
     () => [
+      {
+        id: "core:data-source:compile",
+        label: "Compile",
+        icon: InspectionPanelIcon,
+      },
       {
         id: "core:designer-mode",
         label: "Designer Mode",
