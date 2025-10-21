@@ -1,0 +1,41 @@
+"use client";
+
+// grapesjs-variable-manager.ts
+// Usage: import and register with editor.plugins.add('variableManager', plugin)
+
+declare module "grapesjs" {
+  interface Editor {
+    VariableManager: VariableManager;
+  }
+}
+
+import { Editor } from "grapesjs";
+import { Variable, VariableManager } from "./class";
+
+export type VariableManagerOptions = {
+  initial?: Variable[]; // initial variable list
+  panelButtonId?: string; // button id
+};
+
+export default function GJSPluginVariableManager(
+  editor: Editor,
+  opts: Partial<VariableManagerOptions> = {}
+) {
+  const options: VariableManagerOptions = {
+    initial: [],
+    panelButtonId: "gjs-open-variables",
+    ...opts,
+  };
+
+  // create manager and attach to editor for easy access
+  const manager = new VariableManager(editor, options.initial || []);
+  // Attach to editor instance
+  editor.VariableManager = manager;
+
+  editor.on("project:load", ({ project }) => {
+    manager.setState(project.variables);
+  });
+  editor.on("project:get", ({ project }) => {
+    project.variables = manager.list();
+  });
+}

@@ -9,6 +9,7 @@ import {
   RedoIcon,
   SquareRoundCornerIcon,
   UndoIcon,
+  VariableIcon,
 } from "lucide-react";
 import { cn } from "@repo/ui/lib/utils";
 import { Button } from "@repo/ui/components/ui/button";
@@ -35,6 +36,11 @@ export default function TopbarButtons({
 
   const cmdButtons: CommandButton[] = React.useMemo(
     () => [
+      {
+        id: "var:open-variable-selector",
+        label: "Compile",
+        icon: VariableIcon,
+      },
       {
         id: "core:data-source:compile",
         label: "Compile",

@@ -67,7 +67,7 @@ const DataSourceWrapper: FC = () => {
       {resources.map((item) => {
         const records = item.getRecords();
         return (
-          <Item key={item.id}>
+          <Item key={item.id} className="px-2">
             <ItemHeader>
               <ItemMedia>{item.id}</ItemMedia>
               <ItemActions>

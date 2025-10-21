@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  AssetAddInput,
   EditorConfig,
   grapesjs,
   ProjectData,
@@ -25,11 +24,12 @@ import LeftSidebar from "./side-bar/left-sidebar";
 import { SidebarInset, SidebarProvider } from "@repo/ui/components/ui/sidebar";
 import { EditorSidebar } from "./side-bar/sidebar";
 import { LeftSidebarContextProvider } from "./side-bar/left-sidebar-provider";
-import { GjsPluginDynamicDataBlock } from "./plugins/dynamic-data-block";
 import {
   CommandEssentialType,
   GjsPluginCommandEssentials,
 } from "./plugins/command-essentials";
+import { GjsPluginSectionBlock } from "./plugins/section-manager/section-block";
+import GJSPluginVariableManager from "./plugins/variable-manager/plugin";
 
 type EditorProps = {
   initialData?: ProjectData;
@@ -115,6 +115,7 @@ export const Editor: FC<EditorProps> = ({
       command: "core:save-project",
       handler: {
         run: (editor) => {
+          console.log("Save", editor.getProjectData());
           if (onSave) onSave(editor.getProjectData(), editor);
         },
       },
@@ -150,10 +151,12 @@ export const Editor: FC<EditorProps> = ({
       plugins={[
         usePlugin(gjsPluginBlockBasic, {}),
         usePlugin(GjsPluginBasicBlocks, {}),
-        usePlugin(GjsPluginDynamicDataBlock, {}),
+        // usePlugin(GjsPluginDynamicDataBlock, {}),
         usePlugin(GjsPluginCommandEssentials, {
           commands: commands,
         }),
+        usePlugin(GjsPluginSectionBlock, {}),
+        usePlugin(GJSPluginVariableManager, {}),
       ]}
       // onEditor={handleEditor}
     >

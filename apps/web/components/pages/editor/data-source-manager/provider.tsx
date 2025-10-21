@@ -44,7 +44,6 @@ export const DataSourceProvider: FC<PropsWithChildren> = ({ children }) => {
       };
       setPropState(result);
     };
-    console.log("event", DataSources.getAll()[0]);
     editor.on(event, up);
     up();
     return () => {
