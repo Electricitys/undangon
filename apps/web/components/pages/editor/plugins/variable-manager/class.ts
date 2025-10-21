@@ -1,127 +1,111 @@
 "use client";
 
 import { Editor } from "grapesjs";
+import { get, set, unset, has, cloneDeep } from "lodash";
+import { createNanoEvents, Emitter } from "nanoevents";
 
 export type VariableMeta = {
   label?: string; // human label e.g. "User name"
-  type: string;
+  type: "input" | "select" | "group" | "root";
+  [key: string]: any;
 };
 
-export type Variable = {
+export type VariableState = {
   _meta: VariableMeta;
-  id?: string;
-  name?: string;
-  [key: string]: Variable | VariableMeta | string | undefined;
+  [key: string]:
+    | VariableState
+    | VariableState[]
+    | VariableMeta
+    | string
+    | undefined;
+};
+
+type VariableEvents = {
+  change: (vars: VariableState) => void;
+  update: (path: string, value: any) => void;
+  remove: (path: string) => void;
+  clear: () => void;
 };
 
 /**
- * A robust VariableManager that manages a nested tree of Variables.
- * Supports lodash-style path access for getting/setting/removing variables.
+ * VariableManager — manages a hierarchical variable tree with nanoevents-based pub/sub.
  */
 export class VariableManager {
-  private vars: Variable = { _meta: { type: "root" } };
-  private subs: Set<(vars: Variable) => void> = new Set();
+  private vars: VariableState = { _meta: { type: "root" } };
+  private emitter: Emitter<VariableEvents>;
 
   constructor(
     public editor: Editor,
-    initial?: Variable
+    initial?: VariableState
   ) {
+    this.emitter = createNanoEvents<VariableEvents>();
     if (initial) this.setState(initial);
   }
 
-  /**
-   * Get the current full variable tree.
-   */
-  getState(): Variable {
+  /** Get the entire variable tree */
+  getState(): VariableState {
     return cloneDeep(this.vars);
   }
 
-  /**
-   * Replace the full variable tree.
-   */
-  setState(next: Variable) {
+  /** Replace full state */
+  setState(next: VariableState) {
     this.vars = cloneDeep(next);
     this.publish();
   }
 
-  /**
-   * Return a deep clone for safe external use.
-   */
-  toJSON(): Variable {
+  /** Convert to JSON safely */
+  toJSON(): VariableState {
     return this.getState();
   }
 
-  /**
-   * Get a variable (or value) by lodash-style path.
-   * e.g. "user.address.city"
-   */
+  /** Get variable by lodash path */
   get(path: string): any {
     return get(this.vars, path);
   }
 
-  /**
-   * Add or set a variable node at a given path.
-   * Automatically creates intermediate nodes if needed.
-   */
+  /** Set variable or subtree by path */
   set(path: string, value: any) {
     set(this.vars, path, cloneDeep(value));
-    this.publish();
+    this.publish("update", path, value);
   }
 
-  /**
-   * Update existing variable node by shallow merge.
-   * Throws if the target path does not exist.
-   */
-  update(path: string, patch: Partial<Variable>) {
+  /** Update variable shallowly */
+  update(path: string, patch: Partial<VariableState>) {
     if (!has(this.vars, path)) {
       throw new Error(`Variable path not found: ${path}`);
     }
-    const existing = get(this.vars, path);
+    const existing = get(this.vars, path) as VariableState;
     const merged = { ...existing, ...patch };
     set(this.vars, path, merged);
-    this.publish();
+    this.publish("update", path, merged);
   }
 
-  /**
-   * Remove a variable or subtree by path.
-   */
+  /** Remove variable subtree */
   remove(path: string) {
     if (!has(this.vars, path)) return false;
     unset(this.vars, path);
-    this.publish();
+    this.publish("remove", path);
     return true;
   }
 
-  /**
-   * Clear the variable tree (preserves root meta).
-   */
+  /** Clear all variables */
   clear() {
     const rootMeta = this.vars._meta;
     this.vars = { _meta: rootMeta };
-    this.publish();
+    this.publish("clear");
   }
 
-  /**
-   * Subscribe to variable changes (returns unsubscribe).
-   */
-  subscribe(cb: (vars: Variable) => void) {
-    this.subs.add(cb);
-    cb(this.getState());
-    return () => this.subs.delete(cb);
+  /** Subscribe to variable changes — now event-driven */
+  on<K extends keyof VariableEvents>(event: K, cb: VariableEvents[K]) {
+    return this.emitter.on(event, cb);
   }
 
-  /**
-   * Notify all subscribers + GrapesJS listeners.
-   */
-  private publish() {
+  /** Internal: trigger events + GrapesJS compatibility event */
+  private publish(event: keyof VariableEvents = "change", ...args: any[]) {
     const snapshot = this.getState();
-    this.subs.forEach((cb) => {
-      try {
-        cb(snapshot);
-      } catch {
-        /* no-op */
-      }
-    });
+    this.emitter.emit("change", snapshot);
+    if (event !== "change") this.emitter.emit(event as any, ...(args as any));
+    console.log(event, snapshot);
     this.editor.trigger("variable:changed", snapshot);
   }
 }
