@@ -58,7 +58,6 @@ export const VariableProvider: FC<PropsWithChildren> = ({ children }) => {
         },
       };
 
-      console.log("UPDATE", result);
       setPropState(result);
     };
     editor.on(event, up);

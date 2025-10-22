@@ -13,7 +13,6 @@ const VariableWrapper: FC = () => {
   const editor = useEditorMaybe();
   const { variable: state, set, get } = useVariable();
   const globalState = get("globalData") as VariableState;
-  console.log("varWrapper", state);
   const handleAddVariable = () => {};
 
   return (

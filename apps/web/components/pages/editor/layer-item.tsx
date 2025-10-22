@@ -56,7 +56,6 @@ export default function LayerItem({
   const componentType = component.getType() || "default";
 
   useEffect(() => {
-    console.log(component.getName());
     level === 0 && setLayerData(Layers.getLayerData(component));
     if (layerRef.current) {
       (layerRef.current as any).__cmp = component;

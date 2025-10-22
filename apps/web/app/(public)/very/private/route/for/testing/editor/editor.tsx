@@ -18,32 +18,19 @@ export const EditorWrapper: FC = () => {
 
     data.assets = [];
 
-    data.dataSources = [
-      {
-        id: "globalData",
-        records: [
-          {
-            id: "user",
-            firstName: "Alice",
-            value: "THIS IS VALUE",
-            isCustomer: true,
-            products: [
-              { name: "Laptop Pro X15", price: 1200.0 },
-              { name: "Wireless Mouse M2", price: 25.99 },
-            ],
+    data.variables = {
+      _meta: { type: "root" },
+      globalData: {
+        _meta: { type: "group" },
+        default_color: {
+          _meta: {
+            type: "input",
+            label: "Default Color",
           },
-          {
-            id: "testing",
-            content: "Tesint content",
-            isCustomer: true,
-            products: [
-              { name: "Laptop Pro X15", price: 1200.0 },
-              { name: "Wireless Mouse M2", price: 25.99 },
-            ],
-          },
-        ],
+          value: "red",
+        },
       },
-    ];
+    };
 
     return data;
   }, []);

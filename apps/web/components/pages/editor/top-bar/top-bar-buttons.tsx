@@ -7,6 +7,7 @@ import {
   InspectionPanelIcon,
   PencilRulerIcon,
   RedoIcon,
+  SaveIcon,
   SquareRoundCornerIcon,
   UndoIcon,
   VariableIcon,
@@ -37,16 +38,6 @@ export default function TopbarButtons({
   const cmdButtons: CommandButton[] = React.useMemo(
     () => [
       {
-        id: "var:open-variable-selector",
-        label: "Compile",
-        icon: VariableIcon,
-      },
-      {
-        id: "core:data-source:compile",
-        label: "Compile",
-        icon: InspectionPanelIcon,
-      },
-      {
         id: "core:designer-mode",
         label: "Designer Mode",
         icon: PencilRulerIcon,
@@ -57,10 +48,9 @@ export default function TopbarButtons({
         icon: SquareRoundCornerIcon,
       },
       {
-        id: "core:fullscreen",
-        label: "Fullscreen",
-        icon: FullscreenIcon,
-        options: { target: "#root" },
+        id: "core:save-project",
+        label: "Save Project",
+        icon: SaveIcon,
       },
       { id: "core:open-code", label: "Open Code", icon: CodeXmlIcon },
       {

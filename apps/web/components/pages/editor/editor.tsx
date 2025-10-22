@@ -30,6 +30,7 @@ import {
 } from "./plugins/command-essentials";
 import { GjsPluginSectionBlock } from "./plugins/section-manager/section-block";
 import GJSPluginVariableManager from "./plugins/variable-manager/plugin";
+import { EditorCanvas } from "./editor-canvas";
 
 type EditorProps = {
   initialData?: ProjectData;
@@ -167,9 +168,9 @@ export const Editor: FC<EditorProps> = ({
             <div className="flex h-full">
               <LeftSidebar className={"gjs-column-r w-[300px] border-r"} />
 
-              <div className="gjs-column-m flex flex-col flex-grow">
+              <div className="gjs-column-m flex flex-col flex-grow w-[1px]">
                 <Topbar className="border-b" />
-                <Canvas className="bg-muted" />
+                <EditorCanvas />
               </div>
 
               <RightSidebar className={"gjs-column-r w-[300px] border-l"} />
