@@ -17,28 +17,36 @@ type VariableItemProps = {
 };
 
 export const VariableItem: FC<VariableItemProps> = ({ path }) => {
-  const { get } = useVariable();
+  const { get, remove } = useVariable();
   const meta: VariableMeta | undefined = get(`${path}._meta`);
   const value: VariableState = get(`${path}`);
   if (!meta && typeof value === "string") return value;
   if (!meta) return null;
   const { type, label } = meta;
+
+  const handleRemove = (path: string) => {
+    remove(path);
+  };
+
   switch (type) {
     case "input": {
       const v = get(`${path}.value`);
       return (
-        <Field className={`group px-3`}>
-          <FieldLabel>
-            <div className="grow">{label}</div>
+        <Field className={`group px-3 gap-0`}>
+          <div className="flex">
+            <FieldLabel className="grow" htmlFor={path}>
+              {label}
+            </FieldLabel>
             <Button
               variant={"ghost"}
               size={"icon-sm"}
-              className="opacity-0 group-hover:opacity-100 size-4"
+              className="opacity-0 group-hover:opacity-100"
+              onClick={() => handleRemove(path)}
             >
               <XIcon />
             </Button>
-          </FieldLabel>
-          <Input defaultValue={v} />
+          </div>
+          <Input id={path} defaultValue={v} />
         </Field>
       );
     }
@@ -56,7 +64,7 @@ export const VariableItem: FC<VariableItemProps> = ({ path }) => {
             <ChevronRightIcon size={18} />
           </CollapsibleTrigger>
           <CollapsibleContent className="flex flex-col gap-3 py-3">
-            {Object.entries(value).map(([key, value]) => {
+            {Object.keys(value).map((key) => {
               if (key === "_meta") {
                 return null;
               }
@@ -65,28 +73,6 @@ export const VariableItem: FC<VariableItemProps> = ({ path }) => {
           </CollapsibleContent>
         </Collapsible>
       );
-      // return (
-      //   <Collapsible>
-      //     <CollapsibleTrigger
-      //       className="w-full flex items-center h-11 text-left px-3
-      //      border-y font-semibold text-sm"
-      //     >
-      //       {label}
-      //       <div className="grow">
-      //         <AddButton path={path} />
-      //       </div>
-      //       <ChevronRightIcon size={18} />
-      //     </CollapsibleTrigger>
-      //     <CollapsibleContent>
-      //       {Object.entries(value).map(([key, value]) => {
-      //         if (key === "_meta") {
-      //           return null;
-      //         }
-      //         return <VariableItem key={key} path={`${path}.${key}`} />;
-      //       })}
-      //     </CollapsibleContent>
-      //   </Collapsible>
-      // );
     }
   }
 };

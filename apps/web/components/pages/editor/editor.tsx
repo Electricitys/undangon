@@ -59,6 +59,7 @@ const DEFAULT_OPTIONS: EditorConfig = {
     },
   },
   canvas: {
+    styles: ["/editor-style.css"],
     scripts: ["https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"],
   },
   deviceManager: {
@@ -106,7 +107,7 @@ export const Editor: FC<EditorProps> = ({
     pages: [
       {
         name: "Home page",
-        component: `<h1>Start to styling, double click me to edit</h1>`,
+        component: `<section><h1>Start to styling, double click me to edit</h1></section>`,
       },
     ],
   };
