@@ -28,9 +28,11 @@ import {
   CommandEssentialType,
   GjsPluginCommandEssentials,
 } from "./plugins/command-essentials";
-import { GjsPluginSectionBlock } from "./plugins/section-manager/section-block";
+import { GjsPluginSectionBlock } from "./plugins/section-block/section-block";
 import GJSPluginVariableManager from "./plugins/variable-manager/plugin";
 import { EditorCanvas } from "./editor-canvas";
+import { GjsPluginCanvasFullSize } from "./plugins/canvas-full-size";
+import "./editor.css";
 
 type EditorProps = {
   initialData?: ProjectData;
@@ -63,6 +65,7 @@ const DEFAULT_OPTIONS: EditorConfig = {
     scripts: ["https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"],
   },
   deviceManager: {
+    default: "mobilePortrait",
     devices: [
       {
         id: "desktop",
@@ -107,7 +110,7 @@ export const Editor: FC<EditorProps> = ({
     pages: [
       {
         name: "Home page",
-        component: `<section><h1>Start to styling, double click me to edit</h1></section>`,
+        component: `<section class="p-2"><h1>Start to styling, double click me to edit</h1></section>`,
       },
     ],
   };
@@ -151,6 +154,7 @@ export const Editor: FC<EditorProps> = ({
         projectData: defaultData,
       }}
       plugins={[
+        usePlugin(GjsPluginCanvasFullSize, {}),
         usePlugin(gjsPluginBlockBasic, {}),
         usePlugin(GjsPluginBasicBlocks, {}),
         // usePlugin(GjsPluginDynamicDataBlock, {}),

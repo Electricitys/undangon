@@ -38,6 +38,11 @@ export default function TopbarButtons({
   const cmdButtons: CommandButton[] = React.useMemo(
     () => [
       {
+        id: "core:fit-viewport",
+        label: "Fit Viewport",
+        icon: FullscreenIcon,
+      },
+      {
         id: "core:designer-mode",
         label: "Designer Mode",
         icon: PencilRulerIcon,

@@ -20,6 +20,9 @@ export function SidebarMenu() {
       <SBMenu>
         <SidebarMenuButton
           title="Blocks"
+          tooltip={{
+            children: "Blocks",
+          }}
           isActive={isSelected("blocks")}
           onClick={() => {
             toggle("blocks");
@@ -29,6 +32,9 @@ export function SidebarMenu() {
         </SidebarMenuButton>
         <SidebarMenuButton
           title="Layers"
+          tooltip={{
+            children: "Layers",
+          }}
           isActive={isSelected("layers")}
           onClick={() => {
             toggle("layers");
@@ -38,6 +44,9 @@ export function SidebarMenu() {
         </SidebarMenuButton>
         <SidebarMenuButton
           title="Data Sources"
+          tooltip={{
+            children: "Data Sources",
+          }}
           isActive={isSelected("data-sources")}
           onClick={() => {
             toggle("data-sources");

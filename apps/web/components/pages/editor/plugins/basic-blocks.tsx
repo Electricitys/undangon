@@ -96,7 +96,9 @@ export const GjsPluginBasicBlocks: Plugin<BasicBlocksOptions> = (
   bm.add("src-header-1", {
     category: "Header",
     label: "Header 1",
-    media: `<svg fill="none" viewBox="0 0 266 150"><path fill="currentColor" d="M0 0h266v150H0z"></path><path stroke="red" d="M266 38.5H0"></path><rect x="217" y="14" width="29" height="10" rx="2" fill="var(--base-400)"></rect><circle cx="29" cy="19" r="9" fill="var(--main-500)"></circle><rect x="150.132" y="17" width="16.604" height="4" rx="2" fill="var(--solid-900)"></rect><rect x="171.264" y="17" width="16.604" height="4" rx="2" fill="var(--solid-900)"></rect><rect x="192.396" y="17" width="16.604" height="4" rx="2" fill="var(--solid-900)"></rect><rect x="129" y="17" width="16.604" height="4" rx="2" fill="var(--solid-900)"></rect></svg>`,
+    media: `<svg viewBox="0 0 24 24">
+        <path d="M22 9c0-.6-.5-1-1.25-1H3.25C2.5 8 2 8.4 2 9v6c0 .6.5 1 1.25 1h17.5c.75 0 1.25-.4 1.25-1V9Zm-1 6H3V9h18v6Z"></path><path d="M15 10h5v1h-5zM15 13h5v1h-5zM15 11.5h5v1h-5z"></path>
+      </svg>`,
     content: `
     <header class="text-gray-600 body-font">
       <div class="container mx-auto flex flex-wrap p-5 flex-col md:flex-row items-center">
@@ -124,6 +126,9 @@ export const GjsPluginBasicBlocks: Plugin<BasicBlocksOptions> = (
   bm.add("src-header-2", {
     category: "Header",
     label: "Header 2",
+    media: `<svg viewBox="0 0 24 24">
+        <path d="M22 9c0-.6-.5-1-1.25-1H3.25C2.5 8 2 8.4 2 9v6c0 .6.5 1 1.25 1h17.5c.75 0 1.25-.4 1.25-1V9Zm-1 6H3V9h18v6Z"></path><path d="M15 10h5v1h-5zM15 13h5v1h-5zM15 11.5h5v1h-5z"></path>
+      </svg>`,
     content: `
     <header class="text-gray-600 body-font">
       <div class="container mx-auto flex flex-wrap p-5 flex-col md:flex-row items-center">

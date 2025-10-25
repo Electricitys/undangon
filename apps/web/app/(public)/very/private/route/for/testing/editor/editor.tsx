@@ -11,7 +11,7 @@ export const EditorWrapper: FC = () => {
       pages: [
         {
           name: "Home page",
-          component: `<section><h1>Start to styling, double click me to edit</h1></section>`,
+          component: `<section class="p-2"><h1>Start to styling, double click me to edit</h1></section>`,
         },
       ],
     } as ProjectData;

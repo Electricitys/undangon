@@ -24,7 +24,10 @@ export function SidebarFooterMenu() {
   return (
     <SBMenu>
       <SidebarMenuButton
-        title="Logout"
+        title="Exit Editor"
+        tooltip={{
+          children: "Exit Editor",
+        }}
         onClick={() => {
           handleCommandButton("core:exit-project");
         }}

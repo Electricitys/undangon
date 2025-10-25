@@ -3,17 +3,19 @@ import { toLowerCase } from "../utils/to-lowercase";
 
 type SectionBlockOptions = {
   category?: string;
+  editable?: boolean;
 };
 
 export const GjsPluginSectionBlock: Plugin<SectionBlockOptions> = (
   editor,
-  config
+  { category = "Basic", editable = true }
 ) => {
   const bm = editor.BlockManager;
   const Components = editor.Components;
   const defaultType = Components.getType("default");
   const defaultModel = defaultType?.model;
   const defaultView = defaultType?.view;
+
   Components.addType("wrapper", {
     model: {
       defaults: {
@@ -32,18 +34,17 @@ export const GjsPluginSectionBlock: Plugin<SectionBlockOptions> = (
       defaults: {
         name: "Section",
         tagName: "section",
-        attributes: {
-          class: "cc-class",
-        },
         droppable: true,
         editable: false,
       },
       init() {
         const components = this.components().toArray();
+        const Commands = this.em.Commands;
+        const bb = Commands.isActive("");
         for (let component of components) {
           component.set({
-            draggable: false,
-            droppable: false,
+            draggable: editable,
+            droppable: editable,
           });
         }
       },
@@ -52,11 +53,14 @@ export const GjsPluginSectionBlock: Plugin<SectionBlockOptions> = (
   });
 
   bm.add("srg-section", {
-    category: "Basic",
+    category,
     label: "Section",
     media: `<svg viewBox="0 0 24 24"><path fill="currentColor" d="M2 20h20V4H2v16Zm-1 0V4a1 1 0 0 1 1-1h20a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1Z"/></svg>`,
-    content: {
-      type: "section",
-    },
+    content: `<section class="p-2">
+      <div 
+        data-gjs-name="Container"
+        data-gjs-type="default"
+      ></div>
+    </section>`,
   });
 };
