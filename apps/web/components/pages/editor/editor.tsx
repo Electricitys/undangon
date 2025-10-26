@@ -65,34 +65,31 @@ const DEFAULT_OPTIONS: EditorConfig = {
     scripts: ["https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"],
   },
   deviceManager: {
-    default: "mobilePortrait",
+    default: "mobile-small",
     devices: [
       {
-        id: "desktop",
-        name: "Desktop",
-        width: "",
-      },
-      {
-        id: "tablet",
         name: "Tablet",
-        width: "770px",
-        widthMedia: "992px",
+        id: "tablet",
+        width: "1024px", // iPad landscape width
+        height: "1366px", // iPad Pro height
+        widthMedia: "768px", // activates from tablet size
+        priority: 3,
       },
       {
-        name: "Mobile landscape",
-        width: "568px",
-        height: "360px",
-        widthMedia: "768px",
-        priority: 768,
-        id: "mobileLandscape",
+        name: "Mobile Medium",
+        id: "mobile-medium",
+        width: "750px", // iPhone 15/14/13/12 Pro width
+        height: "1334px", // iPhone 8/SE2 height (approx mid-size)
+        widthMedia: "600px",
+        priority: 2,
       },
       {
-        name: "Mobile portrait",
-        width: "320px",
-        height: "480px",
-        widthMedia: "480px",
-        priority: 480,
-        id: "mobilePortrait",
+        name: "Mobile Small",
+        id: "mobile-small",
+        width: "375px", // iPhone SE or small Android
+        height: "667px", // Common small-screen height
+        widthMedia: "599px",
+        priority: 1,
       },
     ],
   },
@@ -144,6 +141,10 @@ export const Editor: FC<EditorProps> = ({
     },
   ];
 
+  const handleEditor = (editor: GEditor) => {
+    console.log(editor.getConfig());
+  };
+
   return (
     <GJSEditor
       grapesjs={grapesjs}
@@ -161,10 +162,10 @@ export const Editor: FC<EditorProps> = ({
         usePlugin(GjsPluginCommandEssentials, {
           commands: commands,
         }),
-        usePlugin(GjsPluginSectionBlock, {}),
+        // usePlugin(GjsPluginSectionBlock, {}),
         usePlugin(GJSPluginVariableManager, {}),
       ]}
-      // onEditor={handleEditor}
+      onEditor={handleEditor}
     >
       <SidebarProvider open={false}>
         <LeftSidebarContextProvider>
@@ -184,36 +185,34 @@ export const Editor: FC<EditorProps> = ({
         </LeftSidebarContextProvider>
       </SidebarProvider>
 
-      {assetManager && (
-        <AssetsProvider>
-          {({ assets, select, close, open }) => (
-            <Dialog
-              open={open}
-              onOpenChange={(open) => {
-                !open && close();
+      <AssetsProvider>
+        {({ assets, select, close, open }) => (
+          <Dialog
+            open={open}
+            onOpenChange={(open) => {
+              !open && close();
+            }}
+          >
+            <DialogContent
+              className="w-full flex flex-col"
+              style={{
+                maxWidth: "768px",
+                height: "95vh",
               }}
             >
-              <DialogContent
-                className="w-full flex flex-col"
-                style={{
-                  maxWidth: "768px",
-                  height: "95vh",
-                }}
-              >
-                <DialogHeader>
-                  <DialogTitle>Select image</DialogTitle>
-                </DialogHeader>
-                <AssetManager
-                  {...assetManager}
-                  assets={assets}
-                  select={select}
-                  close={close}
-                />
-              </DialogContent>
-            </Dialog>
-          )}
-        </AssetsProvider>
-      )}
+              <DialogHeader>
+                <DialogTitle>Select image</DialogTitle>
+              </DialogHeader>
+              <AssetManager
+                {...assetManager}
+                assets={assets}
+                select={select}
+                close={close}
+              />
+            </DialogContent>
+          </Dialog>
+        )}
+      </AssetsProvider>
     </GJSEditor>
   );
 };

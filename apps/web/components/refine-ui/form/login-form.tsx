@@ -109,7 +109,6 @@ export function LoginForm({
             <Input
               id="password"
               type="password"
-              placeholder="m@example.com"
               required
               onChange={(e) => setPassword(e.target.value)}
             />

@@ -98,7 +98,7 @@ export default function AssetManager({
             >
               <AspectRatio className="w-full">
                 <img
-                  className="display-block object-cover size-full"
+                  className="display-block object-contain size-full"
                   src={asset.get("thumbnail") || asset.getSrc()}
                 />
               </AspectRatio>

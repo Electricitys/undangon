@@ -34,8 +34,28 @@ export const GjsPluginSectionBlock: Plugin<SectionBlockOptions> = (
       defaults: {
         name: "Section",
         tagName: "section",
-        droppable: true,
-        editable: false,
+        droppable(_source: Component, target: Component) {
+          if (target.getType() === "wrapper") {
+            return true;
+          }
+          return false;
+        },
+        draggable(_source: Component, target: Component) {
+          if (target.getType() === "wrapper") {
+            return true;
+          }
+          return false;
+        },
+        editable: true,
+        attributes: {
+          class: [".srg-section"],
+        },
+        traits: [
+          {
+            label: "Name",
+            category: "Configure",
+          },
+        ],
       },
       init() {
         const components = this.components().toArray();

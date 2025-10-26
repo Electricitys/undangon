@@ -9,11 +9,10 @@ export const GjsPluginCanvasFullSize: Plugin<CanvasFullSizeOptions> = (
   const Canvas = editor.Canvas;
   const DeviceManager = editor.DeviceManager;
   const Commands = editor.Commands;
-  const devices = DeviceManager.getSelected();
+  // const devices = DeviceManager.getSelected();
   let isFitted = false;
   Commands.add("core:fit-viewport", {
     run() {
-      console.log(editor.Canvas.getFrame());
       Canvas.fitViewport({
         frame: editor.Canvas.getFrame(),
       });
@@ -51,5 +50,4 @@ export const GjsPluginCanvasFullSize: Plugin<CanvasFullSizeOptions> = (
 
     observer.observe(canvasEl);
   });
-  console.log(devices);
 };
