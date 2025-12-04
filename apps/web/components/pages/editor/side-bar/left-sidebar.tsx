@@ -21,16 +21,25 @@ import {
 import { useLeftSidebarContext } from "./left-sidebar-provider";
 import { DataSourceManager } from "../data-source-manager";
 import { VariableManager } from "../variable-manager";
+import SectionManager from "../section-manager";
 
 export default function LeftSidebar({
   className,
 }: React.HTMLAttributes<HTMLDivElement>) {
   const { selected, isSelected } = useLeftSidebarContext();
-  if (!selected) return null;
+
   return (
-    <div className={cn("gjs-left-sidebar flex flex-col", className)}>
-      <ScrollArea className={"flex-grow h-[1px]"}>
-        {isSelected("layers") && (
+    <div
+      data-selected={selected || false}
+      className={cn(
+        "gjs-left-sidebar flex flex-col",
+        className,
+        "transition-all",
+        "data-[selected=false]:w-0"
+      )}
+    >
+      {isSelected("layers") && (
+        <ScrollArea className={"flex-grow h-[1px]"}>
           <Accordion type="multiple" defaultValue={["layers", "pages"]}>
             <AccordionItem value="pages">
               <PagesProvider>
@@ -48,14 +57,21 @@ export default function LeftSidebar({
               </AccordionContent>
             </AccordionItem>
           </Accordion>
-        )}
-        {isSelected("blocks") && (
+        </ScrollArea>
+      )}
+      {isSelected("blocks") && (
+        <ScrollArea className={"flex-grow h-[1px]"}>
           <BlocksProvider>
             {(props) => <BlockManager {...props} />}
           </BlocksProvider>
-        )}
-        {isSelected("data-sources") && <VariableManager />}
-      </ScrollArea>
+        </ScrollArea>
+      )}
+      {isSelected("data-sources") && (
+        <ScrollArea className={"flex-grow h-[1px]"}>
+          <VariableManager />
+        </ScrollArea>
+      )}
+      {isSelected("section") && <SectionManager />}
     </div>
   );
 }

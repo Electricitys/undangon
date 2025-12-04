@@ -90,55 +90,66 @@ export const EditorWrapper: FC<EditorWrapperProps> = ({
           return assetId;
         });
 
-      const onSettled = async (thumbnailAsset: any) => {
-        if (!thumbnailAsset) return;
-        delete data.assets;
-        await handleUpdate({
-          resource: "templates",
-          id: invitation?.id,
-          values: {
-            assets,
-            data,
-            thumbnailAsset: thumbnailAsset.id,
-          },
-        });
-      };
+      await new Promise((resolve, reject) => {
+        const onSettled = async (thumbnailAsset: any) => {
+          if (!thumbnailAsset) return;
+          delete data.assets;
+          handleUpdate(
+            {
+              resource: "invitations",
+              id: invitation?.id,
+              values: {
+                assets,
+                data,
+                thumbnailAsset: thumbnailAsset.id,
+              },
+            },
+            {
+              onError: reject,
+              onSettled() {
+                resolve(true);
+              },
+            }
+          );
+        };
 
-      const thumbnailId = (invitation?.thumbnailAsset as Media)?.id;
-      if (thumbnailId) {
-        handleUpdate(
-          {
-            resource: "media",
-            id: thumbnailId,
-            values: {
-              _file: file,
+        const thumbnailId = (invitation?.thumbnailAsset as Media)?.id;
+        if (thumbnailId) {
+          handleUpdate(
+            {
+              resource: "media",
+              id: thumbnailId,
+              values: {
+                _file: file,
+              },
             },
-          },
-          { onSettled }
-        );
-      } else {
-        handleCreate(
-          {
-            resource: "media",
-            values: {
-              _file: file,
-              alt: `Thumbnail Image of invitation ${invitation.id}`,
-              filename: file.name,
-              tags: [
-                "thumbnail",
-                "thumbnail-invitation",
-                `thumbnail-${invitation?.id}`,
-              ],
+            { onError: reject, onSettled }
+          );
+        } else {
+          handleCreate(
+            {
+              resource: "media",
+              values: {
+                _file: file,
+                alt: `Thumbnail Image of invitation ${invitation.id}`,
+                filename: file.name,
+                tags: [
+                  "thumbnail",
+                  "thumbnail-invitation",
+                  `thumbnail-${invitation?.id}`,
+                ],
+              },
             },
-          },
-          { onSettled }
-        );
-      }
+            { onError: reject, onSettled }
+          );
+        }
+      });
     },
     [invitation]
   );
 
-  const handleExit = () => {
+  const handleExit = async (editor: GEditor) => {
+    await handleSave(editor.getProjectData(), editor);
     route.back();
   };
 

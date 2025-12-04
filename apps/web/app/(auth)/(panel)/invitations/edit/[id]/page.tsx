@@ -33,6 +33,7 @@ import { useEffect, useMemo } from "react";
 import { Media, Tag, Template } from "@/components/providers/payload-types";
 import { PencilIcon } from "lucide-react";
 import { FormInput } from "@/components/pages/panel/form-input";
+import { DeleteButton } from "@/components/refine-ui/buttons/delete";
 
 const invitationSchema = z.object({
   title: z.string(),
@@ -151,7 +152,11 @@ export default function TemplateEditPage() {
 
   return (
     <EditView>
-      <EditViewHeader />
+      <EditViewHeader
+        actionsSlot={[
+          <DeleteButton key={"delete-button"} redirectTo="/invitations" />,
+        ]}
+      />
       <LoadingOverlay loading={formLoading || isPending}>
         <Form {...form}>
           <form

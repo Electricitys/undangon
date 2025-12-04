@@ -40,6 +40,13 @@ export class VariableManager {
   ) {
     this.emitter = createNanoEvents<VariableEvents>();
     if (initial) this.setState(initial);
+
+    editor.on("project:load", ({ project }) => {
+      if (project.variables) this.setState(project.variables);
+    });
+    editor.on("project:get", ({ project }) => {
+      project.variables = this.toJSON();
+    });
   }
 
   /** Get the entire variable tree */
@@ -105,7 +112,6 @@ export class VariableManager {
     const snapshot = this.getState();
     this.emitter.emit("change", snapshot);
     if (event !== "change") this.emitter.emit(event as any, ...(args as any));
-    console.log(event, snapshot);
     this.editor.trigger("variable:changed", snapshot);
   }
 }

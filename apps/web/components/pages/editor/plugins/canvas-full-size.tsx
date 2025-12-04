@@ -2,14 +2,21 @@ import { Plugin } from "grapesjs";
 
 type CanvasFullSizeOptions = {};
 
+let timer: any;
+
+function debounce(cb: () => void) {
+  clearTimeout(timer);
+  timer = setTimeout(() => {
+    cb();
+  }, 200);
+}
+
 export const GjsPluginCanvasFullSize: Plugin<CanvasFullSizeOptions> = (
   editor,
   config
 ) => {
   const Canvas = editor.Canvas;
-  const DeviceManager = editor.DeviceManager;
   const Commands = editor.Commands;
-  // const devices = DeviceManager.getSelected();
   let isFitted = false;
   Commands.add("core:fit-viewport", {
     run() {
@@ -30,15 +37,6 @@ export const GjsPluginCanvasFullSize: Plugin<CanvasFullSizeOptions> = (
   });
 
   editor.onReady(() => {
-    let timer: any;
-
-    function debounce(cb: () => void) {
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        cb();
-      }, 200);
-    }
-
     Commands.run("core:fit-viewport");
     const canvasEl = Canvas.getElement();
     const observer = new ResizeObserver((entries) => {
@@ -49,5 +47,12 @@ export const GjsPluginCanvasFullSize: Plugin<CanvasFullSizeOptions> = (
     });
 
     observer.observe(canvasEl);
+  });
+
+  editor.on("device:select", () => {
+    debounce(() => {
+      if (!isFitted) return;
+      Canvas.fitViewport();
+    });
   });
 };

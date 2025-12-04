@@ -13,7 +13,7 @@ export const DeviceSelector = () => {
       {({ selected, select, devices }) => {
         return (
           <Select value={selected} onValueChange={(value) => select(value)}>
-            <SelectTrigger className="ml-auto">
+            <SelectTrigger className="ml-1 mr-auto">
               <SelectValue placeholder="Device" />
             </SelectTrigger>
             <SelectContent>

@@ -1,20 +1,8 @@
-import { FC, ReactElement, useCallback, useMemo } from "react";
+import { FC, useCallback, useMemo } from "react";
 import { Editor } from "@/components/pages/editor/editor";
-import {
-  AssetAddInput,
-  AssetProps,
-  Editor as GEditor,
-  ProjectData,
-} from "grapesjs";
+import { Editor as GEditor, ProjectData } from "grapesjs";
 import { Media, Template } from "@/components/providers/payload-types";
-import {
-  useApiUrl,
-  useCreate,
-  useDelete,
-  useList,
-  useShow,
-  useUpdate,
-} from "@refinedev/core";
+import { useApiUrl, useCreate, useDelete, useUpdate } from "@refinedev/core";
 import { useRouter } from "next/navigation";
 import { generateId } from "@repo/ui/lib/generate-id";
 import { htmlToImageFile } from "@/components/hooks/html-to-file";
@@ -107,55 +95,61 @@ export const EditorWrapper: FC<EditorWrapperProps> = ({ template, assets }) => {
           return assetId;
         });
 
-      const onSettled = async (thumbnailAsset: any) => {
-        if (!thumbnailAsset) return;
-        delete data.assets;
-        await handleUpdate({
-          resource: "templates",
-          id: template?.id,
-          values: {
-            assets,
-            data,
-            thumbnailAsset: thumbnailAsset.id,
-          },
-        });
-      };
+      await new Promise((resolve, reject) => {
+        const onSettled = async (thumbnailAsset: any) => {
+          if (!thumbnailAsset) return;
+          delete data.assets;
+          await handleUpdate(
+            {
+              resource: "templates",
+              id: template?.id,
+              values: {
+                assets,
+                data,
+                thumbnailAsset: thumbnailAsset.id,
+              },
+            },
+            { onSettled: resolve, onError: reject }
+          );
+        };
 
-      const thumbnailId = (template?.thumbnailAsset as Media)?.id;
-      if (thumbnailId) {
-        handleUpdate(
-          {
-            resource: "media",
-            id: thumbnailId,
-            values: {
-              _file: file,
+        const thumbnailId = (template?.thumbnailAsset as Media)?.id;
+        if (thumbnailId) {
+          handleUpdate(
+            {
+              resource: "media",
+              id: thumbnailId,
+              values: {
+                _file: file,
+              },
             },
-          },
-          { onSettled }
-        );
-      } else {
-        handleCreate(
-          {
-            resource: "media",
-            values: {
-              _file: file,
-              alt: "Thumbnail Image",
-              filename: file.name,
-              tags: [
-                "thumbnail",
-                "thumbnail-template",
-                `thumbnail-${template?.id}`,
-              ],
+            { onSettled, onError: reject }
+          );
+        } else {
+          handleCreate(
+            {
+              resource: "media",
+              values: {
+                _file: file,
+                alt: "Thumbnail Image",
+                filename: file.name,
+                tags: [
+                  "thumbnail",
+                  "thumbnail-template",
+                  `thumbnail-${template?.id}`,
+                ],
+              },
             },
-          },
-          { onSettled }
-        );
-      }
+            { onSettled, onError: reject }
+          );
+        }
+      });
     },
     [template]
   );
 
-  const handleExit = () => {
+  const handleExit = async (editor: GEditor) => {
+    await handleSave(editor.getProjectData(), editor);
     route.back();
   };
 

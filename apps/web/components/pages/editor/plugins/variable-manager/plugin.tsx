@@ -37,11 +37,4 @@ export default function GJSPluginVariableManager(
   const manager = new VariableManager(editor, options.initial);
   // Attach to editor instance
   editor.VariableManager = manager;
-
-  editor.on("project:load", ({ project }) => {
-    if (project.variables) manager.setState(project.variables);
-  });
-  editor.on("project:get", ({ project }) => {
-    project.variables = manager.toJSON();
-  });
 }

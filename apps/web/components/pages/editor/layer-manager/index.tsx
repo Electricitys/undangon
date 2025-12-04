@@ -91,6 +91,7 @@ export default function LayerManager({
     });
   };
   const onDragEnd = () => {
+    console.log(canMoveRes);
     canMoveRes?.result &&
       canMoveRes.source?.move(canMoveRes.target!, { at: canMoveRes.index });
     setCanMoveRes({});
@@ -131,7 +132,7 @@ export default function LayerManager({
       {showIndicator && (
         <div
           ref={indicatorRef}
-          className={cn("absolute w-full h-0.5 bg-yellow-400")}
+          className={cn("absolute w-full h-0.5 bg-yellow-400 transition-all")}
           style={indicatorStyle}
         ></div>
       )}

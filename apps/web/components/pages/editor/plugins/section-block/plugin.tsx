@@ -1,5 +1,11 @@
 import { Component, Plugin } from "grapesjs";
 import { toLowerCase } from "../utils/to-lowercase";
+import { SectionManager } from "./class";
+declare module "grapesjs" {
+  interface Editor {
+    SectionManager: SectionManager;
+  }
+}
 
 type SectionBlockOptions = {
   category?: string;
@@ -15,6 +21,11 @@ export const GjsPluginSectionBlock: Plugin<SectionBlockOptions> = (
   const defaultType = Components.getType("default");
   const defaultModel = defaultType?.model;
   const defaultView = defaultType?.view;
+
+  // create manager and attach to editor for easy access
+  const manager = new SectionManager(editor);
+  // Attach to editor instance
+  editor.SectionManager = manager;
 
   Components.addType("wrapper", {
     model: {
@@ -34,8 +45,8 @@ export const GjsPluginSectionBlock: Plugin<SectionBlockOptions> = (
       defaults: {
         name: "Section",
         tagName: "section",
-        droppable(_source: Component, target: Component) {
-          if (target.getType() === "wrapper") {
+        droppable(_source: Component, _target: Component) {
+          if (_source.getType() !== "section") {
             return true;
           }
           return false;
@@ -52,6 +63,7 @@ export const GjsPluginSectionBlock: Plugin<SectionBlockOptions> = (
         },
         traits: [
           {
+            id: "name",
             label: "Name",
             category: "Configure",
           },

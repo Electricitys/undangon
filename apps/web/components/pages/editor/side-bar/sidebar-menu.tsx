@@ -9,6 +9,7 @@ import {
   Grid2X2Icon,
   Layers3Icon,
   PlusSquareIcon,
+  Rows4Icon,
   VariableIcon,
 } from "lucide-react";
 import { useLeftSidebarContext } from "./left-sidebar-provider";
@@ -19,7 +20,6 @@ export function SidebarMenu() {
     <SidebarGroup>
       <SBMenu>
         <SidebarMenuButton
-          title="Blocks"
           tooltip={{
             children: "Blocks",
           }}
@@ -31,7 +31,6 @@ export function SidebarMenu() {
           <PlusSquareIcon />
         </SidebarMenuButton>
         <SidebarMenuButton
-          title="Layers"
           tooltip={{
             children: "Layers",
           }}
@@ -43,7 +42,6 @@ export function SidebarMenu() {
           <Layers3Icon />
         </SidebarMenuButton>
         <SidebarMenuButton
-          title="Data Sources"
           tooltip={{
             children: "Data Sources",
           }}
@@ -53,6 +51,17 @@ export function SidebarMenu() {
           }}
         >
           <VariableIcon />
+        </SidebarMenuButton>
+        <SidebarMenuButton
+          tooltip={{
+            children: "Section",
+          }}
+          isActive={isSelected("section")}
+          onClick={() => {
+            toggle("section");
+          }}
+        >
+          <Rows4Icon />
         </SidebarMenuButton>
       </SBMenu>
     </SidebarGroup>

@@ -1,17 +1,6 @@
 import * as React from "react";
 import { useEditor } from "@grapesjs/react";
 import { useEffect, useState } from "react";
-import {
-  CodeXmlIcon,
-  FullscreenIcon,
-  InspectionPanelIcon,
-  PencilRulerIcon,
-  RedoIcon,
-  SaveIcon,
-  SquareRoundCornerIcon,
-  UndoIcon,
-  VariableIcon,
-} from "lucide-react";
 import { cn } from "@repo/ui/lib/utils";
 import { Button } from "@repo/ui/components/ui/button";
 import {
@@ -20,7 +9,7 @@ import {
   TooltipTrigger,
 } from "@repo/ui/components/ui/tooltip";
 
-interface CommandButton {
+export interface CommandButton {
   id: string;
   icon: React.ElementType;
   label: string;
@@ -30,49 +19,13 @@ interface CommandButton {
 
 export default function TopbarButtons({
   className,
-}: React.HTMLAttributes<HTMLDivElement>) {
+  cmdButtons,
+}: React.HTMLAttributes<HTMLDivElement> & {
+  cmdButtons: CommandButton[];
+}) {
   const editor = useEditor();
   const [, setUpdateCounter] = useState(0);
-  const { UndoManager, Commands } = editor;
-
-  const cmdButtons: CommandButton[] = React.useMemo(
-    () => [
-      {
-        id: "core:fit-viewport",
-        label: "Fit Viewport",
-        icon: FullscreenIcon,
-      },
-      {
-        id: "core:designer-mode",
-        label: "Designer Mode",
-        icon: PencilRulerIcon,
-      },
-      {
-        id: "core:component-outline",
-        label: "Show Outline",
-        icon: SquareRoundCornerIcon,
-      },
-      {
-        id: "core:save-project",
-        label: "Save Project",
-        icon: SaveIcon,
-      },
-      { id: "core:open-code", label: "Open Code", icon: CodeXmlIcon },
-      {
-        id: "core:undo",
-        label: "Undo",
-        icon: UndoIcon,
-        disabled: () => !UndoManager.hasUndo(),
-      },
-      {
-        id: "core:redo",
-        label: "Redo",
-        icon: RedoIcon,
-        disabled: () => !UndoManager.hasRedo(),
-      },
-    ],
-    [UndoManager]
-  );
+  const { Commands } = editor;
 
   useEffect(() => {
     const cmdEvent = "command:run command:stop";
@@ -93,7 +46,7 @@ export default function TopbarButtons({
   }, [cmdButtons, editor, setUpdateCounter]);
 
   return (
-    <div className={cn("flex gap-2", className)}>
+    <div className={cn("flex gap-1", className)}>
       {cmdButtons.map(({ id, icon: Icon, disabled, label, options = {} }) => (
         <Tooltip key={id}>
           <TooltipTrigger asChild>

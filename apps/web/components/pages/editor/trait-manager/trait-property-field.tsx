@@ -4,6 +4,7 @@ import type { Trait } from "grapesjs";
 import { Input } from "@repo/ui/components/ui/input";
 import {
   Select,
+  SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
@@ -26,8 +27,12 @@ export default function TraitPropertyField({
     trait.setValue(value);
   };
 
-  const onChange = (ev: any) => {
-    handleChange(ev.target.value);
+  const onChange = (ev: any | string) => {
+    if (typeof ev !== "object") {
+      handleChange(ev);
+    } else {
+      handleChange(ev.target.value);
+    }
   };
 
   const handleButtonClick = () => {
@@ -60,24 +65,28 @@ export default function TraitPropertyField({
           <Select
             value={value}
             onValueChange={(value) => {
-              if (["", "null"].indexOf(value) > -1) {
+              if ([false, "null"].indexOf(value) > -1) {
+                onChange(value);
+              } else if ([false, "", "null"].indexOf(value) > -1) {
                 onChange(undefined);
               } else {
                 onChange(value);
               }
             }}
           >
-            <SelectTrigger>
+            <SelectTrigger className="w-full">
               <SelectValue placeholder={trait.getName()} />
             </SelectTrigger>
-            {trait.getOptions().map((option) => (
-              <SelectItem
-                key={trait.getOptionId(option)}
-                value={trait.getOptionId(option)}
-              >
-                {trait.getOptionLabel(option)}
-              </SelectItem>
-            ))}
+            <SelectContent>
+              {trait.getOptions().map((option) => (
+                <SelectItem
+                  key={trait.getOptionId(option)}
+                  value={trait.getOptionId(option)}
+                >
+                  {trait.getOptionLabel(option)}
+                </SelectItem>
+              ))}
+            </SelectContent>
           </Select>
         );
       }

@@ -28,7 +28,7 @@ import {
   CommandEssentialType,
   GjsPluginCommandEssentials,
 } from "./plugins/command-essentials";
-import { GjsPluginSectionBlock } from "./plugins/section-block/section-block";
+import { GjsPluginSectionBlock } from "./plugins/section-block/plugin";
 import GJSPluginVariableManager from "./plugins/variable-manager/plugin";
 import { EditorCanvas } from "./editor-canvas";
 import { GjsPluginCanvasFullSize } from "./plugins/canvas-full-size";
@@ -38,7 +38,7 @@ type EditorProps = {
   initialData?: ProjectData;
   onSave?: (data: ProjectData, editor: GEditor) => void;
   onSaveAsHTML?: (data: { html: string; css?: string }) => void;
-  onExit?: () => void;
+  onExit?: (editor: GEditor) => void;
   assetManager?: Pick<AssetManagerProps, "onLoaded" | "onUpload" | "onRemove">;
   options?: EditorConfig;
 };
@@ -126,7 +126,7 @@ export const Editor: FC<EditorProps> = ({
       command: "core:exit-project",
       handler: {
         run: (editor) => {
-          if (onSave) onSave(editor.getProjectData(), editor);
+          if (onExit) onExit(editor);
         },
       },
     },
@@ -162,17 +162,21 @@ export const Editor: FC<EditorProps> = ({
         usePlugin(GjsPluginCommandEssentials, {
           commands: commands,
         }),
-        // usePlugin(GjsPluginSectionBlock, {}),
+        usePlugin(GjsPluginSectionBlock, {}),
         usePlugin(GJSPluginVariableManager, {}),
       ]}
       onEditor={handleEditor}
     >
       <SidebarProvider open={false}>
-        <LeftSidebarContextProvider>
+        <LeftSidebarContextProvider defaultValue="section">
           <EditorSidebar />
           <SidebarInset>
             <div className="flex h-full">
-              <LeftSidebar className={"gjs-column-r w-[300px] border-r"} />
+              <LeftSidebar
+                className={
+                  "gjs-column-r w-[300px] border-r data-[selected=false]:border-0"
+                }
+              />
 
               <div className="gjs-column-m flex flex-col flex-grow w-[1px]">
                 <Topbar className="border-b" />

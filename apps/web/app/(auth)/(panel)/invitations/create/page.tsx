@@ -66,7 +66,7 @@ export default function TemplateCreatePage() {
       {
         onSettled(data: unknown) {
           const { id } = data as Template;
-          router.replace(`/invitations/show/${id}`);
+          router.replace(`/invitations/edit/${id}`);
         },
       }
     );
