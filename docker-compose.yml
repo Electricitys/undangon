@@ -1,26 +1,32 @@
 services:
   web:
     container_name: web
+    image: undangon-web:latest
     build:
       context: .
       dockerfile: ./apps/web/Dockerfile
     restart: always
+    environment:
+      - NEXT_PUBLIC_SERVER_URL=http://localhost:3000/api
+      - SERVER_URL=http://localhost:3001/api
     ports:
       - 3000:3000
-    # networks:
-    #   - app_network
   api:
     container_name: api
+    image: undangon-api:latest
     build:
       context: .
       dockerfile: ./apps/api/Dockerfile
     restart: always
+    environment:
+      - DATABASE_URI=postgres://postgres:changeme@db/undangon-db
+      - PAYLOAD_SECRET=YOUR_SECRET_HERE
+      - SERVER_URL=localhost:3001
     ports:
       - 3001:3001
-    # networks:
-    #   - app_network
   db:
     image: postgres:17
+    restart: unless-stopped
     environment:
       - POSTGRES_DB=undangon-db
       - POSTGRES_USER=postgres
@@ -30,7 +36,6 @@ services:
       - postgres_data:/data/postgres
     ports:
       - 5432:5432
-    restart: unless-stopped
 
 volumes:
   postgres_data:
