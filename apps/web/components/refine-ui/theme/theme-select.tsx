@@ -2,14 +2,7 @@
 
 import React from "react";
 import { useTheme } from "./theme-provider";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@repo/ui/components/ui/dropdown-menu";
-import { Button, ButtonProps } from "@repo/ui/components/ui/button";
-import { Moon, Sun, Monitor, ChevronDown, Check } from "lucide-react";
+import { Moon, Sun, Monitor, Check } from "lucide-react";
 import { cn } from "@repo/ui/lib/utils";
 import {
   Select,

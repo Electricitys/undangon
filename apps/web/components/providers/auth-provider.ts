@@ -6,7 +6,7 @@ import type {
   CheckResponse,
   OnErrorResponse,
 } from "@refinedev/core";
-import type { Auth, User } from "./payload-types";
+import type { User } from "./payload-types";
 import { clientSDK } from "./client-sdk";
 import { useLocalStorage } from "../hooks/use-local-storage";
 

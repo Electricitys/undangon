@@ -2,12 +2,7 @@
 
 import { Fragment, useMemo } from "react";
 import { Home } from "lucide-react";
-import {
-  BreadcrumbsType,
-  matchResourceFromRoute,
-  useBreadcrumb,
-  useResourceParams,
-} from "@refinedev/core";
+import { BreadcrumbsType } from "@refinedev/core";
 import {
   BreadcrumbSeparator as ShadcnBreadcrumbSeparator,
   BreadcrumbItem as ShadcnBreadcrumbItem,

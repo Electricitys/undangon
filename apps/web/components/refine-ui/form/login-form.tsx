@@ -13,12 +13,7 @@ import {
 } from "@repo/ui/components/ui/field";
 import { Input } from "@repo/ui/components/ui/input";
 import { useState } from "react";
-import {
-  useLink,
-  useLogin,
-  useNotification,
-  useRefineOptions,
-} from "@refinedev/core";
+import { useLogin, useNotification, useRefineOptions } from "@refinedev/core";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 
@@ -26,7 +21,7 @@ export function LoginForm({
   className,
   ...props
 }: React.ComponentProps<"div">) {
-  const [rememberMe, setRememberMe] = useState(false);
+  const [rememberMe, _setRememberMe] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const { open } = useNotification();

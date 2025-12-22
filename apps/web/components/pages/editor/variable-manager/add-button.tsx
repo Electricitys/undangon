@@ -53,8 +53,8 @@ const formSchema = z.object({
   label: z.string().min(3),
 });
 
-export const AddButton: FC<AddButtonProps> = ({ path, onSubmit }) => {
-  const { variable: state, set, get } = useVariable();
+export const AddButton: FC<AddButtonProps> = ({ path }) => {
+  const { variable: _state, set, get } = useVariable();
   const _meta = get(`${path}._meta`);
   const form = useForm({
     resolver: zodResolver(formSchema),
@@ -64,7 +64,7 @@ export const AddButton: FC<AddButtonProps> = ({ path, onSubmit }) => {
       label: "",
     },
   });
-  const [isOpen, { open, close, toggle }] = useDisclosure(false);
+  const [isOpen, { close, toggle }] = useDisclosure(false);
 
   const handleSubmit = ({
     type,

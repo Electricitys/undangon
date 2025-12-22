@@ -19,7 +19,7 @@ export const GjsPluginSectionBlock: Plugin<SectionBlockOptions> = (
   const bm = editor.BlockManager;
   const Components = editor.Components;
   const defaultType = Components.getType("default");
-  const defaultModel = defaultType?.model;
+  // const defaultModel = defaultType?.model;
   const defaultView = defaultType?.view;
 
   // create manager and attach to editor for easy access
@@ -45,8 +45,8 @@ export const GjsPluginSectionBlock: Plugin<SectionBlockOptions> = (
       defaults: {
         name: "Section",
         tagName: "section",
-        droppable(_source: Component, _target: Component) {
-          if (_source.getType() !== "section") {
+        droppable(source: Component) {
+          if (source.getType() !== "section") {
             return true;
           }
           return false;
@@ -71,8 +71,8 @@ export const GjsPluginSectionBlock: Plugin<SectionBlockOptions> = (
       },
       init() {
         const components = this.components().toArray();
-        const Commands = this.em.Commands;
-        const bb = Commands.isActive("");
+        // const Commands = this.em.Commands;
+        // const bb = Commands.isActive("");
         for (let component of components) {
           component.set({
             draggable: editable,

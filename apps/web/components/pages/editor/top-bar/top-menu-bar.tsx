@@ -110,7 +110,7 @@ export const TopMenuBar = () => {
 
   return (
     <Menubar className="border-none shadow-none">
-      {topbar_options.map((item, idx) => (
+      {topbar_options.map((item) => (
         <MenubarMenu key={item.name}>
           <MenubarTrigger>{item.name}</MenubarTrigger>
           <MenubarContent>

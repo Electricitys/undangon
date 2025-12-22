@@ -1,6 +1,5 @@
 import * as React from "react";
 import { WithEditor } from "@grapesjs/react";
-import TopbarButtons from "./top-bar-buttons";
 import { cn } from "@repo/ui/lib/utils";
 import { TopBarLeftButtons } from "./top-bar-left-buttons";
 import { TopBarRightButtons } from "./top-bar-right-buttons";

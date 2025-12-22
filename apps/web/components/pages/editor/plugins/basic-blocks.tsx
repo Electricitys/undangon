@@ -11,7 +11,7 @@ export const GjsPluginBasicBlocks: Plugin<BasicBlocksOptions> = (
 ) => {
   const { category = "Seragam" } = config;
   const bm = editor.BlockManager;
-  const Components = editor.Components;
+  // const Components = editor.Components;
 
   const step = 0.2;
   const minDim = 1;
@@ -56,8 +56,8 @@ export const GjsPluginBasicBlocks: Plugin<BasicBlocksOptions> = (
 
   const rowAttrs = attrsToString(rowAttr);
   const colAttrs = attrsToString(colAttr);
-  const attrRow = "data-layout-row";
-  const labelRow = "Row";
+  // const attrRow = "data-layout-row";
+  // const labelRow = "Row";
 
   bm.add("srg-grid-1", {
     category,

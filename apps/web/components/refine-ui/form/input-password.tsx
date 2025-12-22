@@ -7,7 +7,11 @@ import { cn } from "@repo/ui/lib/utils";
 
 type InputPasswordProps = React.ComponentProps<"input">;
 
-export const InputPassword = ({ className, ...props }: InputPasswordProps) => {
+export const InputPassword = ({
+  className,
+  size: _size,
+  ...props
+}: InputPasswordProps) => {
   const [showPassword, setShowPassword] = useState(false);
 
   return (
@@ -21,7 +25,7 @@ export const InputPassword = ({ className, ...props }: InputPasswordProps) => {
         type="button"
         className={cn(
           "appearance-none",
-          "absolute right-3 top-1/2 -translate-y-1/2",
+          "absolute right-3 top-1/2 -translate-y-1/2"
         )}
         onClick={() => setShowPassword(!showPassword)}
       >

@@ -1,7 +1,4 @@
 import { Plugin } from "grapesjs";
-import { attrsToString } from "./utils/attrs-to-string";
-import Handlebars, { compile } from "handlebars";
-import { convertSegmentPathToStaticExportFilename } from "next/dist/shared/lib/segment-cache/segment-value-encoding";
 
 type DynamicDataBlockOptions = {
   category?: string;

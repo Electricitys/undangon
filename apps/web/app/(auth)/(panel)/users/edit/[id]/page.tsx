@@ -1,40 +1,16 @@
 "use client";
 
-import {
-  useUpdate,
-  useForm as useFormDispatch,
-  useApiUrl,
-} from "@refinedev/core";
+import { useForm as useFormDispatch } from "@refinedev/core";
 import { LoadingOverlay } from "@/components/refine-ui/layout/loading-overlay";
-import {
-  ShowView,
-  ShowViewHeader,
-} from "@/components/refine-ui/views/show-view";
 import { useParams, useRouter } from "next/navigation";
 import * as z from "zod";
 import { useEffect } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-} from "@repo/ui/components/ui/form";
+import { Form } from "@repo/ui/components/ui/form";
 import { useForm } from "react-hook-form";
 import { User } from "@/components/providers/payload-types";
-import { Input } from "@repo/ui/components/ui/input";
 import { Separator } from "@repo/ui/components/ui/separator";
-import {
-  Tags,
-  TagsContent,
-  TagsEmpty,
-  TagsItem,
-  TagsTrigger,
-  TagsValue,
-} from "@repo/ui/components/ui/tags";
 import { ROLE_OPTIONS } from "@/components/constants";
-import useSelections from "@/components/hooks/use-selections";
 import { Button } from "@repo/ui/components/ui/button";
 import {
   EditView,
@@ -55,7 +31,7 @@ const userSchema = z.object({
 type UserFormData = z.infer<typeof userSchema>;
 
 export default function UserEdit() {
-  const router = useRouter();
+  // const router = useRouter();
   const { id } = useParams();
   const {
     onFinish,

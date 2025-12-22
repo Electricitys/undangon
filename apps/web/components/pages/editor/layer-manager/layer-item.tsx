@@ -11,17 +11,14 @@ import {
 } from "@repo/ui/components/ui/item";
 import {
   ChevronDownIcon,
-  CircleIcon,
   EyeIcon,
   EyeOffIcon,
   ImageIcon,
   Link2Icon,
   SquareIcon,
-  TextIcon,
   TypeIcon,
   VariableIcon,
 } from "lucide-react";
-import { Accordion } from "@repo/ui/components/ui/accordion";
 import {
   Collapsible,
   CollapsibleContent,

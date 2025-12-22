@@ -7,11 +7,10 @@ import type {
   Editor,
 } from "grapesjs";
 import { Button } from "@repo/ui/components/ui/button";
-import { Scroll, Trash2Icon, XIcon } from "lucide-react";
+import { Trash2Icon } from "lucide-react";
 import { Input } from "@repo/ui/components/ui/input";
 import { FileButton } from "@repo/ui/components/ui/seragam/file-button";
 import { fileToBase64 } from "@/components/utils/file-to-base64";
-import { set } from "lodash";
 import { AspectRatio } from "@repo/ui/components/ui/aspect-ratio";
 import { ScrollArea } from "@repo/ui/components/ui/scroll-area";
 

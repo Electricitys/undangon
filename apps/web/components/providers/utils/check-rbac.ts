@@ -1,9 +1,5 @@
-interface User {
-  roles?: string[]
-}
-
 interface RBACOptions {
-  matchAll?: boolean // require all roles to match
+  matchAll?: boolean; // require all roles to match
 }
 
 /**
@@ -12,12 +8,12 @@ interface RBACOptions {
 export function checkRBAC(
   roles: string[],
   allowedRoles: string[],
-  options: RBACOptions = { matchAll: false },
+  options: RBACOptions = { matchAll: false }
 ): boolean {
-  const userRoles = roles ?? []
-  if (!userRoles.length) return false
+  const userRoles = roles ?? [];
+  if (!userRoles.length) return false;
 
   return options.matchAll
     ? allowedRoles.every((r) => userRoles.includes(r))
-    : allowedRoles.some((r) => userRoles.includes(r))
+    : allowedRoles.some((r) => userRoles.includes(r));
 }

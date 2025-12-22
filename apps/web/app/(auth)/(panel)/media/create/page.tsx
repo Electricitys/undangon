@@ -5,7 +5,7 @@ import {
   CreateViewHeader,
 } from "@/components/refine-ui/views/create-view";
 import { LoadingOverlay } from "@/components/refine-ui/layout/loading-overlay";
-import { useCreate, useGetIdentity } from "@refinedev/core";
+import { useCreate } from "@refinedev/core";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {

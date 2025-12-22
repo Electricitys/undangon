@@ -1,5 +1,4 @@
 import { useEditorMaybe } from "@grapesjs/react";
-import { DataRecordProps, DataSource } from "grapesjs";
 import {
   createContext,
   FC,

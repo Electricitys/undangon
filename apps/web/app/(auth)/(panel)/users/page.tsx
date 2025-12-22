@@ -1,11 +1,9 @@
 "use client";
 
 import type { User } from "@/components/providers/payload-types";
-import { DeleteButton } from "@/components/refine-ui/buttons/delete";
 import { DataTable } from "@/components/refine-ui/data-table/data-table";
 import { DataTableFilterDropdownText } from "@/components/refine-ui/data-table/data-table-filter";
 import { DataTableSorter } from "@/components/refine-ui/data-table/data-table-sorter";
-import { LoadingOverlay } from "@/components/refine-ui/layout/loading-overlay";
 import {
   ListView,
   ListViewHeader,
@@ -130,7 +128,6 @@ export default function UserList() {
         id: "roles",
         accessorKey: "roles", // Maps to the 'status' field in your data
         header: "Roles",
-        
       },
     ],
     []

@@ -2,7 +2,6 @@ import * as React from "react";
 import { useEditor } from "@grapesjs/react";
 import type { Component } from "grapesjs";
 import { MouseEvent, useEffect, useMemo, useRef, useState } from "react";
-import { cn } from "@repo/ui/lib/utils";
 import {
   Item,
   ItemContent,
@@ -10,7 +9,6 @@ import {
   ItemTitle,
 } from "@repo/ui/components/ui/item";
 import {
-  ChevronDownIcon,
   EyeIcon,
   EyeOffIcon,
   ImageIcon,

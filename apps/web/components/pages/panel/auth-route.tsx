@@ -27,7 +27,7 @@ export default function AuthRouteLayout({
   const activeAuthProvider = useActiveAuthProvider();
   const hasAuthProvider = Boolean(activeAuthProvider?.isProvided);
   const parsed = useParsed();
-  const go = useGo();
+  // const go = useGo();
 
   const {
     isLoading,

@@ -7,7 +7,7 @@ import {
 } from "@grapesjs/react";
 import type { Component, Editor } from "grapesjs";
 import { useRef, useState } from "react";
-import LayerItem, { LayerList } from "./layer-item";
+import { LayerList } from "./layer-item";
 import { cn } from "@repo/ui/lib/utils";
 
 type DragRect = {

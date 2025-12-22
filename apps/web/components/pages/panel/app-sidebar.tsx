@@ -23,10 +23,9 @@ import {
   SidebarFooter,
   SidebarHeader,
   SidebarRail,
-  SidebarSeparator,
 } from "@repo/ui/components/ui/sidebar";
-import { useApiUrl, useGetIdentity } from "@refinedev/core";
-import { Media, User } from "@/components/providers/payload-types";
+import { useApiUrl } from "@refinedev/core";
+import { Media } from "@/components/providers/payload-types";
 import { useUser } from "./auth-route";
 import { checkRBAC } from "@/components/providers/utils/check-rbac";
 

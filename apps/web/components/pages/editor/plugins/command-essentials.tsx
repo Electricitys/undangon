@@ -14,7 +14,7 @@ export const GjsPluginCommandEssentials: Plugin<CommandEssentialsOptions> = (
   config
 ) => {
   const commands = editor.Commands;
-  const dsm = editor.DataSources;
+  // const dsm = editor.DataSources;
   commands.add("core:designer-mode", {
     run: (editor) => {
       editor.setDragMode("absolute");
@@ -25,10 +25,10 @@ export const GjsPluginCommandEssentials: Plugin<CommandEssentialsOptions> = (
   });
 
   commands.add("core:data-source:compile", {
-    run: (editor) => {
+    run: () => {
       console.log("data-source:compile");
     },
-    stop: (editor) => {
+    stop: () => {
       console.log("data-source:decompile");
     },
     abort: () => {

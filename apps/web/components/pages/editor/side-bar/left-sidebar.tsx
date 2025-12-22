@@ -1,12 +1,5 @@
 import * as React from "react";
 import { BlocksProvider, LayersProvider, PagesProvider } from "@grapesjs/react";
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@repo/ui/components/ui/tabs";
-import { Grid2X2Icon, Layers2Icon } from "lucide-react";
 import { cn } from "@repo/ui/lib/utils";
 import { ScrollArea } from "@repo/ui/components/ui/scroll-area";
 import BlockManager from "../blocks-manager";

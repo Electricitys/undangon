@@ -10,15 +10,12 @@ import {
   ItemHeader,
   ItemMedia,
 } from "@repo/ui/components/ui/item";
-import { Input } from "@repo/ui/components/ui/input";
 import {
   InputGroup,
-  InputGroupAddon,
   InputGroupButton,
   InputGroupInput,
 } from "@repo/ui/components/ui/input-group";
 import { DataRecord, DataSource } from "grapesjs";
-import { createServerSearchParamsForServerPage } from "next/dist/server/request/search-params";
 
 export const DataSourceManager: FC = () => {
   return (

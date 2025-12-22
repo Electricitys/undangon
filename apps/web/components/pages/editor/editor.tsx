@@ -8,7 +8,7 @@ import {
   type Editor as GEditor,
 } from "grapesjs";
 import gjsPluginBlockBasic from "grapesjs-blocks-basic";
-import GJSEditor, { AssetsProvider, Canvas } from "@grapesjs/react";
+import GJSEditor, { AssetsProvider } from "@grapesjs/react";
 import { FC } from "react";
 import Topbar from "./top-bar";
 import RightSidebar from "./right-sidebar";

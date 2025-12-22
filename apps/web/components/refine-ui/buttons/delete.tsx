@@ -72,7 +72,7 @@ export const DeleteButton = React.forwardRef<
       id: recordItemId,
       accessControl,
       meta,
-      onSuccess(value) {
+      onSuccess() {
         if (redirectTo) {
           router.replace(redirectTo || "/");
         }

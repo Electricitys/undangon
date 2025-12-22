@@ -42,7 +42,7 @@ export const FormInput = <
     className,
     type,
     loading,
-    disabled,
+    disabled: _disabled,
     ...rest
   } = props;
   let renderInput: ControllerProps["render"] = (props) => (

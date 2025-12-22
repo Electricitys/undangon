@@ -1,14 +1,8 @@
 "use client";
 
 import { cn } from "@repo/ui/lib/utils";
-import {
-  BreadcrumbsType,
-  useBack,
-  useResourceParams,
-  useUserFriendlyName,
-} from "@refinedev/core";
+import { BreadcrumbsType, useBack } from "@refinedev/core";
 import type { PropsWithChildren } from "react";
-import { Breadcrumb } from "@/components/refine-ui/layout/breadcrumb";
 import { Separator } from "@repo/ui/components/ui/separator";
 import { Button } from "@repo/ui/components/ui/button";
 import { ArrowLeftIcon } from "lucide-react";

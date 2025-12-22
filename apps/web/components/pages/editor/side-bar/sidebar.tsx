@@ -11,7 +11,6 @@ import {
 } from "@repo/ui/components/ui/sidebar";
 import { AppIcon } from "../top-bar/app-icon";
 import { SidebarMenu } from "./sidebar-menu";
-import { WithEditor } from "@grapesjs/react";
 import { SidebarFooterMenu } from "./sidebar-footer-menu";
 
 export function EditorSidebar({

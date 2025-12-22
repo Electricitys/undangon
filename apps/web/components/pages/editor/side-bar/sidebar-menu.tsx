@@ -6,7 +6,6 @@ import {
   SidebarMenuButton,
 } from "@repo/ui/components/ui/sidebar";
 import {
-  Grid2X2Icon,
   Layers3Icon,
   PlusSquareIcon,
   Rows4Icon,

@@ -1,7 +1,7 @@
 "use client";
 
 import { useLocalStorage } from "@/components/hooks/use-local-storage";
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect } from "react";
 
 type Theme = "dark" | "light" | "system";
 

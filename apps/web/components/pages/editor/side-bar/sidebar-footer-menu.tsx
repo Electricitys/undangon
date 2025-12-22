@@ -1,19 +1,11 @@
 "use client";
 
 import {
-  SidebarGroup,
   SidebarMenu as SBMenu,
   SidebarMenuButton,
 } from "@repo/ui/components/ui/sidebar";
-import {
-  Grid2X2Icon,
-  Layers3Icon,
-  LogOutIcon,
-  PlusSquareIcon,
-  VariableIcon,
-} from "lucide-react";
-import { useLeftSidebarContext } from "./left-sidebar-provider";
-import { useEditor, useEditorMaybe } from "@grapesjs/react";
+import { LogOutIcon } from "lucide-react";
+import { useEditorMaybe } from "@grapesjs/react";
 
 export function SidebarFooterMenu() {
   const editor = useEditorMaybe();
