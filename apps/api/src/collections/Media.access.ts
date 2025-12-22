@@ -1,6 +1,6 @@
 import { Media } from '@/payload-types'
 import { checkRBAC } from '@/utils/check-rbac'
-import { Access, AccessResult, Where } from 'payload'
+import { Access, AccessResult } from 'payload'
 
 export const canReadPage: Access<Media> = (props): AccessResult => {
   const user = props.req.user

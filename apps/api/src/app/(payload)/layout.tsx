@@ -9,8 +9,9 @@ import React from 'react'
 import { importMap } from './admin/importMap.js'
 import './custom.scss'
 
+// eslint-disable @typescript-eslint/no-explicit-any
 type Args = {
-  children: React.ReactNode
+  children: any
 }
 
 const serverFunction: ServerFunctionClient = async function (args) {

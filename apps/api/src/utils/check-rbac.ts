@@ -1,7 +1,3 @@
-interface User {
-  roles?: string[]
-}
-
 interface RBACOptions {
   matchAll?: boolean // require all roles to match
 }

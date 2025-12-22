@@ -15,6 +15,7 @@ import { Templates } from './collections/Templates'
 import { Invitations } from './collections/Invitations'
 import { openapi, scalar } from 'payload-oapi'
 import { isDev, isTest } from './utils/helper'
+import { Config } from './payload-types'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -31,6 +32,7 @@ export default buildConfig({
   secret: process.env.PAYLOAD_SECRET || '',
   typescript: {
     outputFile: path.resolve(dirname, 'payload-types.ts'),
+    declare: false,
   },
   db: postgresAdapter({
     // push: false,
@@ -38,7 +40,7 @@ export default buildConfig({
       connectionString: process.env.DATABASE_URI || '',
     },
   }),
-  sharp,
+  sharp: sharp as any,
   plugins: [
     // storage-adapter-placeholder
     openapi({
@@ -50,3 +52,7 @@ export default buildConfig({
   ],
   cors: '*',
 })
+
+declare module 'payload' {
+  export interface GeneratedTypes extends Config {}
+}

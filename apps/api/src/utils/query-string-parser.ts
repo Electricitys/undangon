@@ -1,3 +1,4 @@
+// eslint-disable @typescript-eslint/no-explicit-any
 type ParsedQuery = Record<string, any>
 
 export function parseQueryString(queryString: string): ParsedQuery {
@@ -8,6 +9,7 @@ export function parseQueryString(queryString: string): ParsedQuery {
     // Convert 'where[id][in]' => ['where', 'id', 'in']
     const keys = key.replace(/\]/g, '').split('[')
 
+    // eslint-disable @typescript-eslint/no-explicit-any
     let current: any = result
 
     keys.forEach((k, index) => {

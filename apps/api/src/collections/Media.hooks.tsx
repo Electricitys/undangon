@@ -1,4 +1,4 @@
-import { Media, Template } from '@/payload-types'
+import { Media } from '@/payload-types'
 import { CollectionBeforeOperationHook } from 'payload'
 import { createOrUpdateTags } from './Tags.hooks'
 

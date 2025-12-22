@@ -6,7 +6,8 @@ export const metadata = {
   title: 'Payload Blank Template',
 }
 
-export default async function RootLayout(props: { children: React.ReactNode }) {
+// eslint-disable @typescript-eslint/no-explicit-any
+export default async function RootLayout(props: { children: any }) {
   const { children } = props
 
   return (

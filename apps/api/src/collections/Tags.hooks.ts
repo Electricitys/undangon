@@ -1,15 +1,14 @@
 import { Tag } from '@/payload-types'
 import { generateId } from '@/utils/generate-id'
-import { isNumber, isNumeric, isString, isTrueNumber } from '@/utils/helper'
+import { isNumeric, isString } from '@/utils/helper'
 import { BasePayload } from 'payload'
 import slugify from 'slugify'
 
 export const createOrUpdateTags = async (payload: BasePayload, data: (Tag | number)[]) => {
   const tags = []
-  console.log('create update tags', data)
-  for (let tag of data) {
+  for (const tag of data) {
     if (isNumeric(tag)) {
-      const res = await payload.findByID({
+      await payload.findByID({
         collection: 'tags',
         id: tag,
       })
@@ -24,7 +23,6 @@ export const createOrUpdateTags = async (payload: BasePayload, data: (Tag | numb
           },
         },
       })
-      console.log('find', findTags.docs)
       const existTag = findTags.docs[0]
       if (!existTag) {
         const res = await payload.create({

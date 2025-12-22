@@ -29,9 +29,7 @@ export const canReadPage: Access<Tag> = (props) => {
     return true
   }
 
-  const routeParams = props.req.routeParams || {}
   const searchParams = parseQueryString(props.req.searchParams.toString())
-  const collection = routeParams.collection
   if (searchParams.where) {
     return true
   }
