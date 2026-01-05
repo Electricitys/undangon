@@ -43,6 +43,9 @@ USER nextjs
 EXPOSE 3001
 
 ENV PORT=3001
+ENV DATABASE_URI=postgres://postgres:changeme@db/undangon-db
+ENV PAYLOAD_SECRET=YOUR_SECRET_HERE
+ENV SERVER_URL=localhost:3001
 
 # server.js is created by next build from the standalone output
 # https://nextjs.org/docs/pages/api-reference/config/next-config-js/output

@@ -4,10 +4,13 @@ import { DataProvider } from "@refinedev/core";
 import { clientSDK } from "./client-sdk";
 import { convertRefineSortToPayload } from "./query-converter/sort";
 import { convertRefineFilterToPayload } from "./query-converter/filter";
+import { SERVER_URL } from "../constants";
 // import { useLocalStorage } from "../hooks/use-local-storage";
 
 export const dataProvider = (): DataProvider => {
-  const client = clientSDK;
+  const origin =
+    typeof window !== "undefined" ? window.location.origin : SERVER_URL;
+  const client = clientSDK({ url: `${origin}/api` });
   // const [token] = useLocalStorage("undangon-token", "");
   console.log(client.baseURL);
   const config: RequestInit = {

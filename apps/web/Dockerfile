@@ -1,5 +1,4 @@
 # syntax=docker.io/docker/dockerfile:1
-
 FROM node:20-alpine AS base
 
 # Install dependencies only when needed
@@ -16,6 +15,7 @@ RUN turbo prune web --docker
 
 # Rebuild the source code only when needed
 FROM base AS builder
+
 WORKDIR /app
 COPY --from=deps /app/out/json/ .
 COPY ./apps/api/src/payload-types.ts ./apps/api/src/payload-types.ts
@@ -44,8 +44,5 @@ USER nextjs
 EXPOSE 3000
 
 ENV PORT=3000
-
-# server.js is created by next build from the standalone output
-# https://nextjs.org/docs/pages/api-reference/config/next-config-js/output
 ENV HOSTNAME="0.0.0.0"
 CMD ["node", "apps/web/server.js"]

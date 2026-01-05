@@ -3,6 +3,7 @@
 import { clientSDK } from "./client-sdk";
 import { useLocalStorage } from "../hooks/use-local-storage";
 import { PayloadPreference } from "./payload-types";
+import { SERVER_URL } from "../constants";
 
 type ConfigurationKey = string;
 type ConfigurationValue = PayloadPreference["value"];
@@ -18,7 +19,9 @@ type ConfigurationProvider = {
 };
 
 export const configurationProvider = (): ConfigurationProvider => {
-  const client = clientSDK;
+  const origin =
+    typeof window !== "undefined" ? window.location.origin : SERVER_URL;
+  const client = clientSDK({ url: `${origin}/api` });
   const [token] = useLocalStorage("undangon-token", "");
   return {
     list: async function () {

@@ -9,6 +9,7 @@ import type {
 import type { User } from "./payload-types";
 import { clientSDK } from "./client-sdk";
 import { useLocalStorage } from "../hooks/use-local-storage";
+import { SERVER_URL } from "../constants";
 
 type LoginResult = {
   exp?: number;
@@ -30,7 +31,9 @@ type LoginParams =
   | { provider: "github"; redirectTo: string };
 
 export const authProvider = (): AuthProvider => {
-  const client = clientSDK;
+  const origin =
+    typeof window !== "undefined" ? window.location.origin : SERVER_URL;
+  const client = clientSDK({ url: `${origin}/api` });
   const [token, setToken, removeToken] = useLocalStorage("undangon-token", "");
   const [tokenExpireDate, setTokenExpireDate, removeTokenExpireDate] =
     useLocalStorage<number | undefined>("undangon-token-expire", undefined);
