@@ -7,6 +7,7 @@ import { useParams } from "next/navigation";
 import { LoadingOverlay } from "@/components/refine-ui/layout/loading-overlay";
 import { EditorWrapper } from "./editor";
 import { LoadingPage } from "@/components/pages/loading-page";
+import Head from "next/head";
 
 export default function EditorPage(): ReactElement {
   const params = useParams();
@@ -15,11 +16,12 @@ export default function EditorPage(): ReactElement {
     query: { isLoading: templateLoading, error },
   } = useShow<Template>({
     resource: "templates",
-    id: 0,
+    id: 100,
     meta: {
       slug: params.slug as string,
     },
   });
+
   const {
     result: media,
     query: { isLoading: mediaLoading },
@@ -32,6 +34,9 @@ export default function EditorPage(): ReactElement {
     return <LoadingPage label="Fetching data" />;
   return (
     <div className="fixed inset-0">
+      <Head>
+        <title>Template Editor</title>
+      </Head>
       <LoadingOverlay loading={templateLoading}>
         {template && media.data && (
           <EditorWrapper template={template} assets={media.data} />

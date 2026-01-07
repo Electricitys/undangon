@@ -103,7 +103,7 @@ export default function TemplateCreatePage() {
                 Cancel
               </Button>
               <Button type="submit" disabled={isPending}>
-                {isPending ? "Creating..." : "Create Template"}
+                {isPending ? "Creating..." : "Create Invitation"}
               </Button>
             </div>
           </form>

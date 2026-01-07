@@ -11,7 +11,9 @@ import { RadioGroup, RadioGroupItem } from "@repo/ui/components/ui/radio-group";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@repo/ui/components/ui/select";
@@ -26,6 +28,12 @@ import {
 import { TagsInput } from "./tags-input";
 import { cn } from "@repo/ui/lib/utils";
 import { Skeleton } from "@repo/ui/components/ui/skeleton";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@repo/ui/components/ui/empty";
 
 export const FormInput = <
   TFieldValues extends FieldValues = FieldValues,
@@ -71,11 +79,25 @@ export const FormInput = <
             <SelectValue placeholder={rest.placeholder} />
           </SelectTrigger>
           <SelectContent>
-            {options.map(({ label, value }) => (
-              <SelectItem key={value} value={value as string}>
-                {label}
-              </SelectItem>
-            ))}
+            {options.length > 0 ? (
+              <SelectGroup>
+                <SelectLabel>{label}</SelectLabel>
+                {options.map(({ label, value }) => (
+                  <SelectItem key={value} value={value as string}>
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            ) : (
+              <SelectGroup>
+                <Empty>
+                  <EmptyHeader>
+                    <EmptyTitle>Empty</EmptyTitle>
+                    <EmptyDescription>No data found</EmptyDescription>
+                  </EmptyHeader>
+                </Empty>
+              </SelectGroup>
+            )}
           </SelectContent>
         </Select>
       );

@@ -7,7 +7,7 @@ import {
   usePlugin,
   type Editor as GEditor,
 } from "grapesjs";
-import gjsPluginBlockBasic from "grapesjs-blocks-basic";
+import GjsPluginBlockBasic from "grapesjs-blocks-basic";
 import GJSEditor, { AssetsProvider } from "@grapesjs/react";
 import { FC } from "react";
 import Topbar from "./top-bar";
@@ -156,7 +156,7 @@ export const Editor: FC<EditorProps> = ({
       }}
       plugins={[
         usePlugin(GjsPluginCanvasFullSize, {}),
-        usePlugin(gjsPluginBlockBasic, {}),
+        usePlugin(GjsPluginBlockBasic, {}),
         usePlugin(GjsPluginBasicBlocks, {}),
         // usePlugin(GjsPluginDynamicDataBlock, {}),
         usePlugin(GjsPluginCommandEssentials, {

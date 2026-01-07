@@ -13,6 +13,13 @@ type EditorWrapperProps = {
   assets: Media[];
 };
 
+const defaultValue = [
+  {
+    name: "Home page",
+    component: `<section class="p-2"><h1>Start to styling, double click me to edit</h1></section>`,
+  },
+];
+
 export const EditorWrapper: FC<EditorWrapperProps> = ({ template, assets }) => {
   const route = useRouter();
   const apiUrl = useApiUrl();
@@ -22,13 +29,10 @@ export const EditorWrapper: FC<EditorWrapperProps> = ({ template, assets }) => {
       (template.data as ProjectData) ||
       ({
         assets: [],
-        pages: [
-          {
-            name: "Home page",
-            component: `<h1>Start to styling, double click me to edit</h1>`,
-          },
-        ],
+        pages: defaultValue,
       } as ProjectData);
+
+    data.pages = (template.data as ProjectData)?.pages || defaultValue;
 
     data.assets = [
       ...templateAssets.map(
@@ -67,7 +71,8 @@ export const EditorWrapper: FC<EditorWrapperProps> = ({ template, assets }) => {
         ],
       },
     ];
-    console.log(data);
+    console.log("TEMPLATE", template);
+    console.log("DATA", data);
     return data;
   }, [template, assets]);
 
@@ -178,7 +183,6 @@ export const EditorWrapper: FC<EditorWrapperProps> = ({ template, assets }) => {
           }
         )
       );
-      console.log(res);
       if (res.url) {
         result.push({
           assetId: res.id,

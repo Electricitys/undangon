@@ -8,11 +8,8 @@ import { SERVER_URL } from "../constants";
 // import { useLocalStorage } from "../hooks/use-local-storage";
 
 export const dataProvider = (): DataProvider => {
-  const origin =
-    typeof window !== "undefined" ? window.location.origin : SERVER_URL;
-  const client = clientSDK({ url: `${origin}/api` });
+  const client = clientSDK();
   // const [token] = useLocalStorage("undangon-token", "");
-  console.log(client.baseURL);
   const config: RequestInit = {
     credentials: "include",
     // headers: { Authorization: `JWT ${token}` },

@@ -12,7 +12,6 @@ import {
   AccordionTrigger,
 } from "@repo/ui/components/ui/accordion";
 import { useLeftSidebarContext } from "./left-sidebar-provider";
-import { DataSourceManager } from "../data-source-manager";
 import { VariableManager } from "../variable-manager";
 import SectionManager from "../section-manager";
 

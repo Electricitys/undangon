@@ -42,13 +42,13 @@ const navMain: Item[] = [
     title: "Invitations",
     url: "/invitations",
     icon: SquareTerminalIcon,
-    can: () => true,
+    can: (roles: string[]) => !checkRBAC(roles, ["system-admin"]),
   },
   {
     title: "Templates",
     url: "/templates",
     icon: BotIcon,
-    can: () => true,
+    can: (roles: string[]) => !checkRBAC(roles, ["system-admin"]),
   },
 ];
 

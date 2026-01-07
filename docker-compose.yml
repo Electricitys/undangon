@@ -23,6 +23,8 @@ services:
       - SERVER_URL=localhost:3001
     ports:
       - 3001:3001
+    volumes:
+      - ./apps/api/media:/app/apps/api/media
   db:
     image: postgres:17
     restart: unless-stopped

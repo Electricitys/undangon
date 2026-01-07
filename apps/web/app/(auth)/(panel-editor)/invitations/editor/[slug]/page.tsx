@@ -7,6 +7,7 @@ import { useParams } from "next/navigation";
 import { LoadingOverlay } from "@/components/refine-ui/layout/loading-overlay";
 import { LoadingPage } from "@/components/pages/loading-page";
 import { EditorWrapper } from "./editor";
+import { Metadata } from "next";
 
 export default function EditorPage(): ReactElement {
   const params = useParams();

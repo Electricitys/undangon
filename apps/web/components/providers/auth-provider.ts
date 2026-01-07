@@ -31,9 +31,7 @@ type LoginParams =
   | { provider: "github"; redirectTo: string };
 
 export const authProvider = (): AuthProvider => {
-  const origin =
-    typeof window !== "undefined" ? window.location.origin : SERVER_URL;
-  const client = clientSDK({ url: `${origin}/api` });
+  const client = clientSDK();
   const [token, setToken, removeToken] = useLocalStorage("undangon-token", "");
   const [tokenExpireDate, setTokenExpireDate, removeTokenExpireDate] =
     useLocalStorage<number | undefined>("undangon-token-expire", undefined);

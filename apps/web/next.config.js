@@ -2,7 +2,7 @@
 const nextConfig = {
   output: "standalone",
   async rewrites() {
-    const server = "http://api:3001/api";
+    const server = process.env.SERVER_URL;
 
     const apiProxy = {
       source: "/api/:path*",

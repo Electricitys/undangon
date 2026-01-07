@@ -73,8 +73,8 @@ export default function LayerItem({
   const { Layers } = editor;
   const layerRef = useRef<HTMLDivElement>(null);
   const [layerData, setLayerData] = useState(Layers.getLayerData(component));
-  const { open, selected, hovered, components, visible } = layerData;
-  const name = component.getTrait("name").getValue() || layerData.name;
+  const { selected, hovered, visible } = layerData;
+  const name = component.getTrait("name")?.getValue() || layerData.name;
   const isDragging = draggingCmp === component;
   const isHovered = hovered || dragParent === component;
   const componentType = component.getType() || "default";

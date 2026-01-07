@@ -2,12 +2,7 @@ import * as React from "react";
 import { useEditor } from "@grapesjs/react";
 import { useEffect, useState } from "react";
 import { cn } from "@repo/ui/lib/utils";
-import { Button } from "@repo/ui/components/ui/button";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@repo/ui/components/ui/tooltip";
+import { TopBarButton } from "./top-bar-button";
 
 export interface CommandButton {
   id: string;
@@ -48,25 +43,24 @@ export default function TopbarButtons({
   return (
     <div className={cn("flex gap-1", className)}>
       {cmdButtons.map(({ id, icon: Icon, disabled, label, options = {} }) => (
-        <Tooltip key={id}>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              size={"icon"}
-              variant={Commands.isActive(id) ? "default" : "outline"}
-              className={cn(disabled?.() && "opacity-50")}
-              onClick={() =>
-                Commands.isActive(id)
-                  ? Commands.stop(id)
-                  : Commands.run(id, options)
-              }
-              disabled={disabled?.()}
-            >
-              <Icon size={1} />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>{label}</TooltipContent>
-        </Tooltip>
+        <TopBarButton
+          key={id}
+          label={label}
+          buttonProps={{
+            type: "button",
+            size: "icon",
+            variant: Commands.isActive(id) ? "default" : "outline",
+            className: cn(disabled?.() && "opacity-50"),
+            onClick: () => {
+              Commands.isActive(id)
+                ? Commands.stop(id)
+                : Commands.run(id, options);
+            },
+            disabled: disabled?.(),
+          }}
+        >
+          <Icon size={1} />
+        </TopBarButton>
       ))}
     </div>
   );

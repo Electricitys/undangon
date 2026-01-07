@@ -31,6 +31,17 @@ export function SidebarMenu() {
         </SidebarMenuButton>
         <SidebarMenuButton
           tooltip={{
+            children: "Section",
+          }}
+          isActive={isSelected("section")}
+          onClick={() => {
+            toggle("section");
+          }}
+        >
+          <Rows4Icon />
+        </SidebarMenuButton>
+        <SidebarMenuButton
+          tooltip={{
             children: "Layers",
           }}
           isActive={isSelected("layers")}
@@ -50,17 +61,6 @@ export function SidebarMenu() {
           }}
         >
           <VariableIcon />
-        </SidebarMenuButton>
-        <SidebarMenuButton
-          tooltip={{
-            children: "Section",
-          }}
-          isActive={isSelected("section")}
-          onClick={() => {
-            toggle("section");
-          }}
-        >
-          <Rows4Icon />
         </SidebarMenuButton>
       </SBMenu>
     </SidebarGroup>
