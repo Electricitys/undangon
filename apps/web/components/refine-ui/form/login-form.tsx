@@ -16,6 +16,9 @@ import { useState } from "react";
 import { useLogin, useNotification, useRefineOptions } from "@refinedev/core";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { APP_NAME } from "@/components/constants";
+import Image from "next/image";
+import logo from "@/public/logo.svg";
 
 export function LoginForm({
   className,
@@ -27,8 +30,6 @@ export function LoginForm({
   const { open } = useNotification();
   const searchparams = useSearchParams();
   const redirectTo = searchparams.get("to") || "/dashboard";
-
-  const { title } = useRefineOptions();
 
   const { mutate: login, isPending } = useLogin();
 
@@ -79,12 +80,12 @@ export function LoginForm({
               href="/"
               className="flex flex-col items-center gap-2 font-medium"
             >
-              <div className="flex size-8 items-center justify-center rounded-md">
-                <GalleryVerticalEnd className="size-6" />
+              <div className="flex size-12 items-center justify-center rounded-md">
+                <Image src={logo} alt="Undangon" />
               </div>
-              <span className="sr-only">{title.text}</span>
+              <span className="sr-only">{APP_NAME}</span>
             </Link>
-            <h1 className="text-xl font-bold">Welcome to {title.text}</h1>
+            <h1 className="text-xl font-bold">Welcome to {APP_NAME}</h1>
             <FieldDescription>
               Don&apos;t have an account? <Link href="/register">Sign up</Link>
             </FieldDescription>

@@ -13,6 +13,7 @@ services:
   api:
     # container_name: api
     image: undangon-api:latest
+    user: ${UID}:${GID}
     build:
       context: .
       dockerfile: ./apps/api/Dockerfile

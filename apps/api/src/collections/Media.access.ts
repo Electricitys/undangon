@@ -10,7 +10,6 @@ export const canReadPage: Access<Media> = (props): AccessResult => {
   if (checkRBAC(user.roles || [], ['system-admin'])) {
     return true
   }
-
   const routeParams = props.req.routeParams
   const collection = routeParams?.collection
 

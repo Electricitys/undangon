@@ -1,3 +1,5 @@
+import { ChartAreaInteractive } from "@/components/pages/panel/dashboard/chartarea-interactive";
+import { SectionCards } from "@/components/pages/panel/dashboard/section-cards";
 import {
   GeneralView,
   GeneralViewHeader,
@@ -11,7 +13,10 @@ export default function DashboardPage() {
         enableBackButton={false}
         headerClassName="px-11"
       />
-      <div>this is Dashboard</div>
+      <SectionCards />
+      <div className="p-6">
+        <ChartAreaInteractive />
+      </div>
     </GeneralView>
   );
 }

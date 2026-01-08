@@ -5,7 +5,6 @@ import { Access } from 'payload'
 export const canReadPage: Access<Template> = (props) => {
   const user = props.req.user
   if (!user) return false
-
   if (checkRBAC(user.roles || [], ['admin'])) {
     return true
   }
@@ -14,5 +13,48 @@ export const canReadPage: Access<Template> = (props) => {
     return { or: [{ owner: { equals: user.id } }] }
   }
 
+  return false
+}
+export const canUpdatePage: Access<Template> = (props) => {
+  const user = props.req.user
+  const id = props.id
+  const data = props.data
+  if (!user) return false
+  if (checkRBAC(user.roles || [], ['admin'])) {
+    return true
+  }
+
+  if (checkRBAC(user.roles || [], ['user', 'designer'])) {
+    if (id && data) {
+      // Patch
+      return true
+    }
+    return { or: [{ owner: { equals: user.id } }] }
+  }
+
+  return false
+}
+
+export const accessStrictByRole: Access = (props) => {
+  const user = props.req.user
+  const id = props.id
+  const data = props.data
+  if (!user) return false
+
+  if (checkRBAC(user.roles || [], ['admin'])) {
+    return true
+  }
+  if (checkRBAC(user.roles || [], ['user', 'designer'])) {
+    if (id && data) {
+      // Patch
+      return true
+    }
+    // Read
+    return {
+      owner: {
+        equals: user.id,
+      },
+    }
+  }
   return false
 }
