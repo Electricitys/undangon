@@ -30,6 +30,16 @@ type LoginParams =
   | { provider: "google"; redirectTo: string }
   | { provider: "github"; redirectTo: string };
 
+type RegisterParams =
+  | {
+      provider: "local";
+      username: string;
+      email: string;
+      password: string;
+    }
+  | { provider: "google"; redirectTo: string }
+  | { provider: "github"; redirectTo: string };
+
 export const authProvider = (): AuthProvider => {
   const client = clientSDK();
   const [token, setToken, removeToken] = useLocalStorage("undangon-token", "");
@@ -151,10 +161,41 @@ export const authProvider = (): AuthProvider => {
       return {};
     },
     // optional methods
-    register: async (params: any): Promise<AuthActionResponse> => {
-      return {
-        success: true,
+    register: async (params: RegisterParams): Promise<AuthActionResponse> => {
+      const result: AuthActionResponse = {
+        success: false,
+        // redirectTo: "/dashboard",
       };
+      try {
+        if (params.provider === "local") {
+          const res = await client.create(
+            {
+              collection: "users",
+              data: {
+                email: params.email,
+                username: params.username,
+                password: params.password,
+                roles: ["user"],
+              },
+            },
+            {
+              credentials: "include",
+            }
+          );
+          if (typeof res !== "undefined") {
+            result.success = true;
+            result.redirectTo = "/dashboard";
+          }
+          console.log(res);
+          return result;
+        } else {
+          throw new Error("Invalid provider");
+        }
+      } catch (err) {
+        return {
+          success: false,
+        };
+      }
     },
     forgotPassword: async (params: any): Promise<AuthActionResponse> => {
       return {

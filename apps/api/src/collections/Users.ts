@@ -1,5 +1,5 @@
 import type { CollectionConfig } from 'payload'
-import { canReadPage } from './Users.access'
+import { canCreatePage, canReadPage } from './Users.access'
 
 export const Users: CollectionConfig = {
   slug: 'users',
@@ -14,6 +14,7 @@ export const Users: CollectionConfig = {
   },
   access: {
     read: canReadPage,
+    create: canCreatePage,
   },
   fields: [
     // Email added by default

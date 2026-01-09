@@ -1,5 +1,5 @@
 import { APP_DESCRIPTION, APP_NAME } from "@/components/constants";
-import { RegisterForm } from "@/components/refine-ui/form/register-form";
+import { RegisterFormPage } from "@/components/refine-ui/form/register-page";
 import { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 export default function RegisterPage() {
   return (
     <div className="flex items-center justify-center min-h-screen">
-      <RegisterForm />
+      <RegisterFormPage />
     </div>
   );
 }

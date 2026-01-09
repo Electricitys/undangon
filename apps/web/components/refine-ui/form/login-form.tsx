@@ -91,11 +91,10 @@ export function LoginForm({
             </FieldDescription>
           </div>
           <Field>
-            <FieldLabel htmlFor="email">Email</FieldLabel>
+            <FieldLabel htmlFor="email">Email or Username</FieldLabel>
             <Input
               id="email"
-              type="email"
-              placeholder="m@example.com"
+              placeholder="member@example.com or member"
               required
               onChange={(e) => setEmail(e.target.value)}
             />
