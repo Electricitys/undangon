@@ -9,6 +9,7 @@ export const Users: CollectionConfig = {
   auth: {
     loginWithUsername: {
       allowEmailLogin: true,
+      requireEmail: true,
     },
   },
   access: {

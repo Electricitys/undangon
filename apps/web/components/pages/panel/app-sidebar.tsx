@@ -108,7 +108,7 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
     const avatarAsset = userCtx.avatarAsset as Media;
     return {
       name: userCtx.name || userCtx.username,
-      email: userCtx.email,
+      email: userCtx.email as string,
       avatar:
         (avatarAsset && `${url.origin}${avatarAsset.thumbnailURL}`) ||
         "https://placehold.co/64x64",
