@@ -48,7 +48,9 @@ const navMain: Item[] = [
     title: "Templates",
     url: "/templates",
     icon: BotIcon,
-    can: (roles: string[]) => !checkRBAC(roles, ["system-admin"]),
+    can: (roles: string[]) => {
+      return checkRBAC(roles, ["admin", "designer"]);
+    },
   },
 ];
 

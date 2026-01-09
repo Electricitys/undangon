@@ -5,9 +5,9 @@ interface RBACOptions {
 /**
  * RBAC role checker for "any" or "all" match modes.
  */
-export function checkRBAC(
-  roles: string[],
-  allowedRoles: string[],
+export function checkRBAC<T = string>(
+  roles: T[],
+  allowedRoles: T[],
   options: RBACOptions = { matchAll: false }
 ): boolean {
   const userRoles = roles ?? [];

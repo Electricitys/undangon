@@ -116,15 +116,18 @@ export const FormInput = <
     }
     case "tags": {
       const { options } = props as TagsFormInput;
-      renderInput = ({ field }) => {
+      renderInput = ({ field, fieldState }) => {
         const values = (field.value || []) as string[];
         return (
           <TagsInput
             values={values}
+            options={options}
             onChange={(v) => {
               field.onChange(v);
             }}
-            options={options}
+            triggerProps={{
+              "aria-invalid": fieldState.invalid,
+            }}
             {...rest}
           />
         );

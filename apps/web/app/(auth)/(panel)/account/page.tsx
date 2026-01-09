@@ -29,12 +29,19 @@ const accountSchema = z.object({
   avatarAsset: z.string().optional(),
   name: z.string(),
   email: z.email(),
-  username: z.string(),
-  password: z.string(),
-  roles: z.array(z.number()).optional(),
+  username: z.string().min(3),
+  roles: z
+    .array(z.union([z.number(), z.string()]))
+    .min(1)
+    .optional(),
+});
+const passwordSchema = z.object({
+  password: z.string().optional(),
+  confirm_password: z.string(),
 });
 
 type AccountFormData = z.infer<typeof accountSchema>;
+type PasswordFormData = z.infer<typeof passwordSchema>;
 
 export default function AccountPage() {
   const router = useRouter();
@@ -62,27 +69,25 @@ export default function AccountPage() {
     resolver: zodResolver(accountSchema),
   });
 
-  const handleSubmit = (
-    type: "password" | "general",
-    values: AccountFormData
-  ) => {
+  const passwordForm = useForm<PasswordFormData>({
+    resolver: zodResolver(passwordSchema),
+  });
+
+  const handleSubmit = (values: AccountFormData) => {
     console.log("Submit", values);
-    switch (type) {
-      case "general": {
-        onFinish({
-          email: values.email,
-          username: values.username,
-          name: values.name,
-        });
-        break;
-      }
-      case "password": {
-        onFinish({
-          password: values.password,
-        });
-        break;
-      }
-    }
+    onFinish({
+      email: values.email,
+      username: values.username,
+      name: values.name,
+      roles: values.roles,
+    });
+  };
+
+  const handleSubmitPassword = (values: PasswordFormData) => {
+    console.log("Submit", values);
+    onFinish({
+      password: values.password,
+    });
   };
 
   useEffect(() => {
@@ -133,7 +138,10 @@ export default function AccountPage() {
       </div>
       <LoadingOverlay loading={isPending}>
         <Form {...form}>
-          <form className="px-11 flex flex-col gap-5">
+          <form
+            onSubmit={form.handleSubmit(handleSubmit)}
+            className="px-11 flex flex-col gap-5"
+          >
             <FormInput
               control={form.control}
               name="email"
@@ -170,19 +178,20 @@ export default function AccountPage() {
               <Button type="button" variant="outline">
                 Cancel
               </Button>
-              <Button
-                type="submit"
-                onClick={form.handleSubmit((v) => handleSubmit("general", v))}
-                disabled={isPending}
-              >
+              <Button type="submit" disabled={isPending}>
                 {isPending ? "Updating..." : "Update User"}
               </Button>
             </div>
+            {JSON.stringify(form.formState.errors)}
+          </form>
 
-            <Separator />
+          <Separator className="my-6" />
 
+          <form
+            onSubmit={passwordForm.handleSubmit(handleSubmitPassword)}
+            className="px-11 flex flex-col gap-5"
+          >
             <h2 className="text-xl font-medium">Change password</h2>
-
             <FormInput
               control={form.control}
               name="password"
@@ -198,11 +207,7 @@ export default function AccountPage() {
               placeholder="Enter your Confirm Password"
             />
             <div className="flex space-x-2">
-              <Button
-                type="submit"
-                onClick={form.handleSubmit((v) => handleSubmit("password", v))}
-                disabled={isPending}
-              >
+              <Button type="submit" disabled={isPending}>
                 {isPending ? "Updating..." : "Update password"}
               </Button>
             </div>

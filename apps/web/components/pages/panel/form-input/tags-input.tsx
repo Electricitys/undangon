@@ -9,6 +9,8 @@ import {
   TagsEmpty,
   TagsGroup,
   TagsItem,
+  TagsTriggerProps,
+  TagsContentProps,
 } from "@repo/ui/components/ui/tags";
 import { Button } from "@repo/ui/components/ui/button";
 import { CheckIcon, PlusIcon } from "lucide-react";
@@ -19,6 +21,9 @@ type TagsInputProps = {
   onChange?: (value: string[]) => void;
 
   placeholder?: string;
+
+  triggerProps?: TagsTriggerProps;
+  contentProps?: TagsContentProps;
 };
 
 export const TagsInput: FC<TagsInputProps> = ({
@@ -27,6 +32,9 @@ export const TagsInput: FC<TagsInputProps> = ({
   options,
 
   placeholder,
+
+  triggerProps,
+  contentProps,
 }) => {
   const [localOptions, setLocalOptions] = useState<Option[]>(options);
   const [newTag, setNewTag] = useState("");
@@ -63,7 +71,7 @@ export const TagsInput: FC<TagsInputProps> = ({
 
   return (
     <Tags>
-      <TagsTrigger>
+      <TagsTrigger {...triggerProps}>
         {(values as string[]).map((value, idx) => {
           const option = localOptions.find(({ value: v }) => v === value);
           return (
@@ -76,7 +84,7 @@ export const TagsInput: FC<TagsInputProps> = ({
           );
         })}
       </TagsTrigger>
-      <TagsContent>
+      <TagsContent {...contentProps}>
         <UiTagsInput
           onValueChange={setNewTag}
           onKeyDown={handleKeyDown}

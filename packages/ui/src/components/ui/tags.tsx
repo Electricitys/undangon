@@ -118,7 +118,11 @@ export const TagsTrigger = ({
 }: TagsTriggerProps) => (
   <PopoverTrigger asChild>
     <Button
-      className={cn("h-auto w-full justify-between p-2", className)}
+      className={cn(
+        "h-auto w-full justify-between p-2",
+        "aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive dark:aria-invalid:border-destructive",
+        className
+      )}
       // biome-ignore lint/a11y/useSemanticElements: "Required"
       role="combobox"
       variant="outline"
