@@ -8,6 +8,7 @@ const nextConfig = {
       source: "/api/:path*",
       destination: `${server}/:path*`,
     }
+
     console.log(`🌐 API Proxy Active forwarding traffic:\n - from\t${apiProxy.source}\n - to\t${apiProxy.destination}`)
 
     return [

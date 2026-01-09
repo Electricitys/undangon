@@ -43,7 +43,7 @@ USER nextjs
 EXPOSE 3001
 
 ENV PORT=3001
-ENV DATABASE_URI=postgres://postgres:changeme@db/undangon-db
+ENV POSTGRES_URI=postgres://postgres:changeme@db/undangon-db
 ENV PAYLOAD_SECRET=YOUR_SECRET_HERE
 ENV SERVER_URL=localhost:3001
 

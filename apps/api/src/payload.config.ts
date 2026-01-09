@@ -35,9 +35,9 @@ export default buildConfig({
     declare: false,
   },
   db: postgresAdapter({
-    // push: false,
+    push: process.env.NODE_ENV === 'development' && process.env.POSTGRES_PUSH === 'true',
     pool: {
-      connectionString: process.env.DATABASE_URI || '',
+      connectionString: process.env.POSTGRES_URI || '',
     },
   }),
   sharp: sharp as any,
