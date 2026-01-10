@@ -18,13 +18,26 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@repo/ui/components/ui/sidebar";
+import {
+  Avatar,
+  AvatarImage,
+  AvatarFallback,
+} from "@repo/ui/components/ui/avatar";
+import { cn } from "@repo/ui/lib/utils";
+
+const ImageLogo = ({ src, className }: { src: string; className: string }) => (
+  <Avatar className={cn("rounded-md size-6", className)}>
+    <AvatarImage src={src} alt={"Profile Picture"} className="object-cover" />
+    <AvatarFallback className="rounded-lg">UN</AvatarFallback>
+  </Avatar>
+);
 
 export function TeamSwitcher({
   teams,
 }: {
   teams: {
     name: string;
-    logo: React.ElementType;
+    logo: string;
     plan: string;
   }[];
 }) {
@@ -45,7 +58,15 @@ export function TeamSwitcher({
               className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
             >
               <div className="bg-sidebar-primary text-sidebar-primary-foreground flex aspect-square size-8 items-center justify-center rounded-lg">
-                <activeTeam.logo className="size-4" />
+                {/* <activeTeam.logo className="size-8" /> */}
+                <Avatar className={"rounded-md size-8"}>
+                  <AvatarImage
+                    src={activeTeam.logo}
+                    alt={`${activeTeam.name} Picture`}
+                    className="object-cover"
+                  />
+                  <AvatarFallback className="rounded-lg">UN</AvatarFallback>
+                </Avatar>
               </div>
               <div className="grid flex-1 text-left text-sm leading-tight">
                 <span className="truncate font-medium">{activeTeam.name}</span>
@@ -70,7 +91,15 @@ export function TeamSwitcher({
                 className="gap-2 p-2"
               >
                 <div className="flex size-6 items-center justify-center rounded-md border">
-                  <team.logo className="size-3.5 shrink-0" />
+                  {/* <team.logo className="size-6 shrink-0" /> */}
+                  <Avatar className={"rounded-md size-6"}>
+                    <AvatarImage
+                      src={team.logo}
+                      alt={`${team.name} Picture`}
+                      className="object-cover"
+                    />
+                    <AvatarFallback className="rounded-lg">UN</AvatarFallback>
+                  </Avatar>
                 </div>
                 {team.name}
                 <DropdownMenuShortcut>⌘{index + 1}</DropdownMenuShortcut>
