@@ -71,7 +71,9 @@ const navPlatform: Item[] = [
     title: "Users",
     url: "/users",
     icon: Users2Icon,
-    can: (roles: string[]) => !checkRBAC(roles, ["user", "designer"]),
+    can: (roles: string[]) => {
+      return checkRBAC(roles, ["system-admin", "admin"]);
+    },
   },
   {
     title: "Settings",

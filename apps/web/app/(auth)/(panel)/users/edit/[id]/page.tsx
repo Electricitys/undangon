@@ -19,16 +19,23 @@ import {
 import { FormInput } from "@/components/pages/panel/form-input";
 
 const userSchema = z.object({
-  avatarAsset: z.number().optional(),
+  avatarAsset: z.string().optional(),
+  name: z.string(),
   email: z.email(),
-  name: z.string().optional(),
-  username: z.string(),
+  username: z.string().min(3),
+  roles: z
+    .array(z.union([z.number(), z.string()]))
+    .min(1)
+    .optional(),
+});
+
+const passwordSchema = z.object({
   password: z.string().optional(),
-  password_confirm: z.string().optional(),
-  roles: z.array(z.string()).optional(),
+  confirm_password: z.string(),
 });
 
 type UserFormData = z.infer<typeof userSchema>;
+type PasswordFormData = z.infer<typeof passwordSchema>;
 
 export default function UserEdit() {
   // const router = useRouter();
@@ -51,24 +58,25 @@ export default function UserEdit() {
     resolver: zodResolver(userSchema),
   });
 
-  const handleSubmit = (type: "password" | "general", values: UserFormData) => {
+  const passwordForm = useForm<PasswordFormData>({
+    resolver: zodResolver(passwordSchema),
+  });
+
+  const handleSubmit = (values: UserFormData) => {
     console.log("Submit", values);
-    switch (type) {
-      case "general": {
-        onFinish({
-          email: values.email,
-          username: values.username,
-          name: values.name,
-        });
-        break;
-      }
-      case "password": {
-        onFinish({
-          password: values.password,
-        });
-        break;
-      }
-    }
+    onFinish({
+      email: values.email,
+      username: values.username,
+      name: values.name,
+      roles: values.roles,
+    });
+  };
+
+  const handleSubmitPassword = (values: PasswordFormData) => {
+    console.log("Submit", values);
+    onFinish({
+      password: values.password,
+    });
   };
 
   useEffect(() => {
@@ -87,7 +95,10 @@ export default function UserEdit() {
       <EditViewHeader />
       <LoadingOverlay loading={formLoading}>
         <Form {...form}>
-          <form className="px-4 flex flex-col gap-5 mb-36">
+          <form
+            onSubmit={form.handleSubmit(handleSubmit)}
+            className="px-12 flex flex-col gap-5"
+          >
             <FormInput
               control={form.control}
               name="email"
@@ -123,39 +134,34 @@ export default function UserEdit() {
               <Button type="button" variant="outline">
                 Cancel
               </Button>
-              <Button
-                type="submit"
-                onClick={form.handleSubmit((v) => handleSubmit("general", v))}
-                disabled={isPending}
-              >
+              <Button type="submit" disabled={isPending}>
                 {isPending ? "Updating..." : "Update User"}
               </Button>
             </div>
-
-            <Separator />
-
+          </form>
+          <Separator className="my-6" />
+          <form
+            onSubmit={passwordForm.handleSubmit(handleSubmitPassword)}
+            className="px-12 flex flex-col gap-5 mb-36"
+          >
             <h2 className="text-xl font-medium">Change password</h2>
 
             <FormInput
-              control={form.control}
+              control={passwordForm.control}
               name="password"
               type="input"
               label="New Password"
               placeholder="Enter your Password"
             />
             <FormInput
-              control={form.control}
+              control={passwordForm.control}
               name="password_confirm"
               type="input"
               label="Confirm Password"
               placeholder="Enter your Confirm Password"
             />
             <div className="flex space-x-2">
-              <Button
-                type="submit"
-                onClick={form.handleSubmit((v) => handleSubmit("password", v))}
-                disabled={isPending}
-              >
+              <Button type="submit" disabled={isPending}>
                 {isPending ? "Updating..." : "Update password"}
               </Button>
             </div>

@@ -2,10 +2,12 @@ interface RBACOptions {
   matchAll?: boolean; // require all roles to match
 }
 
+type UserRoles = "system-admin" | "admin" | "designer" | "user";
+
 /**
  * RBAC role checker for "any" or "all" match modes.
  */
-export function checkRBAC<T = string>(
+export function checkRBAC<T = UserRoles>(
   roles: T[],
   allowedRoles: T[],
   options: RBACOptions = { matchAll: false }

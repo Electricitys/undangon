@@ -54,7 +54,7 @@ export default function AccountPage() {
     mutation: { isPending },
     query,
   } = useFormDispatch<AccountFormData>({
-    redirect: "show",
+    redirect: false,
     resource: "users",
     action: "edit",
     id: userCtx?.id as number,
@@ -114,7 +114,7 @@ export default function AccountPage() {
           <Breadcrumb>
             <BreadcrumbList>
               <BreadcrumbItem>
-                <Link href="/">
+                <Link href="/dashboard">
                   <HomeIcon className="size-4" />
                 </Link>
               </BreadcrumbItem>
@@ -124,7 +124,7 @@ export default function AccountPage() {
           </Breadcrumb>
         </div>
       </header>
-      <div className={"flex gap-1 items-center justify-between -ml-2.5 px-11"}>
+      <div className={"flex gap-1 items-center justify-between -ml-2.5 px-4"}>
         <div className="flex items-center gap-1">
           <Button variant="ghost" size="icon" onClick={router.back}>
             <ArrowLeftIcon className="h-4 w-4" />
@@ -182,7 +182,6 @@ export default function AccountPage() {
                 {isPending ? "Updating..." : "Update User"}
               </Button>
             </div>
-            {JSON.stringify(form.formState.errors)}
           </form>
 
           <Separator className="my-6" />
@@ -193,14 +192,14 @@ export default function AccountPage() {
           >
             <h2 className="text-xl font-medium">Change password</h2>
             <FormInput
-              control={form.control}
+              control={passwordForm.control}
               name="password"
               type="input"
               label="New Password"
               placeholder="Enter your Password"
             />
             <FormInput
-              control={form.control}
+              control={passwordForm.control}
               name="password_confirm"
               type="input"
               label="Confirm Password"
