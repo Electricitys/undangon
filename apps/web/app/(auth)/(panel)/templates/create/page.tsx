@@ -22,6 +22,7 @@ import { useRouter } from "next/navigation";
 import { Template } from "@/components/providers/payload-types";
 import { isDev } from "@/components/hooks/utils";
 import { fakerID_ID as faker } from "@faker-js/faker";
+import { FormInput } from "@/components/pages/panel/form-input";
 
 const templateSchema = z.object({
   title: z.string(),
@@ -68,27 +69,17 @@ export default function TemplateCreatePage() {
         <Form {...form}>
           <form
             onSubmit={form.handleSubmit(handleSubmit)}
-            className="px-4 flex flex-col gap-5"
+            className="px-12 flex flex-col gap-5"
           >
-            <FormField
+            <FormInput
               control={form.control}
               name="title"
-              render={({ field }) => {
-                return (
-                  <FormItem>
-                    <FormLabel>Title</FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder="Enter your template title"
-                        {...field}
-                      />
-                    </FormControl>
-                  </FormItem>
-                );
-              }}
+              type="input"
+              label="Title"
+              placeholder="Enter your template title"
             />
 
-            <div className="flex justify-end space-x-2">
+            <div className="flex space-x-2 mt-4">
               <Button type="button" variant="outline">
                 Cancel
               </Button>

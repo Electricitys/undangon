@@ -16,12 +16,14 @@ import { Invitations } from './collections/Invitations'
 import { openapi, scalar } from 'payload-oapi'
 import { isDev, isTest } from './utils/helper'
 import { Config } from './payload-types'
+import ProfilePicture from './components/graphics/profile-picture'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 export default buildConfig({
   telemetry: false,
   admin: {
+    avatar: { Component: './components/graphics/profile-picture#ProfilePicture' },
     user: Users.slug,
     importMap: {
       baseDir: path.resolve(dirname),

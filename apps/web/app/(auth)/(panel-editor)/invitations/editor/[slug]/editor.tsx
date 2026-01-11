@@ -122,6 +122,7 @@ export const EditorWrapper: FC<EditorWrapperProps> = ({
               values: {
                 _file: file,
               },
+              successNotification: false,
             },
             { onError: reject, onSettled }
           );
@@ -129,6 +130,7 @@ export const EditorWrapper: FC<EditorWrapperProps> = ({
           handleCreate(
             {
               resource: "media",
+              successNotification: false,
               values: {
                 _file: file,
                 alt: `Thumbnail Image of invitation ${invitation.id}`,

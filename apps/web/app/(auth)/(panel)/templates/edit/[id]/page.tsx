@@ -2,10 +2,10 @@
 
 import { LoadingOverlay } from "@/components/refine-ui/layout/loading-overlay";
 import {
-  useUpdate,
   useForm as useFormDispatch,
   useApiUrl,
   useList,
+  useGo,
 } from "@refinedev/core";
 // import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -38,6 +38,7 @@ export default function TemplateEditPage() {
   const router = useRouter();
   const { id } = useParams();
   const apiUrl = useApiUrl();
+  const go = useGo();
 
   const {
     onFinish,
@@ -45,7 +46,7 @@ export default function TemplateEditPage() {
     mutation: { isPending },
     query,
   } = useFormDispatch<TemplateFormData, any, any, Template>({
-    redirect: "show",
+    redirect: false,
     resource: "templates",
     action: "edit",
     id: id as string,
@@ -58,6 +59,13 @@ export default function TemplateEditPage() {
         tags: true,
       },
       depth: 1,
+    },
+    onMutationSuccess(data, variables, context, isAutoSave) {
+      console.log(data);
+      go({
+        to: "/templates",
+        type: "replace",
+      });
     },
   });
 
@@ -88,7 +96,6 @@ export default function TemplateEditPage() {
     const thumbnailUrl = (
       (defaultValues.thumbnailAsset || {}) as unknown as Media
     ).url;
-    console.log(defaultValues);
     return `${serverOrigin}${thumbnailUrl}`;
   }, [defaultValues]);
 
@@ -103,7 +110,6 @@ export default function TemplateEditPage() {
   });
 
   const handleSubmit = (values: TemplateFormData) => {
-    console.log("Submit", values);
     const tags = values.tags.map((tag) => {
       const exist = tagOptions.find(({ value }) => tag == value);
       if (exist) {
@@ -122,7 +128,6 @@ export default function TemplateEditPage() {
   };
 
   useEffect(() => {
-    console.log(defaultValues?.tags);
     if (!defaultValues) return;
     const tags = (defaultValues?.tags as Tag[])?.map(({ id }) => {
       return String(id);
@@ -145,7 +150,7 @@ export default function TemplateEditPage() {
         <Form {...form}>
           <form
             onSubmit={form.handleSubmit(handleSubmit)}
-            className="px-4 flex flex-row-reverse gap-5"
+            className="px-12 flex flex-row-reverse gap-5"
           >
             <div className="flex flex-col grow gap-5">
               <div className="flex flex-col gap-2 w-2xs">

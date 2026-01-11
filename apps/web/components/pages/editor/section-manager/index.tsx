@@ -9,6 +9,7 @@ import type { Component, Editor } from "grapesjs";
 import { useRef, useState } from "react";
 import { LayerList } from "./layer-item";
 import { cn } from "@repo/ui/lib/utils";
+import { ScrollArea } from "@repo/ui/components/ui/scroll-area";
 
 type DragRect = {
   y: number;
@@ -114,29 +115,31 @@ function SectionWrapper({ root }: Omit<LayersResultProps, "Container">) {
 
   return (
     <div
-      className="gjs-custom-layer-manager h-full overflow-y-auto overflow-x-hidden text-sm text-left select-none relative"
+      className="gjs-custom-layer-manager h-full overflow-y-auto overflow-x-hidden text-sm text-left select-none relative flex flex-col"
       style={wrapGridStyle}
       onPointerDown={onDragStart}
       onPointerMove={onDragMove}
       onPointerUp={onDragEnd}
     >
-      <div className="h-11 border-b flex items-center p-2 text-sm font-medium">
+      <div className="h-11 border-b flex shrink-0 items-center p-2 text-sm font-medium">
         Section
       </div>
-      {!!root && (
-        <LayerList
-          component={root}
-          draggingCmp={dragging}
-          dragParent={dragParent}
-        />
-      )}
-      {showIndicator && (
-        <div
-          ref={indicatorRef}
-          className={cn("absolute w-full h-0.5 bg-yellow-400 transition-all")}
-          style={indicatorStyle}
-        ></div>
-      )}
+      <ScrollArea className="h-full grow shrink">
+        {!!root && (
+          <LayerList
+            component={root}
+            draggingCmp={dragging}
+            dragParent={dragParent}
+          />
+        )}
+        {showIndicator && (
+          <div
+            ref={indicatorRef}
+            className={cn("absolute w-full h-0.5 bg-yellow-400 transition-all")}
+            style={indicatorStyle}
+          ></div>
+        )}
+      </ScrollArea>
     </div>
   );
 }

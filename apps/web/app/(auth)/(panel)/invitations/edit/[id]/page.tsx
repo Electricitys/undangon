@@ -34,6 +34,8 @@ import { Media, Tag, Template } from "@/components/providers/payload-types";
 import { PencilIcon } from "lucide-react";
 import { FormInput } from "@/components/pages/panel/form-input";
 import { DeleteButton } from "@/components/refine-ui/buttons/delete";
+import { PreviewButton } from "./preview-button";
+import { GoToButton } from "./goto-button";
 
 const invitationSchema = z.object({
   title: z.string(),
@@ -134,7 +136,6 @@ export default function TemplateEditPage() {
       description: values.description,
       tags,
     };
-    console.log("Submit", values, transform);
     onFinish(transform);
   };
 
@@ -154,6 +155,14 @@ export default function TemplateEditPage() {
     <EditView>
       <EditViewHeader
         actionsSlot={[
+          <GoToButton
+            key={"goto-button"}
+            redirectTo={`/i/${defaultValues?.slug}`}
+          />,
+          <PreviewButton
+            key={"preview-button"}
+            redirectTo={`/i/${defaultValues?.slug}/preview`}
+          />,
           <DeleteButton key={"delete-button"} redirectTo="/invitations" />,
         ]}
       />

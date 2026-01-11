@@ -7,6 +7,7 @@ export const Users: CollectionConfig = {
     useAsTitle: 'email',
   },
   auth: {
+    useAPIKey: true,
     loginWithUsername: {
       allowEmailLogin: true,
       requireEmail: true,

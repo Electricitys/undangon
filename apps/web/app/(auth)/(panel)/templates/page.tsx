@@ -13,6 +13,7 @@ import { ColumnDef } from "@tanstack/react-table";
 import Link from "next/link";
 import { useMemo } from "react";
 import dayjs from "dayjs";
+import { EditIcon } from "lucide-react";
 
 export default function TemplateList() {
   const columns = useMemo<ColumnDef<Template>[]>(
@@ -78,9 +79,12 @@ export default function TemplateList() {
           return (
             <Link
               href={`/templates/editor/${slug}`}
-              className="hover:underline"
+              className="hover:underline flex items-center"
             >
               {slug}
+              <span className="ml-1">
+                <EditIcon className="size-3" />
+              </span>
             </Link>
           );
         },

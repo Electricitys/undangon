@@ -10,7 +10,16 @@ export const canReadPage: Access<Template> = (props) => {
   }
 
   if (checkRBAC(user.roles || [], ['user', 'designer'])) {
-    return { or: [{ owner: { equals: user.id } }] }
+    return {
+      or: [
+        {
+          owner: { equals: user.id },
+        } as any,
+        {
+          visibility: { equals: 'public' },
+        } as any,
+      ],
+    }
   }
 
   return false

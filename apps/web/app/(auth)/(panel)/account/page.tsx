@@ -140,7 +140,7 @@ export default function AccountPage() {
         <Form {...form}>
           <form
             onSubmit={form.handleSubmit(handleSubmit)}
-            className="px-11 flex flex-col gap-5"
+            className="px-12 flex flex-col gap-5"
           >
             <FormInput
               control={form.control}
@@ -188,7 +188,7 @@ export default function AccountPage() {
 
           <form
             onSubmit={passwordForm.handleSubmit(handleSubmitPassword)}
-            className="px-11 flex flex-col gap-5"
+            className="px-12 flex flex-col gap-5"
           >
             <h2 className="text-xl font-medium">Change password</h2>
             <FormInput

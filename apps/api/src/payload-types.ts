@@ -157,6 +157,9 @@ export interface User {
   deletedAt?: string | null;
   updatedAt: string;
   createdAt: string;
+  enableAPIKey?: boolean | null;
+  apiKey?: string | null;
+  apiKeyIndex?: string | null;
   email: string;
   username: string;
   resetPasswordToken?: string | null;
@@ -432,6 +435,9 @@ export interface UsersSelect<T extends boolean = true> {
   deletedAt?: T;
   updatedAt?: T;
   createdAt?: T;
+  enableAPIKey?: T;
+  apiKey?: T;
+  apiKeyIndex?: T;
   email?: T;
   username?: T;
   resetPasswordToken?: T;

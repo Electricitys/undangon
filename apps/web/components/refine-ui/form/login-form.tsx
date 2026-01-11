@@ -46,11 +46,11 @@ export function LoginForm({
       {
         onSuccess: (data) => {
           if (data.success) {
-            console.log("success", data);
-            open?.({
-              type: "success",
-              message: "Success",
-            });
+            // console.log("success", data);
+            // open?.({
+            //   type: "success",
+            //   message: "Success",
+            // });
           }
         },
       }

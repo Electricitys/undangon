@@ -1,5 +1,3 @@
-"use client";
-
 import { Component, Editor } from "grapesjs";
 import { createNanoEvents, Emitter } from "nanoevents";
 
