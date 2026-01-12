@@ -36,6 +36,6 @@ services:
       - POSTGRES_PASSWORD=changeme
       - PGDATA=/data/postgres
     volumes:
-      - ./postgres/data:/var/lib/postgres/data
+      - ./postgres:/data/postgres
     ports:
       - 5432:5432
