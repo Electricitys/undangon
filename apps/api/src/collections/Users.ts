@@ -5,6 +5,7 @@ export const Users: CollectionConfig = {
   slug: 'users',
   admin: {
     useAsTitle: 'email',
+    defaultColumns: ['email', 'username', 'avatarAsset', 'roles'],
   },
   auth: {
     useAPIKey: true,

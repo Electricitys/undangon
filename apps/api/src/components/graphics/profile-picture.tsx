@@ -14,7 +14,7 @@ export const ProfilePicture: React.FC = () => {
         borderRadius: '50%',
         objectFit: 'cover',
       }}
-      src={(user?.avatarAsset as Media)?.url || 'https://placehold.co/64x64'}
+      src={(user?.avatarAsset as Media)?.thumbnailURL || 'https://placehold.co/64x64'}
       alt={`${user?.name || user?.username} profile`}
       width={25}
       height={25}

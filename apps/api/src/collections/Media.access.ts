@@ -6,12 +6,9 @@ export const canReadPage: Access<Media> = (props): AccessResult => {
   const pathname = props.req.pathname
   const user = props.req.user
   const filename = props.data?.filename
-  // return true
-  console.log('Media Access', user?.username, pathname, props.req.method)
   if (filename) return true
   if (!user) return false
   if (pathname.indexOf('media') === -1) {
-    // console.log('Media Access OKKKKKK', user?.username, pathname, props.req.routeParams)
     return true
   }
 

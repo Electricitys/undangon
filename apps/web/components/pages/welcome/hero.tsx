@@ -1,5 +1,8 @@
+import { AspectRatio } from "@repo/ui/components/ui/aspect-ratio";
 import { Button } from "@repo/ui/components/ui/button";
 import { ArrowRight, Play } from "lucide-react";
+import { Suspense } from "react";
+import { HeroCarousel } from "./hero-carousel";
 
 export function Hero() {
   const avatars = [
@@ -11,7 +14,7 @@ export function Hero() {
   ];
 
   return (
-    <section className="relative overflow-hidden pt-16 pb-20 md:pt-24 md:pb-32">
+    <section className="relative overflow-hidden pt-16 md:pt-24">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center max-w-4xl mx-auto">
           {/* Badge */}
@@ -25,15 +28,22 @@ export function Hero() {
 
           {/* Headline */}
           <h1 className="text-4xl md:text-6xl lg:text-7xl font-bold text-foreground leading-tight tracking-tight mb-6 text-balance">
-            Proactive pet care for{" "}
-            <span className="text-primary">healthier, happier</span> pets
+            Community-driven
           </h1>
+          <h2 className="text-3xl font-bold text-foreground leading-tight tracking-tight mb-6 text-balance">
+            Free to Use. Built Together. Sustained by Support.
+          </h2>
 
           {/* Subheadline */}
-          <p className="text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto mb-10 leading-relaxed text-pretty">
-            Join 1,000+ Australian pet parents who&apos;ve simplified their
-            pet&apos;s health with personalised care plans, 24/7 vet access, and
-            predictable costs.
+          <p className="text-md text-muted-foreground max-w-2xl mx-auto mb-10 leading-relaxed text-pretty">
+            Digital Invitation is free because we believe everyone deserves
+            access to beautiful invitations.
+            <br />
+            Instead of forcing subscriptions or hiding features, we rely on
+            voluntary support from users who find value in our platform.
+            <br />
+            If this tool helps you, supporting us helps keep it alive for
+            everyone.
           </p>
 
           {/* CTA Buttons */}
@@ -42,16 +52,8 @@ export function Hero() {
               size="lg"
               className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-full px-8 py-6 text-base font-medium shadow-lg shadow-primary/25"
             >
-              Get Started Free
+              Start Creating for Free
               <ArrowRight className="w-5 h-5 ml-2" />
-            </Button>
-            <Button
-              size="lg"
-              variant="outline"
-              className="rounded-full px-8 py-6 text-base font-medium border-border bg-transparent"
-            >
-              <Play className="w-5 h-5 mr-2 fill-primary text-primary" />
-              Watch demo
             </Button>
           </div>
 
@@ -90,20 +92,11 @@ export function Hero() {
             </div>
           </div>
         </div>
-
-        {/* Hero Image */}
-        <div className="mt-16 relative">
-          <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-transparent z-10"></div>
-          <div className="">
-            <div className="bg-accent rounded-2xl md:rounded-3xl overflow-hidden shadow-2xl shadow-primary/10 border border-border">
-              <img
-                src="/TemplateOne-Capture.png"
-                alt="Hugo pet health dashboard"
-                className="w-full h-auto"
-              />
-            </div>
-          </div>
-        </div>
+      </div>
+      {/* Hero Image */}
+      <div className="mt-16 relative">
+        <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-transparent z-10 pointer-events-none"></div>
+        {/* <HeroCarousel /> */}
       </div>
     </section>
   );
