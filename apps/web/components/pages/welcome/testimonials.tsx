@@ -14,38 +14,19 @@ const testimonials: {
   {
     stars: 5,
     quote:
-      "Juggling kids and work, our pet's health used to be another source of stress. Hugo health membership simplified everything. The predictable annual cost means no more anxiety around vet bills. We feel like we're finally ahead of the curve, keeping Luna healthy for the kids to enjoy for years to come.",
+      "I used Undangon for my wedding invitation. It was simple, beautiful, and free. Supporting it felt fair.",
     author: "The Miller Family",
     pet: "Luna, Cat",
     location: "Melbourne",
-    image: "/happy-family-with-cat-portrait.jpg",
+    image: "https://placehold.co/400x400?text=Custom+your+invitation",
   },
   {
     stars: 5,
-    quote:
-      "Hugo has been a game-changer for our family. The peace of mind knowing our dog Max is covered and cared for has made such a difference. The 24/7 vet chat saved us a panicked trip to the emergency vet at 2am!",
+    quote: "No ads, no paywalls. Just a clean tool that works.",
     author: "Sarah Chen",
     pet: "Max, Golden Retriever",
     location: "Sydney",
     image: "/woman-with-golden-retriever-dog-portrait.jpg",
-  },
-  {
-    stars: 5,
-    quote:
-      "As a first-time pet owner, I was overwhelmed with all the care decisions. Hugo made it so simple to understand what my cat needs and when. The personalised care plan is like having a pet expert in my pocket.",
-    author: "James Wilson",
-    pet: "Whiskers, Cat",
-    location: "Brisbane",
-    image: "/young-man-with-tabby-cat-portrait.jpg",
-  },
-  {
-    stars: 5,
-    quote:
-      "The dental cleaning alone would cost more than a year's membership! Hugo pays for itself while giving me confidence that Bella is getting the best preventive care. Absolutely recommend to every pet parent.",
-    author: "Emma Thompson",
-    pet: "Bella, Cavoodle",
-    location: "Perth",
-    image: "/woman-with-cavoodle-puppy-portrait.jpg",
   },
 ];
 
@@ -63,18 +44,17 @@ export function Testimonials() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
         <div className="text-center max-w-3xl mx-auto mb-16">
-          <div className="inline-flex items-center gap-2 mb-4">
+          {/* <div className="inline-flex items-center gap-2 mb-4">
             <span className="w-1.5 h-1.5 rounded-full bg-primary"></span>
             <span className="text-sm uppercase tracking-wider text-muted-foreground font-medium">
               Testimonials
             </span>
-          </div>
+          </div> */}
           <h2 className="text-3xl md:text-5xl font-bold text-foreground mb-6 text-balance">
-            Hear from pet parents
+            Made in Affinity
           </h2>
           <p className="text-lg text-muted-foreground text-pretty">
-            Join thousands of Australians who&apos;ve transformed their approach
-            to pet healthcare.
+            Join thousands of Creator who&apos;ve build their own invitation.
           </p>
         </div>
 

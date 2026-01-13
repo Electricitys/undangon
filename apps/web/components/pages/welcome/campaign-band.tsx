@@ -1,17 +1,24 @@
+import { Marquee } from "@repo/ui/components/ui/seragam/marquee";
+
 export const CampaignBand = () => {
   return (
     <section className="w-full">
-      <div className="flex py-4 bg-primary">
-        {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((v) => (
+      <Marquee className="flex py-4 pb-3 bg-green-500">
+        {[
+          "Free for All",
+          "Sustained by Care",
+          "Use It Free",
+          "Support It Fair",
+        ].map((v, idx) => (
           <div
-            key={v}
-            className="text-4xl font-semibold whitespace-nowrap uppercase text-white"
+            key={idx}
+            className="text-4xl font-semibold tracking-wider whitespace-nowrap uppercase text-white"
           >
-            Support the Tool You Love
+            {v}
             <span className="p-4">•</span>
           </div>
         ))}
-      </div>
+      </Marquee>
     </section>
   );
 };

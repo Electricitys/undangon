@@ -18,32 +18,26 @@ export function Hero() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center max-w-4xl mx-auto">
           {/* Badge */}
-          <div className="inline-flex items-center gap-2 bg-accent rounded-full px-4 py-1.5 mb-8">
+          {/* <div className="inline-flex items-center gap-2 bg-accent rounded-full px-4 py-1.5 mb-8">
             <span className="w-2 h-2 rounded-full bg-primary animate-pulse"></span>
             <span className="text-sm text-foreground font-medium">
               New: AI-powered health insights
             </span>
             <ArrowRight className="w-4 h-4 text-primary" />
-          </div>
+          </div> */}
 
           {/* Headline */}
-          <h1 className="text-4xl md:text-6xl lg:text-7xl font-bold text-foreground leading-tight tracking-tight mb-6 text-balance">
+          <h1 className="text-4xl md:text-6xl lg:text-8xl font-bold text-foreground leading-tight tracking-tight mb-6 text-balance">
             Community-driven
           </h1>
-          <h2 className="text-3xl font-bold text-foreground leading-tight tracking-tight mb-6 text-balance">
-            Free to Use. Built Together. Sustained by Support.
+          <h2 className="text-4xl -mt-4 font-bold text-foreground leading-tight tracking-tight mb-6 text-balance">
+            (That’s actually free)
+            {/* Free to Use. Built Together. Sustained by Support. */}
           </h2>
 
           {/* Subheadline */}
-          <p className="text-md text-muted-foreground max-w-2xl mx-auto mb-10 leading-relaxed text-pretty">
-            Digital Invitation is free because we believe everyone deserves
-            access to beautiful invitations.
-            <br />
-            Instead of forcing subscriptions or hiding features, we rely on
-            voluntary support from users who find value in our platform.
-            <br />
-            If this tool helps you, supporting us helps keep it alive for
-            everyone.
+          <p className="text-md text-muted-foreground max-w-3xl mx-auto mb-10 leading-relaxed text-pretty">
+            Free to Use. Built Together. Sustained by Support.
           </p>
 
           {/* CTA Buttons */}
@@ -58,7 +52,7 @@ export function Hero() {
           </div>
 
           {/* Social Proof */}
-          <div className="flex items-center justify-center gap-6 mt-12">
+          {/* <div className="flex items-center justify-center gap-6 mt-12">
             <div className="flex -space-x-3">
               {avatars.map((src, index) => (
                 <div
@@ -87,16 +81,16 @@ export function Hero() {
               </div>
               <p className="text-sm text-muted-foreground">
                 <span className="font-semibold text-foreground">4.9/5</span>{" "}
-                from 500+ reviews
+                from 500+ creator
               </p>
             </div>
-          </div>
+          </div> */}
         </div>
       </div>
       {/* Hero Image */}
       <div className="mt-16 relative">
         <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-transparent z-10 pointer-events-none"></div>
-        {/* <HeroCarousel /> */}
+        <HeroCarousel />
       </div>
     </section>
   );

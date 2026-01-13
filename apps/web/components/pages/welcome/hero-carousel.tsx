@@ -8,6 +8,7 @@ import {
   CarouselNext,
   CarouselPrevious,
 } from "@repo/ui/components/ui/carousel";
+import { Autoplay } from "@repo/ui/components/ui/carousel-autoplay";
 
 export const HeroCarousel = () => {
   const templates = [
@@ -59,6 +60,7 @@ export const HeroCarousel = () => {
         align: "center",
         loop: true,
       }}
+      plugins={[Autoplay({ delay: 5000 })]}
     >
       {({ current }) => (
         <>
@@ -85,11 +87,17 @@ export const HeroCarousel = () => {
                   <AspectRatio
                     ratio={9 / 16}
                     className="bg-accent rounded-2xl md:rounded-3xl overflow-hidden shadow-2xl shadow-primary/10 border border-border
-                    scale-85
-                    data-[state='prev']:scale-90 
-                    data-[state='next']:scale-90
+                    scale-80
+                    data-[state='prev']:scale-85 
+                    data-[state='next']:scale-85
                     data-[state='current']:scale-100 
                     data-[state='current']:rounded-b-none
+                    data-[state='current']:translate-y-none
+                    data-[state='prev']:translate-y-4
+                    data-[state='next']:translate-y-4
+                    data-[state='prev']:-translate-x-1
+                    data-[state='next']:translate-x-1
+                    translate-y-6
                     transition-all duration-500
                   "
                     data-state={state}

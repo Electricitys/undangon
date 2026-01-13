@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Button } from "@repo/ui/components/ui/button";
 import { Menu, X } from "lucide-react";
+import Link from "next/link";
 
 export function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -34,10 +35,10 @@ export function Header() {
               How it works
             </a>
             <a
-              href="#pricing"
+              href="#transparency"
               className="text-sm text-muted-foreground hover:text-foreground transition-colors"
             >
-              Pricing
+              Transparency
             </a>
             <a
               href="#testimonials"
@@ -55,11 +56,14 @@ export function Header() {
 
           {/* CTA Buttons */}
           <div className="hidden md:flex items-center gap-3">
-            <Button variant="ghost" className="text-sm font-medium">
-              Log in
+            <Button variant="ghost" asChild className="text-sm font-medium">
+              <Link href="/login">Log in</Link>
             </Button>
-            <Button className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-full px-5 text-sm font-medium">
-              Get started
+            <Button
+              asChild
+              className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-full px-5 text-sm font-medium"
+            >
+              <Link href="/register">Get started</Link>
             </Button>
           </div>
 
@@ -127,7 +131,7 @@ export function Header() {
   );
 }
 
-function UndangonLogo() {
+export function UndangonLogo() {
   return (
     <div>
       <img className="size-10" src={"logo.svg"} />

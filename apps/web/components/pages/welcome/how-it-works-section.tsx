@@ -27,23 +27,21 @@ import { cn } from "@repo/ui/lib/utils";
 const steps = [
   {
     number: "00",
-    title: "Create your pet's profile",
+    title: "Choose a Template",
     description:
-      "Tell us about your furry friend — breed, age, health history. We'll personalise everything from day one.",
+      "Browse ready-to-use designs for weddings, birthdays, and special moments.",
     image: "https://placehold.co/400x400?text=Create+your+invitation",
   },
   {
     number: "01",
-    title: "Get your custom care plan",
-    description:
-      "Our AI analyses your pet's needs and creates a proactive health roadmap with scheduled check-ups and preventive care.",
+    title: "Customize in Minutes",
+    description: "Edit text, images, and details directly in your browser.",
     image: "https://placehold.co/400x400?text=Custom+your+invitation",
   },
   {
     number: "02",
-    title: "Track, chat, and thrive",
-    description:
-      "Monitor wellness milestones, chat with vets 24/7, and watch your pet live their healthiest, happiest life.",
+    title: "Share Instantly",
+    description: "Send your invitation via link, chat, or social media.",
     image: "https://placehold.co/400x400?text=Publish+the+invitation",
   },
 ];
@@ -53,7 +51,7 @@ export function HowItWorksSection() {
 
   const [current, setCurrent] = useState<string>("00");
 
-  const progress = useEmblaProgressOnSelect(api, 5000);
+  const progress = useEmblaProgressOnSelect(api, 10000);
 
   useEffect(() => {
     if (!api) {
@@ -75,12 +73,6 @@ export function HowItWorksSection() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
         <div className="text-center max-w-3xl mx-auto mb-16">
-          <div className="inline-flex items-center gap-2 mb-4">
-            <span className="w-1.5 h-1.5 rounded-full bg-primary"></span>
-            <span className="text-sm uppercase tracking-wider text-muted-foreground font-medium">
-              How it works
-            </span>
-          </div>
           <h2 className="text-3xl md:text-5xl font-bold text-foreground mb-6 text-balance">
             Three simple steps to better pet health
           </h2>
@@ -90,7 +82,7 @@ export function HowItWorksSection() {
         <div className="space-y-20">
           <div className={`flex items-center gap-12 lg:gap-20`}>
             <div className="w-1/2">
-              <h2 className="text-3xl font-bold">How it works</h2>
+              <h2 className="text-3xl font-bold mb-4">How Undangon works</h2>
               <Accordion
                 type="single"
                 value={current}
@@ -98,9 +90,29 @@ export function HowItWorksSection() {
                   console.log(a, Number(a));
                   api?.scrollTo(Number(a));
                 }}
+                className="-mx-4"
               >
                 {steps.map((step, index) => (
-                  <AccordionItem key={index} value={step.number}>
+                  <AccordionItem
+                    key={index}
+                    value={step.number}
+                    className="relative data-[state=open]:bg-white rounded-lg px-4 overflow-hidden border-none"
+                  >
+                    <div
+                      className={`embla__progress absolute top-0 bottom-0 left-0 overflow-hidden`}
+                    >
+                      <div
+                        style={{
+                          transitionDuration: `${progress.duration}ms`,
+                        }}
+                        className={cn(
+                          `embla__progress__bar ease-linear transition-transform w-1 h-full bg-primary`,
+                          step.number === current
+                            ? "opacity-100 translate-y-0"
+                            : "opacity-0 -translate-y-full"
+                        )}
+                      />
+                    </div>
                     <AccordionTrigger className="text-2xl">
                       {step.title}
                     </AccordionTrigger>
@@ -144,25 +156,6 @@ export function HowItWorksSection() {
                   ))}
                 </CarouselContent>
               </Carousel>
-              <div className={`embla__progress h-1 relative overflow-hidden`}>
-                {[1, 2].map((v) => {
-                  const state = v === 1 ? !progress.toggle : progress.toggle;
-                  return (
-                    <div
-                      key={v}
-                      style={{
-                        transitionDuration: `${progress.duration}ms`,
-                      }}
-                      className={cn(
-                        `embla__progress__bar absolute inset-0 ease-linear transition-transform h-1 bg-primary`,
-                        state
-                          ? "opacity-100 translate-x-0"
-                          : "opacity-0 -translate-x-full"
-                      )}
-                    />
-                  );
-                })}
-              </div>
             </div>
           </div>
         </div>
