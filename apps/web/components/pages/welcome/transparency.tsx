@@ -14,18 +14,18 @@ import {
 const features = [
   {
     icon: Building2Icon,
-    title: "Hosting & infrastructure",
-    description: "Keeping the platform fast, secure, and always available.",
+    title: "Infrastructure & Reliability",
+    description: "Fast loading, secure data, and stable performance.",
   },
   {
     icon: ClockFadingIcon,
-    title: "Development time",
-    description: "Improving features, fixing bugs, and maintaining stability.",
+    title: "Product Development",
+    description: "New features, better tools, and continuous improvements.",
   },
   {
     icon: BrushIcon,
-    title: "Design & template creation",
-    description: "Creating new templates and refining existing ones.",
+    title: "Design & Templates",
+    description: "Fresh designs for different cultures, events, and trends.",
   },
 ];
 
@@ -45,10 +45,13 @@ export function TransparencySection() {
             </Badge>
           </div> */}
           <h2 className="text-3xl md:text-5xl font-bold text-foreground mb-6 text-balance">
-            Where Your Support Goes
+            Why Pro Exists
           </h2>
           <p className="text-lg text-muted-foreground text-pretty">
-            We believe in transparency. Every contribution directly funds:
+            Running Undangon requires infrastructure, development, and creative
+            work.
+            <br />
+            Pro plans allow us to:
           </p>
         </div>
 

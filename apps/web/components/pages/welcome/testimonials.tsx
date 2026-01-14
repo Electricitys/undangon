@@ -7,24 +7,28 @@ const testimonials: {
   stars: number;
   quote: string;
   author: string;
-  pet: string;
   location: string;
   image: string;
 }[] = [
   {
     stars: 5,
     quote:
-      "I used Undangon for my wedding invitation. It was simple, beautiful, and free. Supporting it felt fair.",
+      "I started with the free plan, then upgraded for my wedding. Totally worth it.",
     author: "The Miller Family",
-    pet: "Luna, Cat",
     location: "Melbourne",
     image: "https://placehold.co/400x400?text=Custom+your+invitation",
   },
   {
     stars: 5,
-    quote: "No ads, no paywalls. Just a clean tool that works.",
+    quote: "Simple to use, looks professional, and affordable.",
     author: "Sarah Chen",
-    pet: "Max, Golden Retriever",
+    location: "Sydney",
+    image: "/woman-with-golden-retriever-dog-portrait.jpg",
+  },
+  {
+    stars: 5,
+    quote: "Free was enough at first, but Pro made it feel premium.",
+    author: "Small Business Owner",
     location: "Sydney",
     image: "/woman-with-golden-retriever-dog-portrait.jpg",
   },
@@ -51,7 +55,7 @@ export function Testimonials() {
             </span>
           </div> */}
           <h2 className="text-3xl md:text-5xl font-bold text-foreground mb-6 text-balance">
-            Made in Affinity
+            Trusted for Meaningful Moments
           </h2>
           <p className="text-lg text-muted-foreground text-pretty">
             Join thousands of Creator who&apos;ve build their own invitation.
@@ -91,7 +95,6 @@ export function Testimonials() {
                   {testimonials[current]?.author}
                 </p>
                 <p className="text-sm text-muted-foreground">
-                  {testimonials[current]?.pet} ·{" "}
                   {testimonials[current]?.location}
                 </p>
               </div>

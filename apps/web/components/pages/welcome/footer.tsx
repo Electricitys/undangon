@@ -12,7 +12,7 @@ export function Footer() {
               <span className="font-semibold text-xl">Undangon</span>
             </div>
             <p className="text-background/60 text-sm mb-4">
-              Free today because someone chose to support it yesterday.
+              Undangon — invitations made simple, fair, and accessible.
             </p>
             <div className="flex gap-4">
               <a
@@ -206,7 +206,7 @@ export function Footer() {
         {/* Bottom */}
         <div className="pt-8 border-t border-background/10 flex flex-col md:flex-row items-center justify-between gap-4">
           <p className="text-sm text-background/60">
-            © 2022 Community. All rights reserved.
+            © 2026 Community. All rights reserved.
           </p>
           <p className="text-sm text-background/60">
             Made with ❤️ in Manado, Indonesia

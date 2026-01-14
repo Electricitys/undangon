@@ -27,26 +27,28 @@ export function Hero() {
           </div> */}
 
           {/* Headline */}
-          <h1 className="text-4xl md:text-6xl lg:text-8xl font-bold text-foreground leading-tight tracking-tight mb-6 text-balance">
-            Community-driven
+          <h1 className="text-4xl md:text-6xl lg:text-7xl font-bold text-foreground leading-tight tracking-tight mb-6 text-balance">
+            Undangon — Digital Invitations Made Simple
           </h1>
           <h2 className="text-4xl -mt-4 font-bold text-foreground leading-tight tracking-tight mb-6 text-balance">
-            (That’s actually free)
+            Create, customize, and share invitations in minutes.
             {/* Free to Use. Built Together. Sustained by Support. */}
           </h2>
 
           {/* Subheadline */}
           <p className="text-md text-muted-foreground max-w-3xl mx-auto mb-10 leading-relaxed text-pretty">
-            Free to Use. Built Together. Sustained by Support.
+            Free to start. Upgrade when you need more. Built for users.
+            Empowered by designers.
           </p>
 
           {/* CTA Buttons */}
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-            <Button
-              size="lg"
-              className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-full px-8 py-6 text-base font-medium shadow-lg shadow-primary/25"
-            >
+            <Button size="lg" variant={"default"}>
               Start Creating for Free
+              <ArrowRight className="w-5 h-5 ml-2" />
+            </Button>
+            <Button size="lg" variant={"outline"}>
+              Become a Designer
               <ArrowRight className="w-5 h-5 ml-2" />
             </Button>
           </div>

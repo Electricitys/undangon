@@ -28,21 +28,27 @@ const steps = [
   {
     number: "00",
     title: "Choose a Template",
-    description:
-      "Browse ready-to-use designs for weddings, birthdays, and special moments.",
-    image: "https://placehold.co/400x400?text=Create+your+invitation",
+    description: "Browse free and premium invitation designs.",
+    image: "https://placehold.co/400x400?text=Template+gallery+image",
   },
   {
     number: "01",
-    title: "Customize in Minutes",
-    description: "Edit text, images, and details directly in your browser.",
-    image: "https://placehold.co/400x400?text=Custom+your+invitation",
+    title: "Customize & Share",
+    description:
+      "Edit details, preview instantly, and share your invitation link.",
+    image: "https://placehold.co/400x400?text=Editor+UI+image",
   },
   {
     number: "02",
-    title: "Share Instantly",
-    description: "Send your invitation via link, chat, or social media.",
-    image: "https://placehold.co/400x400?text=Publish+the+invitation",
+    title: "Create & Publish Templates",
+    description: "Design your own templates and publish them to Undangon.",
+    image: "https://placehold.co/400x400?text=Designer+dashboard+image",
+  },
+  {
+    number: "03",
+    title: "Ecosystem",
+    description: "Users Support Designers. Designers Grow the Platform.",
+    image: "https://placehold.co/400x400?text=Ecosystem+diagram",
   },
 ];
 
@@ -72,11 +78,11 @@ export function HowItWorksSection() {
     <section id="how-it-works" className="py-20 md:py-32 bg-accent">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
-        <div className="text-center max-w-3xl mx-auto mb-16">
+        {/* <div className="text-center max-w-3xl mx-auto mb-16">
           <h2 className="text-3xl md:text-5xl font-bold text-foreground mb-6 text-balance">
             Three simple steps to better pet health
           </h2>
-        </div>
+        </div> */}
 
         {/* Steps */}
         <div className="space-y-20">

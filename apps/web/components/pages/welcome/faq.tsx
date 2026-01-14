@@ -6,29 +6,25 @@ import { ChevronDown } from "lucide-react";
 const faqs = [
   {
     question: "Is Undangon really free?",
-    answer: "Yes. All core features are free to use, without time limits.",
+    answer: "Yes. You can create and share invitations using the free plan.",
   },
   {
-    question: "Do I have to support to use it?",
-    answer: "No. Support is completely optional.",
-  },
-  {
-    question: "What happens if I don’t contribute?",
-    answer: "Nothing. You can keep using Undangon as usual.",
-  },
-  {
-    question: "How can I support Undangon?",
+    question: "What’s the difference between Free and Pro?",
     answer:
-      "Through voluntary contributions, sharing the platform, or giving feedback.",
+      "Free covers basic needs. Pro unlocks premium templates, full customization, and advanced features.",
   },
   {
-    question: "Will Undangon ever add subscriptions?",
+    question: "Can I upgrade later?",
     answer:
-      "We have no plans to force subscriptions or lock essential features.",
+      "Yes. You can upgrade anytime, even after creating your invitation.",
   },
   {
-    question: "Is my data safe?",
-    answer: "Yes. We prioritize security and privacy.",
+    question: "Is Pro a subscription or one-time payment?",
+    answer: "You can choose flexible plans designed to fit different needs.",
+  },
+  {
+    question: "Will my free invitation stop working?",
+    answer: "No. Invitations created with the free plan remain accessible.",
   },
 ];
 

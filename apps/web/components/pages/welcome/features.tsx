@@ -11,29 +11,30 @@ import { Heart, Shield } from "lucide-react";
 const features = [
   {
     icon: Heart,
-    title: "Freedom to Create",
+    title: "Start Free",
     description:
-      "Create and share invitations without limits, paywalls, or feature locks.",
-    punchline: "Your creativity should never depend on a credit card.",
+      "Create invitations using free templates and share them instantly.",
+    punchline: "No payment needed to get started.",
   },
   {
     icon: Shield,
-    title: "Fair & Transparent",
-    description: "You decide if and when to support — no pressure, no guilt.",
-    punchline: "Use it freely. Support it honestly.",
-  },
-  {
-    icon: Shield,
-    title: "Built for Community",
+    title: "Upgrade When Ready",
     description:
-      "Your support helps keep Undangon accessible for students, families, and communities.",
-    punchline: "When you support, others benefit too.",
+      "Unlock advanced customization, premium designs, and extra tools.",
+    punchline: "Pay only if you need more.",
   },
   {
     icon: Shield,
-    title: "Sustainable by Design",
-    description: "A platform designed to grow responsibly, not aggressively.",
-    punchline: "Slow growth. Long-term trust.",
+    title: "Support Designers",
+    description:
+      "Every purchase helps independent designers earn from their work.",
+    punchline: "Your upgrade supports creativity.",
+  },
+  {
+    icon: Shield,
+    title: "Sustainable Platform",
+    description: "Pro plans keep Undangon running and improving.",
+    punchline: "Fair pricing. Clear value.",
   },
 ];
 
@@ -44,13 +45,20 @@ export function Features() {
         {/* Section Header */}
         <div className="text-center max-w-3xl mx-auto mb-16">
           <h2 className="text-3xl md:text-5xl font-bold text-foreground mb-6 text-balance">
-            Undangon is free because we believe everyone deserves access to
-            beautiful invitations.
+            Free for Everyone. Powerful for Those Who Need More.
           </h2>
           <p className="text-lg text-muted-foreground text-pretty">
-            Instead of forcing subscriptions or hiding features, we rely on
-            voluntary support from users who find value in our platform. If this
-            tool helps you, supporting us helps keep it alive for everyone.
+            Undangon is free to use for creating and sharing invitations.
+            <br />
+            You can pick a template, customize it, and share it — no
+            subscription required.
+            <br />
+            When you need advanced features, premium templates, or want to build
+            as a creator,{" "}
+            <span className="font-bold">
+              Pro gives you more — and directly supports the people behind the
+              platform
+            </span>
           </p>
         </div>
       </div>
