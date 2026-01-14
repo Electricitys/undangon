@@ -175,7 +175,7 @@ function CarouselItem({
   className,
   index,
   ...props
-}: React.ComponentProps<"div"> & { index: number }) {
+}: React.ComponentProps<"div"> & { index?: number }) {
   const { orientation, selected } = useCarousel();
 
   return (
