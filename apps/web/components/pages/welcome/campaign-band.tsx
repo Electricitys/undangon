@@ -7,6 +7,12 @@ export const CampaignBand = () => {
         {[
           "Free for All",
           "Sustained by Care",
+          "Free for All",
+          "Sustained by Care",
+          "Free for All",
+          "Sustained by Care",
+          "Free for All",
+          "Sustained by Care",
           "Use It Free",
           "Support It Fair",
         ].map((v, idx) => (

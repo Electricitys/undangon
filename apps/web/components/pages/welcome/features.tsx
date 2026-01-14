@@ -1,5 +1,4 @@
 import { AspectRatio } from "@repo/ui/components/ui/aspect-ratio";
-import { Badge } from "@repo/ui/components/ui/badge";
 import {
   Carousel,
   CarouselContent,
@@ -7,14 +6,7 @@ import {
   CarouselNext,
   CarouselPrevious,
 } from "@repo/ui/components/ui/carousel";
-import {
-  Heart,
-  Shield,
-  Clock,
-  Smartphone,
-  Calendar,
-  MessageCircle,
-} from "lucide-react";
+import { Heart, Shield } from "lucide-react";
 
 const features = [
   {
@@ -51,15 +43,6 @@ export function Features() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
         <div className="text-center max-w-3xl mx-auto mb-16">
-          {/* <div className="inline-flex items-center gap-2 mb-4">
-            <Badge
-              variant={"outline"}
-              className="text-sm px-4 rounded-full uppercase tracking-wider text-muted-foreground font-medium"
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-primary"></span>
-              Features
-            </Badge>
-          </div> */}
           <h2 className="text-3xl md:text-5xl font-bold text-foreground mb-6 text-balance">
             Undangon is free because we believe everyone deserves access to
             beautiful invitations.
@@ -77,17 +60,30 @@ export function Features() {
           align: "center",
         }}
       >
-        <div className="max-w-7xl mx-auto pb-7 px-4 sm:px-6 lg:px-8">
-          <CarouselPrevious className="relative inset-[unset] translate-none size-12 mr-2" />
-          <CarouselNext className="relative inset-[unset]  translate-none size-12" />
+        <div className="max-w-7xl mx-auto pb-7 px-8">
+          <CarouselPrevious className="relative inset-[unset] translate-none size-12 mr-2 text-white border-white" />
+          <CarouselNext className="relative inset-[unset] translate-none size-12 text-white border-white" />
         </div>
-        <CarouselContent className="px-[calc(50%_-_608px)]">
+        <CarouselContent className="lg:px-[calc(50%_-_608px_+_16px)] py-1">
           {features.map((feature, index) => (
             <CarouselItem
               key={index}
-              className="md:basis-1/2 lg:basis-1/2 px-4"
+              index={index}
+              className="group md:basis-1/2 lg:basis-1/2 px-4"
             >
-              <div className="group p-8 rounded-2xl bg-card border border-border hover:border-primary/50 hover:shadow-lg hover:shadow-primary/5 transition-all duration-300">
+              <div
+                className="p-8 rounded-2xl bg-card border border-border 
+                transition-all duration-300
+              
+                hover:border-primary/50 
+                hover:shadow-lg 
+                hover:shadow-primary/5 
+                
+                group-data-[active=true]:border-primary/50 
+                group-data-[active=true]:shadow-lg 
+                group-data-[active=true]:shadow-primary/5
+                "
+              >
                 <AspectRatio ratio={4 / 3}>
                   <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center mb-6 group-hover:bg-primary/20 transition-colors">
                     <feature.icon className="w-6 h-6 text-primary" />

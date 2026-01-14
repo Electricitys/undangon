@@ -28,6 +28,7 @@ type CarouselContextProps = {
   scrollNext: () => void;
   canScrollPrev: boolean;
   canScrollNext: boolean;
+  selected: number;
 } & CarouselProps;
 
 type CarouselDivProps = Omit<React.ComponentProps<"div">, "children"> &
@@ -73,7 +74,7 @@ function Carousel({
   const [canScrollPrev, setCanScrollPrev] = React.useState(false);
   const [canScrollNext, setCanScrollNext] = React.useState(false);
 
-  const [current, setCurrent] = React.useState(0);
+  const [current, setCurrent] = React.useState<number>(0);
 
   const onSelect = React.useCallback((api: CarouselApi) => {
     if (!api) return;
@@ -124,6 +125,7 @@ function Carousel({
     <CarouselContext.Provider
       value={{
         carouselRef,
+        selected: current,
         api: api,
         opts,
         orientation:
@@ -169,14 +171,19 @@ function CarouselContent({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
-function CarouselItem({ className, ...props }: React.ComponentProps<"div">) {
-  const { orientation } = useCarousel();
+function CarouselItem({
+  className,
+  index,
+  ...props
+}: React.ComponentProps<"div"> & { index: number }) {
+  const { orientation, selected } = useCarousel();
 
   return (
     <div
       role="group"
       aria-roledescription="slide"
       data-slot="carousel-item"
+      data-active={selected === index}
       className={cn(
         "min-w-0 shrink-0 grow-0 basis-full",
         orientation === "horizontal" ? "pl-4" : "pt-4",
