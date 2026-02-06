@@ -19,9 +19,13 @@ import {
 } from "@repo/ui/components/ui/empty";
 import { Button } from "@repo/ui/components/ui/button";
 import { AspectRatio } from "@repo/ui/components/ui/aspect-ratio";
+import Image from "next/image";
 
 export default function TemplateList() {
-  const { result } = useList<Template>({
+  const {
+    result,
+    query: { isFetched },
+  } = useList<Template>({
     resource: "templates",
     meta: {
       select: {},
@@ -33,7 +37,7 @@ export default function TemplateList() {
       <ListViewHeader />
 
       <div className="px-11 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-        {result.data.length === 0 && (
+        {isFetched && result.data.length === 0 && (
           <Empty className="col-span-2 sm:col-span-6 lg:col-span-6">
             <EmptyHeader>
               <EmptyMedia variant="icon">
@@ -65,10 +69,12 @@ export default function TemplateList() {
                   ratio={4 / 3}
                   className="bg-muted dark:bg-muted-foreground"
                 >
-                  <img
+                  <Image
                     className="object-contain size-full"
                     style={{ backgroundImage: "var(--srg-bg-checker)" }}
-                    alt={thumbnail?.alt}
+                    alt={thumbnail?.alt || "placeholder"}
+                    height={thumbnail?.height || 384}
+                    width={thumbnail?.width || 480}
                     src={
                       thumbnail?.thumbnailURL ||
                       "https://placehold.co/384x480.webp?text=No+preview+yet"

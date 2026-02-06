@@ -3,6 +3,8 @@ import {
   APP_NAME,
   PAYLOAD_TOKEN_KEY,
 } from "@/components/constants";
+import { serverSideClientSDK } from "@/components/providers/server-side-client-sdk";
+import { serverDataProvider } from "@/components/providers/server-side-data-provider";
 import { LoginForm } from "@/components/refine-ui/form/login-form";
 import { CookieToken } from "@/components/types";
 import { decodeJWTUnsafe } from "@/components/utils/decodeJWTUnsafe";
@@ -22,7 +24,18 @@ export default async function LoginPage() {
   const parsed = decodeJWTUnsafe(token?.value) as CookieToken | null;
 
   if (parsed) {
-    if (Date.now() / 1000 < parsed.exp) return redirect("/dashboard");
+    if (Date.now() / 1000 < parsed.exp) {
+      const isAuth = serverSideClientSDK().me(
+        { collection: "users" },
+        {
+          credentials: "include",
+        },
+      );
+      if (isAuth) {
+        console.log(isAuth);
+        return redirect("/dashboard");
+      }
+    }
   }
 
   return (

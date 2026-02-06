@@ -1,6 +1,13 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: "standalone",
+  images: {
+    remotePatterns: [{
+      protocol: 'https',
+      hostname: 'placehold.co',
+      pathname: '/**',
+    },],
+  },
   async rewrites() {
     const server = process.env.SERVER_URL;
 

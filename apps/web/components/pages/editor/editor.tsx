@@ -174,16 +174,16 @@ export const Editor: FC<EditorProps> = ({
             <div className="flex h-full">
               <LeftSidebar
                 className={
-                  "gjs-column-r w-[300px] border-r data-[selected=false]:border-0"
+                  "gjs-column-r w-75 border-r data-[selected=false]:border-0"
                 }
               />
 
-              <div className="gjs-column-m flex flex-col flex-grow w-[1px]">
+              <div className="gjs-column-m flex flex-col grow w-px">
                 <Topbar className="border-b" />
                 <EditorCanvas />
               </div>
 
-              <RightSidebar className={"gjs-column-r w-[300px] border-l"} />
+              <RightSidebar className={"gjs-column-r w-75 border-l"} />
             </div>
           </SidebarInset>
         </LeftSidebarContextProvider>

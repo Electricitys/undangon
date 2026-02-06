@@ -18,10 +18,14 @@ import {
 } from "@repo/ui/components/ui/empty";
 import dayjs from "dayjs";
 import { FolderCodeIcon, PlusIcon } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 
 export default function InvitationList() {
-  const { result } = useList<Invitation>({
+  const {
+    result,
+    query: { isFetched },
+  } = useList<Invitation>({
     resource: "invitations",
     meta: {
       select: {
@@ -37,7 +41,7 @@ export default function InvitationList() {
     <ListView>
       <ListViewHeader />
       <div className="px-11 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-        {result.data.length === 0 && (
+        {isFetched && result.data.length === 0 && (
           <Empty className="col-span-2 sm:col-span-6 lg:col-span-6">
             <EmptyHeader>
               <EmptyMedia variant="icon">
@@ -72,10 +76,12 @@ export default function InvitationList() {
                   ratio={4 / 3}
                   className="bg-muted dark:bg-muted-foreground"
                 >
-                  <img
+                  <Image
                     className="object-contain size-full"
                     style={{ backgroundImage: "var(--srg-bg-checker)" }}
-                    alt={thumbnail?.alt}
+                    alt={thumbnail?.alt || "placeholder"}
+                    height={thumbnail?.height || 384}
+                    width={thumbnail?.width || 480}
                     src={
                       thumbnail?.thumbnailURL ||
                       "https://placehold.co/384x480.webp?text=No+preview+yet"

@@ -45,7 +45,7 @@ export const authProvider = (): AuthProvider => {
   const [token, setToken, removeToken] = useLocalStorage("undangon-token", "");
   const [tokenExpireDate, setTokenExpireDate, removeTokenExpireDate] =
     useLocalStorage<number | undefined>("undangon-token-expire", undefined);
-  const result = {
+  const self = {
     // required methods
     login: async (params: LoginParams): Promise<AuthActionResponse> => {
       let result: AuthActionResponse = {
@@ -62,7 +62,7 @@ export const authProvider = (): AuthProvider => {
                 password: params.password,
               },
             },
-            { credentials: "include" }
+            { credentials: "include" },
           )) as LoginResult;
           if (res.errors) {
             result.success = false;
@@ -129,7 +129,12 @@ export const authProvider = (): AuthProvider => {
           setToken(res.refreshedToken);
           setTokenExpireDate(res.exp);
         }
-
+        // console.log(result);
+        // if (!result.authenticated) {
+        // await self.logout();
+        // result.redirectTo = "/login";
+        // return result;
+        // }
         // Token valid
         result.authenticated = true;
         return result;
@@ -142,7 +147,7 @@ export const authProvider = (): AuthProvider => {
         return result;
       }
     },
-    logout: async (params: any): Promise<AuthActionResponse> => {
+    logout: async (params?: any): Promise<AuthActionResponse> => {
       await client.request({
         path: `/users/logout`,
         method: "POST",
@@ -180,7 +185,7 @@ export const authProvider = (): AuthProvider => {
             },
             {
               credentials: "include",
-            }
+            },
           );
           if (typeof res !== "undefined") {
             result.success = true;
@@ -213,16 +218,17 @@ export const authProvider = (): AuthProvider => {
       };
     },
     getIdentity: async (params: any): Promise<User> => {
-      await result.check(params);
+      await self.check(params);
       const res = await client.me(
         { collection: "users" },
         {
           // headers: { Authorization: `JWT ${token}` },
           credentials: "include",
-        }
+        },
       );
       return res.user;
     },
   };
-  return result;
+
+  return self;
 };

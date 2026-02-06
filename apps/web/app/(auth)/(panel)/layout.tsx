@@ -1,3 +1,5 @@
+"use server";
+
 import {
   APP_DESCRIPTION,
   APP_NAME,
@@ -12,10 +14,10 @@ import { Metadata } from "next";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
-export const metadata: Metadata = {
-  title: APP_NAME || "Panel - Undangon",
-  description: APP_DESCRIPTION || "Digital Invitation",
-};
+// export const metadata: Metadata = {
+//   title: APP_NAME || "Panel - Undangon",
+//   description: APP_DESCRIPTION || "Digital Invitation",
+// };
 
 export default async function PanelLayout({
   children,
@@ -26,7 +28,9 @@ export default async function PanelLayout({
   const token = cookieStore.get(PAYLOAD_TOKEN_KEY);
   const parsed = decodeJWTUnsafe(token?.value) as CookieToken | null;
 
-  if (!parsed || Date.now() / 1000 > parsed.exp) return redirect("/login");
+  if (!parsed || Date.now() / 1000 > parsed.exp) {
+    return redirect("/login");
+  }
 
   return (
     <ThemeProvider defaultTheme="system" storageKey="rf-ui-theme">
