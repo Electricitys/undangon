@@ -48,7 +48,7 @@ const invitationSchema = z.object({
         name: z.string(),
         slug: z.string().optional(),
       }),
-    ])
+    ]),
   ),
 });
 
@@ -170,7 +170,7 @@ export default function TemplateEditPage() {
         <Form {...form}>
           <form
             onSubmit={form.handleSubmit(handleSubmit)}
-            className="px-4 flex flex-row-reverse gap-5"
+            className="px-12 flex flex-row-reverse gap-5"
           >
             <div className="flex flex-col grow gap-5">
               <div className="flex flex-col gap-2 w-2xs">

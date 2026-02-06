@@ -6,6 +6,8 @@
       "@/*": ["./*"],
       "react": ["./node_modules/@types/react"]
     },
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
     "plugins": [
       {
         "name": "next"

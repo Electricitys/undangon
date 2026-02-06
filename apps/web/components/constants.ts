@@ -1,3 +1,6 @@
+export const PAYLOAD_TOKEN_KEY =
+  (process.env.PAYLOAD_TOKEN_KEY as string) || "payload-token";
+
 export const SERVER_URL = process.env.NEXT_PUBLIC_SERVER_URL as string;
 export const APP_NAME =
   (process.env.NEXT_PUBLIC_APP_NAME as string) || "Undangon";
@@ -11,4 +14,4 @@ export const ROLE_OPTIONS = [
   { label: "Designer", value: "designer" },
 ];
 
-export default { SERVER_URL, APP_NAME, ROLE_OPTIONS };
+export default { SERVER_URL, APP_NAME, ROLE_OPTIONS, PAYLOAD_TOKEN_KEY };

@@ -9,7 +9,12 @@ import { authProvider } from "@/components/providers/auth-provider";
 import { useNotificationProvider } from "@/components/refine-ui/notification/use-notification-provider";
 import { Toaster } from "@/components/refine-ui/notification/toaster";
 import { Suspense } from "react";
+import dayjs from "dayjs";
+import dayjsDuration from "dayjs/plugin/duration";
+import dayjsRelativeTime from "dayjs/plugin/relativeTime";
 // import { ThemeProvider } from "@/components/refine-ui/theme/theme-provider";
+dayjs.extend(dayjsDuration);
+dayjs.extend(dayjsRelativeTime);
 
 const geistSans = localFont({
   src: "../fonts/GeistVF.woff",

@@ -1,131 +1,95 @@
 "use client";
 
-import { Template, User } from "@/components/providers/payload-types";
-import { DataTable } from "@/components/refine-ui/data-table/data-table";
-import { DataTableFilterDropdownText } from "@/components/refine-ui/data-table/data-table-filter";
-import { DataTableSorter } from "@/components/refine-ui/data-table/data-table-sorter";
+import { Media, Template, User } from "@/components/providers/payload-types";
 import {
   ListView,
   ListViewHeader,
 } from "@/components/refine-ui/views/list-view";
-import { useTable } from "@refinedev/react-table";
-import { ColumnDef } from "@tanstack/react-table";
 import Link from "next/link";
-import { useMemo } from "react";
 import dayjs from "dayjs";
-import { EditIcon } from "lucide-react";
+import { FolderCodeIcon, PlusIcon } from "lucide-react";
+import { useList } from "@refinedev/core";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@repo/ui/components/ui/empty";
+import { Button } from "@repo/ui/components/ui/button";
+import { AspectRatio } from "@repo/ui/components/ui/aspect-ratio";
 
 export default function TemplateList() {
-  const columns = useMemo<ColumnDef<Template>[]>(
-    () => [
-      {
-        // Column for ID field
-        id: "id",
-        accessorKey: "id", // Maps to the 'id' field in your data
-        header: ({ column }) => (
-          <div className="flex items-center gap-1">
-            <span>ID</span>
-            <DataTableSorter column={column} />
-          </div>
-        ),
-        maxSize: 24,
-      },
-      {
-        // Column for title field
-        id: "title",
-        accessorKey: "title", // Maps to the 'title' field in your data
-        header: ({ column, table }) => (
-          <div className="flex items-center gap-1">
-            <span>Title</span>
-            <div>
-              <DataTableFilterDropdownText
-                defaultOperator="contains"
-                column={column}
-                table={table}
-                placeholder="Filter by title"
-              />
-            </div>
-          </div>
-        ),
-        cell(props) {
-          return (
-            <Link
-              href={`/templates/edit/${props.row.original.id}`}
-              className="hover:underline"
-            >
-              {props.renderValue() as string}
-            </Link>
-          );
-        },
-      },
-      {
-        id: "slug",
-        accessorKey: "slug",
-        header: ({ column, table }) => (
-          <div className="flex items-center gap-1">
-            <span>Slug</span>
-            <div>
-              <DataTableFilterDropdownText
-                defaultOperator="contains"
-                column={column}
-                table={table}
-                placeholder="Filter by slug"
-              />
-            </div>
-          </div>
-        ),
-        cell(props) {
-          const slug = props.renderValue() as string;
-          return (
-            <Link
-              href={`/templates/editor/${slug}`}
-              className="hover:underline flex items-center"
-            >
-              {slug}
-              <span className="ml-1">
-                <EditIcon className="size-3" />
-              </span>
-            </Link>
-          );
-        },
-      },
-      {
-        // Column for status field
-        id: "owner",
-        accessorKey: "owner", // Maps to the 'status' field in your data
-        header: "Owner",
-        cell(props) {
-          const user = props.row.original.owner as User;
-          return (
-            <Link href={`/users/show/${user.id}`} className="hover:underline">
-              {user.email}
-            </Link>
-          );
-        },
-      },
-      {
-        // Column for status field
-        id: "updatedAt",
-        accessorKey: "updatedAt", // Maps to the 'status' field in your data
-        header: "Last Update at",
-        cell(props) {
-          const template = props.row.original;
-          return dayjs(template.updatedAt).format("DD-MM-YYYY HH:mm:ss");
-        },
-      },
-    ],
-    []
-  );
-
-  const table = useTable<Template>({
-    columns,
+  const { result } = useList<Template>({
+    resource: "templates",
+    meta: {
+      select: {},
+    },
   });
 
   return (
     <ListView>
       <ListViewHeader />
-      <div className="px-11">
-        <DataTable table={table} />
+
+      <div className="px-11 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+        {result.data.length === 0 && (
+          <Empty className="col-span-2 sm:col-span-6 lg:col-span-6">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <FolderCodeIcon />
+              </EmptyMedia>
+              <EmptyTitle>No Template Yet</EmptyTitle>
+              <EmptyDescription>
+                You haven&apos;t created any template yet. Get started by
+                creating your first template.
+              </EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent className="flex-row justify-center gap-2">
+              <Button asChild>
+                <Link href={`/templates/create`}>
+                  <PlusIcon />
+                  Create Invitation
+                </Link>
+              </Button>
+            </EmptyContent>
+          </Empty>
+        )}
+        {result.data.map((template) => {
+          const thumbnail = template.thumbnailAsset as Media | null;
+          const owner = template.owner as User;
+          return (
+            <Link key={template.id} href={`/templates/edit/${template.id}`}>
+              <div className="rounded-lg overflow-hidden">
+                <AspectRatio
+                  ratio={4 / 3}
+                  className="bg-muted dark:bg-muted-foreground"
+                >
+                  <img
+                    className="object-contain size-full"
+                    style={{ backgroundImage: "var(--srg-bg-checker)" }}
+                    alt={thumbnail?.alt}
+                    src={
+                      thumbnail?.thumbnailURL ||
+                      "https://placehold.co/384x480.webp?text=No+preview+yet"
+                    }
+                  />
+                </AspectRatio>
+              </div>
+              <div className="pt-2">
+                <Button variant={"link"} className="p-0 size-auto mb-1">
+                  {template.title}
+                </Button>
+                <p className="text-xs text-muted-foreground">
+                  Edited {dayjs.duration(template.updatedAt).humanize()}
+                  <span className="px-1">•</span>
+                  {owner.name || owner.username || "No user"}
+                </p>
+                <p className="text-xs text-muted-foreground"></p>
+              </div>
+            </Link>
+          );
+        })}
       </div>
     </ListView>
   );
