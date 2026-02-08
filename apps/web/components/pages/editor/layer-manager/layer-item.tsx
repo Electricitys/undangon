@@ -24,8 +24,7 @@ import {
   CollapsibleContent,
 } from "@repo/ui/components/ui/collapsible";
 
-export declare interface LayerItemProps
-  extends React.HTMLProps<HTMLDivElement> {
+export declare interface LayerItemProps extends React.HTMLProps<HTMLDivElement> {
   component: Component;
   level: number;
   draggingCmp?: Component;
@@ -137,7 +136,7 @@ export default function LayerItem({
             className={cn(
               "transition-all -rotate-90",
               open && "rotate-0",
-              hasChild && "opacity-0"
+              hasChild && "opacity-0",
             )}
           />
           <Icon />
@@ -151,14 +150,14 @@ export default function LayerItem({
           ref={layerRef}
         >
           <div className={"flex p-1 pr-2 gap-1 items-center"}>
-            <ItemTitle className="truncate flex-grow" style={itemStyle}>
+            <ItemTitle className="truncate grow" style={itemStyle}>
               {name}
             </ItemTitle>
             <div
               data-hover={selected || hovered}
               className={cn(
                 "data-[hover=true]:opacity-100 cursor-pointer",
-                visible ? "opacity-0" : "opacity-100"
+                visible ? "opacity-0" : "opacity-100",
               )}
               onClick={toggleVisibility}
             >

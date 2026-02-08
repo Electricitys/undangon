@@ -42,7 +42,7 @@ export const EditorWrapper: FC<EditorWrapperProps> = ({ template, assets }) => {
           alt,
           thumbnail: thumbnailURL!,
           category: "project-assets",
-        })
+        }),
       ),
       ...assets.map(
         ({ id, alt, url, thumbnailURL }): AssetType => ({
@@ -51,7 +51,7 @@ export const EditorWrapper: FC<EditorWrapperProps> = ({ template, assets }) => {
           alt,
           thumbnail: thumbnailURL!,
           category: "user-assets",
-        })
+        }),
       ),
     ];
 
@@ -71,8 +71,8 @@ export const EditorWrapper: FC<EditorWrapperProps> = ({ template, assets }) => {
         ],
       },
     ];
-    console.log("TEMPLATE", template);
-    console.log("DATA", data);
+    // console.log("TEMPLATE", template);
+    // console.log("DATA", data);
     return data;
   }, [template, assets]);
 
@@ -114,7 +114,7 @@ export const EditorWrapper: FC<EditorWrapperProps> = ({ template, assets }) => {
                 thumbnailAsset: thumbnailAsset.id,
               },
             },
-            { onSettled: resolve, onError: reject }
+            { onSettled: resolve, onError: reject },
           );
         };
 
@@ -126,9 +126,11 @@ export const EditorWrapper: FC<EditorWrapperProps> = ({ template, assets }) => {
               id: thumbnailId,
               values: {
                 _file: file,
+                focalX: 50,
+                focalY: 0,
               },
             },
-            { onSettled, onError: reject }
+            { onSettled, onError: reject },
           );
         } else {
           handleCreate(
@@ -143,14 +145,16 @@ export const EditorWrapper: FC<EditorWrapperProps> = ({ template, assets }) => {
                   "thumbnail-template",
                   `thumbnail-${template?.id}`,
                 ],
+                focalX: 50,
+                focalY: 0,
               },
             },
-            { onSettled, onError: reject }
+            { onSettled, onError: reject },
           );
         }
       });
     },
-    [template]
+    [template],
   );
 
   const handleExit = async (editor: GEditor) => {
@@ -159,7 +163,7 @@ export const EditorWrapper: FC<EditorWrapperProps> = ({ template, assets }) => {
   };
 
   const handleAssetUpload = async (
-    files: File[]
+    files: File[],
   ): Promise<AssetType[] | undefined> => {
     if (!template) return;
 
@@ -180,8 +184,8 @@ export const EditorWrapper: FC<EditorWrapperProps> = ({ template, assets }) => {
           {
             onSettled: (response) => resolve(response?.data as Media),
             onError: reject,
-          }
-        )
+          },
+        ),
       );
       if (res.url) {
         result.push({
@@ -200,8 +204,8 @@ export const EditorWrapper: FC<EditorWrapperProps> = ({ template, assets }) => {
     const res = await new Promise((resolve, reject) =>
       handleDelete(
         { resource: "media", id: id },
-        { onSettled: resolve, onError: reject }
-      )
+        { onSettled: resolve, onError: reject },
+      ),
     );
   };
 

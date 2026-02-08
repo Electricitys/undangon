@@ -64,7 +64,7 @@ export default function TemplateList() {
           const owner = template.owner as User;
           return (
             <Link key={template.id} href={`/templates/edit/${template.id}`}>
-              <div className="rounded-lg overflow-hidden">
+              <div className="rounded-lg overflow-hidden border">
                 <AspectRatio
                   ratio={4 / 3}
                   className="bg-muted dark:bg-muted-foreground"

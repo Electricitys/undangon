@@ -33,15 +33,15 @@ export default function RightSidebar({
           Properties
         </TabsTrigger>
       </TabsList>
-      <ScrollArea className={"flex-grow h-[1px]"}>
+      <ScrollArea className={"grow h-px"}>
         <TabsContent value="styles" forceMount={true}>
-          <SelectorsProvider>
-            {(props) => <SelectorManager {...props} />}
-          </SelectorsProvider>
-          <Separator />
           <StylesProvider>
             {(props) => <StyleManager {...props} />}
           </StylesProvider>
+          <Separator />
+          <SelectorsProvider>
+            {(props) => <SelectorManager {...props} />}
+          </SelectorsProvider>
         </TabsContent>
         <TabsContent value="settings">
           <TraitsProvider>

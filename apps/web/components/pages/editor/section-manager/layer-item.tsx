@@ -18,8 +18,7 @@ import {
   VariableIcon,
 } from "lucide-react";
 
-export declare interface LayerItemProps
-  extends React.HTMLProps<HTMLDivElement> {
+export declare interface LayerItemProps extends React.HTMLProps<HTMLDivElement> {
   component: Component;
   draggingCmp?: Component;
   dragParent?: Component;
@@ -31,7 +30,7 @@ export function LayerList(props: LayerItemProps) {
   const editor = useEditor();
   const { Layers } = editor;
   const [layerData, setLayerData] = useState(
-    Layers.getLayerData(props.component)
+    Layers.getLayerData(props.component),
   );
   const { components } = layerData;
 
@@ -144,7 +143,7 @@ export default function LayerItem({
         {visible ? <EyeIcon size={14} /> : <EyeOffIcon size={14} />}
       </ItemMedia>
       <ItemContent>
-        <ItemTitle className="truncate flex-grow" style={itemStyle}>
+        <ItemTitle className="truncate grow" style={itemStyle}>
           {name}
         </ItemTitle>
         {/* <div

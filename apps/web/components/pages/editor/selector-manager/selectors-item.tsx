@@ -43,7 +43,7 @@ export const SelectorItem: FC<SelectorItemProps> = ({
     <ButtonGroup>
       {isEdit ? (
         <Input
-          className={"h-8"}
+          className={"h-8 text-sm"}
           defaultValue={selector.getLabel()}
           onChange={handleChange}
           autoFocus={true}
@@ -51,13 +51,17 @@ export const SelectorItem: FC<SelectorItemProps> = ({
           onKeyUp={handleKey}
         />
       ) : (
-        <Button size={"sm"} variant={"outline"} onClick={() => open()}>
+        <Button
+          variant={"outline"}
+          className="text-xs p-2 h-6"
+          onClick={() => open()}
+        >
           {selector.getLabel()}
         </Button>
       )}
       <Button
         type="button"
-        size={"icon-sm"}
+        className={"size-6"}
         variant={"outline"}
         onClick={() => onRemove(selector)}
       >

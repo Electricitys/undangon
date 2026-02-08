@@ -14,7 +14,7 @@ type SectionBlockOptions = {
 
 export const GjsPluginSectionBlock: Plugin<SectionBlockOptions> = (
   editor,
-  { category = "Basic", editable = true }
+  { category = "Basic", editable = true },
 ) => {
   const bm = editor.BlockManager;
   const Components = editor.Components;
@@ -63,7 +63,7 @@ export const GjsPluginSectionBlock: Plugin<SectionBlockOptions> = (
         },
         traits: [
           {
-            id: "name",
+            name: "name",
             label: "Name",
             category: "Configure",
           },

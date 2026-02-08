@@ -97,8 +97,12 @@ export interface Config {
     defaultIDType: number;
   };
   fallbackLocale: null;
-  globals: {};
-  globalsSelect: {};
+  globals: {
+    'settings-global': SettingsGlobal;
+  };
+  globalsSelect: {
+    'settings-global': SettingsGlobalSelect<false> | SettingsGlobalSelect<true>;
+  };
   locale: null;
   user: User & {
     collection: 'users';
@@ -643,6 +647,28 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
   batch?: T;
   updatedAt?: T;
   createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "settings-global".
+ */
+export interface SettingsGlobal {
+  id: number;
+  publicApiKey: string;
+  privateApiKey: string;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "settings-global_select".
+ */
+export interface SettingsGlobalSelect<T extends boolean = true> {
+  publicApiKey?: T;
+  privateApiKey?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

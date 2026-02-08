@@ -33,6 +33,8 @@ import GJSPluginVariableManager from "./plugins/variable-manager/plugin";
 import { EditorCanvas } from "./editor-canvas";
 import { GjsPluginCanvasFullSize } from "./plugins/canvas-full-size";
 import "./editor.css";
+import { GjsPluginCoverBlock } from "./plugins/cover-block";
+import { GjsPluginAbsoluteMode } from "./plugins/absolute-mode";
 
 type EditorProps = {
   initialData?: ProjectData;
@@ -117,6 +119,8 @@ export const Editor: FC<EditorProps> = ({
       command: "core:save-project",
       handler: {
         run: (editor) => {
+          const bb = editor.getJs();
+          console.log("SAVE HTML", bb);
           console.log("Save", editor.getProjectData());
           if (onSave) onSave(editor.getProjectData(), editor);
         },
@@ -163,7 +167,9 @@ export const Editor: FC<EditorProps> = ({
           commands: commands,
         }),
         usePlugin(GjsPluginSectionBlock, {}),
+        usePlugin(GjsPluginCoverBlock, {}),
         usePlugin(GJSPluginVariableManager, {}),
+        usePlugin(GjsPluginAbsoluteMode, {}),
       ]}
       onEditor={handleEditor}
     >

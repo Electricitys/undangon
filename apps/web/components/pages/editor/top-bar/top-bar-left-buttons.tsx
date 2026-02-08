@@ -3,13 +3,14 @@ import {
   RedoIcon,
   FullscreenIcon,
   SquareRoundCornerIcon,
+  MagnetIcon,
 } from "lucide-react";
 import React from "react";
 import TopbarButtons, { CommandButton } from "./top-bar-buttons";
 import { useEditor } from "@grapesjs/react";
 
 export const TopBarLeftButtons = (
-  props: React.HTMLAttributes<HTMLDivElement>
+  props: React.HTMLAttributes<HTMLDivElement>,
 ) => {
   const editor = useEditor();
   const { UndoManager } = editor;
@@ -38,8 +39,13 @@ export const TopBarLeftButtons = (
         label: "Show Outline",
         icon: SquareRoundCornerIcon,
       },
+      {
+        id: "designer:set-absolute-mode",
+        label: "Absolute Mode",
+        icon: MagnetIcon,
+      },
     ],
-    [UndoManager]
+    [UndoManager],
   );
   return <TopbarButtons {...props} cmdButtons={cmdButtons} />;
 };

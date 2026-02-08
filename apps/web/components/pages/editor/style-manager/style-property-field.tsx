@@ -210,7 +210,7 @@ export default function StylePropertyField({
           <div className="flex flex-col items-center gap-3">
             {value && value !== defValue && (
               <div
-                className="w-[50px] h-[50px] rounded inline-block bg-cover bg-center cursor-pointer"
+                className="w-12.5 h-12.5 rounded inline-block bg-cover bg-center cursor-pointer"
                 style={{ backgroundImage: `url("${value}")` }}
                 onClick={() => handleChange("")}
               />
@@ -240,7 +240,7 @@ export default function StylePropertyField({
         const layers = stackProp.getLayers();
         const isTextShadow = stackProp.getName() === "text-shadow";
         inputToRender = (
-          <div className="flex flex-col gap-2 border rounded min-h-[54px]">
+          <div className="flex flex-col gap-2 border rounded min-h-13.5">
             {layers.map((layer, idx) => (
               <div key={layer.getId()}>
                 <div className="flex gap-1 mx-2 pr-2 py-1 rounded-md items-center">
@@ -264,11 +264,11 @@ export default function StylePropertyField({
                       <ChevronDownIcon size={0.7} />
                     </Button>
                   </div>
-                  <button className="flex-grow" onClick={() => layer.select()}>
+                  <button className="grow" onClick={() => layer.select()}>
                     {layer.getLabel()}
                   </button>
                   <div
-                    className="bg-white min-w-[17px] min-h-[17px] text-black text-sm flex justify-center"
+                    className="bg-white min-w-4.25 min-h-4.25 text-black text-sm flex justify-center"
                     style={layer.getStylePreview({
                       number: { min: -3, max: 3 },
                       camelCase: true,
@@ -308,10 +308,10 @@ export default function StylePropertyField({
       <div
         className={cn(
           "flex mb-2 items-center",
-          canClear && "font-semibold italic"
+          canClear && "font-semibold italic",
         )}
       >
-        <div className="flex items-center gap-1 flex-grow capitalize">
+        <div className="flex items-center gap-1 grow capitalize">
           {prop.getLabel()}
           {canClear && (
             <div className="cursor-pointer" onClick={() => prop.clear()}>
@@ -321,7 +321,7 @@ export default function StylePropertyField({
         </div>
         {type === "stack" && (
           <Button
-            className="!ml-2"
+            className="ml-2!"
             variant={"ghost"}
             onClick={() => (prop as PropertyStack).addLayer({}, { at: 0 })}
           >

@@ -31,7 +31,7 @@ export default function SelectorManager({
   return (
     <div className="gjs-custom-selector-manager p-2 flex flex-col gap-2 text-left">
       <div className="flex items-center">
-        <div className="flex-grow">Selectors</div>
+        <div className="grow text-sm">Selectors</div>
         <Select
           value={selectedState}
           onValueChange={(value) => setState(value)}
@@ -60,15 +60,15 @@ export default function SelectorManager({
           </SelectContent>
         </Select>
       </div>
-      <div className="flex items-center gap-2 flex-wrap p-2 border rounded min-h-[45px]">
+      <div className="flex items-center gap-2 flex-wrap p-2 border rounded min-h-11.25">
         {targetStr ? (
           <Button
             type="button"
-            size={"icon-sm"}
+            className="text-xs p-2 size-6"
             variant={"outline"}
             onClick={addNewSelector}
           >
-            <PlusIcon size={0.7} />
+            <PlusIcon size={0.5} />
           </Button>
         ) : (
           <div className="opacity-70">Select a component</div>
@@ -82,7 +82,7 @@ export default function SelectorManager({
           />
         ))}
       </div>
-      <div>
+      <div className="text-xs">
         Selected: <span className="opacity-70">{targetStr || "None"}</span>
       </div>
     </div>

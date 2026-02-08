@@ -4,10 +4,16 @@ import { convertRefineFilterToPayload } from "./query-converter/filter";
 import { serverSideClientSDK } from "./server-side-client-sdk";
 // import { useLocalStorage } from "../hooks/use-local-storage";
 
-export const serverDataProvider = (): DataProvider => {
+type ServerDataProviderProps = {
+  token?: string;
+};
+
+export const serverDataProvider = (
+  config?: ServerDataProviderProps,
+): DataProvider => {
   const client = serverSideClientSDK();
-  const token = "0021e99a-1540-4a6e-bff7-065ae34a6e33";
-  const config: RequestInit = {
+  const token = config?.token || process.env.SERVER_API_KEY;
+  const clientConfig: RequestInit = {
     // credentials: "include",
     headers: { Authorization: `users API-Key ${token}` },
   };
@@ -23,7 +29,7 @@ export const serverDataProvider = (): DataProvider => {
           data: values,
           file,
         },
-        config
+        clientConfig,
       );
       return res;
     },
@@ -39,7 +45,7 @@ export const serverDataProvider = (): DataProvider => {
           data: values,
           file,
         },
-        config
+        clientConfig,
       );
       return res;
     },
@@ -50,7 +56,7 @@ export const serverDataProvider = (): DataProvider => {
           collection: resource,
           id: props.id,
         },
-        config
+        clientConfig,
       );
       return { data: res };
     },
@@ -73,7 +79,7 @@ export const serverDataProvider = (): DataProvider => {
             select: select as any,
             depth,
           },
-          config
+          clientConfig,
         );
         result.data = res.docs[0];
       } else {
@@ -84,7 +90,7 @@ export const serverDataProvider = (): DataProvider => {
             select: select as any,
             depth,
           },
-          config
+          clientConfig,
         );
         result.data = res;
       }
@@ -103,7 +109,7 @@ export const serverDataProvider = (): DataProvider => {
           select: select as any,
           depth,
         },
-        config
+        clientConfig,
       );
       return {
         data: res.docs,

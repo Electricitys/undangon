@@ -20,13 +20,14 @@ export const dataProvider = (): DataProvider => {
       const values = props.variables as any;
       const file = values._file;
       delete values._files;
+      console.log("CREATE", values);
       const res = await client.create(
         {
           collection: resource,
           data: values,
           file,
         },
-        config
+        config,
       );
       return res;
     },
@@ -35,6 +36,7 @@ export const dataProvider = (): DataProvider => {
       const values = props.variables as any;
       const file = values._file;
       delete values._files;
+      console.log("UPDATE", values);
       const res = await client.update(
         {
           collection: resource,
@@ -42,7 +44,7 @@ export const dataProvider = (): DataProvider => {
           data: values,
           file,
         },
-        config
+        config,
       );
       return res;
     },
@@ -53,7 +55,7 @@ export const dataProvider = (): DataProvider => {
           collection: resource,
           id: props.id,
         },
-        config
+        config,
       );
       return { data: res };
     },
@@ -76,7 +78,7 @@ export const dataProvider = (): DataProvider => {
             select: select as any,
             depth,
           },
-          config
+          config,
         );
         result.data = res.docs[0];
       } else {
@@ -87,7 +89,7 @@ export const dataProvider = (): DataProvider => {
             select: select as any,
             depth,
           },
-          config
+          config,
         );
         result.data = res;
       }
@@ -106,7 +108,7 @@ export const dataProvider = (): DataProvider => {
           select: select as any,
           depth,
         },
-        config
+        config,
       );
       return {
         data: res.docs,

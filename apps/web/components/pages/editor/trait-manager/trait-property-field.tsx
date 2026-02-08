@@ -13,6 +13,8 @@ import { InputColor } from "@repo/ui/components/ui/seragam/input-color";
 import { Checkbox } from "@repo/ui/components/ui/checkbox";
 import { Button } from "@repo/ui/components/ui/button";
 import { cn } from "@repo/ui/lib/utils";
+import { Label } from "@repo/ui/components/ui/label";
+import { Switch } from "@repo/ui/components/ui/switch";
 
 interface StylePropertyFieldProps extends React.HTMLProps<HTMLDivElement> {
   trait: Trait;
@@ -105,10 +107,14 @@ export default function TraitPropertyField({
     case "checkbox":
       {
         inputToRender = (
-          <Checkbox
-            checked={value}
-            onCheckedChange={(value) => trait.setValue(value)}
-          />
+          <div className="flex gap-2 item-center justify-between">
+            <Label htmlFor={`${trait.getId()}`}>{trait.getLabel()}</Label>
+            <Switch
+              id={`${trait.getId()}`}
+              checked={value}
+              onCheckedChange={(value) => trait.setValue(value)}
+            />
+          </div>
         );
       }
       break;
@@ -125,9 +131,11 @@ export default function TraitPropertyField({
 
   return (
     <div {...rest} className={cn("mb-3 px-1 w-full")}>
-      <div className={cn("flex mb-2 items-center")}>
-        <div className="flex-grow capitalize">{trait.getLabel()}</div>
-      </div>
+      {type !== "checkbox" && (
+        <div className={cn("flex mb-2 items-center")}>
+          <Label className="grow capitalize">{trait.getLabel()}</Label>
+        </div>
+      )}
       {inputToRender}
     </div>
   );
