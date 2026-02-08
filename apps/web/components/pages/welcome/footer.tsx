@@ -1,4 +1,46 @@
+import z from "zod";
 import { UndangonLogo } from "./header";
+import Link from "next/link";
+
+const FOOTER_LISTS = [
+  {
+    label: "Product",
+    items: [
+      { label: "Features", href: "/welcome" },
+      { label: "Pricing", href: "/pricing" },
+      { label: "Mobile App", href: "/welcome" },
+      { label: "Integrations", href: "/welcome" },
+    ],
+  },
+  {
+    label: "Company",
+    items: [
+      { label: "About", href: "/welcome" },
+      { label: "Blog", href: "/pricing" },
+      { label: "Careers", href: "/welcome" },
+      { label: "Press", href: "/welcome" },
+    ],
+  },
+  {
+    label: "Resources",
+    items: [
+      { label: "Help Center", href: "/welcome" },
+      { label: "Pet Care Guides", href: "/pricing" },
+      { label: "Find a Vet", href: "/welcome" },
+      { label: "Partner with Us", href: "/welcome" },
+    ],
+  },
+  {
+    label: "Legal",
+    items: [
+      { label: "Privacy Policy", href: "/privacy-policy" },
+      { label: "Terms of Service", href: "/temrs-of-service" },
+      { label: "Cookie Policy", href: "/cookie-policy" },
+    ],
+  },
+];
+
+const slugify = z.string().slugify();
 
 export function Footer() {
   return (
@@ -55,152 +97,23 @@ export function Footer() {
           </div>
 
           {/* Product */}
-          <div>
-            <h4 className="font-semibold mb-4">Product</h4>
-            <ul className="space-y-3 text-sm">
-              <li>
-                <a
-                  href="#"
-                  className="text-background/60 hover:text-background transition-colors"
-                >
-                  Features
-                </a>
-              </li>
-              <li>
-                <a
-                  href="#"
-                  className="text-background/60 hover:text-background transition-colors"
-                >
-                  Pricing
-                </a>
-              </li>
-              <li>
-                <a
-                  href="#"
-                  className="text-background/60 hover:text-background transition-colors"
-                >
-                  Mobile App
-                </a>
-              </li>
-              <li>
-                <a
-                  href="#"
-                  className="text-background/60 hover:text-background transition-colors"
-                >
-                  Integrations
-                </a>
-              </li>
-            </ul>
-          </div>
-
-          {/* Company */}
-          <div>
-            <h4 className="font-semibold mb-4">Company</h4>
-            <ul className="space-y-3 text-sm">
-              <li>
-                <a
-                  href="#"
-                  className="text-background/60 hover:text-background transition-colors"
-                >
-                  About
-                </a>
-              </li>
-              <li>
-                <a
-                  href="#"
-                  className="text-background/60 hover:text-background transition-colors"
-                >
-                  Blog
-                </a>
-              </li>
-              <li>
-                <a
-                  href="#"
-                  className="text-background/60 hover:text-background transition-colors"
-                >
-                  Careers
-                </a>
-              </li>
-              <li>
-                <a
-                  href="#"
-                  className="text-background/60 hover:text-background transition-colors"
-                >
-                  Press
-                </a>
-              </li>
-            </ul>
-          </div>
-
-          {/* Resources */}
-          <div>
-            <h4 className="font-semibold mb-4">Resources</h4>
-            <ul className="space-y-3 text-sm">
-              <li>
-                <a
-                  href="#"
-                  className="text-background/60 hover:text-background transition-colors"
-                >
-                  Help Center
-                </a>
-              </li>
-              <li>
-                <a
-                  href="#"
-                  className="text-background/60 hover:text-background transition-colors"
-                >
-                  Pet Care Guides
-                </a>
-              </li>
-              <li>
-                <a
-                  href="#"
-                  className="text-background/60 hover:text-background transition-colors"
-                >
-                  Find a Vet
-                </a>
-              </li>
-              <li>
-                <a
-                  href="#"
-                  className="text-background/60 hover:text-background transition-colors"
-                >
-                  Partner with Us
-                </a>
-              </li>
-            </ul>
-          </div>
-
-          {/* Legal */}
-          <div>
-            <h4 className="font-semibold mb-4">Legal</h4>
-            <ul className="space-y-3 text-sm">
-              <li>
-                <a
-                  href="#"
-                  className="text-background/60 hover:text-background transition-colors"
-                >
-                  Privacy Policy
-                </a>
-              </li>
-              <li>
-                <a
-                  href="#"
-                  className="text-background/60 hover:text-background transition-colors"
-                >
-                  Terms of Service
-                </a>
-              </li>
-              <li>
-                <a
-                  href="#"
-                  className="text-background/60 hover:text-background transition-colors"
-                >
-                  Cookie Policy
-                </a>
-              </li>
-            </ul>
-          </div>
+          {FOOTER_LISTS.map(({ label, items }, index) => (
+            <div key={`${slugify.parse(label)}-${index}`}>
+              <h4 className="font-semibold mb-4">{label}</h4>
+              <ul className="space-y-3 text-sm">
+                {items.map(({ label, href }, idx) => (
+                  <li key={`${slugify.parse(label)}-${idx}-${index}`}>
+                    <Link
+                      href={href}
+                      className="text-background/60 hover:text-background transition-colors"
+                    >
+                      {label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </div>
 
         {/* Bottom */}

@@ -62,8 +62,8 @@ const navPlatform: Item[] = [
     can: () => true,
   },
   {
-    title: "Billing",
-    url: "/billing",
+    title: "Plans and Pricing",
+    url: "/pricing",
     icon: CreditCardIcon,
     can: () => true,
   },

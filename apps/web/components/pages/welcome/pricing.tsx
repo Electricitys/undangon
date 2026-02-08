@@ -3,47 +3,50 @@ import { Button } from "@repo/ui/components/ui/button";
 
 const plans = [
   {
-    name: "Essential",
-    price: "29",
-    period: "per month",
-    description: "Perfect for healthy pets needing basic preventive care.",
+    name: "Mulai Tanpa Ribet",
+    price: "Free",
+    period: "forever",
+    description:
+      "Cocok untuk pengguna yang ingin bikin undangan cepat & simpel.",
     features: [
-      "Annual wellness check-up",
-      "Core vaccinations",
-      "24/7 vet chat support",
-      "Health tracking app",
-      "Smart reminders",
+      "Akses template gratis terbatas",
+      "Edit konten dasar (nama, tanggal, lokasi)",
+      "Share via link",
+      "Watermark Undangon",
+      "Hosting aktif 14 hari",
     ],
     popular: false,
   },
   {
-    name: "Complete",
-    price: "59",
-    period: "per month",
-    description: "Comprehensive coverage for total peace of mind.",
+    name: "Sekali Bayar, Bebas Drama",
+    price: "49.000",
+    period: "one-time payment",
+    description:
+      "Untuk kamu yang mau undangan lebih serius tanpa biaya langganan.",
     features: [
-      "Everything in Essential",
-      "Bi-annual check-ups",
-      "Dental cleaning included",
-      "Video vet consultations",
-      "Nutrition planning",
-      "Behavioural support",
-      "Priority appointment booking",
+      "Semua template premium",
+      "Tanpa watermark",
+      "Custom domain (subdomain)",
+      "Galeri foto & background music",
+      "RSVP & buku tamu",
+      "Hosting aktif 1 tahun",
+      "Update gratis untuk undangan tersebut",
     ],
     popular: true,
   },
   {
-    name: "Family",
-    price: "89",
+    name: "Buat Banyak, Jual Lagi",
+    price: "149.000",
     period: "per month",
-    description: "Best value for multi-pet households. Up to 3 pets.",
+    description:
+      "Untuk Designer / Creator yang ingin menjadikan Undangon sebagai ladang cuan.",
     features: [
-      "Everything in Complete",
-      "Cover up to 3 pets",
-      "Family wellness dashboard",
-      "Dedicated care coordinator",
-      "Emergency care coverage",
-      "Monthly wellness boxes",
+      "Buat undangan tanpa batas",
+      "Upload & jual template sendiri",
+      "Revenue sharing dari template",
+      "Brand sendiri (white-label ringan)",
+      "Dashboard analytics",
+      "Priority support",
     ],
     popular: false,
   },
@@ -104,7 +107,7 @@ export function Pricing() {
                 <span
                   className={`text-5xl font-bold ${plan.popular ? "text-primary-foreground" : "text-foreground"}`}
                 >
-                  ${plan.price}
+                  {plan.price}
                 </span>
                 <span
                   className={`text-sm ml-2 ${plan.popular ? "text-primary-foreground/80" : "text-muted-foreground"}`}

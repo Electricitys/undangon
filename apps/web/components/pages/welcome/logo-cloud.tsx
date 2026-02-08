@@ -1,11 +1,5 @@
 export function LogoCloud() {
-  const logos = [
-    "EscoMining",
-    "Samudera Mulia Abadi",
-    "IT: Imanuel Tenda",
-    "PetStock",
-    "Greencross",
-  ];
+  const logos = ["EscoMining", "IT: Imanuel Tenda", "PetStock", "Greencross"];
 
   return (
     <section className="py-12 border-y border-border bg-card">

@@ -1,5 +1,5 @@
 import { Button } from "@repo/ui/components/ui/button";
-import { ArrowRightIcon, RibbonIcon } from "lucide-react";
+import { ArrowRightIcon, ChevronRightIcon, RibbonIcon } from "lucide-react";
 
 export function CTA() {
   return (
@@ -25,7 +25,7 @@ export function CTA() {
             className="bg-primary-foreground text-primary hover:bg-primary-foreground/90 rounded-full px-8 py-6 text-base font-medium"
           >
             Become a Designer
-            <RibbonIcon className="w-5 h-5 ml-2" />
+            <ChevronRightIcon className="size-5 ml-2" />
           </Button>
         </div>
         <p className="text-sm text-primary-foreground/60 mt-6">
