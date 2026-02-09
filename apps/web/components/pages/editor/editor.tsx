@@ -47,12 +47,15 @@ type EditorProps = {
 
 const DEFAULT_OPTIONS: EditorConfig = {
   storageManager: false,
-  selectorManager: { componentFirst: false },
+  selectorManager: { componentFirst: true },
   assetManager: {
     custom: {
       open: () => {},
       close: () => {},
     },
+  },
+  styleManager: {
+    clearProperties: true,
   },
   undoManager: {
     trackSelection: false,
@@ -64,7 +67,10 @@ const DEFAULT_OPTIONS: EditorConfig = {
   },
   canvas: {
     styles: ["/editor-style.css"],
-    scripts: ["https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"],
+    scripts: [
+      // "https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4",
+      "/tailwind_browser@4.1.18.js",
+    ],
   },
   deviceManager: {
     default: "mobile-small",
@@ -120,8 +126,6 @@ export const Editor: FC<EditorProps> = ({
       handler: {
         run: (editor) => {
           const bb = editor.getJs();
-          console.log("SAVE HTML", bb);
-          console.log("Save", editor.getProjectData());
           if (onSave) onSave(editor.getProjectData(), editor);
         },
       },
@@ -174,7 +178,7 @@ export const Editor: FC<EditorProps> = ({
       onEditor={handleEditor}
     >
       <SidebarProvider open={false}>
-        <LeftSidebarContextProvider defaultValue="section">
+        <LeftSidebarContextProvider defaultValue="blocks">
           <EditorSidebar />
           <SidebarInset>
             <div className="flex h-full">

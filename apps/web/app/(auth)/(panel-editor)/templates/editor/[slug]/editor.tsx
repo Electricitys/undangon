@@ -182,11 +182,14 @@ export const EditorWrapper: FC<EditorWrapperProps> = ({ template, assets }) => {
             },
           },
           {
-            onSettled: (response) => resolve(response?.data as Media),
+            onSettled: (response) => {
+              resolve(response as unknown as Media);
+            },
             onError: reject,
           },
         ),
       );
+      console.log("RES", res);
       if (res.url) {
         result.push({
           assetId: res.id,

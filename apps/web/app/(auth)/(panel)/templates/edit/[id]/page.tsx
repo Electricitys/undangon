@@ -24,6 +24,8 @@ import { Media, Tag, Template } from "@/components/providers/payload-types";
 import { PencilIcon } from "lucide-react";
 import { FormInput } from "@/components/pages/panel/form-input";
 import { DeleteButton } from "@/components/refine-ui/buttons/delete";
+import { PreviewButton } from "./preview-button";
+import { GoToButton } from "./goto-button";
 
 const templateSchema = z.object({
   title: z.string(),
@@ -143,6 +145,14 @@ export default function TemplateEditPage() {
     <EditView>
       <EditViewHeader
         actionsSlot={[
+          <GoToButton
+            key={"goto-button"}
+            redirectTo={`/t/${defaultValues?.slug}`}
+          />,
+          <PreviewButton
+            key={"preview-button"}
+            redirectTo={`/t/${defaultValues?.slug}/preview`}
+          />,
           <DeleteButton key={"delete-button"} redirectTo="/templates" />,
         ]}
       />

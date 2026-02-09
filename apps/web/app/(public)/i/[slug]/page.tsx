@@ -10,12 +10,15 @@ import GjsPluginBlockBasic from "grapesjs-blocks-basic";
 
 const client = serverDataProvider();
 
+export const dynamic = "force-dynamic";
+export const revalidate = 120;
+
 type Props = {
   params: Promise<{ slug: string }>;
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 };
 export async function generateMetadata(
-  { params }: Props
+  { params }: Props,
   // parent: ResolvingMetadata
 ) {
   const { slug } = await params;

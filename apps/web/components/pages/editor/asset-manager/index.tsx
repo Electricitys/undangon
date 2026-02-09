@@ -43,7 +43,6 @@ export default function AssetManager({
     let res: AssetAddInput[] = [];
     if (onUpload) {
       const result = await onUpload(files);
-      console.log("after", result, files);
       if (result) {
         res = result;
       }
@@ -88,7 +87,7 @@ export default function AssetManager({
           <FileButton onChange={handleUpload}>Upload File</FileButton>
         </div>
       </div>
-      <ScrollArea className="grow h-[1px]">
+      <ScrollArea className="grow h-px">
         <div className="grid grid-cols-4 gap-2 pr-2">
           {assets.map((asset) => (
             <div

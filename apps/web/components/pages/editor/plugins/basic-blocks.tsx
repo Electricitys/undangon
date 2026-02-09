@@ -7,7 +7,7 @@ type BasicBlocksOptions = {
 
 export const GjsPluginBasicBlocks: Plugin<BasicBlocksOptions> = (
   editor,
-  config
+  config,
 ) => {
   const { category = "Seragam" } = config;
   const bm = editor.BlockManager;
@@ -93,7 +93,7 @@ export const GjsPluginBasicBlocks: Plugin<BasicBlocksOptions> = (
     `,
   });
 
-  bm.add("src-header-1", {
+  bm.add("srg-header-1", {
     category: "Header",
     label: "Header 1",
     media: `<svg viewBox="0 0 24 24">
@@ -124,7 +124,7 @@ export const GjsPluginBasicBlocks: Plugin<BasicBlocksOptions> = (
     </header>
     `,
   });
-  bm.add("src-header-2", {
+  bm.add("srg-header-2", {
     category: "Header",
     label: "Header 2",
     media: `<svg viewBox="0 0 24 24">
@@ -154,5 +154,12 @@ export const GjsPluginBasicBlocks: Plugin<BasicBlocksOptions> = (
       </div>
     </header>
     `,
+  });
+
+  bm.add("srg-button-1", {
+    category: "Basic",
+    label: "Button",
+    media: `<svg viewBox="0 0 24 24"><path fill="currentColor" d="M2 20h20V4H2v16Zm-1 0V4a1 1 0 0 1 1-1h20a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1Z"/></svg>`,
+    content: `<button class="p-2 inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium bg-primary"><span data-gjs-name="label">Click Here</span></button>`,
   });
 };

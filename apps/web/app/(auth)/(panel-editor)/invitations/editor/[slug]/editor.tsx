@@ -40,7 +40,7 @@ export const EditorWrapper: FC<EditorWrapperProps> = ({
           alt,
           thumbnail: thumbnailURL!,
           category: "project-assets",
-        })
+        }),
       ),
       ...assets.map(
         ({ id, alt, url, thumbnailURL }): AssetType => ({
@@ -49,7 +49,7 @@ export const EditorWrapper: FC<EditorWrapperProps> = ({
           alt,
           thumbnail: thumbnailURL!,
           category: "user-assets",
-        })
+        }),
       ),
     ];
 
@@ -109,7 +109,7 @@ export const EditorWrapper: FC<EditorWrapperProps> = ({
               onSettled() {
                 resolve(true);
               },
-            }
+            },
           );
         };
 
@@ -124,7 +124,7 @@ export const EditorWrapper: FC<EditorWrapperProps> = ({
               },
               successNotification: false,
             },
-            { onError: reject, onSettled }
+            { onError: reject, onSettled },
           );
         } else {
           handleCreate(
@@ -142,12 +142,12 @@ export const EditorWrapper: FC<EditorWrapperProps> = ({
                 ],
               },
             },
-            { onError: reject, onSettled }
+            { onError: reject, onSettled },
           );
         }
       });
     },
-    [invitation]
+    [invitation],
   );
 
   const handleExit = async (editor: GEditor) => {
@@ -156,7 +156,7 @@ export const EditorWrapper: FC<EditorWrapperProps> = ({
   };
 
   const handleAssetUpload = async (
-    files: File[]
+    files: File[],
   ): Promise<AssetType[] | undefined> => {
     if (!invitation) return;
 
@@ -175,10 +175,10 @@ export const EditorWrapper: FC<EditorWrapperProps> = ({
             },
           },
           {
-            onSettled: (response) => resolve(response?.data as Media),
+            onSettled: (response) => resolve(response as unknown as Media),
             onError: reject,
-          }
-        )
+          },
+        ),
       );
       if (res.url) {
         result.push({
@@ -197,8 +197,8 @@ export const EditorWrapper: FC<EditorWrapperProps> = ({
     const res = await new Promise((resolve, reject) =>
       handleDelete(
         { resource: "media", id: id },
-        { onSettled: resolve, onError: reject }
-      )
+        { onSettled: resolve, onError: reject },
+      ),
     );
   };
 

@@ -10,24 +10,31 @@ import GjsPluginBlockBasic from "grapesjs-blocks-basic";
 import { serverSideClientSDK } from "@/components/providers/server-side-client-sdk";
 import { GjsPluginCoverBlock } from "@/components/pages/editor/plugins/cover-block";
 
+export const dynamic = "force-dynamic";
+export const revalidate = 120;
+
 type Props = {
   params: Promise<{ slug: string }>;
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 };
 
-const settings = await serverSideClientSDK().findGlobal({
-  slug: "settings-global",
-});
+const createClient = async () => {
+  const settings = await serverSideClientSDK().findGlobal({
+    slug: "settings-global",
+  });
 
-const client = serverDataProvider({
-  token: settings.privateApiKey,
-});
+  const client = serverDataProvider({
+    token: settings.privateApiKey,
+  });
+  return { settings, client };
+};
 
 export async function generateMetadata(
   { params }: Props,
   // parent: ResolvingMetadata
 ) {
   const { slug } = await params;
+  const { client } = await createClient();
   const res = await client.getOne<Invitation>({
     resource: "templates",
     id: 0,
@@ -53,6 +60,9 @@ export default async function TemplatePreviewPage({
   params,
 }: Props): Promise<ReactElement> {
   const { slug } = await params;
+
+  const { client } = await createClient();
+
   const res = await client.getOne<Invitation>({
     resource: "templates",
     id: 0,

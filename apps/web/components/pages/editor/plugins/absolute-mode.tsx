@@ -27,7 +27,7 @@ export const GjsPluginAbsoluteMode: Plugin<AbsoluteModeOptions> = (
 
       const positionValue = property.getValue();
 
-      if (positionValue === "absolute") {
+      if (["absolute"].indexOf(positionValue) > -1) {
         // Enable absolute drag mode for this component
         component.setDragMode("absolute");
         Commands.stop("designer:set-absolute-mode");

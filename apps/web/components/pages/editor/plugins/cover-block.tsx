@@ -12,6 +12,40 @@ export const GjsPluginCoverBlock: Plugin<CoverBlockOptions> = (
   const bm = editor.BlockManager;
   // const Components = editor.Components;
 
+  editor.DomComponents.addType("srg-audio-player", {
+    model: {
+      defaults: {
+        tagName: "audio",
+        attributes: { controls: true },
+        traits: [
+          "src",
+          {
+            type: "checkbox",
+            name: "autoplay",
+            label: "Autoplay",
+            changeProp: true,
+          },
+          { type: "checkbox", name: "loop", label: "Loop", changeProp: true },
+          { type: "checkbox", name: "muted", label: "Muted", changeProp: true },
+          {
+            type: "select",
+            name: "preload",
+            label: "Preload",
+            options: [
+              { id: "auto", label: "Auto", value: "auto" },
+              { id: "metadata", label: "Metadata", value: "metadata" },
+              { id: "none", label: "None", value: "none" },
+            ],
+            changeProp: true,
+          },
+          { type: "checkbox", name: "hide", label: "Hide", changeProp: true },
+        ],
+        "script-props": ["preload", "autoplay", "loop", "muted"],
+        script: scriptAudio,
+      },
+    },
+  });
+
   // Define a new custom component
   editor.Components.addType("srg-comp-cover-1", {
     model: {
@@ -40,6 +74,7 @@ export const GjsPluginCoverBlock: Plugin<CoverBlockOptions> = (
         components: `
           <div class="coba">
             <div>
+              <audio></audio>
               <button class="srg-dialog-open">Open</button>
               <button data-gjs-name="Close Button" class="srg-dialog-close">Close</button>
               <button class="srg-dialog-toggle">Toggle</button>
@@ -72,6 +107,31 @@ export const GjsPluginCoverBlock: Plugin<CoverBlockOptions> = (
 
     content: { type: "srg-comp-cover-1" },
   });
+
+  bm.add("srg-audio-1", {
+    category,
+    label: "Audio",
+    media: `<svg viewBox="0 0 24 24"><path fill="currentColor" d="M2 20h20V4H2v16Zm-1 0V4a1 1 0 0 1 1-1h20a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1Z"/></svg>`,
+
+    content: { type: "srg-audio-player" },
+  });
+};
+
+const scriptAudio = function (
+  this: HTMLAudioElement,
+  props: {
+    preload: "auto" | "metadata" | "none";
+    autoplay: boolean;
+    loop: boolean;
+    src: string;
+    muted: boolean;
+    hide: boolean;
+  },
+) {
+  const audioEl = this;
+  const doc = audioEl.ownerDocument;
+
+  console.log(props);
 };
 
 const script = function (

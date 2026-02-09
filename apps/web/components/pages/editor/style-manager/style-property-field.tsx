@@ -49,7 +49,6 @@ export default function StylePropertyField({
   const editor = useEditor();
   const handleChange = (value: string) => {
     prop.upValue(value);
-    // prop.up
   };
 
   const onChange = (value: any) => {
@@ -60,7 +59,7 @@ export default function StylePropertyField({
     const { Assets } = editor;
     Assets.open({
       select: (asset, complete) => {
-        console.log({ complete });
+        console.log("select", { complete });
         prop.upValue(asset.getSrc(), { partial: !complete });
         complete && Assets.close();
       },
@@ -69,6 +68,7 @@ export default function StylePropertyField({
     });
   };
 
+  const label = prop.getLabel();
   const type = prop.getType();
   const defValue = prop.getDefaultValue();
   const canClear = prop.canClear();
@@ -312,7 +312,7 @@ export default function StylePropertyField({
         )}
       >
         <div className="flex items-center gap-1 grow capitalize">
-          {prop.getLabel()}
+          {label}
           {canClear && (
             <div className="cursor-pointer" onClick={() => prop.clear()}>
               <XIcon size={14} />

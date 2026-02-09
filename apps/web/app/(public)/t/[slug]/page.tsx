@@ -8,6 +8,9 @@ import { GjsPluginSectionBlock } from "@/components/pages/editor/plugins/section
 import { GjsPluginBasicBlocks } from "@/components/pages/editor/plugins/basic-blocks";
 import GjsPluginBlockBasic from "grapesjs-blocks-basic";
 
+export const dynamic = "force-dynamic";
+export const revalidate = 120;
+
 const client = serverDataProvider();
 
 type Props = {
@@ -15,7 +18,7 @@ type Props = {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 };
 export async function generateMetadata(
-  { params }: Props
+  { params }: Props,
   // parent: ResolvingMetadata
 ) {
   const { slug } = await params;

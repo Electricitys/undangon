@@ -27,11 +27,11 @@ export default function LeftSidebar({
         "gjs-left-sidebar flex flex-col",
         className,
         "transition-all",
-        "data-[selected=false]:w-0"
+        "data-[selected=false]:w-0",
       )}
     >
       {isSelected("layers") && (
-        <ScrollArea className={"flex-grow h-[1px]"}>
+        <ScrollArea className={"grow h-px"}>
           <Accordion type="multiple" defaultValue={["layers", "pages"]}>
             <AccordionItem value="pages">
               <PagesProvider>
@@ -52,14 +52,14 @@ export default function LeftSidebar({
         </ScrollArea>
       )}
       {isSelected("blocks") && (
-        <ScrollArea className={"flex-grow h-[1px]"}>
+        <ScrollArea className={"grow h-px"}>
           <BlocksProvider>
             {(props) => <BlockManager {...props} />}
           </BlocksProvider>
         </ScrollArea>
       )}
       {isSelected("data-sources") && (
-        <ScrollArea className={"flex-grow h-[1px]"}>
+        <ScrollArea className={"grow h-px"}>
           <VariableManager />
         </ScrollArea>
       )}
