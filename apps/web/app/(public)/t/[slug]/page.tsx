@@ -7,11 +7,11 @@ import { GjsPluginCanvasFullSize } from "@/components/pages/editor/plugins/canva
 import { GjsPluginSectionBlock } from "@/components/pages/editor/plugins/section-block/plugin";
 import { GjsPluginBasicBlocks } from "@/components/pages/editor/plugins/basic-blocks";
 import GjsPluginBlockBasic from "grapesjs-blocks-basic";
+import { serverSideClientSDK } from "@/components/providers/server-side-client-sdk";
+import { createClient } from "@/components/pages/public/createClient";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 120;
-
-const client = serverDataProvider();
 
 type Props = {
   params: Promise<{ slug: string }>;
@@ -22,6 +22,7 @@ export async function generateMetadata(
   // parent: ResolvingMetadata
 ) {
   const { slug } = await params;
+  const { client } = await createClient();
   const res = await client.getOne<Invitation>({
     resource: "invitations",
     id: 0,
@@ -46,6 +47,7 @@ export default async function InvitationPreviewPage({
   params,
 }: Props): Promise<ReactElement> {
   const { slug } = await params;
+  const { client } = await createClient();
   const res = await client.getOne<Invitation>({
     resource: "invitations",
     id: 0,

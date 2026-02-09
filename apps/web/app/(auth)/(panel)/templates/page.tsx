@@ -20,6 +20,7 @@ import {
 import { Button } from "@repo/ui/components/ui/button";
 import { AspectRatio } from "@repo/ui/components/ui/aspect-ratio";
 import Image from "next/image";
+import { useDocumentTitle } from "@refinedev/nextjs-router/pages";
 
 export default function TemplateList() {
   const {
@@ -31,6 +32,8 @@ export default function TemplateList() {
       select: {},
     },
   });
+
+  useDocumentTitle({ i18nKey: "documentTitle.templates.list" });
 
   return (
     <ListView>

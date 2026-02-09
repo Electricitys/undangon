@@ -1,4 +1,4 @@
-[data-gjs-type]:empty:after {
+[data-gjs-type]:empty:not(.empty):after {
   content: "Empty block. Drag something here";
   text-align: center;
   height: 100%;

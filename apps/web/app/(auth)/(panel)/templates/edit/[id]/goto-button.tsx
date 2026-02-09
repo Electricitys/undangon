@@ -8,7 +8,7 @@ export const GoToButton: FC<{ redirectTo: string }> = ({ redirectTo }) => {
     <Button asChild>
       <Link href={redirectTo} target="_blank">
         <ArrowUpRightIcon />
-        Open the Invitation
+        Open the Template
       </Link>
     </Button>
   );

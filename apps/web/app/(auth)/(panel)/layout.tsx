@@ -1,5 +1,3 @@
-"use server";
-
 import {
   APP_DESCRIPTION,
   APP_NAME,
@@ -14,10 +12,10 @@ import { Metadata } from "next";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
-// export const metadata: Metadata = {
-//   title: APP_NAME || "Panel - Undangon",
-//   description: APP_DESCRIPTION || "Digital Invitation",
-// };
+export const metadata: Metadata = {
+  title: `Panel - ${APP_NAME}`,
+  description: APP_DESCRIPTION || "Digital Invitation",
+};
 
 export default async function PanelLayout({
   children,

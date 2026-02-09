@@ -1,25 +1,17 @@
-import Image, { type ImageProps } from "next/image";
-import styles from "./page.module.css";
-import { Button } from "@repo/ui/components/ui/button";
-import { ReactElement } from "react";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
+import { decodeJWTUnsafe } from "@/components/utils/decodeJWTUnsafe";
+import { CookieToken } from "@/components/types";
+import { PAYLOAD_TOKEN_KEY } from "@/components/constants";
 
-type Props = Omit<ImageProps, "src"> & {
-  srcLight: string;
-  srcDark: string;
-};
+export default async function Home() {
+  const cookieStore = await cookies();
+  const token = cookieStore.get(PAYLOAD_TOKEN_KEY);
+  const parsed = decodeJWTUnsafe(token?.value) as CookieToken | null;
 
-const ThemeImage = (props: Props) => {
-  const { srcLight, srcDark, ...rest } = props;
+  if (!parsed || Date.now() / 1000 < parsed.exp) {
+    return redirect("/dashboard");
+  }
 
-  return (
-    <>
-      <Image {...rest} src={srcLight} className="imgLight" />
-      <Image {...rest} src={srcDark} className="imgDark" />
-    </>
-  );
-};
-
-export default function Home(): ReactElement {
   redirect("/welcome");
 }

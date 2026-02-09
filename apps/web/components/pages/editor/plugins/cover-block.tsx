@@ -10,41 +10,6 @@ export const GjsPluginCoverBlock: Plugin<CoverBlockOptions> = (
 ) => {
   const { category = "Seragam" } = config;
   const bm = editor.BlockManager;
-  // const Components = editor.Components;
-
-  editor.DomComponents.addType("srg-audio-player", {
-    model: {
-      defaults: {
-        tagName: "audio",
-        attributes: { controls: true },
-        traits: [
-          "src",
-          {
-            type: "checkbox",
-            name: "autoplay",
-            label: "Autoplay",
-            changeProp: true,
-          },
-          { type: "checkbox", name: "loop", label: "Loop", changeProp: true },
-          { type: "checkbox", name: "muted", label: "Muted", changeProp: true },
-          {
-            type: "select",
-            name: "preload",
-            label: "Preload",
-            options: [
-              { id: "auto", label: "Auto", value: "auto" },
-              { id: "metadata", label: "Metadata", value: "metadata" },
-              { id: "none", label: "None", value: "none" },
-            ],
-            changeProp: true,
-          },
-          { type: "checkbox", name: "hide", label: "Hide", changeProp: true },
-        ],
-        "script-props": ["preload", "autoplay", "loop", "muted"],
-        script: scriptAudio,
-      },
-    },
-  });
 
   // Define a new custom component
   editor.Components.addType("srg-comp-cover-1", {
@@ -72,12 +37,30 @@ export const GjsPluginCoverBlock: Plugin<CoverBlockOptions> = (
           "data-open": "false", // ⬅️ controlled by initialValue
         },
         components: `
-          <div class="coba">
-            <div>
-              <audio></audio>
-              <button class="srg-dialog-open">Open</button>
-              <button data-gjs-name="Close Button" class="srg-dialog-close">Close</button>
-              <button class="srg-dialog-toggle">Toggle</button>
+          <div data-gjs-name="container" class="absolute inset-0">
+            <video data-gjs-name="audio" class="media-player hidden" src="https://placeholder.guru/api/audio?type=speech"></video>
+            <div data-gjs-name="backdrop" class="empty absolute inset-0 p-4">
+              <div data-gjs-name="background" class="relative w-xs h-full mx-auto rounded-xl overflow-hidden">
+                <img class="size-full object-cover" src="https://placehold.co/400x600?text=Cover+Image"/>
+              </div>
+              <div data-gjs-name="background-overlay" class="absolute inset-0 bg-black/70 pointer-events-none empty"></div>
+            </div>
+            
+            <div data-gjs-name="content" class="relative w-xs py-4 h-full mx-auto flex flex-col justify-end">
+              <div class="text-white p-4 mb-4">
+                <p class="text-xs">We invite you to The Wedding of</p>
+                <h1 class="text-2xl font-semibold">
+                  John <span class="text-sm block">&</span> Jane
+                </h1>
+              </div>
+              <div class="p-4">
+                <button 
+                  data-gjs-name="Close Button" 
+                  class="srg-dialog-close px-2 py-1 text-sm font-semibold rounded-full min-w-1/2 text-white bg-black"
+                >
+                  <span>Open Invitation</span>
+                </button>
+              </div>
             </div>
           </div>
         `,
@@ -88,12 +71,14 @@ export const GjsPluginCoverBlock: Plugin<CoverBlockOptions> = (
             name: "forceOpen",
             label: "Force Open",
             changeProp: true,
+            default: false,
           },
           {
             type: "checkbox",
             name: "initialValue",
             label: "Initial Open",
             changeProp: true,
+            default: true,
           },
         ],
       },
@@ -115,23 +100,6 @@ export const GjsPluginCoverBlock: Plugin<CoverBlockOptions> = (
 
     content: { type: "srg-audio-player" },
   });
-};
-
-const scriptAudio = function (
-  this: HTMLAudioElement,
-  props: {
-    preload: "auto" | "metadata" | "none";
-    autoplay: boolean;
-    loop: boolean;
-    src: string;
-    muted: boolean;
-    hide: boolean;
-  },
-) {
-  const audioEl = this;
-  const doc = audioEl.ownerDocument;
-
-  console.log(props);
 };
 
 const script = function (
@@ -181,6 +149,15 @@ const script = function (
     dialog.setAttribute("data-open", open ? "true" : "false");
   };
 
+  const playAudio = () => {
+    const audio =
+      (dialog.querySelector(".media-player") as HTMLVideoElement) || null;
+
+    if (audio === null) return;
+
+    audio.play();
+  };
+
   // 🟢 Initial state (runs every render, safe)
   if (forceOpen) {
     setOpen(true);
@@ -201,6 +178,7 @@ const script = function (
     }
 
     if (target.closest(".srg-dialog-close")) {
+      playAudio();
       setOpen(false);
       return;
     }

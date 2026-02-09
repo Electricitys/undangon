@@ -9,6 +9,7 @@ import { GjsPluginBasicBlocks } from "@/components/pages/editor/plugins/basic-bl
 import GjsPluginBlockBasic from "grapesjs-blocks-basic";
 import { serverSideClientSDK } from "@/components/providers/server-side-client-sdk";
 import { GjsPluginCoverBlock } from "@/components/pages/editor/plugins/cover-block";
+import { createClient } from "@/components/pages/public/createClient";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 120;
@@ -16,17 +17,6 @@ export const revalidate = 120;
 type Props = {
   params: Promise<{ slug: string }>;
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
-};
-
-const createClient = async () => {
-  const settings = await serverSideClientSDK().findGlobal({
-    slug: "settings-global",
-  });
-
-  const client = serverDataProvider({
-    token: settings.privateApiKey,
-  });
-  return { settings, client };
 };
 
 export async function generateMetadata(
