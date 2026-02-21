@@ -11,18 +11,18 @@ type CommandEssentialsOptions = {
 
 export const GjsPluginCommandEssentials: Plugin<CommandEssentialsOptions> = (
   editor,
-  config
+  config,
 ) => {
   const commands = editor.Commands;
   // const dsm = editor.DataSources;
-  commands.add("core:designer-mode", {
-    run: (editor) => {
-      editor.setDragMode("absolute");
-    },
-    stop: (editor) => {
-      editor.setDragMode("");
-    },
-  });
+  // commands.add("core:designer-mode", {
+  //   run: (editor) => {
+  //     editor.setDragMode("absolute");
+  //   },
+  //   stop: (editor) => {
+  //     editor.setDragMode("");
+  //   },
+  // });
 
   commands.add("core:data-source:compile", {
     run: () => {

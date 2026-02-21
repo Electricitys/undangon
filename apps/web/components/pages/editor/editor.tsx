@@ -35,6 +35,8 @@ import { GjsPluginCanvasFullSize } from "./plugins/canvas-full-size";
 import "./editor.css";
 import { GjsPluginCoverBlock } from "./plugins/cover-block";
 import { GjsPluginAbsoluteMode } from "./plugins/absolute-mode";
+import { Block } from "@/components/providers/payload-types";
+import { UserBlockManagerProps } from "./blocks-manager/user-blocks";
 
 type EditorProps = {
   initialData?: ProjectData;
@@ -43,6 +45,8 @@ type EditorProps = {
   onExit?: (editor: GEditor) => void;
   assetManager?: Pick<AssetManagerProps, "onLoaded" | "onUpload" | "onRemove">;
   options?: EditorConfig;
+
+  userBlockManager?: UserBlockManagerProps;
 };
 
 const DEFAULT_OPTIONS: EditorConfig = {
@@ -101,6 +105,7 @@ const DEFAULT_OPTIONS: EditorConfig = {
       },
     ],
   },
+  telemetry: false,
 };
 
 export const Editor: FC<EditorProps> = ({
@@ -125,8 +130,11 @@ export const Editor: FC<EditorProps> = ({
       command: "core:save-project",
       handler: {
         run: (editor) => {
-          const bb = editor.getJs();
-          if (onSave) onSave(editor.getProjectData(), editor);
+          if (onSave) {
+            const data = editor.getProjectData();
+            console.log("JS", data);
+            onSave(editor.getProjectData(), editor);
+          }
         },
       },
     },

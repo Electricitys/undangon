@@ -56,7 +56,7 @@ export default function TemplateList() {
               <Button asChild>
                 <Link href={`/templates/create`}>
                   <PlusIcon />
-                  Create Invitation
+                  Create Template
                 </Link>
               </Button>
             </EmptyContent>

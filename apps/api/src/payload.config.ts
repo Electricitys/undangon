@@ -17,9 +17,29 @@ import { openapi, scalar } from 'payload-oapi'
 import { isDev, isTest } from './utils/helper'
 import { Config } from './payload-types'
 import { SettingsGlobal } from './collections/Settings.global'
+import { sqliteAdapter } from '@payloadcms/db-sqlite'
+import { Blocks } from './collections/Blocks'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
+
+const dbAdapter = () => {
+  if (process.env.DATABASE_TYPE === 'sqlite') {
+    return sqliteAdapter({
+      push: process.env.NODE_ENV === 'development' && process.env.SQLITE_PUSH === 'true',
+      client: {
+        url: process.env.SQLITE_URI || '',
+      },
+    })
+  }
+  return postgresAdapter({
+    push: process.env.NODE_ENV === 'development' && process.env.POSTGRES_PUSH === 'true',
+    pool: {
+      connectionString: process.env.POSTGRES_URI || '',
+    },
+  })
+}
+
 export default buildConfig({
   telemetry: false,
   admin: {
@@ -30,20 +50,15 @@ export default buildConfig({
     },
   },
   globals: [SettingsGlobal],
-  collections: [Users, Media, Teams, Plans, Tags, Templates, Invitations],
+  collections: [Users, Media, Teams, Plans, Tags, Templates, Invitations, Blocks],
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || '',
   typescript: {
     outputFile: path.resolve(dirname, 'payload-types.ts'),
     declare: false,
   },
-  db: postgresAdapter({
-    push: process.env.NODE_ENV === 'development' && process.env.POSTGRES_PUSH === 'true',
-    pool: {
-      connectionString: process.env.POSTGRES_URI || '',
-    },
-  }),
-  sharp: sharp as any,
+  db: dbAdapter(),
+  sharp: sharp,
   plugins: [
     // storage-adapter-placeholder
     openapi({

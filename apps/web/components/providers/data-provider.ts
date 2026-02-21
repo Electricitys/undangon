@@ -1,6 +1,6 @@
 "use client";
 
-import { DataProvider } from "@refinedev/core";
+import { BaseRecord, CreateResponse, DataProvider } from "@refinedev/core";
 import { clientSDK } from "./client-sdk";
 import { convertRefineSortToPayload } from "./query-converter/sort";
 import { convertRefineFilterToPayload } from "./query-converter/filter";
@@ -29,7 +29,7 @@ export const dataProvider = (): DataProvider => {
         },
         config,
       );
-      return res;
+      return { data: res };
     },
     update: async (props) => {
       const resource = props.resource as any;

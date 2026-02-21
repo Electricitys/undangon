@@ -19,6 +19,7 @@ export const GjsPluginAbsoluteMode: Plugin<AbsoluteModeOptions> = (
       // console.log("STOP ABSOLUTE MODE");
     },
   });
+
   editor.on("style:property:update", ({ property, value }) => {
     // Check if the changed property is 'position'
     if (property.getName() === "position") {

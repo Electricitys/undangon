@@ -2,15 +2,19 @@
 
 import { ReactElement } from "react";
 import { Media, Template } from "@/components/providers/payload-types";
-import { useList, useShow } from "@refinedev/core";
-import { useParams } from "next/navigation";
+import { useList, useLogout, useShow } from "@refinedev/core";
+import { useParams, useRouter } from "next/navigation";
 import { LoadingOverlay } from "@/components/refine-ui/layout/loading-overlay";
 import { EditorWrapper } from "./editor";
 import { LoadingPage } from "@/components/pages/loading-page";
 import Head from "next/head";
+import { Button } from "@repo/ui/components/ui/button";
 
 export default function EditorPage(): ReactElement {
   const params = useParams();
+  const router = useRouter();
+
+  const logout = useLogout();
   const {
     result: template,
     query: { isLoading: templateLoading, error },
@@ -29,7 +33,23 @@ export default function EditorPage(): ReactElement {
     resource: "media",
   });
 
-  if (error) return <div>Something error</div>;
+  const handleLogout = async () => {
+    await logout.mutate();
+    router.replace("/login");
+  };
+
+  if (error) {
+    return (
+      <div className="fixed inset-0 flex items-center justify-center">
+        <div className="flex flex-col gap-2 text-center">
+          <div>{error.message}</div>
+          <div>
+            <Button onClick={handleLogout}>Login with another account</Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
   if (templateLoading || mediaLoading)
     return <LoadingPage label="Fetching data" />;
   return (

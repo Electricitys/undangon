@@ -71,8 +71,6 @@ export const EditorWrapper: FC<EditorWrapperProps> = ({ template, assets }) => {
         ],
       },
     ];
-    // console.log("TEMPLATE", template);
-    // console.log("DATA", data);
     return data;
   }, [template, assets]);
 
@@ -189,7 +187,6 @@ export const EditorWrapper: FC<EditorWrapperProps> = ({ template, assets }) => {
           },
         ),
       );
-      console.log("RES", res);
       if (res.url) {
         result.push({
           assetId: res.id,

@@ -25,14 +25,13 @@ export default async function LoginPage() {
 
   if (parsed) {
     if (Date.now() / 1000 < parsed.exp) {
-      const isAuth = serverSideClientSDK().me(
+      const isAuth = await serverSideClientSDK().me(
         { collection: "users" },
         {
           credentials: "include",
         },
       );
       if (isAuth) {
-        console.log(isAuth);
         return redirect("/dashboard");
       }
     }

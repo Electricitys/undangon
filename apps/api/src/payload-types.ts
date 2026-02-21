@@ -74,6 +74,7 @@ export interface Config {
     tags: Tag;
     templates: Template;
     invitations: Invitation;
+    blocks: Block;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -88,6 +89,7 @@ export interface Config {
     tags: TagsSelect<false> | TagsSelect<true>;
     templates: TemplatesSelect<false> | TemplatesSelect<true>;
     invitations: InvitationsSelect<false> | InvitationsSelect<true>;
+    blocks: BlocksSelect<false> | BlocksSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -354,6 +356,41 @@ export interface Invitation {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "blocks".
+ */
+export interface Block {
+  id: number;
+  title: string;
+  description?: string | null;
+  slug?: string | null;
+  visibility?: ('private' | 'public' | 'unlisted') | null;
+  coverAsset?: (number | null) | Media;
+  thumbnailAsset?: (number | null) | Media;
+  content?: {
+    id: string;
+    label: string;
+    content: string;
+    attributes?: {
+      class?: string;
+      [k: string]: unknown;
+    };
+  };
+  meta?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  tags?: (number | Tag)[] | null;
+  owner?: (number | null) | User;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -403,6 +440,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'invitations';
         value: number | Invitation;
+      } | null)
+    | ({
+        relationTo: 'blocks';
+        value: number | Block;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -607,6 +648,24 @@ export interface InvitationsSelect<T extends boolean = true> {
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "blocks_select".
+ */
+export interface BlocksSelect<T extends boolean = true> {
+  title?: T;
+  description?: T;
+  slug?: T;
+  visibility?: T;
+  coverAsset?: T;
+  thumbnailAsset?: T;
+  content?: T;
+  meta?: T;
+  tags?: T;
+  owner?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
