@@ -19,6 +19,7 @@ import Link from "next/link";
 import { APP_NAME } from "@/components/constants";
 import Image from "next/image";
 import logo from "@/public/logo.svg";
+import { Spinner } from "@repo/ui/components/ui/spinner";
 
 export function LoginForm({
   className,
@@ -53,7 +54,7 @@ export function LoginForm({
             // });
           }
         },
-      }
+      },
     );
   };
 
@@ -109,7 +110,7 @@ export function LoginForm({
             />
           </Field>
           <Field>
-            <Button type="submit">Login</Button>
+            <Button type="submit">{isPending ? <Spinner /> : "Login"}</Button>
           </Field>
           <FieldSeparator>Or</FieldSeparator>
           <Field className="grid gap-4 sm:grid-cols-2">

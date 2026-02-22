@@ -37,6 +37,7 @@ import { GjsPluginCoverBlock } from "./plugins/cover-block";
 import { GjsPluginAbsoluteMode } from "./plugins/absolute-mode";
 import { Block } from "@/components/providers/payload-types";
 import { UserBlockManagerProps } from "./blocks-manager/user-blocks";
+import { GjsPluginCopyPasteClipboard } from "./plugins/copy-paste-clipboard";
 
 type EditorProps = {
   initialData?: ProjectData;
@@ -158,7 +159,7 @@ export const Editor: FC<EditorProps> = ({
   ];
 
   const handleEditor = (editor: GEditor) => {
-    console.log(editor.getConfig());
+    // console.log(editor.getConfig());
   };
 
   return (
@@ -171,6 +172,7 @@ export const Editor: FC<EditorProps> = ({
         projectData: defaultData,
       }}
       plugins={[
+        usePlugin(GjsPluginCopyPasteClipboard, {}),
         usePlugin(GjsPluginCanvasFullSize, {}),
         usePlugin(GjsPluginBlockBasic, {}),
         usePlugin(GjsPluginBasicBlocks, {}),
