@@ -9,7 +9,7 @@ export default async function Home() {
   const token = cookieStore.get(PAYLOAD_TOKEN_KEY);
   const parsed = decodeJWTUnsafe(token?.value) as CookieToken | null;
 
-  if (!parsed || Date.now() / 1000 < parsed.exp) {
+  if (parsed && Date.now() / 1000 < parsed.exp) {
     return redirect("/dashboard");
   }
 

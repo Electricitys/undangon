@@ -25,8 +25,7 @@ const FOOTER_LISTS = [
     label: "Resources",
     items: [
       { label: "Help Center", href: "/welcome" },
-      { label: "Pet Care Guides", href: "/pricing" },
-      { label: "Find a Vet", href: "/welcome" },
+      { label: "User Guides", href: "/pricing" },
       { label: "Partner with Us", href: "/welcome" },
     ],
   },
@@ -70,7 +69,9 @@ export function Footer() {
                 </svg>
               </a>
               <a
-                href="#"
+                href="https://www.instagram.com/undang.on/"
+                target="_blank"
+                rel="noopener noreferrer"
                 className="text-background/60 hover:text-background transition-colors"
               >
                 <svg
