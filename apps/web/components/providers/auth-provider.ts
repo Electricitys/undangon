@@ -90,10 +90,24 @@ export const authProvider = (): AuthProvider => {
       };
 
       try {
-        // No token -> not authenticated
-        if (!token) {
-          result.redirectTo = "/login";
-          return result;
+        // If no token in localStorage, try to check the session via /me 
+        // Payload will send the HttpOnly cookie automatically if credentials: 'include' is set.
+        if (!token || !tokenExpireDate) {
+          try {
+            const meRes = await client.me({ collection: "users" }, { credentials: "include" });
+            if (meRes?.user) {
+              result.authenticated = true;
+              return result;
+            } else {
+              result.authenticated = false;
+              result.redirectTo = "/login";
+              return result;
+            }
+          } catch (e) {
+            result.authenticated = false;
+            result.redirectTo = "/login";
+            return result;
+          }
         }
 
         const nowSec = Math.floor(Date.now() / 1000);

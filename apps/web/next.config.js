@@ -1,6 +1,11 @@
+import packageData from './package.json' with { type: 'json' };
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  output: "standalone",
+  output: process.platform === "win32" ? undefined : "standalone",
+  env: {
+    NEXT_PUBLIC_APP_VERSION: packageData.version,
+  },
   images: {
     remotePatterns: [{
       protocol: 'https',
@@ -8,20 +13,6 @@ const nextConfig = {
       pathname: '/**',
     },],
   },
-  async rewrites() {
-    const server = process.env.SERVER_URL;
-
-    const apiProxy = {
-      source: "/api/:path*",
-      destination: `${server}/:path*`,
-    }
-
-    console.log(`🌐 API Proxy Active forwarding traffic:\n - from\t${apiProxy.source}\n - to\t${apiProxy.destination}`)
-
-    return [
-      apiProxy
-    ]
-  }
 };
 
 export default nextConfig;

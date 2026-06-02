@@ -3,8 +3,6 @@ import {
   APP_NAME,
   PAYLOAD_TOKEN_KEY,
 } from "@/components/constants";
-import { serverSideClientSDK } from "@/components/providers/server-side-client-sdk";
-import { serverDataProvider } from "@/components/providers/server-side-data-provider";
 import { LoginForm } from "@/components/refine-ui/form/login-form";
 import { CookieToken } from "@/components/types";
 import { decodeJWTUnsafe } from "@/components/utils/decodeJWTUnsafe";
@@ -21,19 +19,12 @@ export const metadata: Metadata = {
 export default async function LoginPage() {
   const cookieStore = await cookies();
   const token = cookieStore.get(PAYLOAD_TOKEN_KEY);
-  const parsed = decodeJWTUnsafe(token?.value) as CookieToken | null;
 
-  if (parsed) {
-    if (Date.now() / 1000 < parsed.exp) {
-      const isAuth = await serverSideClientSDK().me(
-        { collection: "users" },
-        {
-          credentials: "include",
-        },
-      );
-      if (isAuth) {
-        return redirect("/dashboard");
-      }
+  if (token?.value) {
+    const parsed = decodeJWTUnsafe(token.value) as CookieToken | null;
+    // If we have a valid, unexpired token, redirect to the dashboard
+    if (parsed && Date.now() / 1000 < parsed.exp) {
+      return redirect("/dashboard");
     }
   }
 

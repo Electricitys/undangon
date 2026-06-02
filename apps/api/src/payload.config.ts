@@ -19,6 +19,7 @@ import { Config } from './payload-types'
 import { SettingsGlobal } from './collections/Settings.global'
 import { sqliteAdapter } from '@payloadcms/db-sqlite'
 import { Blocks } from './collections/Blocks'
+import { seed } from './seed'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -68,6 +69,10 @@ export default buildConfig({
     }),
     scalar({ enabled: isDev || !isTest }),
   ],
+  async onInit(payload) {
+    payload.logger.info('Payload Admin Initialized')
+    await seed(payload)
+  },
   cors: '*',
 })
 
