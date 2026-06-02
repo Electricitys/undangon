@@ -5,7 +5,8 @@ import { Button } from "@repo/ui/components/ui/button";
 import { Menu, X } from "lucide-react";
 import Link from "next/link";
 
-export function Header() {
+export function Header({ isAuth = false }: { isAuth?: boolean }) {
+
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   return (
@@ -57,13 +58,15 @@ export function Header() {
           {/* CTA Buttons */}
           <div className="hidden md:flex items-center gap-3">
             <Button variant="ghost" asChild className="text-sm font-medium">
-              <Link href="/login">Log in</Link>
+              {isAuth ? <Link href="/dashboard">Dashboard</Link>
+                : <Link href="/login">Log in</Link>}
             </Button>
             <Button
               asChild
               className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-full px-5 text-sm font-medium"
             >
-              <Link href="/register">Get started</Link>
+              {isAuth ? <Link href="/dashboard">Create Invitation</Link>
+                : <Link href="/register">Get started</Link>}
             </Button>
           </div>
 
