@@ -54,11 +54,11 @@ export default function TemplateCreatePage() {
         },
       },
       {
-        onSettled(data: unknown) {
-          const { id } = data as Template;
+        onSettled(data) {
+          const { id } = data?.data as Template;
           router.replace(`/templates/edit/${id}`);
         },
-      }
+      },
     );
   };
 

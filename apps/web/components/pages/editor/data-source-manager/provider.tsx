@@ -30,20 +30,21 @@ export const DataSourceProvider: FC<PropsWithChildren> = ({ children }) => {
   useEffect(() => {
     if (!editor) return;
     const { DataSources } = editor;
-    const event = DataSources.events.all;
+    const event = "data"; // Listen to any data-related changes
+
     const up = () => {
-      const result = {
+      setPropState({
         isLoading: false,
-        resources: editor.DataSources.getAll(),
+        resources: [...DataSources.getAll()], // Spread to trigger React re-render
         add: (id: string, records: DataRecordProps[]) => {
           DataSources.add({ id, records });
         },
         remove: (id: string) => {
           DataSources.remove(id);
         },
-      };
-      setPropState(result);
+      });
     };
+
     editor.on(event, up);
     up();
     return () => {

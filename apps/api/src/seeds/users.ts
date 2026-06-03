@@ -1,8 +1,6 @@
 import type { Payload } from 'payload'
 
-export const seed = async (payload: Payload) => {
-  payload.logger.info('---- Seeding Database ----')
-
+export const seedUsers = async (payload: Payload) => {
   // Check if any users exist
   const users = await payload.find({
     collection: 'users',
@@ -25,6 +23,4 @@ export const seed = async (payload: Payload) => {
   } else {
     payload.logger.info('Users already exist, skipping initial seed.')
   }
-
-  payload.logger.info('---- Seeding Complete ----')
 }

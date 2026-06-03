@@ -1,21 +1,17 @@
 import { FC } from "react";
 import { DataSourceProvider, useDataSource } from "./provider";
-import { useEditorMaybe, WithEditor } from "@grapesjs/react";
+import { WithEditor } from "@grapesjs/react";
 import { Button } from "@repo/ui/components/ui/button";
-import { ClipboardIcon, PlusIcon } from "lucide-react";
+import { PlusIcon } from "lucide-react";
 import { generateId } from "@repo/ui/lib/generate-id";
 import {
-  Item,
   ItemActions,
   ItemHeader,
   ItemMedia,
+  Item,
 } from "@repo/ui/components/ui/item";
-import {
-  InputGroup,
-  InputGroupButton,
-  InputGroupInput,
-} from "@repo/ui/components/ui/input-group";
-import { DataRecord, DataSource } from "grapesjs";
+import { DataSource } from "grapesjs";
+import { DataRecordField } from "./data-record-field";
 
 export const DataSourceManager: FC = () => {
   return (
@@ -28,31 +24,28 @@ export const DataSourceManager: FC = () => {
 };
 
 const DataSourceWrapper: FC = () => {
-  const editor = useEditorMaybe();
   const { resources, add } = useDataSource();
   const handleAddSource = () => {
-    console.log(resources);
     add(generateId(), [
       {
         id: "record-1",
-        name: "Record 1",
+        type: "text",
+        value: "New Value",
+        defaultValue: "",
+        placeholder: "",
       },
     ]);
   };
   const handleAddRecord = (source: DataSource) => {
     source.addRecord({
-      id: `record-${source.records.length}`,
-      name: `Record ${generateId()}`,
+      id: `record-${source.records.length + 1}`,
+      type: "text",
+      value: "New Value",
+      defaultValue: "",
+      placeholder: "",
     });
-    source.trigger("data");
   };
-  const handleCopyPath = (record: DataRecord) => {
-    const path = record.getPaths();
-    const ds = editor?.DataSources;
-    console.log(path);
-    console.log(record.getPath());
-    console.log(ds?.getValue(path[0]!, "DEFAULT VALUE"));
-  };
+
   return (
     <div>
       <h2 className="h-11 border-b text-sm flex items-center px-2">
@@ -62,7 +55,6 @@ const DataSourceWrapper: FC = () => {
         </Button>
       </h2>
       {resources.map((item) => {
-        const records = item.getRecords();
         return (
           <Item key={item.id} className="px-2">
             <ItemHeader>
@@ -77,21 +69,9 @@ const DataSourceWrapper: FC = () => {
                 </Button>
               </ItemActions>
             </ItemHeader>
-            {records.map((record) => {
-              console.log(record, record.get("name"));
-              return (
-                <div key={`${item.id}-${record.id}`}>
-                  <InputGroup>
-                    <InputGroupInput defaultValue={record.get("id")} />
-                    <InputGroupInput defaultValue={record.get("name")} />
-                    <InputGroupButton onClick={() => handleCopyPath(record)}>
-                      <ClipboardIcon />
-                    </InputGroupButton>
-                  </InputGroup>
-                  {JSON.stringify(record.toJSON())}
-                </div>
-              );
-            })}
+            {item.getRecords().map((record) => (
+              <DataRecordField key={record.id} record={record} />
+            ))}
           </Item>
         );
       })}

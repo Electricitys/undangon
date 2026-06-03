@@ -217,7 +217,7 @@ export default function TemplateEditPage() {
                 loading={tagsLoading}
               />
 
-              <div className="flex space-x-2">
+              <div className="flex space-x-2 mb-12">
                 <Button type="button" variant="outline">
                   Cancel
                 </Button>

@@ -8,8 +8,10 @@ import type {
 } from "@refinedev/core";
 import type { User } from "./payload-types";
 import { clientSDK } from "./client-sdk";
-import { useLocalStorage } from "../hooks/use-local-storage";
 import { SERVER_URL } from "../constants";
+
+const TOKEN_KEY = "undangon-token";
+const EXPIRE_KEY = "undangon-token-expire";
 
 type LoginResult = {
   exp?: number;
@@ -42,9 +44,6 @@ type RegisterParams =
 
 export const authProvider = (): AuthProvider => {
   const client = clientSDK();
-  const [token, setToken, removeToken] = useLocalStorage("undangon-token", "");
-  const [tokenExpireDate, setTokenExpireDate, removeTokenExpireDate] =
-    useLocalStorage<number | undefined>("undangon-token-expire", undefined);
   const self = {
     // required methods
     login: async (params: LoginParams): Promise<AuthActionResponse> => {
@@ -74,8 +73,10 @@ export const authProvider = (): AuthProvider => {
               description: "You have successfully logged in.",
             };
             if (res.token) {
-              setTokenExpireDate(res.exp);
-              setToken(res.token);
+              localStorage.setItem(TOKEN_KEY, res.token);
+              if (res.exp) {
+                localStorage.setItem(EXPIRE_KEY, res.exp.toString());
+              }
             }
           }
         }
@@ -90,11 +91,18 @@ export const authProvider = (): AuthProvider => {
       };
 
       try {
-        // If no token in localStorage, try to check the session via /me 
+        const token = localStorage.getItem(TOKEN_KEY);
+        const expireStr = localStorage.getItem(EXPIRE_KEY);
+        const tokenExpireDate = expireStr ? parseInt(expireStr) : undefined;
+
+        // If no token in localStorage, try to check the session via /me
         // Payload will send the HttpOnly cookie automatically if credentials: 'include' is set.
         if (!token || !tokenExpireDate) {
           try {
-            const meRes = await client.me({ collection: "users" }, { credentials: "include" });
+            const meRes = await client.me(
+              { collection: "users" },
+              { credentials: "include" },
+            );
             if (meRes?.user) {
               result.authenticated = true;
               return result;
@@ -132,16 +140,18 @@ export const authProvider = (): AuthProvider => {
 
           // If refresh failed, clear stored auth and redirect to login
           if ((res as any).errors || !res.refreshedToken) {
-            removeToken();
-            removeTokenExpireDate();
+            localStorage.removeItem(TOKEN_KEY);
+            localStorage.removeItem(EXPIRE_KEY);
             result.authenticated = false;
             result.redirectTo = "/login";
             return result;
           }
 
           // Save updated token & expiry
-          setToken(res.refreshedToken);
-          setTokenExpireDate(res.exp);
+          localStorage.setItem(TOKEN_KEY, res.refreshedToken);
+          if (res.exp) {
+            localStorage.setItem(EXPIRE_KEY, res.exp.toString());
+          }
         }
         // console.log(result);
         // if (!result.authenticated) {
@@ -154,8 +164,8 @@ export const authProvider = (): AuthProvider => {
         return result;
       } catch (error) {
         // On error, clear tokens and require login
-        removeToken();
-        removeTokenExpireDate();
+        localStorage.removeItem(TOKEN_KEY);
+        localStorage.removeItem(EXPIRE_KEY);
         result.authenticated = false;
         result.redirectTo = "/login";
         return result;
@@ -170,8 +180,8 @@ export const authProvider = (): AuthProvider => {
           // headers: { Authorization: `JWT ${token}` }
         },
       });
-      removeToken();
-      removeTokenExpireDate();
+      localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(EXPIRE_KEY);
       return {
         success: true,
       };

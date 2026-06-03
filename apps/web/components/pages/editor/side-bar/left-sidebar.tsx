@@ -14,6 +14,7 @@ import {
 import { useLeftSidebarContext } from "./left-sidebar-provider";
 import { VariableManager } from "../variable-manager";
 import SectionManager from "../section-manager";
+import { DataSourceManager } from "../data-source-manager";
 
 export default function LeftSidebar({
   className,
@@ -58,9 +59,14 @@ export default function LeftSidebar({
           </BlocksProvider>
         </ScrollArea>
       )}
-      {isSelected("data-sources") && (
+      {/* {isSelected("data-sources") && (
         <ScrollArea className={"grow h-px"}>
           <VariableManager />
+        </ScrollArea>
+      )} */}
+      {isSelected("data-sources") && (
+        <ScrollArea className={"grow h-px"}>
+          <DataSourceManager />
         </ScrollArea>
       )}
       {isSelected("section") && <SectionManager />}

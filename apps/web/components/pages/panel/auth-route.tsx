@@ -38,18 +38,6 @@ export default function AuthRouteLayout({
 
   const isAuthenticated = hasAuthProvider ? isAuthenticatedStatus : true;
 
-  if (!hasAuthProvider) {
-    return "No `auth-provider` found";
-  }
-
-  if (isLoading) {
-    return <LoadingPage label="Authenticating" />;
-  }
-
-  if (isAuthenticated) {
-    return <UserContextProvider>{children ?? null}</UserContextProvider>;
-  }
-
   const appliedRedirect =
     typeof redirectOnFail === "string"
       ? redirectOnFail
@@ -58,15 +46,36 @@ export default function AuthRouteLayout({
   const pathname = `${parsed.pathname}`.replace(/(\?.*|#.*)$/, "");
 
   // Handle redirection client-side if not authenticated
+  // This hook is now called unconditionally before any early returns.
   useEffect(() => {
-    if (!isLoading && !isAuthenticated && pathname !== "/login") {
+    if (
+      hasAuthProvider &&
+      !isLoading &&
+      !isAuthenticated &&
+      pathname !== "/login"
+    ) {
       go({
         to: appliedRedirect,
         query: { to: pathname },
         type: "replace",
       });
     }
-  }, [isLoading, isAuthenticated, pathname, appliedRedirect, go]);
+  }, [
+    hasAuthProvider,
+    isLoading,
+    isAuthenticated,
+    pathname,
+    appliedRedirect,
+    go,
+  ]);
+
+  if (!hasAuthProvider) {
+    return "No `auth-provider` found";
+  }
+
+  if (isLoading) {
+    return <LoadingPage label="Authenticating" />;
+  }
 
   if (!isAuthenticated) {
     return null; // Or a smaller loading spinner while redirecting

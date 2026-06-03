@@ -38,6 +38,7 @@ import { GjsPluginAbsoluteMode } from "./plugins/absolute-mode";
 import { Block } from "@/components/providers/payload-types";
 import { UserBlockManagerProps } from "./blocks-manager/user-blocks";
 import { GjsPluginCopyPasteClipboard } from "./plugins/copy-paste-clipboard";
+import GjsDataSourcePlugin from "./plugins/data-source-plugin";
 
 type EditorProps = {
   initialData?: ProjectData;
@@ -182,8 +183,9 @@ export const Editor: FC<EditorProps> = ({
         }),
         usePlugin(GjsPluginSectionBlock, {}),
         usePlugin(GjsPluginCoverBlock, {}),
-        usePlugin(GJSPluginVariableManager, {}),
+        // usePlugin(GJSPluginVariableManager, {}),
         usePlugin(GjsPluginAbsoluteMode, {}),
+        usePlugin(GjsDataSourcePlugin, {}),
       ]}
       onEditor={handleEditor}
     >
