@@ -1,12 +1,14 @@
 import { useEditorMaybe } from "@grapesjs/react";
-import { DataRecordProps, DataSource } from "grapesjs";
+import { DataRecord, DataRecordProps, DataSource } from "grapesjs";
 import {
   createContext,
   FC,
   PropsWithChildren,
   useContext,
   useEffect,
+  useMemo,
   useState,
+  useCallback,
 } from "react";
 
 type DataSourceContextValue = {
@@ -14,35 +16,58 @@ type DataSourceContextValue = {
   resources: DataSource[];
   add: (id: string, records: DataRecordProps[]) => void;
   remove: (id: string) => void;
+  addRecord: (source: DataSource, record: DataRecordProps) => void;
+  removeRecord: (sourceId: string, recordId: string) => void;
 };
 
 const DataSourceContext = createContext<DataSourceContextValue>(null as any);
 
 export const DataSourceProvider: FC<PropsWithChildren> = ({ children }) => {
   const editor = useEditorMaybe();
-  const [propState, setPropState] = useState<DataSourceContextValue>({
-    isLoading: true,
-    resources: [],
-    add: () => {},
-    remove: () => {},
-  });
+  const [resources, setResources] = useState<DataSource[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  const add = useCallback(
+    (id: string, records: DataRecordProps[]) => {
+      editor?.DataSources.add({ id, records });
+    },
+    [editor],
+  );
+
+  const remove = useCallback(
+    (id: string) => {
+      editor?.DataSources.remove(id);
+    },
+    [editor],
+  );
+
+  const addRecord = useCallback(
+    (source: DataSource, record: DataRecordProps) => {
+      source.addRecord(record);
+      source.trigger("data");
+    },
+    [],
+  );
+
+  const removeRecord = useCallback(
+    (sourceId: string, recordId: string) => {
+      const source = editor?.DataSources.get(sourceId);
+      if (source) {
+        source.removeRecord(recordId);
+        source.trigger("data");
+      }
+    },
+    [editor],
+  );
 
   useEffect(() => {
     if (!editor) return;
     const { DataSources } = editor;
-    const event = "data"; // Listen to any data-related changes
+    const event = "data data:add data:remove data:update";
 
     const up = () => {
-      setPropState({
-        isLoading: false,
-        resources: [...DataSources.getAll()], // Spread to trigger React re-render
-        add: (id: string, records: DataRecordProps[]) => {
-          DataSources.add({ id, records });
-        },
-        remove: (id: string) => {
-          DataSources.remove(id);
-        },
-      });
+      setResources([...DataSources.getAll()]);
+      setIsLoading(false);
     };
 
     editor.on(event, up);
@@ -52,8 +77,20 @@ export const DataSourceProvider: FC<PropsWithChildren> = ({ children }) => {
     };
   }, [editor]);
 
+  const value = useMemo(
+    () => ({
+      isLoading,
+      resources,
+      add,
+      remove,
+      addRecord,
+      removeRecord,
+    }),
+    [isLoading, resources, add, remove, addRecord, removeRecord],
+  );
+
   return (
-    <DataSourceContext.Provider value={propState}>
+    <DataSourceContext.Provider value={value}>
       {children}
     </DataSourceContext.Provider>
   );

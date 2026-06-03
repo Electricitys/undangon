@@ -5,18 +5,30 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "@repo/ui/components/ui/input-group";
-import { ClipboardIcon, Settings2Icon, CheckIcon } from "lucide-react";
+import {
+  ClipboardIcon,
+  Settings2Icon,
+  CheckIcon,
+  Trash2Icon,
+} from "lucide-react";
 import { FieldRegistry } from "./fields/registry";
 import { Button } from "@repo/ui/components/ui/button";
+import { useDataSource } from "./provider";
 
-export const DataRecordField: FC<{ record: DataRecord }> = ({ record }) => {
+export const DataRecordField: FC<{ record: DataRecord; sourceId: string }> = ({
+  record,
+  sourceId,
+}) => {
+  const { removeRecord } = useDataSource();
   const [isEditing, setIsEditing] = useState(false);
   const type = record.get("type") || "text";
   const FieldComponent = FieldRegistry[type] || FieldRegistry.text;
 
   const handleCopyPath = () => {
-    const path = record.getPaths("value");
-    if (path[0]) navigator.clipboard.writeText(path[0]);
+    // Generate path manually to avoid Backbone "cl is undefined" errors
+    const recordId = record.get("id");
+    const path = `${sourceId}.${recordId}.value`;
+    navigator.clipboard.writeText(path);
   };
 
   return (
@@ -87,6 +99,13 @@ export const DataRecordField: FC<{ record: DataRecord }> = ({ record }) => {
         )}
         <InputGroupButton onClick={handleCopyPath} title="Copy GrapesJS Path">
           <ClipboardIcon size={14} />
+        </InputGroupButton>
+        <InputGroupButton
+          onClick={() => removeRecord(sourceId, String(record.get("id")))}
+          title="Remove Record"
+          className="text-destructive hover:text-destructive hover:bg-destructive/10"
+        >
+          <Trash2Icon size={14} />
         </InputGroupButton>
       </InputGroup>
     </div>
