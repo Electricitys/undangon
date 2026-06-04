@@ -32,22 +32,44 @@ export const DataRecordField: FC<{ record: DataRecord; sourceId: string }> = ({
   };
 
   return (
-    <div className="mb-3 p-2 border rounded-md bg-secondary/10 group">
+    <div className="p-2 border rounded-md bg-secondary/10 group w-full">
       {/* Header Mode Toggle */}
       <div className="flex justify-between items-center mb-1">
-        <span className="text-[10px] font-mono opacity-50 truncate max-w-37.5">
+        <div className="flex gap-1 items-centerfont-mono truncate w-px grow">
           {record.get("id")}
-        </span>
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          className={
-            isEditing ? "text-primary" : "opacity-0 group-hover:opacity-100"
-          }
-          onClick={() => setIsEditing(!isEditing)}
-        >
-          {isEditing ? <CheckIcon size={12} /> : <Settings2Icon size={12} />}
-        </Button>
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            onClick={handleCopyPath}
+            title="Copy Variable"
+            className="opacity-0 group-hover:opacity-100"
+          >
+            <ClipboardIcon className="size-4" />
+          </Button>
+        </div>
+        <div className="flex gap-1">
+          {isEditing && (
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              onClick={() => removeRecord(sourceId, String(record.get("id")))}
+              title="Remove Record"
+              className="text-destructive hover:text-destructive hover:bg-destructive/10"
+            >
+              <Trash2Icon size={14} />
+            </Button>
+          )}
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            className={
+              isEditing ? "text-primary" : "opacity-0 group-hover:opacity-100"
+            }
+            onClick={() => setIsEditing(!isEditing)}
+          >
+            {isEditing ? <CheckIcon size={12} /> : <Settings2Icon size={12} />}
+          </Button>
+        </div>
       </div>
 
       {/* EDIT MODE: Metadata configuration */}
@@ -91,23 +113,13 @@ export const DataRecordField: FC<{ record: DataRecord; sourceId: string }> = ({
       )}
 
       {/* NORMAL MODE: The actual field value editor */}
-      <InputGroup className="flex-nowrap h-8">
+      <div>
         {FieldComponent ? (
           <FieldComponent record={record} />
         ) : (
           "Unrecognized Type"
         )}
-        <InputGroupButton onClick={handleCopyPath} title="Copy GrapesJS Path">
-          <ClipboardIcon size={14} />
-        </InputGroupButton>
-        <InputGroupButton
-          onClick={() => removeRecord(sourceId, String(record.get("id")))}
-          title="Remove Record"
-          className="text-destructive hover:text-destructive hover:bg-destructive/10"
-        >
-          <Trash2Icon size={14} />
-        </InputGroupButton>
-      </InputGroup>
+      </div>
     </div>
   );
 };

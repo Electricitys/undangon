@@ -20,6 +20,21 @@ const defaultValue = [
   },
 ];
 
+const defaultDataSource = [
+  {
+    id: "globalData",
+    records: [
+      {
+        id: "color-primary",
+        type: "color",
+        value: "New Value",
+        defaultValue: "",
+        placeholder: "",
+      },
+    ],
+  },
+];
+
 export const EditorWrapper: FC<EditorWrapperProps> = ({ template, assets }) => {
   const route = useRouter();
   const apiUrl = useApiUrl();
@@ -55,7 +70,9 @@ export const EditorWrapper: FC<EditorWrapperProps> = ({ template, assets }) => {
       ),
     ];
 
-    data.dataSources = [{ id: "testing-1", name: "COBA" }];
+    data.dataSources =
+      (template.data as ProjectData)?.dataSources || defaultDataSource;
+
     return data;
   }, [template, assets]);
 

@@ -18,6 +18,8 @@ type DataSourceContextValue = {
   remove: (id: string) => void;
   addRecord: (source: DataSource, record: DataRecordProps) => void;
   removeRecord: (sourceId: string, recordId: string) => void;
+  updateRecord: (record: DataRecord, attributes: Record<string, any>) => void;
+  sync: () => void;
 };
 
 const DataSourceContext = createContext<DataSourceContextValue>(null as any);
@@ -60,6 +62,23 @@ export const DataSourceProvider: FC<PropsWithChildren> = ({ children }) => {
     [editor],
   );
 
+  const updateRecord = useCallback(
+    (record: DataRecord, attributes: Record<string, any>) => {
+      record.set(attributes);
+      record.collection?.trigger("data");
+    },
+    [],
+  );
+
+  const sync = useCallback(() => {
+    if (!editor) return;
+    const allSources = editor.DataSources.getAll();
+    allSources.forEach((source) => source.trigger("data"));
+    // source.trigger("data"); // Notifies the plugin to sync components on the canvas
+    // setResources([...allSources]);
+    // setIsLoading(false);
+  }, [editor]);
+
   useEffect(() => {
     if (!editor) return;
     const { DataSources } = editor;
@@ -85,8 +104,19 @@ export const DataSourceProvider: FC<PropsWithChildren> = ({ children }) => {
       remove,
       addRecord,
       removeRecord,
+      updateRecord,
+      sync,
     }),
-    [isLoading, resources, add, remove, addRecord, removeRecord],
+    [
+      isLoading,
+      resources,
+      add,
+      remove,
+      addRecord,
+      removeRecord,
+      updateRecord,
+      sync,
+    ],
   );
 
   return (

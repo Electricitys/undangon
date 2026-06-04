@@ -2,7 +2,12 @@ import { FC } from "react";
 import { DataSourceProvider, useDataSource } from "./provider";
 import { WithEditor } from "@grapesjs/react";
 import { Button } from "@repo/ui/components/ui/button";
-import { PlusIcon, Trash2Icon } from "lucide-react";
+import {
+  CloudSyncIcon,
+  PlusIcon,
+  RefreshCwIcon,
+  Trash2Icon,
+} from "lucide-react";
 import { generateId } from "@repo/ui/lib/generate-id";
 import {
   ItemActions,
@@ -16,6 +21,7 @@ import {
 } from "@repo/ui/components/ui/input-group";
 import { DataSource } from "grapesjs";
 import { DataRecordField } from "./data-record-field";
+import { Separator } from "@repo/ui/components/ui/separator";
 
 export const DataSourceManager: FC = () => {
   return (
@@ -28,7 +34,7 @@ export const DataSourceManager: FC = () => {
 };
 
 const DataSourceWrapper: FC = () => {
-  const { resources, add, remove, addRecord } = useDataSource();
+  const { resources, add, remove, addRecord, sync } = useDataSource();
   const handleAddSource = () => {
     add(generateId(), [
       {
@@ -58,51 +64,57 @@ const DataSourceWrapper: FC = () => {
         <Button variant={"ghost"} size={"icon-sm"} onClick={handleAddSource}>
           <PlusIcon />
         </Button>
+        <Button variant="ghost" size="icon-sm" onClick={sync}>
+          <RefreshCwIcon />
+        </Button>
       </h2>
       {resources.map((item) => {
         return (
-          <Item key={item.id} className="px-2">
-            <ItemHeader>
-              <ItemMedia className="flex-1">
-                <InputGroup className="h-7 border-none bg-transparent shadow-none">
-                  <InputGroupInput
-                    className="h-7 text-xs font-bold p-0 focus-visible:ring-0"
-                    defaultValue={item.id}
-                    onBlur={(e) => {
-                      const newId = e.target.value;
-                      if (newId && newId !== item.id) {
-                        item.set("id", newId);
-                      }
-                    }}
-                  />
-                </InputGroup>
-              </ItemMedia>
-              <ItemActions>
-                <Button
-                  variant={"ghost"}
-                  size={"icon-sm"}
-                  onClick={() => handleAddRecord(item)}
-                >
-                  <PlusIcon />
-                </Button>
-                <Button
-                  variant={"ghost"}
-                  size={"icon-sm"}
-                  className="text-destructive hover:text-destructive hover:bg-destructive/10"
-                  onClick={() => remove(String(item.id))}
-                >
-                  <Trash2Icon />
-                </Button>
-              </ItemActions>
-            </ItemHeader>
-            {item.getRecords().map((record) => (
-              <DataRecordField
-                key={record.id}
-                record={record}
-                sourceId={String(item.id)}
-              />
-            ))}
-          </Item>
+          <>
+            <Item key={item.id} className="p-2 gap-2">
+              <ItemHeader>
+                <ItemMedia className="flex-1">
+                  <InputGroup className="h-7 border-none bg-transparent shadow-none">
+                    <InputGroupInput
+                      className="h-7 text-xs font-bold p-0 focus-visible:ring-0"
+                      defaultValue={item.id}
+                      onBlur={(e) => {
+                        const newId = e.target.value;
+                        if (newId && newId !== item.id) {
+                          item.set("id", newId);
+                        }
+                      }}
+                    />
+                  </InputGroup>
+                </ItemMedia>
+                <ItemActions className="gap-0">
+                  <Button
+                    variant={"ghost"}
+                    size={"icon-sm"}
+                    onClick={() => handleAddRecord(item)}
+                  >
+                    <PlusIcon />
+                  </Button>
+                  <Button
+                    variant={"ghost"}
+                    size={"icon-sm"}
+                    className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                    onClick={() => remove(String(item.id))}
+                  >
+                    <Trash2Icon />
+                  </Button>
+                </ItemActions>
+              </ItemHeader>
+              {item.getRecords().map((record) => (
+                <DataRecordField
+                  key={record.id}
+                  record={record}
+                  sourceId={String(item.id)}
+                />
+              ))}
+            </Item>
+            <Separator />
+          </>
         );
       })}
     </div>
