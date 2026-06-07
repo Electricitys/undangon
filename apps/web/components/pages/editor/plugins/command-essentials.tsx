@@ -37,6 +37,6 @@ export const GjsPluginCommandEssentials: Plugin<CommandEssentialsOptions> = (
   });
 
   for (let cmd of config.commands) {
-    commands.add(cmd.command, cmd.handler);
+    commands.add(cmd.command, cmd.handler as any);
   }
 };

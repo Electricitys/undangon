@@ -7,7 +7,9 @@ const nextConfig = {
   env: {
     NEXT_PUBLIC_APP_VERSION: packageData.version
   },
-  // Your Next.js config here
+  experimental: {
+    turbopackServerFastRefresh: false,
+  },
   webpack: (webpackConfig) => {
     webpackConfig.resolve.extensionAlias = {
       '.cjs': ['.cts', '.cjs'],

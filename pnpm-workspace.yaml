@@ -5,8 +5,8 @@ packages:
 catalog:
   '@types/eslint': ^19
   '@types/node': ^22
-  eslint: ^9.39.2
-  typescript: ^5.9.3
+  eslint: ^9.39.4
+  typescript: ^6.0.3
 
 catalogs:
   react19:
