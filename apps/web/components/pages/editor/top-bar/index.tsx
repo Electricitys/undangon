@@ -3,7 +3,7 @@ import { WithEditor } from "@grapesjs/react";
 import { cn } from "@repo/ui/lib/utils";
 import { TopBarLeftButtons } from "./top-bar-left-buttons";
 import { TopBarRightButtons } from "./top-bar-right-buttons";
-import { DeviceSelector } from "./device-selector";
+// import { DeviceSelector } from "./device-selector";
 
 export default function Topbar({
   className,
@@ -13,11 +13,8 @@ export default function Topbar({
       className={cn("gjs-top-sidebar flex items-center p-1 h-11", className)}
     >
       <WithEditor>
-        {/* <TopMenuBar /> */}
         <TopBarLeftButtons />
-        <div className="grow">
-          <DeviceSelector />
-        </div>
+        <div className="grow">{/* <DeviceSelector /> */}</div>
         <TopBarRightButtons />
       </WithEditor>
     </div>

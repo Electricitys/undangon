@@ -73,10 +73,7 @@ const DEFAULT_OPTIONS: EditorConfig = {
   },
   canvas: {
     styles: ["/editor-style.css"],
-    scripts: [
-      // "https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4",
-      "/tailwind_browser@4.1.18.js",
-    ],
+    scripts: ["/tailwind_browser@4.1.18.js"],
   },
   deviceManager: {
     default: "mobile-small",

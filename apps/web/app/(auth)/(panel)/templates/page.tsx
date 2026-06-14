@@ -86,15 +86,15 @@ export default function TemplateList() {
                 </AspectRatio>
               </div>
               <div className="pt-2">
-                <Button variant={"link"} className="p-0 size-auto mb-1">
+                <Button variant={"link"} className="p-0 size-auto text-left whitespace-pre-wrap mb-1">
                   {template.title}
                 </Button>
                 <p className="text-xs text-muted-foreground">
-                  Edited {dayjs.duration(template.updatedAt).humanize()}
+                  Edited{" "}
+                  {dayjs(template.updatedAt).fromNow(true)}
                   <span className="px-1">•</span>
                   {owner.name || owner.username || "No user"}
                 </p>
-                <p className="text-xs text-muted-foreground"></p>
               </div>
             </Link>
           );

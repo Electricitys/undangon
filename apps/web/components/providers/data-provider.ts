@@ -5,6 +5,7 @@ import { clientSDK } from "./client-sdk";
 import { convertRefineSortToPayload } from "./query-converter/sort";
 import { convertRefineFilterToPayload } from "./query-converter/filter";
 import { SERVER_URL } from "../constants";
+import { JoinQuery } from "payload";
 // import { useLocalStorage } from "../hooks/use-local-storage";
 
 export const dataProvider = (): DataProvider => {
@@ -46,7 +47,7 @@ export const dataProvider = (): DataProvider => {
         },
         config,
       );
-      return res;
+      return { data: res };
     },
     deleteOne: async (props) => {
       const resource = props.resource as any;
@@ -100,11 +101,17 @@ export const dataProvider = (): DataProvider => {
       const resource = props.resource as any;
       const select = props.meta?.select as { [k: string]: boolean };
       const depth = props.meta?.depth as number;
+      const joins = props.meta?.joins as JoinQuery;
+      const pagination = props.pagination;
       const res = await client.find(
         {
           collection: resource,
           sort: convertRefineSortToPayload(props.sorters),
           where: convertRefineFilterToPayload(props.filters),
+          limit: pagination?.pageSize,
+          page: pagination?.currentPage,
+          joins: joins,
+          pagination: pagination?.mode === "server",
           select: select as any,
           depth,
         },
@@ -113,6 +120,8 @@ export const dataProvider = (): DataProvider => {
       return {
         data: res.docs,
         total: res.totalDocs,
+        limit: res.limit,
+        page: res.page,
       };
     },
     getApiUrl: () => client.baseURL,

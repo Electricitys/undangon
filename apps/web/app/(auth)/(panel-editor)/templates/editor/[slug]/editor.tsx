@@ -2,7 +2,14 @@ import { FC, useCallback, useMemo } from "react";
 import { Editor } from "@/components/pages/editor/editor";
 import { Editor as GEditor, ProjectData } from "grapesjs";
 import { Media, Template } from "@/components/providers/payload-types";
-import { useApiUrl, useCreate, useDelete, useUpdate } from "@refinedev/core";
+import {
+  BaseRecord,
+  UpdateResponse,
+  useApiUrl,
+  useCreate,
+  useDelete,
+  useUpdate,
+} from "@refinedev/core";
 import { useRouter } from "next/navigation";
 import { generateId } from "@repo/ui/lib/generate-id";
 import { htmlToImageFile } from "@/components/hooks/html-to-file";
@@ -87,7 +94,7 @@ export const EditorWrapper: FC<EditorWrapperProps> = ({ template, assets }) => {
       const html = (
         el?.getElementsByClassName("gjs-frame")[0] as HTMLIFrameElement
       ).contentDocument?.body as HTMLBodyElement;
-      if (!el) return;
+      if (!el) return null;
 
       const file = await htmlToImageFile(html, {
         filename: `${template?.slug}_thumbnail_${generateId()}.jpeg`,
@@ -100,11 +107,13 @@ export const EditorWrapper: FC<EditorWrapperProps> = ({ template, assets }) => {
           return assetId;
         });
 
-      await new Promise((resolve, reject) => {
-        const onSettled = async (thumbnailAsset: any) => {
-          if (!thumbnailAsset) return;
-          delete data.assets;
-          await handleUpdate(
+      return await new Promise<Template | null>((resolve, reject) => {
+        const onSettled = async (data?: UpdateResponse<BaseRecord>) => {
+          console.log("SETTLED", data);
+          const thumbnailAsset = data?.data as Media;
+          if (!thumbnailAsset) return null;
+          // delete data.assets;
+          handleUpdate(
             {
               resource: "templates",
               id: template?.id,
@@ -114,7 +123,10 @@ export const EditorWrapper: FC<EditorWrapperProps> = ({ template, assets }) => {
                 thumbnailAsset: thumbnailAsset.id,
               },
             },
-            { onSettled: resolve, onError: reject },
+            {
+              onSettled: (data) => resolve(data?.data as Template),
+              onError: reject,
+            },
           );
         };
 
@@ -158,8 +170,14 @@ export const EditorWrapper: FC<EditorWrapperProps> = ({ template, assets }) => {
   );
 
   const handleExit = async (editor: GEditor) => {
-    await handleSave(editor.getProjectData(), editor);
-    route.back();
+    console.log("EXIT");
+    try {
+      await handleSave(editor.getProjectData(), editor);
+    } catch (err) {
+      console.log("ERR", err);
+    }
+    console.log("PUSH", `/templates/edit/${template.id}`);
+    route.push(`/templates/edit/${template.id}`);
   };
 
   const handleAssetUpload = async (

@@ -1,3 +1,4 @@
+import crypto from 'node:crypto'
 import type { Payload } from 'payload'
 
 export const seedUsers = async (payload: Payload) => {
@@ -19,7 +20,20 @@ export const seedUsers = async (payload: Payload) => {
         name: 'Admin User',
       },
     })
-    payload.logger.info('Admin user created successfully.')
+    const apiKey = crypto.randomUUID()
+    await payload.create({
+      collection: 'users',
+      data: {
+        email: 'public@undangon.local',
+        username: 'public',
+        password: 'changeme', // Ensure you change this in production
+        roles: ['admin'],
+        name: 'Public User',
+        enableAPIKey: true,
+        apiKey: apiKey,
+      },
+    })
+    payload.logger.info('Admin and Public user created successfully.')
   } else {
     payload.logger.info('Users already exist, skipping initial seed.')
   }
