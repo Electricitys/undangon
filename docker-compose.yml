@@ -9,7 +9,7 @@ services:
     environment:
       - SERVER_URL=http://api:3001/api
     ports:
-      - 3000:3000
+      - ${WEB_PORT:-3000}:3000
   api:
     # container_name: api
     image: undangon-api:latest
@@ -21,10 +21,10 @@ services:
     environment:
       - POSTGRES_URI=postgres://postgres:changeme@db/undangon-db
       - POSTGRES_PUSH=false
-      - PAYLOAD_SECRET=YOUR_SECRET_HERE
+      - PAYLOAD_SECRET=${API_PAYLOAD_SECRET:-super-secure-jwt-payload-key-32}
       - SERVER_URL=localhost:3001
     ports:
-      - 3001:3001
+      - ${API_PORT:-3001}:3001
     volumes:
       - ./apps/api/media:/app/apps/api/media
   db:
@@ -38,4 +38,4 @@ services:
     volumes:
       - ./postgres:/data/postgres
     ports:
-      - 5432:5432
+      - ${DB_PORT:-5432}:5432
