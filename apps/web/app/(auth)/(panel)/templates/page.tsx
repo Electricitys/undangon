@@ -19,8 +19,8 @@ import {
 } from "@repo/ui/components/ui/empty";
 import { Button } from "@repo/ui/components/ui/button";
 import { AspectRatio } from "@repo/ui/components/ui/aspect-ratio";
-import Image from "next/image";
 import { useDocumentTitle } from "@refinedev/nextjs-router/pages";
+import { useOrigin } from "@/components/hooks/use-hostname";
 
 export default function TemplateList() {
   const {
@@ -32,6 +32,8 @@ export default function TemplateList() {
       select: {},
     },
   });
+
+  const origin = useOrigin();
 
   useDocumentTitle({ i18nKey: "documentTitle.templates.list" });
 
@@ -65,6 +67,10 @@ export default function TemplateList() {
         {result.data.map((template) => {
           const thumbnail = template.thumbnailAsset as Media | null;
           const owner = template.owner as User;
+          const thumbnailUrl = thumbnail?.thumbnailURL
+            ? `${origin}${thumbnail?.thumbnailURL}`
+            : "https://placehold.co/384x480.webp?text=No+preview+yet";
+
           return (
             <Link key={template.id} href={`/templates/edit/${template.id}`}>
               <div className="rounded-lg overflow-hidden border">
@@ -72,26 +78,27 @@ export default function TemplateList() {
                   ratio={4 / 3}
                   className="bg-muted dark:bg-muted-foreground"
                 >
-                  <Image
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
                     className="object-contain size-full"
                     style={{ backgroundImage: "var(--srg-bg-checker)" }}
                     alt={thumbnail?.alt || "placeholder"}
                     height={thumbnail?.height || 384}
                     width={thumbnail?.width || 480}
-                    src={
-                      thumbnail?.thumbnailURL ||
-                      "https://placehold.co/384x480.webp?text=No+preview+yet"
-                    }
+                    loading="lazy"
+                    src={thumbnailUrl}
                   />
                 </AspectRatio>
               </div>
               <div className="pt-2">
-                <Button variant={"link"} className="p-0 size-auto text-left whitespace-pre-wrap mb-1">
+                <Button
+                  variant={"link"}
+                  className="p-0 size-auto text-left whitespace-pre-wrap mb-1"
+                >
                   {template.title}
                 </Button>
                 <p className="text-xs text-muted-foreground">
-                  Edited{" "}
-                  {dayjs(template.updatedAt).fromNow(true)}
+                  Edited {dayjs(template.updatedAt).fromNow(true)}
                   <span className="px-1">•</span>
                   {owner.name || owner.username || "No user"}
                 </p>

@@ -1,4 +1,4 @@
-import packageData from './package.json' with { type: 'json' };
+import packageData from "./package.json" with { type: "json" };
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -7,11 +7,17 @@ const nextConfig = {
     NEXT_PUBLIC_APP_VERSION: packageData.version,
   },
   images: {
-    remotePatterns: [{
-      protocol: 'https',
-      hostname: 'placehold.co',
-      pathname: '/**',
-    },],
+    remotePatterns: [
+      {
+        protocol: "https",
+        hostname: "placehold.co",
+        pathname: "/**",
+      },
+      {
+        hostname: "localhost",
+        pathname: "/**",
+      },
+    ],
   },
 };
 

@@ -102,7 +102,8 @@ const DEFAULT_OPTIONS: EditorConfig = {
     ],
   },
   telemetry: false,
-  avoidInlineStyle: false,
+  // avoidInlineStyle: false,
+  avoidDefaults: true,
 };
 
 export const Editor: FC<EditorProps> = ({
@@ -129,8 +130,7 @@ export const Editor: FC<EditorProps> = ({
         run: (editor) => {
           if (onSave) {
             const data = editor.getProjectData();
-            console.log("JS", data);
-            onSave(editor.getProjectData(), editor);
+            onSave(data, editor);
           }
         },
       },
@@ -170,7 +170,7 @@ export const Editor: FC<EditorProps> = ({
       plugins={[
         usePlugin(GjsPluginCopyPasteClipboard, {}),
         usePlugin(GjsPluginCanvasFullSize, {}),
-        usePlugin(GjsPluginBlockBasic, {}),
+        // usePlugin(GjsPluginBlockBasic, {}),
         usePlugin(GjsPluginBasicBlocks, {}),
         // usePlugin(GjsPluginDynamicDataBlock, {}),
         usePlugin(GjsPluginCommandEssentials, {

@@ -9,6 +9,8 @@ import { GjsPluginBasicBlocks } from "@/components/pages/editor/plugins/basic-bl
 import GjsPluginBlockBasic from "grapesjs-blocks-basic";
 import { serverSideClientSDK } from "@/components/providers/server-side-client-sdk";
 import { createClient } from "@/components/pages/public/createClient";
+import GjsDataSourcePlugin from "@/components/pages/editor/plugins/data-source-plugin";
+import { GjsPluginCoverBlock } from "@/components/pages/editor/plugins/cover-block";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 120;
@@ -49,12 +51,14 @@ export default async function InvitationPreviewPage({
   const { slug } = await params;
   const { client } = await createClient();
   const res = await client.getOne<Invitation>({
-    resource: "invitations",
+    resource: "templates",
     id: 0,
     meta: {
       slug,
     },
   });
+
+  console.log(res);
 
   if (!res.data) {
     notFound();
@@ -63,21 +67,26 @@ export default async function InvitationPreviewPage({
   const editor = grapesjs.init({
     projectData: res.data.data as ProjectData,
     headless: true,
-    plugins: [
-      GjsPluginCanvasFullSize,
-      GjsPluginBlockBasic,
-      GjsPluginBasicBlocks,
-      GjsPluginSectionBlock,
-    ],
+    plugins: [GjsDataSourcePlugin, GjsPluginCoverBlock],
   });
+
   const html = editor.getHtml({
     asDocument: false,
     tag: "div",
     keepInlineStyle: true,
   });
 
+  const css = editor.getCss({
+    keepUnusedStyles: true,
+  });
+
+  const completeHTML = `<style>${css}</style>${html}`;
+
   return (
-    <div dangerouslySetInnerHTML={{ __html: html }}>
+    <div
+      data-env="production"
+      dangerouslySetInnerHTML={{ __html: completeHTML }}
+    >
       {/* <GenerateContent data={{}} /> */}
     </div>
   );

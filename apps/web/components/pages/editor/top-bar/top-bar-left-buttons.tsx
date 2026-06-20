@@ -124,7 +124,7 @@ export const TopBarLeftButtons = (
                   Outline
                 </MenubarCheckboxItem>
                 <MenubarCheckboxItem
-                  checked={Commands.isActive("core:component-outline")}
+                  checked={Commands.isActive("designer:set-absolute-mode")}
                   onClick={() =>
                     Commands.isActive("designer:set-absolute-mode")
                       ? Commands.stop("designer:set-absolute-mode")

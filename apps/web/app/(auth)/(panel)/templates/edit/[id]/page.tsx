@@ -62,8 +62,7 @@ export default function TemplateEditPage() {
       },
       depth: 1,
     },
-    onMutationSuccess(data, variables, context, isAutoSave) {
-      console.log(data);
+    onMutationSuccess() {
       go({
         to: "/templates",
         type: "replace",

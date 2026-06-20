@@ -30,7 +30,7 @@ export default function PageManager({
         <div className="flex items-center gap-2">
           Pages
           <Button
-            asChild
+            asChild={true}
             type="button"
             variant={"ghost"}
             size={"icon-sm"}
@@ -43,20 +43,20 @@ export default function PageManager({
           </Button>
         </div>
       </AccordionTrigger>
-      <AccordionContent className="min-h-[230px]">
+      <AccordionContent className="min-h-57.5">
         {pages.map((page, index) => (
           <div
             key={page.getId()}
             className={cn(
               "flex items-center pr-2 border-t",
-              index === 0 && "border-none"
+              index === 0 && "border-none",
             )}
           >
             <Button
               variant="ghost"
               className={cn(
-                "flex-grow text-left justify-start",
-                selected === page && "font-semibold"
+                "grow text-left justify-start",
+                selected === page && "font-semibold",
               )}
               onClick={() => select(page)}
             >

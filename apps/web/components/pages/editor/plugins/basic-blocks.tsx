@@ -158,13 +158,13 @@ export const GjsPluginBasicBlocks: Plugin<BasicBlocksOptions> = (
   });
 
   bm.add("srg-button-1", {
-    category: "Basic",
+    category,
     label: "Button",
     media: `<svg viewBox="0 0 24 24"><path fill="currentColor" d="M2 20h20V4H2v16Zm-1 0V4a1 1 0 0 1 1-1h20a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1Z"/></svg>`,
     content: `<button class="p-2 inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium bg-primary"><span data-gjs-name="label">Click Here</span></button>`,
   });
   bm.add("srg-text-1", {
-    category: "Seragam",
+    category,
     activate: true,
     select: true,
     label: "Text",

@@ -2,12 +2,9 @@ import { ReactElement } from "react";
 import { notFound } from "next/navigation";
 import grapesjs, { ProjectData } from "grapesjs";
 import { Invitation } from "@/components/providers/payload-types";
-import { GjsPluginCanvasFullSize } from "@/components/pages/editor/plugins/canvas-full-size";
-import { GjsPluginBasicBlocks } from "@/components/pages/editor/plugins/basic-blocks";
-import GjsPluginBlockBasic from "grapesjs-blocks-basic";
-import { GjsPluginCoverBlock } from "@/components/pages/editor/plugins/cover-block";
 import { createClient } from "@/components/pages/public/createClient";
 import GjsDataSourcePlugin from "@/components/pages/editor/plugins/data-source-plugin";
+import { GjsPluginCoverBlock } from "@/components/pages/editor/plugins/cover-block";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 120;
@@ -66,14 +63,8 @@ export default async function TemplatePreviewPage({
   const editor = grapesjs.init({
     projectData: res.data.data as ProjectData,
     headless: true,
-    plugins: [
-      // GjsPluginCanvasFullSize,
-      // GjsPluginBlockBasic,
-      // GjsPluginBasicBlocks,
-      // GjsPluginCoverBlock,
-      GjsDataSourcePlugin,
-    ],
-    avoidInlineStyle: false,
+    plugins: [GjsDataSourcePlugin, GjsPluginCoverBlock],
+    // avoidInlineStyle: false,
   });
 
   const html = editor.getHtml({
@@ -85,9 +76,6 @@ export default async function TemplatePreviewPage({
   const css = editor.getCss({
     keepUnusedStyles: true,
   });
-
-  console.log("html", html);
-  console.log("css", css);
 
   const completeHTML = `<style>${css}</style>${html}`;
 
