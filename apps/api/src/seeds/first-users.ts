@@ -1,7 +1,7 @@
 import crypto from 'node:crypto'
 import type { Payload } from 'payload'
 
-export const seedUsers = async (payload: Payload) => {
+export const seedFirstUser = async (payload: Payload) => {
   // Check if any users exist
   const users = await payload.find({
     collection: 'users',
@@ -15,13 +15,13 @@ export const seedUsers = async (payload: Payload) => {
       data: {
         email: 'admin@undangon.com',
         username: 'admin',
-        password: 'password', // Ensure you change this in production
+        password: 'changeme', // Ensure you change this in production
         roles: ['admin'],
         name: 'Admin User',
       },
     })
     const apiKey = crypto.randomUUID()
-    await payload.create({
+    const publicUser = await payload.create({
       collection: 'users',
       data: {
         email: 'public@undangon.local',
@@ -34,6 +34,17 @@ export const seedUsers = async (payload: Payload) => {
       },
     })
     payload.logger.info('Admin and Public user created successfully.')
+
+    await payload.create({
+      collection: 'keys',
+      data: {
+        apiKey: apiKey,
+        enableAPIKey: true,
+        name: 'Public Access',
+        owner: publicUser.id,
+      },
+    })
+    payload.logger.info('Key for public access was created successfully.')
   } else {
     payload.logger.info('Users already exist, skipping initial seed.')
   }

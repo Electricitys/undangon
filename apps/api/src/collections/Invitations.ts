@@ -1,6 +1,7 @@
 import type { CollectionConfig } from 'payload'
-import { beforeOperationHook } from './Invitations.hooks'
 import { canReadPage } from './Invitations.access'
+import { SlugField } from '@/fields/slug-field'
+import { TagsField } from '@/fields/tags-field'
 
 export const Invitations: CollectionConfig = {
   slug: 'invitations',
@@ -20,12 +21,7 @@ export const Invitations: CollectionConfig = {
       type: 'text',
       required: true,
     },
-    {
-      name: 'slug',
-      type: 'text',
-      unique: true,
-      index: true,
-    },
+    SlugField({ basedOn: 'title', unique: true, index: true }),
     {
       name: 'assets',
       type: 'upload',
@@ -48,12 +44,7 @@ export const Invitations: CollectionConfig = {
       type: 'json',
       defaultValue: {},
     },
-    {
-      name: 'tags',
-      type: 'relationship',
-      relationTo: 'tags',
-      hasMany: true,
-    },
+    TagsField,
     {
       name: 'owner',
       type: 'relationship',
@@ -64,7 +55,4 @@ export const Invitations: CollectionConfig = {
       },
     },
   ],
-  hooks: {
-    beforeOperation: [beforeOperationHook],
-  },
 }

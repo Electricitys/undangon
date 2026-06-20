@@ -64,11 +64,13 @@ export type SupportedTimezones =
 export interface Config {
   auth: {
     users: UserAuthOperations;
+    keys: KeyAuthOperations;
   };
   blocks: {};
   collections: {
     users: User;
     media: Media;
+    keys: Key;
     teams: Team;
     plans: Plan;
     tags: Tag;
@@ -84,6 +86,7 @@ export interface Config {
   collectionsSelect: {
     users: UsersSelect<false> | UsersSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
+    keys: KeysSelect<false> | KeysSelect<true>;
     teams: TeamsSelect<false> | TeamsSelect<true>;
     plans: PlansSelect<false> | PlansSelect<true>;
     tags: TagsSelect<false> | TagsSelect<true>;
@@ -109,7 +112,7 @@ export interface Config {
   widgets: {
     collections: CollectionsWidget;
   };
-  user: User;
+  user: User | Key;
   jobs: {
     tasks: unknown;
     workflows: unknown;
@@ -144,6 +147,24 @@ export interface UserAuthOperations {
     | {
         username: string;
       };
+}
+export interface KeyAuthOperations {
+  forgotPassword: {
+    email: string;
+    password: string;
+  };
+  login: {
+    email: string;
+    password: string;
+  };
+  registerFirstUser: {
+    email: string;
+    password: string;
+  };
+  unlock: {
+    email: string;
+    password: string;
+  };
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -196,7 +217,15 @@ export interface Media {
   id: number;
   alt: string;
   owner?: (number | null) | User;
-  tags?: (number | Tag)[] | null;
+  tags?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   updatedAt: string;
   createdAt: string;
   url?: string | null;
@@ -237,14 +266,29 @@ export interface Media {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "tags".
+ * via the `definition` "keys".
  */
-export interface Tag {
+export interface Key {
   id: number;
   name: string;
-  slug: string;
+  meta?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  isDeleted?: boolean | null;
+  deletedAt?: string | null;
+  owner: number | User;
   updatedAt: string;
   createdAt: string;
+  enableAPIKey?: boolean | null;
+  apiKey?: string | null;
+  apiKeyIndex?: string | null;
+  collection: 'keys';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -288,6 +332,17 @@ export interface Plan {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "tags".
+ */
+export interface Tag {
+  id: number;
+  name: string;
+  slug: string;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "templates".
  */
 export interface Template {
@@ -299,15 +354,24 @@ export interface Template {
   coverAsset?: (number | null) | Media;
   thumbnailAsset?: (number | null) | Media;
   assets?: (number | Media)[] | null;
-  data?:
-    | {
+  data?: {
+    dataSources: {
+      id?: string;
+      records?: {
         [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
+      }[];
+      [k: string]: unknown;
+    }[];
+    pages: {
+      [k: string]: unknown;
+    }[];
+    styles?: {
+      [k: string]: unknown;
+    }[];
+    symbols?: {
+      [k: string]: unknown;
+    }[];
+  };
   meta?:
     | {
         [k: string]: unknown;
@@ -317,7 +381,15 @@ export interface Template {
     | number
     | boolean
     | null;
-  tags?: (number | Tag)[] | null;
+  tags?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   owner?: (number | null) | User;
   updatedAt: string;
   createdAt: string;
@@ -350,7 +422,15 @@ export interface Invitation {
     | number
     | boolean
     | null;
-  tags?: (number | Tag)[] | null;
+  tags?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   owner?: (number | null) | User;
   updatedAt: string;
   createdAt: string;
@@ -424,6 +504,10 @@ export interface PayloadLockedDocument {
         value: number | Media;
       } | null)
     | ({
+        relationTo: 'keys';
+        value: number | Key;
+      } | null)
+    | ({
         relationTo: 'teams';
         value: number | Team;
       } | null)
@@ -448,10 +532,15 @@ export interface PayloadLockedDocument {
         value: number | Block;
       } | null);
   globalSlug?: string | null;
-  user: {
-    relationTo: 'users';
-    value: number | User;
-  };
+  user:
+    | {
+        relationTo: 'users';
+        value: number | User;
+      }
+    | {
+        relationTo: 'keys';
+        value: number | Key;
+      };
   updatedAt: string;
   createdAt: string;
 }
@@ -461,10 +550,15 @@ export interface PayloadLockedDocument {
  */
 export interface PayloadPreference {
   id: number;
-  user: {
-    relationTo: 'users';
-    value: number | User;
-  };
+  user:
+    | {
+        relationTo: 'users';
+        value: number | User;
+      }
+    | {
+        relationTo: 'keys';
+        value: number | Key;
+      };
   key?: string | null;
   value?:
     | {
@@ -574,6 +668,22 @@ export interface MediaSelect<T extends boolean = true> {
               filename?: T;
             };
       };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "keys_select".
+ */
+export interface KeysSelect<T extends boolean = true> {
+  name?: T;
+  meta?: T;
+  isDeleted?: T;
+  deletedAt?: T;
+  owner?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  enableAPIKey?: T;
+  apiKey?: T;
+  apiKeyIndex?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

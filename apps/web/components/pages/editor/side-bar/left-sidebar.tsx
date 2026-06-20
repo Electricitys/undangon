@@ -69,7 +69,7 @@ export default function LeftSidebar({
           <DataSourceManager />
         </ScrollArea>
       )}
-      {isSelected("section") && <SectionManager />}
+      {/* {isSelected("section") && <SectionManager />} */}
     </div>
   );
 }

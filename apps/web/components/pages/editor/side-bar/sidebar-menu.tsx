@@ -29,7 +29,7 @@ export function SidebarMenu() {
         >
           <PlusSquareIcon />
         </SidebarMenuButton>
-        <SidebarMenuButton
+        {/* <SidebarMenuButton
           tooltip={{
             children: "Section",
           }}
@@ -39,7 +39,7 @@ export function SidebarMenu() {
           }}
         >
           <Rows4Icon />
-        </SidebarMenuButton>
+        </SidebarMenuButton> */}
         <SidebarMenuButton
           tooltip={{
             children: "Layers",

@@ -7,7 +7,7 @@ const schema = z.object({
   POSTGRES_URI: z.string(),
   POSTGRES_PUSH: z.coerce.boolean(),
   SQLITE_URI: z.string(),
-  SQLITE_PUSH: z.coerce.boolean()
+  SQLITE_PUSH: z.coerce.boolean(),
 })
 
 export function envConfigure() {

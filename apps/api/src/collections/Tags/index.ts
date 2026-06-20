@@ -1,15 +1,10 @@
 import type { CollectionConfig } from 'payload'
-import { canAccessAdminPage } from './Tags.access'
-import { canReadPage } from './Tags.access'
+import { tagsSyncHandler } from './endpoints/sync-tags'
 
 export const Tags: CollectionConfig = {
   slug: 'tags',
   admin: {
     useAsTitle: 'name',
-  },
-  access: {
-    read: canReadPage,
-    admin: canAccessAdminPage,
   },
   fields: [
     {
@@ -23,6 +18,13 @@ export const Tags: CollectionConfig = {
       unique: true,
       required: true,
       index: true,
+    },
+  ],
+  endpoints: [
+    {
+      path: '/sync-distinct-tags',
+      method: 'get',
+      handler: tagsSyncHandler,
     },
   ],
 }

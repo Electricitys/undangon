@@ -178,7 +178,7 @@ export const Editor: FC<EditorProps> = ({
         usePlugin(GjsPluginCommandEssentials, {
           commands: commands,
         }),
-        usePlugin(GjsPluginSectionBlock, {}),
+        // usePlugin(GjsPluginSectionBlock, {}),
         usePlugin(GjsPluginCoverBlock, {}),
         // usePlugin(GJSPluginVariableManager, {}),
         usePlugin(GjsPluginAbsoluteMode, {}),

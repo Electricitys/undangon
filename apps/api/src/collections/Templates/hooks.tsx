@@ -1,14 +1,14 @@
-import slugify from 'slugify'
+import { Template } from '@/payload-types'
 import { generateId } from '@/utils/generate-id'
 import { CollectionBeforeOperationHook } from 'payload'
-import { Invitation } from '@/payload-types'
-import { createOrUpdateTags } from './Tags.hooks'
+import slugify from 'slugify'
+import { createOrUpdateTags } from '../Tags.hooks'
 
 export const beforeOperationHook: CollectionBeforeOperationHook = async (props) => {
   const { operation, req } = props
-  const data = req.data as Partial<Invitation>
+  const data = req?.data as Partial<Template>
   if (['create'].indexOf(operation) > -1) {
-    if (data && !data.slug) {
+    if (!data.slug) {
       data.slug = slugify(`${data.title} ${generateId(4)}`, { lower: true })
     }
   }

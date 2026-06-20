@@ -1,10 +1,11 @@
 import { Payload } from 'payload'
-import { seedUsers } from './users'
+import { seedFirstUser } from './first-users'
 
-export function seed(payload: Payload) {
+export async function seed(payload: Payload) {
   payload.logger.info('---- Seeding Database ----')
 
-  seedUsers(payload)
+  await seedFirstUser(payload)
+  // await seedKeys(payload)
 
   payload.logger.info('---- Seeding Complete ----')
 }

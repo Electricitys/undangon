@@ -31,6 +31,7 @@
     "payload-oapi": "^0.2.5",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
+    "react-select": "^5.10.2",
     "sharp": "0.34.5",
     "slugify": "^1.6.9",
     "zod": "^4.4.3"

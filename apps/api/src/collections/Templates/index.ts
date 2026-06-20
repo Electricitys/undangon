@@ -1,6 +1,9 @@
 import type { CollectionConfig } from 'payload'
-import { beforeOperationHook } from './Templates.hooks'
-import { canReadPage, canUpdatePage } from './Templates.access'
+import { canReadPage, canUpdatePage } from './access'
+import { TemplatesUpdateByIdHandler } from '@/endpoints/templates-update'
+import { TemplateDataSchema } from './field-data-schema'
+import { TagsField } from '@/fields/tags-field'
+import { SlugField } from '@/fields/slug-field'
 
 export const Templates: CollectionConfig = {
   slug: 'templates',
@@ -26,12 +29,10 @@ export const Templates: CollectionConfig = {
       name: 'description',
       type: 'text',
     },
-    {
-      name: 'slug',
-      type: 'text',
+    SlugField({
+      basedOn: 'title',
       unique: true,
-      index: true,
-    },
+    }),
     {
       name: 'visibility',
       type: 'select',
@@ -59,18 +60,14 @@ export const Templates: CollectionConfig = {
       name: 'data',
       type: 'json',
       defaultValue: {},
+      jsonSchema: TemplateDataSchema,
     },
     {
       name: 'meta',
       type: 'json',
       defaultValue: {},
     },
-    {
-      name: 'tags',
-      type: 'relationship',
-      relationTo: 'tags',
-      hasMany: true,
-    },
+    TagsField,
     {
       name: 'owner',
       type: 'relationship',
@@ -81,7 +78,11 @@ export const Templates: CollectionConfig = {
       },
     },
   ],
-  hooks: {
-    beforeOperation: [beforeOperationHook],
-  },
+  endpoints: [
+    {
+      path: '/update-template/:id',
+      handler: TemplatesUpdateByIdHandler,
+      method: 'patch',
+    },
+  ],
 }

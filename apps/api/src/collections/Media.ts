@@ -1,6 +1,6 @@
 import type { CollectionConfig } from 'payload'
 import { canReadPage } from './Media.access'
-import { beforeOperationHook } from './Media.hooks'
+import { TagsField } from '@/fields/tags-field'
 
 export const Media: CollectionConfig = {
   slug: 'media',
@@ -48,14 +48,6 @@ export const Media: CollectionConfig = {
         return req.user?.id || user?.id
       },
     },
-    {
-      name: 'tags',
-      type: 'relationship',
-      relationTo: 'tags',
-      hasMany: true,
-    },
+    TagsField,
   ],
-  hooks: {
-    beforeOperation: [beforeOperationHook],
-  },
 }

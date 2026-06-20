@@ -88,7 +88,7 @@ export const EditorWrapper: FC<EditorWrapperProps> = ({ template, assets }) => {
   const { mutate: handleDelete } = useDelete();
 
   const handleSave = useCallback(
-    async (data: ProjectData, editor: GEditor) => {
+    async (projectData: ProjectData, editor: GEditor) => {
       if (!template) return null;
       const el = editor.getContainer();
       const html = (
@@ -101,25 +101,25 @@ export const EditorWrapper: FC<EditorWrapperProps> = ({ template, assets }) => {
         mime: "image/jpeg",
       });
 
-      const assets = (data.assets as AssetType[])
+      const assets = (projectData.assets as AssetType[])
         .filter(({ category }) => category === "project-assets")
         .map(({ assetId }) => {
           return assetId;
         });
 
       return await new Promise<Template | null>((resolve, reject) => {
-        const onSettled = async (data?: UpdateResponse<BaseRecord>) => {
-          console.log("SETTLED", data);
-          const thumbnailAsset = data?.data as Media;
+        const onSettled = async (templateData?: UpdateResponse<BaseRecord>) => {
+          console.log("SETTLED", templateData);
+          const thumbnailAsset = templateData?.data as Media;
           if (!thumbnailAsset) return null;
-          // delete data.assets;
+          delete projectData.assets;
           handleUpdate(
             {
               resource: "templates",
               id: template?.id,
               values: {
                 assets,
-                data,
+                data: projectData,
                 thumbnailAsset: thumbnailAsset.id,
               },
             },
