@@ -1,9 +1,10 @@
 import { User } from '@/payload-types'
 import { checkRBAC } from '@/utils/check-rbac'
+import { authNormalize } from '@/utils/user-normalize'
 import { Access, Where } from 'payload'
 
 export const canReadPage: Access = (props) => {
-  const user = props.req.user
+  const user = authNormalize(props.req.user)?.user
   const id = props.id
   if (!user) return false
   if (user.id === id) return true
@@ -29,7 +30,8 @@ export const canReadPage: Access = (props) => {
 }
 
 export const canCreatePage: Access = (props) => {
-  const user = props.req.user
+  const user = authNormalize(props.req.user)?.user
+
   const id = props.id
   if (!user) {
     const new_user = props.data as User | undefined

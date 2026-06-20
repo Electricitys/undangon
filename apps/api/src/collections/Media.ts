@@ -1,12 +1,8 @@
 import type { CollectionConfig } from 'payload'
-import { canReadPage } from './Media.access'
 import { TagsField } from '@/fields/tags-field'
 
 export const Media: CollectionConfig = {
   slug: 'media',
-  access: {
-    read: canReadPage,
-  },
   upload: {
     staticDir: 'media',
     imageSizes: [
@@ -48,6 +44,6 @@ export const Media: CollectionConfig = {
         return req.user?.id || user?.id
       },
     },
-    TagsField,
+    TagsField(),
   ],
 }

@@ -1,9 +1,11 @@
 import { Template, User } from '@/payload-types'
 import { checkRBAC } from '@/utils/check-rbac'
+import { authNormalize } from '@/utils/user-normalize'
 import { Access } from 'payload'
 
 export const canReadPage: Access<Template> = (props) => {
-  const user = props.req.user as User | undefined
+  const user = authNormalize(props.req.user)?.user
+
   if (!user) return false
   if (checkRBAC(user.roles || [], ['admin'])) {
     return true
@@ -25,7 +27,8 @@ export const canReadPage: Access<Template> = (props) => {
   return false
 }
 export const canUpdatePage: Access<Template> = (props) => {
-  const user = props.req.user as User | undefined
+  const user = authNormalize(props.req.user)?.user
+
   const id = props.id
   const data = props.data
   if (!user) return false
@@ -45,7 +48,8 @@ export const canUpdatePage: Access<Template> = (props) => {
 }
 
 export const accessStrictByRole: Access = (props) => {
-  const user = props.req.user as User | undefined
+  const user = authNormalize(props.req.user)?.user
+
   const id = props.id
   const data = props.data
   if (!user) return false

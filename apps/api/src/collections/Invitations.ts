@@ -44,7 +44,7 @@ export const Invitations: CollectionConfig = {
       type: 'json',
       defaultValue: {},
     },
-    TagsField,
+    TagsField({ defaultValue: ['invitation'] }),
     {
       name: 'owner',
       type: 'relationship',

@@ -8,7 +8,6 @@ import type {
 } from "@refinedev/core";
 import type { User } from "./payload-types";
 import { clientSDK } from "./client-sdk";
-import { SERVER_URL } from "../constants";
 
 const TOKEN_KEY = "undangon-token";
 const EXPIRE_KEY = "undangon-token-expire";
@@ -205,6 +204,7 @@ export const authProvider = (): AuthProvider => {
                 username: params.username,
                 password: params.password,
                 roles: ["user"],
+                collection: "users",
               },
             },
             {

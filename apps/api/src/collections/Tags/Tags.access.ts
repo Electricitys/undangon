@@ -1,12 +1,14 @@
 import { Tag } from '@/payload-types'
 import { checkRBAC } from '@/utils/check-rbac'
 import { parseQueryString } from '@/utils/query-string-parser'
+import { authNormalize } from '@/utils/user-normalize'
 import { Access, PayloadRequest } from 'payload'
 
 type AccessAdminPage = ({ req }: { req: PayloadRequest }) => boolean | Promise<boolean>
 
-export const canAccessAdminPage: AccessAdminPage = ({ req }) => {
-  const user = req.user
+export const canAccessAdminPage: AccessAdminPage = (props) => {
+  const user = authNormalize(props.req.user)?.user
+
   if (!user) return false
 
   if (checkRBAC(user.roles || [], ['admin'])) {
@@ -17,7 +19,8 @@ export const canAccessAdminPage: AccessAdminPage = ({ req }) => {
 
 export const canReadPage: Access<Tag> = (props) => {
   const id = props.id
-  const user = props.req.user
+
+  const user = authNormalize(props.req.user)?.user
 
   if (!user) return false
 

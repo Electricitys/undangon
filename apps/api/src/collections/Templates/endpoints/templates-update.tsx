@@ -25,8 +25,7 @@ const dataSchema = z.object({
     })
     .optional(),
   meta: z.object().optional(),
-  tags: z.array(z.string()).optional(),
-  owner: z.string().optional(),
+  tags: z.array(z.string()).optional(), // Correctly typed for your JSON flat string array schema
 })
 
 export const TemplatesUpdateByIdHandler: PayloadHandler = async (req) => {
@@ -50,11 +49,12 @@ export const TemplatesUpdateByIdHandler: PayloadHandler = async (req) => {
     })
 
     let thumbnailAsset = template.thumbnailAsset as Media
-    if (typeof data.thumbnailAsset != 'undefined') {
-      const fileName = `${template.slug}_thumbnail_${generateId()}.jpeg`
+    if (typeof data.thumbnailAsset !== 'undefined' && data.thumbnailAsset) {
+      const fileName = `${data.slug || template.slug}_thumbnail_${generateId()}.jpeg`
       const fileAsset = base64ToFileBuffer(data.thumbnailAsset)
+
       if (thumbnailAsset) {
-        await payload.update({
+        thumbnailAsset = await payload.update({
           collection: 'media',
           id: thumbnailAsset.id,
           file: {
@@ -87,17 +87,28 @@ export const TemplatesUpdateByIdHandler: PayloadHandler = async (req) => {
       }
     }
 
-    await payload.update({
+    // 1. Combine and map all top-level payload values to avoid wiping unpassed items
+    const updateData: Partial<Template> = {
+      ...(data.title !== undefined && { title: data.title }),
+      ...(data.description !== undefined && { description: data.description }),
+      ...(data.slug !== undefined && { slug: data.slug }),
+      ...(data.visibility !== undefined && { visibility: data.visibility as any }),
+      ...(data.coverAsset !== undefined && { coverAsset: data.coverAsset as any }),
+      ...(data.assets !== undefined && { assets: data.assets as any }),
+      ...(data.data !== undefined && { data: data.data }),
+      ...(data.meta !== undefined && { meta: data.meta }),
+      ...(data.tags !== undefined && { tags: data.tags }), // Clean array of strings saved right to your JSON type field
+      ...(thumbnailAsset && { thumbnailAsset: thumbnailAsset.id }),
+    }
+
+    // 2. Perform the update with the fully mapped data payload
+    const updatedTemplate = await payload.update({
       collection: 'templates',
       id: template.id,
-      data: {
-        data: data.data,
-        assets: data.assets,
-        thumbnailAsset: thumbnailAsset.id,
-      },
+      data: updateData,
     })
 
-    return Response.json({} as Template, {
+    return Response.json(updatedTemplate as Template, {
       status: 200,
     })
   } catch (err) {
@@ -105,10 +116,10 @@ export const TemplatesUpdateByIdHandler: PayloadHandler = async (req) => {
     if (err instanceof ZodError) {
       return Response.json(
         {
-          message: `Bad request: ${err.name}`,
+          message: `Bad request: Validation Error`,
           errors: err.issues,
         },
-        { status: 500 },
+        { status: 400 }, // Changed schema parameters failures from 500 to 400 Bad Request
       )
     } else if (err instanceof NotFound) {
       return Response.json(
@@ -123,13 +134,15 @@ export const TemplatesUpdateByIdHandler: PayloadHandler = async (req) => {
             },
           ],
         },
-        { status: 500 },
+        { status: 404 }, // Changed not found records from 500 to 404 Not Found
       )
     }
     return Response.json(
       {
         message: 'Something went wrong',
-        errors: [err],
+        errors: [
+          { message: err instanceof Error ? err.message : 'Unknown database execution error' },
+        ],
       },
       { status: 500 },
     )

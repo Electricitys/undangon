@@ -1,6 +1,6 @@
 import type { CollectionConfig } from 'payload'
 import { canReadPage, canUpdatePage } from './access'
-import { TemplatesUpdateByIdHandler } from '@/endpoints/templates-update'
+import { TemplatesUpdateByIdHandler } from '@/collections/Templates/endpoints/templates-update'
 import { TemplateDataSchema } from './field-data-schema'
 import { TagsField } from '@/fields/tags-field'
 import { SlugField } from '@/fields/slug-field'
@@ -67,7 +67,7 @@ export const Templates: CollectionConfig = {
       type: 'json',
       defaultValue: {},
     },
-    TagsField,
+    TagsField({ defaultValue: ['template'] }),
     {
       name: 'owner',
       type: 'relationship',
