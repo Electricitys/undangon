@@ -15,7 +15,7 @@ const dataSchema = z.object({
   visibility: z.string().optional(),
   coverAsset: z.string().optional(),
   thumbnailAsset: z.string().optional(),
-  assets: z.array(z.object()).optional(),
+  assets: z.array(z.number()).optional(),
   data: z
     .object({
       dataSources: z.array(z.any()),

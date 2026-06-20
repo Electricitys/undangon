@@ -50,8 +50,10 @@ export default function EditorPage(): ReactElement {
       </div>
     );
   }
+
   if (templateLoading || mediaLoading)
     return <LoadingPage label="Fetching data" />;
+
   return (
     <div className="fixed inset-0">
       <Head>

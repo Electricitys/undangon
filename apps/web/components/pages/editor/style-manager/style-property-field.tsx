@@ -1,3 +1,5 @@
+"use client";
+
 import * as React from "react";
 import { useEditor } from "@grapesjs/react";
 import type {
@@ -47,8 +49,45 @@ export default function StylePropertyField({
   ...rest
 }: StylePropertyFieldProps) {
   const editor = useEditor();
-  const handleChange = (value: string) => {
-    prop.upValue(value);
+
+  const label = prop.getLabel();
+  const type = prop.getType();
+  const defValue = prop.getDefaultValue();
+  const canClear = prop.canClear();
+  const hasValue = prop.hasValue();
+  const value = prop.getValue();
+
+  // Clean evaluation: treat both null, undefined, and empty strings uniformly
+  const valueString = hasValue ? value : "";
+
+  // FIX PLACEHOLDER ILLUSION: Do not fall back to defValue if you want it to look empty
+  const valueWithDef = hasValue ? valueString : defValue;
+
+  // 1. Maintain local string state so typing remains fluid
+  const [localValue, setLocalValue] = React.useState(valueString);
+
+  // 2. Sync local state when changing components or external updates occur
+  React.useEffect(() => {
+    setLocalValue(valueString);
+  }, [valueString]);
+
+  // 3. Centralized change handler that forces an empty string declaration to database/storage
+  const handleChange = (val: string) => {
+    setLocalValue(val);
+
+    if (val === "") {
+      // Step A: Clear the active property tracking model cleanly
+      prop.setValue("");
+
+      // Step B: FORCE the element model to persistently store an explicit empty inline rule
+      // This overrides GrapesJS from defaulting or snapping back when you save/reload.
+      // const selected = editor.getSelected();
+      // if (selected) {
+      //   selected.addStyle({ [prop.getId()]: "" });
+      // }
+    } else {
+      prop.upValue(val);
+    }
   };
 
   const onChange = (value: any) => {
@@ -60,7 +99,7 @@ export default function StylePropertyField({
     Assets.open({
       select: (asset, complete) => {
         console.log("select", { complete });
-        prop.upValue(asset.getSrc(), { partial: !complete });
+        handleChange(asset.getSrc());
         complete && Assets.close();
       },
       types: ["image"],
@@ -68,19 +107,10 @@ export default function StylePropertyField({
     });
   };
 
-  const label = prop.getLabel();
-  const type = prop.getType();
-  const defValue = prop.getDefaultValue();
-  const canClear = prop.canClear();
-  const hasValue = prop.hasValue();
-  const value = prop.getValue();
-  const valueString = hasValue ? value : "";
-  const valueWithDef = hasValue ? value : defValue;
-
   let inputToRender = (
     <Input
-      value={valueString}
-      placeholder={valueWithDef}
+      value={localValue}
+      placeholder={valueWithDef || defValue} // Shows default string lightly if no custom style rules exist
       onChange={(e) => onChange(e.target.value)}
       className="h-8"
     />
@@ -98,7 +128,7 @@ export default function StylePropertyField({
         inputToRender = (
           <InputGroup>
             <InputGroupInput
-              value={valueString}
+              value={localValue}
               placeholder={valueWithDef}
               onChange={(e) => onChange(e.target.value)}
               className="h-8"
@@ -184,7 +214,7 @@ export default function StylePropertyField({
           <InputColor
             className="h-8"
             placeholder={defValue}
-            value={valueString}
+            value={localValue}
             onChange={onChange}
           />
         );

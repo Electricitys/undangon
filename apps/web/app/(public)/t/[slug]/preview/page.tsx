@@ -1,15 +1,13 @@
 import { ReactElement } from "react";
-import { serverDataProvider } from "@/components/providers/server-side-data-provider";
 import { notFound } from "next/navigation";
 import grapesjs, { ProjectData } from "grapesjs";
 import { Invitation } from "@/components/providers/payload-types";
 import { GjsPluginCanvasFullSize } from "@/components/pages/editor/plugins/canvas-full-size";
-import { GjsPluginSectionBlock } from "@/components/pages/editor/plugins/section-block/plugin";
 import { GjsPluginBasicBlocks } from "@/components/pages/editor/plugins/basic-blocks";
 import GjsPluginBlockBasic from "grapesjs-blocks-basic";
-import { serverSideClientSDK } from "@/components/providers/server-side-client-sdk";
 import { GjsPluginCoverBlock } from "@/components/pages/editor/plugins/cover-block";
 import { createClient } from "@/components/pages/public/createClient";
+import GjsDataSourcePlugin from "@/components/pages/editor/plugins/data-source-plugin";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 120;
@@ -69,12 +67,13 @@ export default async function TemplatePreviewPage({
     projectData: res.data.data as ProjectData,
     headless: true,
     plugins: [
-      GjsPluginCanvasFullSize,
-      GjsPluginBlockBasic,
-      GjsPluginBasicBlocks,
-      GjsPluginCoverBlock,
-      GjsPluginSectionBlock,
+      // GjsPluginCanvasFullSize,
+      // GjsPluginBlockBasic,
+      // GjsPluginBasicBlocks,
+      // GjsPluginCoverBlock,
+      GjsDataSourcePlugin,
     ],
+    avoidInlineStyle: false,
   });
 
   const html = editor.getHtml({
@@ -83,12 +82,19 @@ export default async function TemplatePreviewPage({
     keepInlineStyle: true,
   });
 
-  // console.log(html);
+  const css = editor.getCss({
+    keepUnusedStyles: true,
+  });
+
+  console.log("html", html);
+  console.log("css", css);
+
+  const completeHTML = `<style>${css}</style>${html}`;
 
   return (
     <div
       data-env="preview"
-      dangerouslySetInnerHTML={{ __html: html }}
+      dangerouslySetInnerHTML={{ __html: completeHTML }}
       suppressHydrationWarning
     >
       {/* <GenerateContent data={{}} /> */}

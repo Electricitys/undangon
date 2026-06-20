@@ -82,7 +82,11 @@ export interface Config {
     'payload-preferences': PayloadPreference;
     'payload-migrations': PayloadMigration;
   };
-  collectionsJoins: {};
+  collectionsJoins: {
+    users: {
+      apiKeys: 'keys';
+    };
+  };
   collectionsSelect: {
     users: UsersSelect<false> | UsersSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
@@ -186,6 +190,11 @@ export interface User {
   isDeleted?: boolean | null;
   roles?: ('system-admin' | 'admin' | 'user' | 'designer')[] | null;
   deletedAt?: string | null;
+  apiKeys?: {
+    docs?: (number | Key)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
   updatedAt: string;
   createdAt: string;
   enableAPIKey?: boolean | null;
@@ -594,6 +603,7 @@ export interface UsersSelect<T extends boolean = true> {
   isDeleted?: T;
   roles?: T;
   deletedAt?: T;
+  apiKeys?: T;
   updatedAt?: T;
   createdAt?: T;
   enableAPIKey?: T;

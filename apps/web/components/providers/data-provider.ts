@@ -124,6 +124,37 @@ export const dataProvider = (): DataProvider => {
         page: res.page,
       };
     },
+    custom: async (params) => {
+      const METHOD_MAP = {
+        get: "GET",
+        delete: "DELETE",
+        head: "HEAD",
+        options: "OPTIONS",
+        post: "POST",
+        put: "PUT",
+        patch: "PATCH",
+      };
+
+      const req = await client.request({
+        method: METHOD_MAP[params.method] as
+          | "GET"
+          | "DELETE"
+          | "POST"
+          | "PUT"
+          | "PATCH",
+        path: params.url,
+        args: {
+          limit: params.meta?.limit,
+          sort: convertRefineSortToPayload(params.sorters),
+          where: convertRefineFilterToPayload(params.filters),
+        },
+        json: params.payload,
+        init: config,
+      });
+      return {
+        data: await req.json(),
+      };
+    },
     getApiUrl: () => client.baseURL,
   };
 };

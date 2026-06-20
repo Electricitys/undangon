@@ -3,17 +3,16 @@ import { Editor } from "@/components/pages/editor/editor";
 import { Editor as GEditor, ProjectData } from "grapesjs";
 import { Media, Template } from "@/components/providers/payload-types";
 import {
-  BaseRecord,
-  UpdateResponse,
   useApiUrl,
   useCreate,
+  useCustomMutation,
   useDelete,
-  useUpdate,
 } from "@refinedev/core";
 import { useRouter } from "next/navigation";
 import { generateId } from "@repo/ui/lib/generate-id";
-import { htmlToImageFile } from "@/components/hooks/html-to-file";
 import { AssetType } from "@/components/pages/editor/asset-manager";
+import { htmlToBase64 } from "@/components/hooks/html-to-base64";
+import { toast } from "sonner";
 
 type EditorWrapperProps = {
   template: Template;
@@ -83,7 +82,7 @@ export const EditorWrapper: FC<EditorWrapperProps> = ({ template, assets }) => {
     return data;
   }, [template, assets]);
 
-  const { mutate: handleUpdate } = useUpdate();
+  const { mutate: handleCustomMutate } = useCustomMutation();
   const { mutate: handleCreate } = useCreate();
   const { mutate: handleDelete } = useDelete();
 
@@ -96,7 +95,7 @@ export const EditorWrapper: FC<EditorWrapperProps> = ({ template, assets }) => {
       ).contentDocument?.body as HTMLBodyElement;
       if (!el) return null;
 
-      const file = await htmlToImageFile(html, {
+      const fileBase64 = await htmlToBase64(html, {
         filename: `${template?.slug}_thumbnail_${generateId()}.jpeg`,
         mime: "image/jpeg",
       });
@@ -108,62 +107,32 @@ export const EditorWrapper: FC<EditorWrapperProps> = ({ template, assets }) => {
         });
 
       return await new Promise<Template | null>((resolve, reject) => {
-        const onSettled = async (templateData?: UpdateResponse<BaseRecord>) => {
-          console.log("SETTLED", templateData);
-          const thumbnailAsset = templateData?.data as Media;
-          if (!thumbnailAsset) return null;
-          delete projectData.assets;
-          handleUpdate(
-            {
-              resource: "templates",
-              id: template?.id,
-              values: {
-                assets,
-                data: projectData,
-                thumbnailAsset: thumbnailAsset.id,
-              },
-            },
-            {
-              onSettled: (data) => resolve(data?.data as Template),
-              onError: reject,
-            },
-          );
-        };
+        console.log("SETTLED", projectData);
 
-        const thumbnailId = (template?.thumbnailAsset as Media)?.id;
-        if (thumbnailId) {
-          handleUpdate(
-            {
-              resource: "media",
-              id: thumbnailId,
-              values: {
-                _file: file,
-                focalX: 50,
-                focalY: 0,
-              },
+        delete projectData.assets;
+
+        handleCustomMutate(
+          {
+            method: "patch",
+            url: `/templates/update-template/${template.id}`,
+            values: {
+              assets,
+              data: projectData,
+              thumbnailAsset: fileBase64,
             },
-            { onSettled, onError: reject },
-          );
-        } else {
-          handleCreate(
-            {
-              resource: "media",
-              values: {
-                _file: file,
-                alt: "Thumbnail Image",
-                filename: file.name,
-                tags: [
-                  "thumbnail",
-                  "thumbnail-template",
-                  `thumbnail-${template?.id}`,
-                ],
-                focalX: 50,
-                focalY: 0,
-              },
+          },
+          {
+            onSettled: (data) => {
+              const template = data?.data as Template;
+              toast.success("Success", {
+                richColors: true,
+                description: `Template \`${template.title}\` was saved.`,
+              });
+              resolve(data?.data as Template);
             },
-            { onSettled, onError: reject },
-          );
-        }
+            onError: reject,
+          },
+        );
       });
     },
     [template],
@@ -176,7 +145,6 @@ export const EditorWrapper: FC<EditorWrapperProps> = ({ template, assets }) => {
     } catch (err) {
       console.log("ERR", err);
     }
-    console.log("PUSH", `/templates/edit/${template.id}`);
     route.push(`/templates/edit/${template.id}`);
   };
 
@@ -187,7 +155,7 @@ export const EditorWrapper: FC<EditorWrapperProps> = ({ template, assets }) => {
 
     const url = new URL(apiUrl);
     const result: AssetType[] = [];
-    for (let file of files) {
+    for (const file of files) {
       const filename = `${template?.slug}_asset_${generateId()}.png`;
       const res = await new Promise<Media>((resolve, reject) =>
         handleCreate(
@@ -197,11 +165,12 @@ export const EditorWrapper: FC<EditorWrapperProps> = ({ template, assets }) => {
               _file: file,
               filename,
               alt: `asset_${template?.slug}`,
+              tags: ["user", "user-asset", "template-asset"],
             },
           },
           {
             onSettled: (response) => {
-              resolve(response as unknown as Media);
+              resolve(response?.data as Media);
             },
             onError: reject,
           },
@@ -221,7 +190,7 @@ export const EditorWrapper: FC<EditorWrapperProps> = ({ template, assets }) => {
   };
 
   const handleAssetRemove = async (id: string | number) => {
-    const res = await new Promise((resolve, reject) =>
+    await new Promise((resolve, reject) =>
       handleDelete(
         { resource: "media", id: id },
         { onSettled: resolve, onError: reject },

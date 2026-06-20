@@ -28,14 +28,11 @@ import {
   CommandEssentialType,
   GjsPluginCommandEssentials,
 } from "./plugins/command-essentials";
-import { GjsPluginSectionBlock } from "./plugins/section-block/plugin";
-import GJSPluginVariableManager from "./plugins/variable-manager/plugin";
 import { EditorCanvas } from "./editor-canvas";
 import { GjsPluginCanvasFullSize } from "./plugins/canvas-full-size";
 import "./editor.css";
 import { GjsPluginCoverBlock } from "./plugins/cover-block";
 import { GjsPluginAbsoluteMode } from "./plugins/absolute-mode";
-import { Block } from "@/components/providers/payload-types";
 import { UserBlockManagerProps } from "./blocks-manager/user-blocks";
 import { GjsPluginCopyPasteClipboard } from "./plugins/copy-paste-clipboard";
 import GjsDataSourcePlugin from "./plugins/data-source-plugin";
@@ -105,6 +102,7 @@ const DEFAULT_OPTIONS: EditorConfig = {
     ],
   },
   telemetry: false,
+  avoidInlineStyle: false,
 };
 
 export const Editor: FC<EditorProps> = ({
@@ -213,7 +211,9 @@ export const Editor: FC<EditorProps> = ({
           <Dialog
             open={open}
             onOpenChange={(open) => {
-              !open && close();
+              if (!open) {
+                close();
+              }
             }}
           >
             <DialogContent

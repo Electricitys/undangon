@@ -64,5 +64,11 @@ export const Users: CollectionConfig = {
       name: 'deletedAt',
       type: 'date',
     },
+    {
+      name: 'apiKeys',
+      type: 'join',
+      collection: 'keys',
+      on: 'owner',
+    },
   ],
 }
