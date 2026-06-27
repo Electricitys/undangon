@@ -77,6 +77,7 @@ export default function TemplateEditPage() {
     resource: "tags",
     meta: {
       select: {
+        slug: true,
         name: true,
         id: true,
       },
@@ -85,7 +86,7 @@ export default function TemplateEditPage() {
 
   const tagOptions = tags.map((tag) => ({
     label: tag.name,
-    value: `${tag.id}`,
+    value: tag.slug,
   }));
 
   const defaultValues = query?.data?.data as unknown as Template;
@@ -111,32 +112,20 @@ export default function TemplateEditPage() {
   });
 
   const handleSubmit = (values: TemplateFormData) => {
-    const tags = values.tags.map((tag) => {
-      const exist = tagOptions.find(({ value }) => tag == value);
-      if (exist) {
-        return Number(tag);
-      }
-      return {
-        name: tag,
-      };
-    });
     onFinish({
       title: values.title,
       slug: values.slug,
       description: values.description,
-      tags: tags,
+      tags: values.tags,
     });
   };
 
   useEffect(() => {
     if (!defaultValues) return;
-    const tags = (defaultValues?.tags as Tag[])?.map(({ id }) => {
-      return String(id);
-    });
     form.reset({
       title: defaultValues.title,
       slug: defaultValues.slug || "",
-      tags: tags || [],
+      tags: defaultValues.tags || [],
     });
   }, [defaultValues]);
 
@@ -165,6 +154,7 @@ export default function TemplateEditPage() {
               <div className="flex flex-col gap-2 w-2xs">
                 <FormLabel>Template Preview</FormLabel>
                 <AspectRatio className="bg-muted dark:bg-muted-foreground rounded-xl overflow-hidden">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     className="size-full object-contain border"
                     style={{ backgroundImage: "var(--srg-bg-checker)" }}

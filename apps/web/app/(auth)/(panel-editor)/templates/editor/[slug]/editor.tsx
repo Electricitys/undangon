@@ -145,7 +145,7 @@ export const EditorWrapper: FC<EditorWrapperProps> = ({ template, assets }) => {
     } catch (err) {
       console.log("ERR", err);
     }
-    route.push(`/templates/edit/${template.id}`);
+    route.replace(`/templates/edit/${template.id}`);
   };
 
   const handleAssetUpload = async (

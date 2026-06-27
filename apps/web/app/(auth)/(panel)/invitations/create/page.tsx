@@ -12,13 +12,13 @@ import { Form } from "@repo/ui/components/ui/form";
 import * as z from "zod";
 import { Button } from "@repo/ui/components/ui/button";
 import { useRouter } from "next/navigation";
-import { Template } from "@/components/providers/payload-types";
+import { Invitation, Template } from "@/components/providers/payload-types";
 import { FormInput } from "@/components/pages/panel/form-input";
 import { fakerID_ID as faker } from "@faker-js/faker";
 import { isDev } from "@/components/hooks/utils";
 
 const invitationSchema = z.object({
-  title: z.string().min(10, "Must contain title"),
+  title: z.string().min(10, "Must contain title. min: 10 words"),
   template: z.string(),
 });
 
@@ -29,7 +29,7 @@ export default function TemplateCreatePage() {
   const {
     mutate,
     mutation: { isPending },
-  } = useCreate<InvitationFormData>({
+  } = useCreate<Invitation>({
     resource: "invitations",
   });
 
@@ -53,7 +53,7 @@ export default function TemplateCreatePage() {
 
   const handleSubmit = (values: InvitationFormData) => {
     const template = templates.find(
-      ({ id }) => `${id}` === values.template
+      ({ id }) => `${id}` === values.template,
     ) as Template;
 
     mutate(
@@ -64,11 +64,11 @@ export default function TemplateCreatePage() {
         },
       },
       {
-        onSettled(data: unknown) {
-          const { id } = data as Template;
+        onSettled(data) {
+          const { id } = data?.data as Invitation;
           router.replace(`/invitations/edit/${id}`);
         },
-      }
+      },
     );
   };
 

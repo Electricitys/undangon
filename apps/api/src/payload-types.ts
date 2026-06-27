@@ -226,15 +226,7 @@ export interface Media {
   id: number;
   alt: string;
   owner?: (number | null) | User;
-  tags?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
+  tags?: string[];
   updatedAt: string;
   createdAt: string;
   url?: string | null;
@@ -390,15 +382,7 @@ export interface Template {
     | number
     | boolean
     | null;
-  tags?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
+  tags?: string[];
   owner?: (number | null) | User;
   updatedAt: string;
   createdAt: string;
@@ -431,15 +415,7 @@ export interface Invitation {
     | number
     | boolean
     | null;
-  tags?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
+  tags?: string[];
   owner?: (number | null) | User;
   updatedAt: string;
   createdAt: string;

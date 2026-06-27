@@ -10,6 +10,15 @@ export const TagsField = (props?: { defaultValue?: string[] }): Field => {
         Field: '@/components/fields/creatable-select#CreatableSelect',
       },
     },
+    typescriptSchema: [
+      ({ jsonSchema }) => ({
+        ...jsonSchema,
+        type: 'array',
+        items: {
+          type: 'string',
+        },
+      }),
+    ],
     defaultValue: defaultValue,
     hooks: {
       beforeChange: [
