@@ -1,0 +1,152 @@
+import { Invitation, Media, User } from '@/payload-types'
+import { base64ToFileBuffer } from '@/utils/base64-to-file-constructor'
+import { generateId } from '@/utils/generate-id'
+import { NotFound, PayloadHandler } from 'payload'
+import z, { ZodError } from 'zod'
+
+const paramsSchema = z.object({
+  id: z.string(),
+})
+
+const dataSchema = z.object({
+  title: z.string().optional(),
+  description: z.string().optional(),
+  slug: z.string().optional(),
+  visibility: z.string().optional(),
+  coverAsset: z.string().optional(),
+  thumbnailAsset: z.string().optional(),
+  assets: z.array(z.number()).optional(),
+  data: z
+    .object({
+      dataSources: z.array(z.any()),
+      pages: z.array(z.any()),
+      symbols: z.array(z.any()),
+      styles: z.array(z.any()),
+    })
+    .optional(),
+  meta: z.object().optional(),
+  tags: z.array(z.string()).optional(), // Correctly typed for your JSON flat string array schema
+})
+
+export const InvitationUpdateByIdHandler: PayloadHandler = async (req) => {
+  const { payload, routeParams, json, user } = req
+
+  if (!user) {
+    return Response.json(
+      { errors: [{ message: 'You are not allowed to perform this action.' }] },
+      { status: 403 },
+    )
+  }
+
+  try {
+    const raw = await json?.()
+    const params = paramsSchema.parse(routeParams)
+    const data = dataSchema.parse(raw)
+
+    const invitation = await payload.findByID({
+      collection: 'invitations',
+      id: params.id,
+    })
+
+    if ((invitation.owner as User).id !== user.id)
+      return Response.json(
+        { errors: [{ message: 'You are not allowed to perform this action.' }] },
+        { status: 403 },
+      )
+
+    let thumbnailAsset = invitation.thumbnailAsset as Media
+    if (typeof data.thumbnailAsset !== 'undefined' && data.thumbnailAsset) {
+      const fileName = `invitation_${data.slug || invitation.slug}_thumbnail_${generateId()}.jpeg`
+      const fileAsset = base64ToFileBuffer(data.thumbnailAsset)
+      const tags = ['thumbnail', 'thumbnail-invitation', `thumbnail-${invitation?.id}`]
+      const file = {
+        data: fileAsset.buffer,
+        mimetype: fileAsset.mimetype,
+        name: thumbnailAsset.filename || fileName,
+        size: fileAsset.size,
+      }
+      if (thumbnailAsset) {
+        thumbnailAsset = await payload.update({
+          collection: 'media',
+          id: thumbnailAsset.id,
+          file: file,
+          data: {
+            tags: tags,
+          },
+        })
+      } else {
+        thumbnailAsset = await payload.create({
+          collection: 'media',
+          file: file,
+          data: {
+            alt: fileName,
+            filename: fileName,
+            tags: tags,
+            focalX: 50,
+            focalY: 0,
+          },
+        })
+      }
+    }
+
+    // 1. Combine and map all top-level payload values to avoid wiping unpassed items
+    const updateData: Partial<Invitation> = {
+      ...(data.title !== undefined && { title: data.title }),
+      ...(data.description !== undefined && { description: data.description }),
+      ...(data.slug !== undefined && { slug: data.slug }),
+      ...(data.visibility !== undefined && { visibility: data.visibility as any }),
+      ...(data.coverAsset !== undefined && { coverAsset: data.coverAsset as any }),
+      ...(data.assets !== undefined && { assets: data.assets as any }),
+      ...(data.data !== undefined && { data: data.data }),
+      ...(data.meta !== undefined && { meta: data.meta }),
+      ...(data.tags !== undefined && { tags: data.tags }), // Clean array of strings saved right to your JSON type field
+      ...(thumbnailAsset && { thumbnailAsset: thumbnailAsset.id }),
+    }
+
+    // 2. Perform the update with the fully mapped data payload
+    const updatedInvitation = await payload.update({
+      collection: 'invitations',
+      id: invitation.id,
+      data: updateData,
+    })
+
+    return Response.json(updatedInvitation as Invitation, {
+      status: 200,
+    })
+  } catch (err) {
+    console.error(err)
+    if (err instanceof ZodError) {
+      return Response.json(
+        {
+          message: `Bad request: Validation Error`,
+          errors: err.issues,
+        },
+        { status: 400 }, // Changed schema parameters failures from 500 to 400 Bad Request
+      )
+    } else if (err instanceof NotFound) {
+      return Response.json(
+        {
+          message: err.message,
+          errors: [
+            {
+              name: err.name,
+              message: err.message,
+              status: err.status,
+              data: err.data,
+            },
+          ],
+        },
+        { status: 404 }, // Changed not found records from 500 to 404 Not Found
+      )
+    }
+    return Response.json(
+      {
+        message: 'Something went wrong',
+        errors: [
+          { message: err instanceof Error ? err.message : 'Unknown database execution error' },
+        ],
+      },
+      { status: 500 },
+    )
+  }
+}
