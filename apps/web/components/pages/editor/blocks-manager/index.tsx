@@ -1,8 +1,6 @@
 import * as React from "react";
-import { BlocksResultProps, useEditor } from "@grapesjs/react";
+import { BlocksResultProps } from "@grapesjs/react";
 import { cn } from "@repo/ui/lib/utils";
-import { Button } from "@repo/ui/components/ui/button";
-import { PlusIcon } from "lucide-react";
 import { UserBlocksAddButton } from "./user-blocks-add-button";
 import {
   Tabs,

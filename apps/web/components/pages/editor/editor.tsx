@@ -7,7 +7,6 @@ import {
   usePlugin,
   type Editor as GEditor,
 } from "grapesjs";
-import GjsPluginBlockBasic from "grapesjs-blocks-basic";
 import GJSEditor, { AssetsProvider } from "@grapesjs/react";
 import { FC } from "react";
 import Topbar from "./top-bar";
