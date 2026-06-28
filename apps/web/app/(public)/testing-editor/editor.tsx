@@ -1,8 +1,8 @@
 "use client";
 
 import { FC, useMemo } from "react";
-import { Editor } from "@/components/pages/editor/editor";
 import { ProjectData } from "grapesjs";
+import { Editor } from "@repo/editor";
 
 export const EditorWrapper: FC = () => {
   const initialData = useMemo(() => {
@@ -35,5 +35,5 @@ export const EditorWrapper: FC = () => {
     return data;
   }, []);
 
-  return <Editor initialData={initialData} />;
+  return <Editor data={initialData} />;
 };

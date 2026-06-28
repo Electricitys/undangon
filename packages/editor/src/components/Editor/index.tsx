@@ -1,0 +1,35 @@
+"use client";
+
+import { FC, PropsWithChildren } from "react";
+import { Layout } from "./components/Layout";
+import { EditorProps, EditorProvider } from "./provider";
+import {
+  PluginBlocks,
+  PluginDataSources,
+  PluginLayers,
+} from "@repo/editor/plugins";
+
+export const Editor: FC<PropsWithChildren<EditorProps>> = ({
+  children,
+  data,
+  onChange,
+  onPublish,
+  onAction,
+  viewports,
+  plugins,
+  editorConfig,
+}) => {
+  return (
+    <EditorProvider
+      data={data}
+      onChange={onChange}
+      onPublish={onPublish}
+      onAction={onAction}
+      viewports={viewports}
+      plugins={plugins || [PluginBlocks, PluginLayers, PluginDataSources]}
+      editorConfig={editorConfig}
+    >
+      <Layout>{children}</Layout>
+    </EditorProvider>
+  );
+};

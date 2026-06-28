@@ -21,6 +21,7 @@
     "@refinedev/nextjs-router": "^7.0.5",
     "@refinedev/react-table": "^6.0.1",
     "@refinedev/simple-rest": "^6.0.1",
+    "@repo/editor": "workspace:*",
     "@repo/ui": "workspace:*",
     "@tailwindcss/postcss": "^4.3.0",
     "@tanstack/react-query": "^5.101.0",

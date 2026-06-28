@@ -1,0 +1,10 @@
+import { Plugin } from "@repo/editor";
+import { LayersIcon } from "lucide-react";
+import { LayerPluginContent } from "./content";
+
+export const PluginLayers: Plugin = {
+  name: "layers",
+  label: "Layers",
+  icon: <LayersIcon />,
+  render: () => <LayerPluginContent />,
+};
