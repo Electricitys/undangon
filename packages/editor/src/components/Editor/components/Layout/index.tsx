@@ -5,6 +5,7 @@ import { EditorSidebarContextProvider } from "../SideBar/provider";
 import { EditorSidebar } from "../SideBar";
 import EditorSidebarContent from "../SideBar/content";
 import BlockDetailsSidebar from "../SideBar/block-details";
+import { EditorTopBar } from "../TopBar";
 
 export const Layout: FC<PropsWithChildren> = ({ children }) => {
   return (
@@ -13,6 +14,7 @@ export const Layout: FC<PropsWithChildren> = ({ children }) => {
         <EditorSidebarContextProvider defaultValue="blocks">
           <EditorSidebar />
           <SidebarInset>
+            <EditorTopBar />
             <div className="flex h-full">
               <EditorSidebarContent
                 className={

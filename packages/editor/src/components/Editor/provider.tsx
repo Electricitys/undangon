@@ -33,8 +33,9 @@ const EditorContext = createContext<EditorContextValue | null>(null);
 export const EditorProvider: FC<PropsWithChildren<EditorProps>> = (props) => {
   const data = normalizeProjectData(props.data || {});
   const options = normalizeGjsEditorOptions(
+    DEFAULT_EDITOR_OPTIONS,
     { projectData: data },
-    props.editorConfig || DEFAULT_EDITOR_OPTIONS,
+    props.editorConfig || {},
   );
   const gjsPlugins = props.plugins?.map(({ plugin }) => plugin);
 

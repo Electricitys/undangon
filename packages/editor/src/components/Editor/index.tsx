@@ -7,6 +7,7 @@ import {
   PluginBlocks,
   PluginDataSources,
   PluginLayers,
+  PluginCanvasViewport,
 } from "@repo/editor/plugins";
 
 export const Editor: FC<PropsWithChildren<EditorProps>> = ({
@@ -26,7 +27,14 @@ export const Editor: FC<PropsWithChildren<EditorProps>> = ({
       onPublish={onPublish}
       onAction={onAction}
       viewports={viewports}
-      plugins={plugins || [PluginBlocks, PluginLayers, PluginDataSources]}
+      plugins={
+        plugins || [
+          PluginBlocks,
+          PluginLayers,
+          PluginDataSources,
+          PluginCanvasViewport,
+        ]
+      }
       editorConfig={editorConfig}
     >
       <Layout>{children}</Layout>
