@@ -43,20 +43,23 @@ export default function StylePropertyField({
   const type = prop.getType();
   const defValue = prop.getDefaultValue();
   const canClear = prop.canClear();
+  const isVisible = prop.attributes.isVisible;
   const canRef = prop.attributes["canRef"];
   const propertyName = prop.getName();
+
+  const propGetValue = () => prop.getValue({ noDefault: true });
 
   // 1. PLUG AND PLAY HOOK
   const { isDataBound, boundData, bindData, clearBinding } =
     useStyleDataBinding(propertyName);
 
   // 2. STANDARD VALUE STATE
-  const [localValue, setLocalValue] = useState(prop.getValue() || "");
+  const [localValue, setLocalValue] = useState(propGetValue() || "");
 
   // Keep raw input text in sync with standard CSS changes
   useEffect(() => {
-    setLocalValue(prop.getValue() || "");
-  }, [prop.getValue()]);
+    setLocalValue(propGetValue() || "");
+  }, [propGetValue()]);
 
   const handleChange = (val: string) => {
     setLocalValue(val);
@@ -86,6 +89,8 @@ export default function StylePropertyField({
     // if (isDataBound) {
     //   return <FieldDataBound path={boundData.path} onClear={handleClear} />;
     // }
+    // console.log(label, isVisible, prop);
+    // if (!isVisible) return null;
 
     switch (type) {
       case "number":

@@ -1,0 +1,86 @@
+import { StyleManagerConfig } from "grapesjs";
+
+export const DEFAULT_UNDANGON_STYLE_MANAGER_CONFIG = {
+  sectors: [
+    {
+      name: "General",
+      open: false,
+      properties: [
+        "display",
+        "float",
+        "position",
+        "top",
+        "right",
+        "left",
+        "bottom",
+      ],
+    },
+    {
+      name: "Flex",
+      open: false,
+      properties: [
+        "flex-direction",
+        "flex-wrap",
+        "justify-content",
+        "align-items",
+        "align-content",
+        "order",
+        "flex-basis",
+        "flex-grow",
+        "flex-shrink",
+        "align-self",
+      ],
+    },
+    {
+      name: "Dimension",
+      open: false,
+      properties: [
+        "width",
+        "height",
+        "max-width",
+        "min-height",
+        "margin",
+        "padding",
+      ],
+    },
+    {
+      name: "Typography",
+      open: false,
+      properties: [
+        "font-family",
+        "font-size",
+        "font-weight",
+        "letter-spacing",
+        { extend: "color", canRef: true },
+        "line-height",
+        "text-align",
+        "text-shadow",
+      ],
+    },
+    {
+      name: "Decorations",
+      open: false,
+      properties: [
+        { extend: "background-color", canRef: true },
+        "border-radius",
+        "border",
+        "box-shadow",
+        "background",
+      ],
+    },
+    {
+      name: "Extra",
+      open: false,
+      properties: ["opacity", "transition", "transform"],
+    },
+  ],
+  appendTo: "",
+  stylePrefix: "sm-",
+  custom: false,
+  hideNotStylable: true,
+  highlightChanged: true,
+  highlightComputed: true,
+  showComputed: true,
+  clearProperties: true,
+  avoidComputed: ["width", "height"],
+} as StyleManagerConfig;

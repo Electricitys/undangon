@@ -22,33 +22,20 @@ export default function BlockDetailsSidebar({
   className,
 }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <Tabs defaultValue="styles" className={cn("gjs-right-sidebar", className)}>
-      <TabsList className="flex shrink-0 w-full h-11 border-b rounded-none">
-        <TabsTrigger value="styles" title="Styles">
-          <BrushIcon />
-          Style
-        </TabsTrigger>
-        <TabsTrigger value="settings" title="Settings">
-          <CogIcon />
-          Properties
-        </TabsTrigger>
-      </TabsList>
+    <div className={cn("gjs-right-sidebar flex flex-col", className)}>
       <ScrollArea className={"grow h-px"}>
-        <TabsContent value="styles" forceMount={true}>
-          <StylesProvider>
-            {(props) => <StyleManager {...props} />}
-          </StylesProvider>
-          <Separator />
-          <SelectorsProvider>
-            {(props) => <SelectorManager {...props} />}
-          </SelectorsProvider>
-        </TabsContent>
-        <TabsContent value="settings">
-          <TraitsProvider>
-            {(props) => <TraitManager {...props} />}
-          </TraitsProvider>
-        </TabsContent>
+        <SelectorsProvider>
+          {(props) => <SelectorManager {...props} />}
+        </SelectorsProvider>
+        <Separator />
+        <TraitsProvider>
+          {(props) => <TraitManager {...props} />}
+        </TraitsProvider>
+        <Separator />
+        <StylesProvider>
+          {(props) => <StyleManager {...props} />}
+        </StylesProvider>
       </ScrollArea>
-    </Tabs>
+    </div>
   );
 }

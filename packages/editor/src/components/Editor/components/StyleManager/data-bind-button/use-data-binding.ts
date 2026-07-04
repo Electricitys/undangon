@@ -20,9 +20,9 @@ export function useStyleDataBinding(propertyName: string) {
   // 2. Listen for GrapesJS style updates
   useEffect(() => {
     updateState();
-    editor.on("component:styleUpdate", updateState);
+    editor.on(`component:styleUpdate:${propertyName}`, updateState);
     return () => {
-      editor.off("component:styleUpdate", updateState);
+      editor.off(`component:styleUpdate:${propertyName}`, updateState);
     };
   }, [updateState, editor]);
 
