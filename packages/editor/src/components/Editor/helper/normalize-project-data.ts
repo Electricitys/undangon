@@ -1,7 +1,9 @@
-import { ProjectData } from "grapesjs";
+import { ProjectData } from "../provider";
 
-export const normalizeProjectData = (...args: ProjectData[]): ProjectData => {
-  const data: ProjectData = args.reduce(
+export const normalizeProjectData = (
+  ...args: Partial<ProjectData>[]
+): ProjectData => {
+  const data: any = args.reduce(
     (acc, curr) => ({
       ...acc,
       ...curr,

@@ -1,10 +1,10 @@
 import { Plugin } from "@repo/editor";
 import { MapIcon, RectangleHorizontalIcon, VariableIcon } from "lucide-react";
-import { GjsTopbarPlugin } from "./grapesjs-plugin";
+import { GjsGeneralPlugin } from "./grapesjs-plugin";
 
-export const PluginTopbar: Plugin = {
-  name: "Topbar",
+export const PluginGeneral: Plugin = {
+  name: "General",
   icon: <RectangleHorizontalIcon />,
   // render: () => <DataSourcePluginContent />,
-  plugin: GjsTopbarPlugin,
+  plugin: GjsGeneralPlugin,
 };

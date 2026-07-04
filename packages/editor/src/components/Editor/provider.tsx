@@ -1,14 +1,34 @@
-import { createContext, FC, PropsWithChildren, useContext } from "react";
-import GjsEditor from "@grapesjs/react";
+import {
+  createContext,
+  FC,
+  PropsWithChildren,
+  useContext,
+  useEffect,
+} from "react";
+import GjsEditor, {
+  WithEditor as GjsWithEditor,
+  useEditorMaybe as useGjsEditorMaybe,
+} from "@grapesjs/react";
 import grapesjs, {
+  DataRecordProps,
+  DataSource,
   DeviceProperties,
   EditorConfig,
-  ProjectData,
+  ProjectData as GjsProjectData,
 } from "grapesjs";
 import { Plugin } from "@repo/editor";
 import { DEFAULT_EDITOR_OPTIONS } from "./contants/default-options";
 import { normalizeProjectData } from "./helper/normalize-project-data";
 import { normalizeGjsEditorOptions } from "./helper/normalize-gjs-editor-options";
+
+export type ProjectData = {
+  title: string;
+  state: "draft" | "production";
+  pages?: any[];
+  assets?: any[];
+  styles?: any[];
+  [key: string]: any;
+};
 
 export type EditorProps = {
   data?: ProjectData;
@@ -25,12 +45,16 @@ export type EditorProps = {
 };
 
 type EditorContextValue = {
+  getData: () => ProjectData | null;
   plugins: Plugin[];
 };
 
 const EditorContext = createContext<EditorContextValue | null>(null);
 
-export const EditorProvider: FC<PropsWithChildren<EditorProps>> = (props) => {
+export const EditorProvider: FC<PropsWithChildren<EditorProps>> = ({
+  children,
+  ...props
+}) => {
   const data = normalizeProjectData(props.data || {});
   const options = normalizeGjsEditorOptions(
     DEFAULT_EDITOR_OPTIONS,
@@ -40,19 +64,47 @@ export const EditorProvider: FC<PropsWithChildren<EditorProps>> = (props) => {
   const gjsPlugins = props.plugins?.map(({ plugin }) => plugin);
 
   return (
+    <GjsEditor
+      grapesjs={grapesjs}
+      grapesjsCss="https://unpkg.com/grapesjs/dist/css/grapes.min.css"
+      options={options}
+      plugins={gjsPlugins}
+    >
+      <EditorInner {...props} data={data}>
+        {children}
+      </EditorInner>
+    </GjsEditor>
+  );
+};
+
+const EditorInner: FC<PropsWithChildren<EditorProps>> = (props) => {
+  const editor = useGjsEditorMaybe();
+  const getData = () => {
+    if (!editor) return null;
+    return editor.getProjectData() as ProjectData;
+  };
+  useEffect(() => {
+    if (!editor) {
+      return;
+    }
+    const handleDataUpdate = () => {
+      // console.log("DATA", editor.getProjectData());
+    };
+
+    editor.on("update", handleDataUpdate);
+    return () => {
+      editor.off("update", handleDataUpdate);
+    };
+  }, [editor]);
+
+  return (
     <EditorContext.Provider
       value={{
+        getData,
         plugins: props.plugins || [],
       }}
     >
-      <GjsEditor
-        grapesjs={grapesjs}
-        grapesjsCss="https://unpkg.com/grapesjs/dist/css/grapes.min.css"
-        options={options}
-        plugins={gjsPlugins}
-      >
-        {props.children}
-      </GjsEditor>
+      {props.children}
     </EditorContext.Provider>
   );
 };
@@ -76,5 +128,5 @@ export const useEditor = (): EditorContextValue => {
 export const WithEditor: FC<PropsWithChildren> = ({ children }) => {
   const editor = useEditorMaybe();
 
-  return editor ? children : null;
+  return editor ? <GjsWithEditor>{children}</GjsWithEditor> : null;
 };

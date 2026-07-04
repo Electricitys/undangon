@@ -114,28 +114,31 @@ export default function LayerManager({
     : {};
 
   return (
-    <div
-      className="gjs-custom-layer-manager h-full overflow-y-auto overflow-x-hidden text-sm text-left select-none relative"
-      style={wrapGridStyle}
-      onPointerDown={onDragStart}
-      onPointerMove={onDragMove}
-      onPointerUp={onDragEnd}
-    >
-      {!!root && (
-        <LayerItem
-          component={root}
-          level={-1}
-          draggingCmp={dragging}
-          dragParent={dragParent}
-        />
-      )}
-      {showIndicator && (
-        <div
-          ref={indicatorRef}
-          className={cn("absolute w-full h-0.5 bg-yellow-400 transition-all")}
-          style={indicatorStyle}
-        ></div>
-      )}
-    </div>
+    <>
+      <h2 className="h-11 border-b text-sm flex items-center px-2">Layers</h2>
+      <div
+        className="gjs-custom-layer-manager h-full overflow-y-auto overflow-x-hidden text-sm text-left select-none relative"
+        style={wrapGridStyle}
+        onPointerDown={onDragStart}
+        onPointerMove={onDragMove}
+        onPointerUp={onDragEnd}
+      >
+        {!!root && (
+          <LayerItem
+            component={root}
+            level={-1}
+            draggingCmp={dragging}
+            dragParent={dragParent}
+          />
+        )}
+        {showIndicator && (
+          <div
+            ref={indicatorRef}
+            className={cn("absolute w-full h-0.5 bg-yellow-400 transition-all")}
+            style={indicatorStyle}
+          ></div>
+        )}
+      </div>
+    </>
   );
 }

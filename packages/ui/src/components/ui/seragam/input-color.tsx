@@ -23,6 +23,7 @@ import {
 
 type InputColorProps = ColorPickerProps & {
   placeholder?: string;
+  onChange?: (value: string) => void;
 };
 
 export const InputColor: FC<InputColorProps> = ({
@@ -31,7 +32,6 @@ export const InputColor: FC<InputColorProps> = ({
   ...colorPickerProps
 }) => {
   const v = useMemo(() => {
-    console.log(value?.toString());
     return value?.toString();
   }, [value]);
 

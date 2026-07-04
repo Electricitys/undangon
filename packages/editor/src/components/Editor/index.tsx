@@ -8,6 +8,7 @@ import {
   PluginDataSources,
   PluginLayers,
   PluginCanvasViewport,
+  PluginGeneral,
 } from "@repo/editor/plugins";
 
 export const Editor: FC<PropsWithChildren<EditorProps>> = ({
@@ -33,6 +34,7 @@ export const Editor: FC<PropsWithChildren<EditorProps>> = ({
           PluginLayers,
           PluginDataSources,
           PluginCanvasViewport,
+          PluginGeneral,
         ]
       }
       editorConfig={editorConfig}

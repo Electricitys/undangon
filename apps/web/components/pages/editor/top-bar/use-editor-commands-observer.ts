@@ -1,7 +1,6 @@
 import { useEditor } from "@grapesjs/react";
 import { useEffect, useState } from "react";
 import { CommandButton } from "./top-bar-buttons";
-import { run } from "node:test";
 
 export const useEditorCommandsObservers = ({
   cmdButtons,
@@ -10,7 +9,6 @@ export const useEditorCommandsObservers = ({
 }) => {
   const editor = useEditor();
   const [, setUpdateCounter] = useState(0);
-  const { Commands } = editor;
 
   useEffect(() => {
     const cmdEvent = "command:run command:stop";

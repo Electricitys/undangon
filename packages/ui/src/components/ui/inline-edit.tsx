@@ -80,6 +80,7 @@ function InlineEdit({
           "inline-flex items-center cursor-pointer hover:bg-muted/50 rounded-md px-3 py-1 text-base md:text-sm min-h-9 w-full border border-transparent transition-colors break-all",
           size === "sm" && "min-h-8 text-sm px-2",
           size === "lg" && "min-h-10 text-lg px-4",
+          className,
         )}
       >
         {value || (

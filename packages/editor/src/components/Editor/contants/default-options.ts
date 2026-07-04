@@ -1,4 +1,5 @@
 import { EditorConfig } from "grapesjs";
+import { DEFAULT_STYLE_MANAGER_CONFIG } from "./default-style-manager-config";
 
 export const DEFAULT_EDITOR_OPTIONS: EditorConfig = {
   storageManager: false,
@@ -11,6 +12,20 @@ export const DEFAULT_EDITOR_OPTIONS: EditorConfig = {
   },
   styleManager: {
     clearProperties: true,
+    sectors: [
+      ...(DEFAULT_STYLE_MANAGER_CONFIG["sectors"] as any),
+      {
+        id: "new-sector",
+        name: "New Sector",
+        properties: [
+          "min-width",
+          {
+            extend: "width",
+            canRef: true,
+          },
+        ],
+      },
+    ],
   },
   undoManager: {
     trackSelection: false,
