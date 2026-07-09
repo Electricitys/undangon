@@ -1,23 +1,28 @@
 import express from "express";
-import { readFileSync, writeFileSync } from "node:fs";
-import path from "node:path";
-import slugify from "slugify";
 import { fetchListFromFontSource } from "./fetch-list-from-fontsource";
 import { generatePreview } from "./generate-preview";
-import { normalizeFamily } from "./helper/normalize-family";
 
 const router = express.Router();
 
-const dir = path.join(__dirname, "../../../images");
-
 router.route("/sync-fontsources").get(async (req, res) => {
-  console.log("SYNC");
   const list = await fetchListFromFontSource();
-  const result: string[] = [];
+  const result: { family: string; path: string }[] = [];
+  const errors: { family: string; error: any }[] = [];
   for (const font of list) {
-    result.push(await generatePreview(font.family));
+    try {
+      const filePath = await generatePreview(font.family);
+      result.push({
+        family: font.family,
+        path: filePath,
+      });
+    } catch (err: any) {
+      errors.push({
+        family: font.family,
+        error: err.message,
+      });
+    }
   }
-  res.send({ result });
+  res.send({ result, errors });
 });
 
 router.route("/:font_family").get(async (req, res) => {

@@ -2,6 +2,9 @@ import { promises as fs, existsSync } from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import crypto from "node:crypto";
+
+process.env.FONTCONFIG_FILE = "/dev/null";
+
 import { createCanvas, registerFont } from "canvas";
 
 export interface FontPreviewConfig {
@@ -10,10 +13,24 @@ export interface FontPreviewConfig {
   fontSize?: number;
   color?: string;
   backgroundColor?: string;
+  textAlign?: CanvasTextAlign;
+  textBaseline?: CanvasTextBaseline;
+  padding?: number;
 }
 
-// Define the flexible input type
-export type FontInput = string | Buffer;
+export interface FontsourceOptions {
+  family: string;
+  isVariable?: boolean;
+  version?: string;
+  subset?: string;
+  weight?: string | number;
+  style?: string;
+  extension?: string;
+  axes?: string; // E.g., 'wght' (Only used if isVariable is true)
+}
+
+// Update your main FontInput type to accept this new interface
+export type FontInput = string | Buffer | FontsourceOptions;
 
 export class FontPreviewGenerator {
   private config: Required<FontPreviewConfig>;
@@ -25,6 +42,9 @@ export class FontPreviewGenerator {
       fontSize: 60,
       color: "#000000",
       backgroundColor: "#ffffff",
+      textAlign: "center",
+      textBaseline: "middle",
+      padding: 20,
       ...config,
     };
   }
@@ -35,43 +55,46 @@ export class FontPreviewGenerator {
    * @param text The text to preview.
    * @returns A Promise resolving to a PNG Buffer.
    */
-  public async generate(input: FontInput, text: string): Promise<Buffer> {
-    if (!input || !text) {
-      throw new Error("Both 'input' and 'text' are required.");
-    }
-
-    // Resolve the input into a physical path on the disk
+  public async generate(
+    input: FontInput,
+    text: string,
+    overrideConfig?: FontPreviewConfig,
+  ): Promise<Buffer> {
+    const config = { ...this.config, ...overrideConfig };
     const { fontPath, isTempFile } = await this.resolveFont(input);
 
     try {
-      const randomFamily = `CustomFont_${crypto.randomBytes(4).toString("hex")}`;
+      const randomFamily = `Font_${crypto.randomBytes(4).toString("hex")}`;
       registerFont(fontPath, { family: randomFamily });
 
-      const canvas = createCanvas(this.config.width, this.config.height);
+      const canvas = createCanvas(config.width, config.height);
       const ctx = canvas.getContext("2d");
 
-      if (this.config.backgroundColor !== "transparent") {
-        ctx.fillStyle = this.config.backgroundColor;
+      // Draw Background
+      if (config.backgroundColor !== "transparent") {
+        ctx.fillStyle = config.backgroundColor;
         ctx.fillRect(0, 0, canvas.width, canvas.height);
       }
 
-      ctx.font = `${this.config.fontSize}px "${randomFamily}"`;
-      ctx.fillStyle = this.config.color;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+      // Set Text Styles
+      ctx.font = `${config.fontSize}px "${randomFamily}"`;
+      ctx.fillStyle = config.color;
+      ctx.textAlign = config.textAlign;
+      ctx.textBaseline = config.textBaseline;
+
+      // Calculate position based on alignment and padding
+      let x = config.padding;
+      let y = config.height / 2;
+
+      if (config.textAlign === "center") x = canvas.width / 2;
+      if (config.textAlign === "right") x = canvas.width - config.padding;
+
+      ctx.fillText(text, x, y);
 
       return canvas.toBuffer("image/png");
-    } catch (error: any) {
-      throw new Error(
-        `[FontPreviewGenerator] Failed to render: ${error.message}`,
-      );
     } finally {
-      // Always clean up temporary files created by the resolver
       if (isTempFile && existsSync(fontPath)) {
-        await fs
-          .unlink(fontPath)
-          .catch(() => console.warn(`Cleanup failed for: ${fontPath}`));
+        await fs.unlink(fontPath).catch(() => {});
       }
     }
   }
@@ -80,9 +103,6 @@ export class FontPreviewGenerator {
   // Pipeline Handlers
   // ==========================================================================
 
-  /**
-   * Master resolver that determines what kind of input we are dealing with.
-   */
   private async resolveFont(
     input: FontInput,
   ): Promise<{ fontPath: string; isTempFile: boolean }> {
@@ -92,20 +112,28 @@ export class FontPreviewGenerator {
       return { fontPath: tmpPath, isTempFile: true };
     }
 
+    // NEW: Handle Fontsource Object Config (e.g., { family: "Inter", isVariable: true })
+    if (typeof input === "object" && !Buffer.isBuffer(input)) {
+      const tmpPath = await this.fetchFromFontsource(input);
+      return { fontPath: tmpPath, isTempFile: true };
+    }
+
     // 2. Handle URL Input
-    if (input.startsWith("http://") || input.startsWith("https://")) {
+    if (
+      typeof input === "string" &&
+      (input.startsWith("http://") || input.startsWith("https://"))
+    ) {
       const tmpPath = await this.downloadUrlToTemp(input);
       return { fontPath: tmpPath, isTempFile: true };
     }
 
     // 3. Handle Local File Path
-    if (existsSync(input)) {
+    if (typeof input === "string" && existsSync(input)) {
       return { fontPath: input, isTempFile: false };
     }
 
-    // 4. Handle Font Family Name (Fetch from Fontsource API)
-    // If it's not a buffer, not a URL, and not a local file, assume it's a Font Name.
-    const tmpPath = await this.fetchFromFontsource(input);
+    // 4. Handle Font Family Name String (e.g., "Open Sans")
+    const tmpPath = await this.fetchFromFontsource(input as string);
     return { fontPath: tmpPath, isTempFile: true };
   }
 
@@ -131,37 +159,43 @@ export class FontPreviewGenerator {
   }
 
   /**
-   * Method 3: Queries the Fontsource API for a font family and downloads its TTF/WOFF.
+   * Method 3: Constructs a direct jsDelivr URL for Fontsource and downloads it,
+   * completely bypassing the initial API lookup for faster resolution.
    */
-  private async fetchFromFontsource(family: string): Promise<string> {
-    // Convert "Open Sans" to "open-sans"
-    const fontId = family.trim().toLowerCase().replace(/\s+/g, "-");
-    const apiUrl = `https://api.fontsource.org/v1/fonts/${fontId}`;
+  private async fetchFromFontsource(
+    input: string | FontsourceOptions,
+  ): Promise<string> {
+    // 1. Normalize the input into our options object
+    const opts: FontsourceOptions =
+      typeof input === "string" ? { family: input } : input;
 
-    const response = await fetch(apiUrl);
-    if (!response.ok) {
-      throw new Error(
-        `Font family '${family}' not found. Ensure it exists on Fontsource or provide a valid path/URL.`,
-      );
+    // 2. Format the family name (e.g., "Open Sans" -> "open-sans")
+    const fontId = opts.family.trim().toLowerCase().replace(/\s+/g, "-");
+
+    // 3. Apply standard Fontsource defaults
+    const version = opts.version || "latest";
+    const subset = opts.subset || "latin";
+    const style = opts.style || "normal";
+
+    let fontUrl = "";
+
+    // 4. Construct the specific jsDelivr URL
+    if (opts.isVariable) {
+      // Pattern: https://cdn.jsdelivr.net/fontsource/fonts/{id}:vf@{version}/{subset}-{axes}-{style}.woff2
+      const axes = opts.axes || "wght";
+
+      // Variable fonts on Fontsource are universally delivered as woff2
+      fontUrl = `https://cdn.jsdelivr.net/fontsource/fonts/${fontId}:vf@${version}/${subset}-${axes}-${style}.woff2`;
+    } else {
+      // Pattern: https://cdn.jsdelivr.net/fontsource/fonts/{id}@{version}/{subset}-{weight}-{style}.{extension}
+      const weight = opts.weight || "400";
+      const extension = opts.extension || "ttf"; // Defaulting to ttf as Canvas handles it best natively
+
+      fontUrl = `https://cdn.jsdelivr.net/fontsource/fonts/${fontId}@${version}/${subset}-${weight}-${style}.${extension}`;
     }
 
-    const data = await response.json();
-
-    // Attempt to extract the normal 400 weight URL (prioritize TTF as canvas handles it best, fallback to WOFF)
-    const variants = data.variants["400"];
-    if (!variants || !variants.normal) {
-      throw new Error(`Standard 400-weight not available for '${family}'.`);
-    }
-
-    const fontUrl =
-      variants.normal.ttf || variants.normal.woff || variants.normal.woff2;
-    if (!fontUrl) {
-      throw new Error(
-        `No downloadable font file found in Fontsource API for '${family}'.`,
-      );
-    }
-
-    // Pass the discovered URL back through the URL handler
+    // 5. Download the file directly
+    // (If the user requested a font/weight that doesn't exist, downloadUrlToTemp will catch the 404/error)
     return this.downloadUrlToTemp(fontUrl);
   }
 
