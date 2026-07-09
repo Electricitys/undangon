@@ -1,16 +1,9 @@
-// src/index.ts
-import { promises as fp } from "node:fs";
-import { wrapper } from "./wrapper"; // Simple, extensionless local import
+import { FontPreviewGenerator } from "./FontPreviewGenerator";
 
-export default async function fontGen() {
-  try {
-    console.log("Testing Pipeline...");
-    const buffer = await wrapper("Roboto", "Testing Layout Output");
-    await fp.writeFile("preview.webp", buffer);
-    console.log("OK - File written successfully!");
-  } catch (err) {
-    console.error("Pipeline failed:", err);
-  }
-}
+export {
+  FontPreviewGenerator,
+  type FontPreviewConfig,
+} from "./FontPreviewGenerator";
 
-export const fontGenWrapper = wrapper;
+const fontGen = new FontPreviewGenerator();
+export default fontGen;

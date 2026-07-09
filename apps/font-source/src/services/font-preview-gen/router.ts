@@ -1,26 +1,28 @@
-import { fontGenWrapper } from "@repo/font-preview-gen/dist";
 import express from "express";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import slugify from "slugify";
+import { fetchListFromFontSource } from "./fetch-list-from-fontsource";
+import { generatePreview } from "./generate-preview";
+import { normalizeFamily } from "./helper/normalize-family";
 
 const router = express.Router();
 
 const dir = path.join(__dirname, "../../../images");
 
-const normalizeString = (str: string) => {
-  return slugify(str, {
-    lower: true,
-    trim: true,
-  });
-};
+router.route("/sync-fontsources").get(async (req, res) => {
+  console.log("SYNC");
+  const list = await fetchListFromFontSource();
+  const result: string[] = [];
+  for (const font of list) {
+    result.push(await generatePreview(font.family));
+  }
+  res.send({ result });
+});
 
 router.route("/:font_family").get(async (req, res) => {
   const fontFamily = req.params["font_family"];
-  const buffer = await fontGenWrapper(fontFamily, fontFamily);
-  const filename = `${normalizeString(fontFamily)}_preview.webp`;
-  const filePath = path.join(dir, filename);
-  writeFileSync(filePath, buffer);
+  const filePath = await generatePreview(fontFamily);
   res.send({
     message: "Font Family",
     value: req.params.font_family,
@@ -30,11 +32,8 @@ router.route("/:font_family").get(async (req, res) => {
 
 router.route("/:font_family/preview").get(async (req, res) => {
   const fontFamily = req.params["font_family"];
-  const filename = `${normalizeString(fontFamily)}_preview.webp`;
-  const filePath = path.join(dir, filename);
+  const filePath = await generatePreview(fontFamily);
   res.sendFile(filePath);
 });
-
-router.route("/sync").get(async (req, res) => {});
 
 export const fontGenRouter = router;
