@@ -17,6 +17,7 @@ export const Editor: FC<PropsWithChildren<EditorProps>> = ({
   onChange,
   onPublish,
   onAction,
+  onSave,
   viewports,
   plugins,
   editorConfig,
@@ -27,6 +28,7 @@ export const Editor: FC<PropsWithChildren<EditorProps>> = ({
       onChange={onChange}
       onPublish={onPublish}
       onAction={onAction}
+      onSave={onSave}
       viewports={viewports}
       plugins={
         plugins || [

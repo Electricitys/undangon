@@ -32,22 +32,18 @@ export const EditorWrapper: FC = () => {
 
     data.assets = [];
 
-    data.variables = {
-      _meta: { type: "root" },
-      globalData: {
-        _meta: { type: "group" },
-        default_color: {
-          _meta: {
-            type: "input",
-            label: "Default Color",
-          },
-          value: "red",
-        },
-      },
-    };
-
     return data;
   }, []);
 
-  return <Editor data={initialData} />;
+  return (
+    <Editor
+      data={initialData}
+      onSave={async (data) => {
+        console.log("save", data);
+      }}
+      onPublish={async (data) => {
+        console.log("publish", data);
+      }}
+    />
+  );
 };

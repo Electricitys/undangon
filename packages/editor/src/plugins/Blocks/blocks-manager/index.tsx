@@ -7,6 +7,7 @@ import {
   TabsList,
   TabsTrigger,
 } from "@repo/ui/components/ui/tabs";
+import { BlocksIcon } from "lucide-react";
 
 export type CustomBlockManagerProps = Pick<
   BlocksResultProps,
@@ -22,46 +23,39 @@ export default function BlockManager({
     ([key]) => key !== "User Blocks",
   );
   return (
-    <Tabs defaultValue="blocks">
-      <div className="gjs-custom-block-manager text-left">
-        <div className="h-11 border-b flex justify-between items-center p-2 text-sm font-medium">
-          <TabsList>
-            <TabsTrigger value="blocks">Blocks</TabsTrigger>
-            <TabsTrigger value="user-blocks">User Blocks</TabsTrigger>
-          </TabsList>
-        </div>
-        <TabsContent value="blocks">
-          {data.map(([category, blocks]) => (
-            <div key={category} className="border-b">
-              <div className={"text-sm p-2 border-b"}>{category}</div>
-              <div className="grid grid-cols-2 gap-2 p-2">
-                {blocks.map((block) => (
-                  <div
-                    key={block.getId()}
-                    draggable
-                    className={cn(
-                      "flex flex-col items-center border rounded cursor-pointer py-2 px-5 transition-colors",
-                    )}
-                    onDragStart={(ev) => dragStart(block, ev.nativeEvent)}
-                    onDragEnd={() => dragStop(false)}
-                  >
-                    <div
-                      className="h-10 w-10"
-                      dangerouslySetInnerHTML={{ __html: block.getMedia()! }}
-                    />
-                    <div
-                      className="text-sm text-center w-full"
-                      title={block.getLabel()}
-                    >
-                      {block.getLabel()}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ))}
-        </TabsContent>
+    <div className="gjs-custom-block-manager text-left">
+      <div className="h-11 border-b flex gap-2 items-center p-2 text-sm font-medium">
+        <BlocksIcon className="h-4 w-4"/> Blocks
       </div>
-    </Tabs>
+      {data.map(([category, blocks]) => (
+        <div key={category} className="border-b">
+          <div className={"text-sm p-2 border-b"}>{category}</div>
+          <div className="grid grid-cols-2 gap-2 p-2">
+            {blocks.map((block) => (
+              <div
+                key={block.getId()}
+                draggable
+                className={cn(
+                  "flex flex-col items-center border rounded cursor-pointer py-2 px-5 transition-colors",
+                )}
+                onDragStart={(ev) => dragStart(block, ev.nativeEvent)}
+                onDragEnd={() => dragStop(false)}
+              >
+                <div
+                  className="h-10 w-10"
+                  dangerouslySetInnerHTML={{ __html: block.getMedia()! }}
+                />
+                <div
+                  className="text-sm text-center w-full"
+                  title={block.getLabel()}
+                >
+                  {block.getLabel()}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }

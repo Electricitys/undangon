@@ -1,9 +1,12 @@
 import {
   createContext,
+  Dispatch,
   FC,
   PropsWithChildren,
+  SetStateAction,
   useContext,
   useEffect,
+  useState,
 } from "react";
 import GjsEditor, {
   WithEditor as GjsWithEditor,
@@ -14,6 +17,7 @@ import grapesjs, {
   DataRecordProps,
   DataSource,
   DeviceProperties,
+  Editor,
   EditorConfig,
   ProjectData as GjsProjectData,
 } from "grapesjs";
@@ -23,10 +27,12 @@ import { normalizeProjectData } from "./helper/normalize-project-data";
 import { normalizeGjsEditorOptions } from "./helper/normalize-gjs-editor-options";
 
 export type EditorActionsType = "publish" | "change" | "save";
-
-export type ProjectData = {
+export type ProjectMeta = {
   title: string;
   state: "draft" | "production";
+};
+
+export type ProjectData = ProjectMeta & {
   pages?: any[];
   assets?: any[];
   styles?: any[];
@@ -50,6 +56,8 @@ export type EditorProps = {
 };
 
 type EditorContextValue = {
+  meta: ProjectMeta;
+  setMeta: Dispatch<SetStateAction<ProjectMeta>>;
   getData: () => ProjectData | null;
   plugins: Plugin[];
 };
@@ -89,6 +97,11 @@ const EditorInner: FC<PropsWithChildren<EditorProps>> = (props) => {
     return editor.getProjectData() as ProjectData;
   };
 
+  const [meta, setMeta] = useState<ProjectMeta>({
+    title: props.data?.title || "Untitled",
+    state: props.data?.state || "draft",
+  });
+
   useEffect(() => {
     if (!editor) {
       return;
@@ -98,41 +111,56 @@ const EditorInner: FC<PropsWithChildren<EditorProps>> = (props) => {
       // console.log("DATA", editor.getProjectData());
     };
 
-    const Command = editor.Commands;
-
-    Command.add("core:save", {
-      run: async (em, sender) => {
-        await props.onSave?.(em.getProjectData() as ProjectData);
-        Command.stop("core:save");
-      },
-      stop: async (em, sender) => {},
-    });
-
-    Command.add("core:publish", {
-      run: async (em, sender) => {
-        await props.onPublish?.(em.getProjectData() as ProjectData);
-        Command.stop("core:publish");
-      },
-      stop: async (em, sender) => {},
-    });
-
-    Command.add("core:preview", {
-      run: async (em, sender) => {
-        props.onPreview?.(em.getProjectData() as ProjectData);
-        Command.stop("core:preview");
-      },
-      stop: async (em, sender) => {},
-    });
-
     editor.on("update", handleDataUpdate);
     return () => {
       editor.off("update", handleDataUpdate);
     };
   }, [editor]);
 
+  useEffect(() => {
+    if (!editor) {
+      return;
+    }
+
+    const getData = (em: Editor) => {
+      return {
+        ...(em.getProjectData() as ProjectData),
+        ...meta,
+      };
+    };
+
+    const Command = editor.Commands;
+
+    Command.add("core:save", {
+      run: async (em) => {
+        await props.onSave?.(getData(em));
+        Command.stop("core:save");
+      },
+      stop: async () => {},
+    });
+
+    Command.add("core:publish", {
+      run: async (em) => {
+        await props.onPublish?.(getData(em));
+        Command.stop("core:publish");
+      },
+      stop: async () => {},
+    });
+
+    Command.add("core:preview", {
+      run: async (em) => {
+        props.onPreview?.(getData(em));
+        Command.stop("core:preview");
+      },
+      stop: async () => {},
+    });
+  }, [editor, meta]);
+
   return (
     <EditorContext.Provider
       value={{
+        meta,
+        setMeta,
         getData,
         plugins: props.plugins || [],
       }}
