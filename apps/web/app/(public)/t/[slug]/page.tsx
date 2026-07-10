@@ -1,16 +1,11 @@
 import { ReactElement } from "react";
-import { serverDataProvider } from "@/components/providers/server-side-data-provider";
 import { notFound } from "next/navigation";
 import grapesjs, { ProjectData } from "grapesjs";
-import { Invitation } from "@/components/providers/payload-types";
-import { GjsPluginCanvasFullSize } from "@/components/pages/editor/plugins/canvas-full-size";
-import { GjsPluginSectionBlock } from "@/components/pages/editor/plugins/section-block/plugin";
-import { GjsPluginBasicBlocks } from "@/components/pages/editor/plugins/basic-blocks";
-import GjsPluginBlockBasic from "grapesjs-blocks-basic";
-import { serverSideClientSDK } from "@/components/providers/server-side-client-sdk";
+import { Template } from "@/components/providers/payload-types";
 import { createClient } from "@/components/pages/public/createClient";
 import GjsDataSourcePlugin from "@/components/pages/editor/plugins/data-source-plugin";
 import { GjsPluginCoverBlock } from "@/components/pages/editor/plugins/cover-block";
+import { Metadata } from "next";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 120;
@@ -22,11 +17,11 @@ type Props = {
 export async function generateMetadata(
   { params }: Props,
   // parent: ResolvingMetadata
-) {
+): Promise<Metadata> {
   const { slug } = await params;
   const { client } = await createClient();
-  const res = await client.getOne<Invitation>({
-    resource: "invitations",
+  const res = await client.getOne<Template>({
+    resource: "templates",
     id: 0,
     meta: {
       slug,
@@ -41,24 +36,24 @@ export async function generateMetadata(
   }
   return {
     title: `${data.title} - Undangon`,
-    description: `This is the preview of ${data.title} invitation`,
+    description:
+      data.description || `This is the preview of ${data.title} invitation`,
+    keywords: ["digital-invitation", "paperless"],
   };
 }
 
-export default async function InvitationPreviewPage({
+export default async function TemplatePreviewPage({
   params,
 }: Props): Promise<ReactElement> {
   const { slug } = await params;
   const { client } = await createClient();
-  const res = await client.getOne<Invitation>({
+  const res = await client.getOne<Template>({
     resource: "templates",
     id: 0,
     meta: {
       slug,
     },
   });
-
-  console.log(res);
 
   if (!res.data) {
     notFound();

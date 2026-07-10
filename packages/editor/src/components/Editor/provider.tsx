@@ -10,6 +10,7 @@ import GjsEditor, {
   useEditorMaybe as useGjsEditorMaybe,
 } from "@grapesjs/react";
 import grapesjs, {
+  CommandCallEventData,
   DataRecordProps,
   DataSource,
   DeviceProperties,
@@ -20,6 +21,8 @@ import { Plugin } from "@repo/editor";
 import { DEFAULT_EDITOR_OPTIONS } from "./contants/default-options";
 import { normalizeProjectData } from "./helper/normalize-project-data";
 import { normalizeGjsEditorOptions } from "./helper/normalize-gjs-editor-options";
+
+export type EditorActionsType = "publish" | "change" | "save";
 
 export type ProjectData = {
   title: string;
@@ -34,8 +37,10 @@ export type EditorProps = {
   data?: ProjectData;
 
   onChange?: (data: ProjectData) => void;
-  onPublish?: (data: ProjectData) => void;
-  onAction?: (data: ProjectData) => void;
+  onPreview?: (data: ProjectData) => void;
+  onPublish?: (data: ProjectData) => Promise<void>;
+  onSave?: (data: ProjectData) => Promise<void>;
+  onAction?: (action: EditorActionsType, data: ProjectData) => void;
 
   viewports?: DeviceProperties[];
 
@@ -83,13 +88,41 @@ const EditorInner: FC<PropsWithChildren<EditorProps>> = (props) => {
     if (!editor) return null;
     return editor.getProjectData() as ProjectData;
   };
+
   useEffect(() => {
     if (!editor) {
       return;
     }
+
     const handleDataUpdate = () => {
       // console.log("DATA", editor.getProjectData());
     };
+
+    const Command = editor.Commands;
+
+    Command.add("core:save", {
+      run: async (em, sender) => {
+        await props.onSave?.(em.getProjectData() as ProjectData);
+        Command.stop("core:save");
+      },
+      stop: async (em, sender) => {},
+    });
+
+    Command.add("core:publish", {
+      run: async (em, sender) => {
+        await props.onPublish?.(em.getProjectData() as ProjectData);
+        Command.stop("core:publish");
+      },
+      stop: async (em, sender) => {},
+    });
+
+    Command.add("core:preview", {
+      run: async (em, sender) => {
+        props.onPreview?.(em.getProjectData() as ProjectData);
+        Command.stop("core:preview");
+      },
+      stop: async (em, sender) => {},
+    });
 
     editor.on("update", handleDataUpdate);
     return () => {

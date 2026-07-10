@@ -14,9 +14,7 @@ export default function TraitManager({
   return (
     <Accordion type="multiple">
       <div className="gjs-custom-trait-manager text-left mt-3">
-        {!traits.length ? (
-          <div>No properties available</div>
-        ) : (
+        {traits.length > 0 && (
           <AccordionItem value={"traits"}>
             <AccordionTrigger className="px-2 py-2">
               <div className="gap-2">Properties</div>
