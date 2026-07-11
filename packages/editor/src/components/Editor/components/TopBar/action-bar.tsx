@@ -24,6 +24,8 @@ export const ActionBar = () => {
     "core:redo",
     "core:component-outline",
     "core:preview",
+    "core:publish",
+    "core:save",
   ]);
   return (
     <div className="flex px-2 gap-2 items-center">
@@ -61,6 +63,7 @@ export const ActionBar = () => {
         iconOnly={false}
         variant={"default"}
         size={"sm"}
+        onClick={() => cmdState["core:publish"].toggle()}
       />
     </div>
   );

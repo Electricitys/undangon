@@ -1,0 +1,21 @@
+// tsconfig.json
+
+{
+  "compilerOptions": {
+    "target": "esnext",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "rootDir": "./src",
+    "outDir": "./dist",
+    "declaration": true,
+    "sourceMap": true,
+    "strict": true,
+    "resolveJsonModule": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "plugins": [{ "name": "typescript-yaml-plugin" }],
+  },
+  "include": ["src/**/*.ts", "src/types/yaml.d.ts"],
+  "exclude": ["node_modules"],
+}

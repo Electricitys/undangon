@@ -21,7 +21,6 @@ export const dataProvider = (): DataProvider => {
       const values = props.variables as any;
       const file = values._file;
       delete values._files;
-      console.log("CREATE", values);
       const res = await client.create(
         {
           collection: resource,
@@ -37,7 +36,6 @@ export const dataProvider = (): DataProvider => {
       const values = props.variables as any;
       const file = values._file;
       delete values._files;
-      console.log("UPDATE", values);
       const res = await client.update(
         {
           collection: resource,

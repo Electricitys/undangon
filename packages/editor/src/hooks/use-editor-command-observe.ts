@@ -42,7 +42,6 @@ export const useEditorCommandObserve = <T extends string>(
 
     const onCommand = ({ id }: any) => {
       if (cmdIds.includes(id as T)) {
-        console.log("UPDATE", id);
         updateCounter();
       }
     };

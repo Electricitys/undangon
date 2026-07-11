@@ -1,0 +1,27 @@
+{
+  "name": "font-source",
+  "version": "0.1.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "dev": "nodemon -p 3003",
+    "build": "rollup -c --no-cache --no-watch",
+    "start": "node dist/index.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "@repo/font-preview-gen": "workspace:*",
+    "commander": "^15.0.0",
+    "express": "^5.2.1",
+    "slugify": "^1.6.9",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "nodemon": "^3.1.14",
+    "tsx": "^4.23.0",
+    "typescript": "catalog:"
+  }
+}
