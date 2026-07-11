@@ -11,7 +11,7 @@ export const Layout: FC<PropsWithChildren> = ({ children }) => {
   return (
     <div className="undangon">
       <SidebarProvider open={false}>
-        <EditorSidebarContextProvider defaultValue="blocks">
+        <EditorSidebarContextProvider>
           <EditorSidebar />
           <SidebarInset>
             <EditorTopBar />

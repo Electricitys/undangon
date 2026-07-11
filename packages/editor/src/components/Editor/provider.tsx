@@ -4,6 +4,7 @@ import {
   PropsWithChildren,
   useContext,
   useEffect,
+  useState,
 } from "react";
 import GjsEditor, {
   WithEditor as GjsWithEditor,
@@ -20,6 +21,7 @@ import { Plugin } from "@repo/editor";
 import { DEFAULT_EDITOR_OPTIONS } from "./contants/default-options";
 import { normalizeProjectData } from "./helper/normalize-project-data";
 import { normalizeGjsEditorOptions } from "./helper/normalize-gjs-editor-options";
+import { useDisclosure } from "@repo/editor/hooks/use-disclosure";
 
 export type ProjectData = {
   title: string;
@@ -47,6 +49,7 @@ export type EditorProps = {
 type EditorContextValue = {
   getData: () => ProjectData | null;
   plugins: Plugin[];
+  isComponentSelected: boolean;
 };
 
 const EditorContext = createContext<EditorContextValue | null>(null);
@@ -83,16 +86,33 @@ const EditorInner: FC<PropsWithChildren<EditorProps>> = (props) => {
     if (!editor) return null;
     return editor.getProjectData() as ProjectData;
   };
+
+  const [
+    isComponentSelected,
+    { open: selectComponent, close: deselectComponent },
+  ] = useDisclosure(false);
+
   useEffect(() => {
     if (!editor) {
       return;
     }
     const handleDataUpdate = () => {
-      // console.log("DATA", editor.getProjectData());
+      console.log("DATA", editor.getProjectData());
     };
 
+    const handleComponentSelected = () => {
+      selectComponent();
+    };
+    const handleComponentDeselected = () => {
+      deselectComponent();
+    };
+
+    editor.on("component:selected", handleComponentSelected);
+    editor.on("component:deselected", handleComponentDeselected);
     editor.on("update", handleDataUpdate);
     return () => {
+      editor.off("component:selected", handleComponentSelected);
+      editor.off("component:deselected", handleComponentDeselected);
       editor.off("update", handleDataUpdate);
     };
   }, [editor]);
@@ -102,6 +122,7 @@ const EditorInner: FC<PropsWithChildren<EditorProps>> = (props) => {
       value={{
         getData,
         plugins: props.plugins || [],
+        isComponentSelected,
       }}
     >
       {props.children}

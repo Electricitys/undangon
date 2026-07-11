@@ -15,7 +15,9 @@ import {
   EyeOffIcon,
   ImageIcon,
   Link2Icon,
+  PlayIcon,
   SquareIcon,
+  SquarePlayIcon,
   TypeIcon,
   VariableIcon,
 } from "lucide-react";
@@ -102,6 +104,9 @@ export default function LayerItem({
 
   const Icon = () => {
     switch (componentType) {
+      case "video":
+      case "audio":
+        return <SquarePlayIcon size={14} />;
       case "image":
         return <ImageIcon size={14} />;
       case "link":
@@ -145,7 +150,7 @@ export default function LayerItem({
           onClick={select}
           onMouseEnter={() => hover(true)}
           onMouseLeave={() => hover(false)}
-          className={cn("max-w-full border-b", level === 0 && "border-t")}
+          className={cn("max-w-full border-b")}
           data-layer-item
           ref={layerRef}
         >

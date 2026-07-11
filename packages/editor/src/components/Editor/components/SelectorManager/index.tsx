@@ -56,6 +56,7 @@ export default function SelectorManager({
             },
           ].map(({ label, value, icon: Icon }, idx) => (
             <TabsTrigger
+              key={idx}
               value={value}
               onClick={() => {
                 setState(value);

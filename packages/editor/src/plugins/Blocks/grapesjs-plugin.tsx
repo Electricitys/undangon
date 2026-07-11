@@ -214,11 +214,12 @@ export const GjsPluginBasicBlocks: Plugin<BasicBlocksOptions> = (
           </svg>`,
     content: {
       type: "video",
-      src: "img/video2.webm",
-      style: {
-        height: "350px",
-        width: "615px",
-      },
+      src: "https://placeholdervideo.dev/720x720",
+      class: "w-full",
+      // style: {
+      //   height: "350px",
+      //   width: "350px",
+      // },
     },
   });
   bm.add("srg-map-1", {
