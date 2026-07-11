@@ -28,10 +28,16 @@ export const getFontPath = (family: string) => {
 
 export const generatePreview = async (family: string) => {
   const filePath = getFontPath(family);
+  const slug = normalizeFamily(family);
+  const result = {
+    slug: slug,
+    filePath: filePath,
+    endpoint: `/api/font/${slug}/preview`,
+  };
   if (existsSync(filePath)) {
-    return filePath;
+    return result;
   }
   const buffer = await fontGenLightMode.generate(family, `${family}`);
   writeFileSync(filePath, buffer);
-  return filePath;
+  return result;
 };

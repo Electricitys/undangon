@@ -1,3 +1,4 @@
+import { performance } from "node:perf_hooks";
 import express from "express";
 import { fetchListFromFontSource } from "./fetch-list-from-fontsource";
 import { generatePreview } from "./generate-preview";
@@ -10,7 +11,7 @@ router.route("/sync-fontsources").get(async (req, res) => {
   const errors: { family: string; error: any }[] = [];
   for (const font of list) {
     try {
-      const filePath = await generatePreview(font.family);
+      const { filePath } = await generatePreview(font.family);
       result.push({
         family: font.family,
         path: filePath,
@@ -25,19 +26,23 @@ router.route("/sync-fontsources").get(async (req, res) => {
   res.send({ result, errors });
 });
 
-router.route("/:font_family").get(async (req, res) => {
+router.route("/:font_family").get(async (req, res, next) => {
   const fontFamily = req.params["font_family"];
-  const filePath = await generatePreview(fontFamily);
+  const elapsedStart = performance.now();
+  const { endpoint, slug } = await generatePreview(fontFamily);
+  const elapsedEnd = performance.now();
   res.send({
-    message: "Font Family",
+    message: "Font was generated",
+    elapsed: elapsedEnd - elapsedStart,
     value: req.params.font_family,
-    path: filePath,
+    endpoint: endpoint,
+    slug: slug,
   });
 });
 
 router.route("/:font_family/preview").get(async (req, res) => {
   const fontFamily = req.params["font_family"];
-  const filePath = await generatePreview(fontFamily);
+  const { filePath } = await generatePreview(fontFamily);
   res.sendFile(filePath);
 });
 

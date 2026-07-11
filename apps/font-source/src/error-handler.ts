@@ -17,4 +17,6 @@ export default function errorConfigure(
 
 export function errorHandler(err: any) {
   // captureException(err);
+
+  console.error(err);
 }
