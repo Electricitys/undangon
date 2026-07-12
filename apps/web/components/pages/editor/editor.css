@@ -1,3 +1,6 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
 .gjs-cv-canvas__frames {
   transition: linear 200ms;
 }

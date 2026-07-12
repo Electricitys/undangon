@@ -1,12 +1,7 @@
 import { ReactElement } from "react";
-import { serverDataProvider } from "@/components/providers/server-side-data-provider";
 import { notFound } from "next/navigation";
 import grapesjs, { ProjectData } from "grapesjs";
 import { Invitation } from "@/components/providers/payload-types";
-import { GjsPluginCanvasFullSize } from "@/components/pages/editor/plugins/canvas-full-size";
-import { GjsPluginSectionBlock } from "@/components/pages/editor/plugins/section-block/plugin";
-import { GjsPluginBasicBlocks } from "@/components/pages/editor/plugins/basic-blocks";
-import GjsPluginBlockBasic from "grapesjs-blocks-basic";
 import { createClient } from "@/components/pages/public/createClient";
 
 export const dynamic = "force-dynamic";
@@ -62,12 +57,6 @@ export default async function InvitationPreviewPage({
   const editor = grapesjs.init({
     projectData: res.data.data as ProjectData,
     headless: true,
-    plugins: [
-      GjsPluginCanvasFullSize,
-      GjsPluginBlockBasic,
-      GjsPluginBasicBlocks,
-      GjsPluginSectionBlock,
-    ],
   });
   const html = editor.getHtml({
     asDocument: false,

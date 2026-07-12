@@ -17,7 +17,7 @@ export default {
     sourcemap: true,
   },
   // Keep ALL dependencies out of the bundle for stability
-  external: [...builtinModules, ...Object.keys(pkg.dependencies || {})],
+  external: [...builtinModules, ...Object.keys(pkg.dependencies || {}), "canvas"],
   plugins: [
     nodeResolve({ preferBuiltins: true }),
     commonjs(),

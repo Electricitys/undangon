@@ -11,6 +11,14 @@ import {
   PluginGeneral,
 } from "@repo/editor/plugins";
 
+export const DEFAULT_EDITOR_PLUGINS = [
+  PluginBlocks,
+  PluginLayers,
+  PluginDataSources,
+  PluginCanvasViewport,
+  PluginGeneral,
+];
+
 export const Editor: FC<PropsWithChildren<EditorProps>> = ({
   children,
   data,
@@ -21,6 +29,8 @@ export const Editor: FC<PropsWithChildren<EditorProps>> = ({
   viewports,
   plugins,
   editorConfig,
+
+  styleManager,
 }) => {
   return (
     <EditorProvider
@@ -30,16 +40,10 @@ export const Editor: FC<PropsWithChildren<EditorProps>> = ({
       onAction={onAction}
       onSave={onSave}
       viewports={viewports}
-      plugins={
-        plugins || [
-          PluginBlocks,
-          PluginLayers,
-          PluginDataSources,
-          PluginCanvasViewport,
-          PluginGeneral,
-        ]
-      }
+      plugins={plugins || DEFAULT_EDITOR_PLUGINS}
       editorConfig={editorConfig}
+
+      styleManager={styleManager}
     >
       <Layout>{children}</Layout>
     </EditorProvider>

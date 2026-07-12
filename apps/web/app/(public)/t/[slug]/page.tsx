@@ -3,8 +3,6 @@ import { notFound } from "next/navigation";
 import grapesjs, { ProjectData } from "grapesjs";
 import { Template } from "@/components/providers/payload-types";
 import { createClient } from "@/components/pages/public/createClient";
-import GjsDataSourcePlugin from "@/components/pages/editor/plugins/data-source-plugin";
-import { GjsPluginCoverBlock } from "@/components/pages/editor/plugins/cover-block";
 import { Metadata } from "next";
 
 export const dynamic = "force-dynamic";
@@ -62,7 +60,6 @@ export default async function TemplatePreviewPage({
   const editor = grapesjs.init({
     projectData: res.data.data as ProjectData,
     headless: true,
-    plugins: [GjsDataSourcePlugin, GjsPluginCoverBlock],
   });
 
   const html = editor.getHtml({

@@ -24,7 +24,7 @@ export const Layout: FC<PropsWithChildren> = ({ children }) => {
               <div className="gjs-column-m flex flex-col grow w-px">
                 <Canvas />
               </div>
-              <BlockDetailsSidebar className={"gjs-column-r w-75 border-l"} />
+              <BlockDetailsSidebar className={"gjs-column-r w-67 border-l"}/>
             </div>
           </SidebarInset>
         </EditorSidebarContextProvider>

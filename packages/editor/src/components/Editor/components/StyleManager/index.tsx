@@ -6,12 +6,18 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@repo/ui/components/ui/accordion";
-import StylePropertyField from "./style-property-field";
+import StylePropertyField, {
+  StylePropertyCustomField,
+} from "./style-property-field";
 import { Property } from "grapesjs";
 
-export default function StyleManager({
-  sectors,
-}: Omit<StylesResultProps, "Container">) {
+export type StyleManagerConfig = {
+  customField?: StylePropertyCustomField;
+};
+
+type StyleManagerProps = Omit<StylesResultProps, "Container">;
+
+export default function StyleManager({ sectors }: StyleManagerProps) {
   const hasValue = (properties: Property[]) => {
     return properties.reduce<boolean>((prev, prop) => {
       if (prop.hasValue()) {
@@ -20,6 +26,7 @@ export default function StyleManager({
       return prev;
     }, false);
   };
+
   return (
     <div className="gjs-custom-style-manager text-left">
       <Accordion type="multiple">

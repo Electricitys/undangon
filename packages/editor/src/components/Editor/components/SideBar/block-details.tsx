@@ -33,11 +33,15 @@ import { useEditor } from "../../provider";
 
 export default function BlockDetailsSidebar({
   className,
+  ...props
 }: React.HTMLAttributes<HTMLDivElement>) {
   const { isComponentSelected } = useEditor();
 
   return (
-    <div className={cn("gjs-right-sidebar flex flex-col", className)}>
+    <div
+      {...props}
+      className={cn("gjs-right-sidebar flex flex-col", className)}
+    >
       <ScrollArea className={"grow h-px"}>
         {!isComponentSelected && (
           <Empty>

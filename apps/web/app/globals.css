@@ -1,7 +1,9 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "@repo/ui/globals.css";
+@import "@repo/editor/globals.css";
 
+@source "../../packages/editor/src/**/*.{ts,tsx}" !unsafe;
 @source inline("size-full");
 
 :root {

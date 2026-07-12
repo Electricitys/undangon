@@ -13,10 +13,9 @@ import { Input } from "@repo/ui/components/ui/input";
 import { Button } from "@repo/ui/components/ui/button";
 import { PlusIcon, XIcon } from "lucide-react";
 import { cn } from "@repo/ui/lib/utils";
-import { HTMLProps, useEffect, useState } from "react";
+import { HTMLProps, ReactElement, ReactNode, useEffect, useState } from "react";
 
 // Components & Hooks
-import FieldDataBound from "./fields/field-data-bound";
 import DataBindingButton from "./data-bind-button"; // Adjust path
 import { useStyleDataBinding } from "./data-bind-button/use-data-binding"; // Adjust path
 
@@ -28,15 +27,22 @@ import FieldSlider from "./fields/field-slider";
 import FieldFile from "./fields/field-file";
 import FieldComposite from "./fields/field-composite";
 import FieldStack from "./fields/field-stack";
-import { InputColor } from "@repo/ui/components/ui/seragam/input-color";
 import FieldColor from "./fields/field-color";
+import { useEditor } from "../../provider";
+import FieldFontPicker from "./fields/field-font-picker";
 
 interface StylePropertyFieldProps extends HTMLProps<HTMLDivElement> {
   prop: Property;
+  customField?: StylePropertyCustomField;
 }
+
+export type StylePropertyCustomField = {
+  fontPicker: typeof FieldFontPicker
+};
 
 export default function StylePropertyField({
   prop,
+  customField,
   ...rest
 }: StylePropertyFieldProps) {
   const label = prop.getLabel();
@@ -46,7 +52,6 @@ export default function StylePropertyField({
   const isVisible = prop.attributes.isVisible;
   const canRef = prop.attributes["canRef"];
   const propertyName = prop.getName();
-
   const propGetValue = () => prop.getValue({ noDefault: true });
 
   // 1. PLUG AND PLAY HOOK
@@ -91,6 +96,12 @@ export default function StylePropertyField({
     // }
     // console.log(label, isVisible, prop);
     // if (!isVisible) return null;
+    switch (propertyName) {
+      case "font-family":
+        return (
+          <FieldFontPicker {...sharedProps} prop={prop as PropertySelect} />
+        );
+    }
 
     switch (type) {
       case "number":

@@ -1,0 +1,5 @@
+@source "./";
+
+.gjs-cv-canvas__frames {
+  transition: linear 200ms;
+}

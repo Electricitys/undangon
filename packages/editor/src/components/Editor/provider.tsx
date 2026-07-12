@@ -3,6 +3,7 @@ import {
   Dispatch,
   FC,
   PropsWithChildren,
+  ReactNode,
   SetStateAction,
   useContext,
   useEffect,
@@ -12,20 +13,13 @@ import GjsEditor, {
   WithEditor as GjsWithEditor,
   useEditorMaybe as useGjsEditorMaybe,
 } from "@grapesjs/react";
-import grapesjs, {
-  CommandCallEventData,
-  DataRecordProps,
-  DataSource,
-  DeviceProperties,
-  Editor,
-  EditorConfig,
-  ProjectData as GjsProjectData,
-} from "grapesjs";
+import grapesjs, { DeviceProperties, Editor, EditorConfig } from "grapesjs";
 import { Plugin } from "@repo/editor";
 import { DEFAULT_EDITOR_OPTIONS } from "./contants/default-options";
 import { normalizeProjectData } from "./helper/normalize-project-data";
 import { normalizeGjsEditorOptions } from "./helper/normalize-gjs-editor-options";
 import { useDisclosure } from "@repo/editor/hooks/use-disclosure";
+import { StyleManagerConfig } from "./components/StyleManager";
 
 export type EditorActionsType = "publish" | "change" | "save";
 export type ProjectMeta = {
@@ -54,6 +48,8 @@ export type EditorProps = {
   plugins?: Plugin[];
 
   editorConfig?: EditorConfig;
+
+  styleManager?: StyleManagerConfig;
 };
 
 type EditorContextValue = {
@@ -62,6 +58,8 @@ type EditorContextValue = {
   getData: () => ProjectData | null;
   plugins: Plugin[];
   isComponentSelected: boolean;
+
+  styleManager?: StyleManagerConfig;
 };
 
 const EditorContext = createContext<EditorContextValue | null>(null);
@@ -103,6 +101,7 @@ const EditorInner: FC<PropsWithChildren<EditorProps>> = (props) => {
     isComponentSelected,
     { open: selectComponent, close: deselectComponent },
   ] = useDisclosure(false);
+
   const [meta, setMeta] = useState<ProjectMeta>({
     title: props.data?.title || "Untitled",
     state: props.data?.state || "draft",
@@ -181,6 +180,8 @@ const EditorInner: FC<PropsWithChildren<EditorProps>> = (props) => {
         getData,
         plugins: props.plugins || [],
         isComponentSelected,
+
+        styleManager: props.styleManager,
       }}
     >
       {props.children}
