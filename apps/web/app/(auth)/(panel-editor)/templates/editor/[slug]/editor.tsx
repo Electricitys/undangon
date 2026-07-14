@@ -9,7 +9,6 @@ import { AssetType } from "@/components/pages/editor/asset-manager";
 import { PluginFontPicker } from "@/components/pages/editor/plugins/font-picker/index";
 import { DEFAULT_EDITOR_PLUGINS } from "@repo/editor/components/Editor/index";
 import { useCustomMutation } from "@refinedev/core";
-import { useEditor } from "@grapesjs/react";
 import { htmlToBase64 } from "@/components/hooks/html-to-base64";
 import { generateId } from "@repo/ui/lib/generate-id";
 import { toast } from "sonner";

@@ -10,6 +10,7 @@ export const normalizeProjectData = (
       pages: [...(acc.pages || []), ...(curr.pages || [])],
       styles: [...(acc.styles || []), ...(curr.styles || [])],
       assets: [...(acc.assets || []), ...(curr.assets || [])],
+      fontFamilies: [...(acc.fontFamilies || []), ...(curr.fontFamilies || [])],
     }),
     {},
   );

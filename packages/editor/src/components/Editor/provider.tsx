@@ -7,6 +7,7 @@ import {
   SetStateAction,
   useContext,
   useEffect,
+  useMemo,
   useState,
 } from "react";
 import GjsEditor, {
@@ -31,6 +32,7 @@ export type ProjectData = ProjectMeta & {
   pages?: any[];
   assets?: any[];
   styles?: any[];
+  fontFamilies?: any[];
   [key: string]: any;
 };
 
@@ -41,7 +43,11 @@ export type EditorProps = {
   onPreview?: (data: ProjectData, editor: Editor) => void;
   onPublish?: (data: ProjectData, editor: Editor) => Promise<void>;
   onSave?: (data: ProjectData, editor: Editor) => Promise<void>;
-  onAction?: (action: EditorActionsType, data: ProjectData, editor: Editor) => void;
+  onAction?: (
+    action: EditorActionsType,
+    data: ProjectData,
+    editor: Editor,
+  ) => void;
   onExit?: (data: ProjectData, editor: Editor) => Promise<void>;
 
   viewports?: DeviceProperties[];
@@ -69,12 +75,21 @@ export const EditorProvider: FC<PropsWithChildren<EditorProps>> = ({
   children,
   ...props
 }) => {
-  const data = normalizeProjectData(props.data || {});
-  const options = normalizeGjsEditorOptions(
-    DEFAULT_EDITOR_OPTIONS,
-    { projectData: data },
-    props.editorConfig || {},
+  const data = useMemo(
+    () => normalizeProjectData(props.data || {}),
+    [props.data],
   );
+
+  const options = useMemo(
+    () =>
+      normalizeGjsEditorOptions(
+        DEFAULT_EDITOR_OPTIONS,
+        { projectData: data },
+        props.editorConfig || {},
+      ),
+    [data, props.editorConfig],
+  );
+
   const gjsPlugins = props.plugins?.map(({ plugin }) => plugin);
 
   return (
@@ -158,7 +173,7 @@ const EditorInner: FC<PropsWithChildren<EditorProps>> = (props) => {
 
     Command.add("core:publish", {
       run: async (em) => {
-        await props.onPublish?.(getData(em),em);
+        await props.onPublish?.(getData(em), em);
         Command.stop("core:publish");
       },
       stop: async () => {},
@@ -179,7 +194,6 @@ const EditorInner: FC<PropsWithChildren<EditorProps>> = (props) => {
       },
       stop: async () => {},
     });
-
   }, [editor, meta]);
 
   return (
