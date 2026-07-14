@@ -3,7 +3,7 @@ import { normalizeFamily } from "./helper/normalize-family";
 import { existsSync, writeFileSync } from "node:fs";
 import { FontPreviewGenerator } from "@repo/font-preview-gen/dist";
 
-const dir = path.join(__dirname, "../../../images");
+const dir = path.join(import.meta.dirname, "../../../images");
 
 export const fontGenLightMode = new FontPreviewGenerator({
   color: "black",

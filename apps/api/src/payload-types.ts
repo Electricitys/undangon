@@ -356,6 +356,8 @@ export interface Template {
   thumbnailAsset?: (number | null) | Media;
   assets?: (number | Media)[] | null;
   data?: {
+    title?: string;
+    state?: string;
     dataSources: {
       id?: string;
       records?: {
@@ -364,6 +366,9 @@ export interface Template {
       [k: string]: unknown;
     }[];
     pages: {
+      [k: string]: unknown;
+    }[];
+    fontFamilies?: {
       [k: string]: unknown;
     }[];
     styles?: {

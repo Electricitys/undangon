@@ -37,11 +37,12 @@ export type ProjectData = ProjectMeta & {
 export type EditorProps = {
   data?: ProjectData;
 
-  onChange?: (data: ProjectData) => void;
-  onPreview?: (data: ProjectData) => void;
-  onPublish?: (data: ProjectData) => Promise<void>;
-  onSave?: (data: ProjectData) => Promise<void>;
-  onAction?: (action: EditorActionsType, data: ProjectData) => void;
+  onChange?: (data: ProjectData, editor: Editor) => void;
+  onPreview?: (data: ProjectData, editor: Editor) => void;
+  onPublish?: (data: ProjectData, editor: Editor) => Promise<void>;
+  onSave?: (data: ProjectData, editor: Editor) => Promise<void>;
+  onAction?: (action: EditorActionsType, data: ProjectData, editor: Editor) => void;
+  onExit?: (data: ProjectData, editor: Editor) => Promise<void>;
 
   viewports?: DeviceProperties[];
 
@@ -149,7 +150,7 @@ const EditorInner: FC<PropsWithChildren<EditorProps>> = (props) => {
 
     Command.add("core:save", {
       run: async (em) => {
-        await props.onSave?.(getData(em));
+        await props.onSave?.(getData(em), em);
         Command.stop("core:save");
       },
       stop: async () => {},
@@ -157,7 +158,7 @@ const EditorInner: FC<PropsWithChildren<EditorProps>> = (props) => {
 
     Command.add("core:publish", {
       run: async (em) => {
-        await props.onPublish?.(getData(em));
+        await props.onPublish?.(getData(em),em);
         Command.stop("core:publish");
       },
       stop: async () => {},
@@ -165,11 +166,20 @@ const EditorInner: FC<PropsWithChildren<EditorProps>> = (props) => {
 
     Command.add("core:preview", {
       run: async (em) => {
-        props.onPreview?.(getData(em));
+        props.onPreview?.(getData(em), em);
         Command.stop("core:preview");
       },
       stop: async () => {},
     });
+
+    Command.add("core:exit-project`", {
+      run: async (em) => {
+        await props.onExit?.(getData(em), em);
+        Command.stop("core:exit-project`");
+      },
+      stop: async () => {},
+    });
+
   }, [editor, meta]);
 
   return (

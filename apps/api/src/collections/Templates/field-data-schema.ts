@@ -6,6 +6,8 @@ export const TemplateDataSchema: JSONField['jsonSchema'] = {
   schema: {
     type: 'object',
     properties: {
+      title: { type: 'string' },
+      state: { type: 'string' },
       dataSources: {
         type: 'array',
         items: {
@@ -17,6 +19,7 @@ export const TemplateDataSchema: JSONField['jsonSchema'] = {
         },
       },
       pages: { type: 'array', items: { type: 'object' } },
+      fontFamilies: { type: 'array', items: { type: 'object' } },
       styles: { type: 'array', items: { type: 'object' } },
       symbols: { type: 'array', items: { type: 'object' } },
     },

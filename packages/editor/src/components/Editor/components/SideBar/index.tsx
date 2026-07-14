@@ -12,6 +12,7 @@ import {
 import { AppIcon } from "@repo/editor/components/AppIcon/index";
 import { SidebarMenu } from "./menu";
 import { SidebarFooterMenu } from "./footer";
+import { WithEditor } from "@grapesjs/react";
 
 export function EditorSidebar({
   ...props
@@ -30,7 +31,9 @@ export function EditorSidebar({
         <SidebarMenu />
       </SidebarContent>
       <SidebarFooter>
-        <SidebarFooterMenu />
+        <WithEditor>
+          <SidebarFooterMenu />
+        </WithEditor>
       </SidebarFooter>
     </Sidebar>
   );

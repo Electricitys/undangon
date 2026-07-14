@@ -5,14 +5,11 @@ import {
   SidebarMenuButton,
 } from "@repo/ui/components/ui/sidebar";
 import { LogOutIcon } from "lucide-react";
-import { useEditorMaybe } from "@grapesjs/react";
+import { useEditor, useEditorMaybe } from "@grapesjs/react";
+import { useEditorCommandObserve } from "@repo/editor/hooks/use-editor-command-observe";
 
 export function SidebarFooterMenu() {
-  const editor = useEditorMaybe();
-  const handleCommandButton = (cmd: string) => {
-    if (!editor) return;
-    editor.Commands.run(cmd);
-  };
+  const cmdState = useEditorCommandObserve(["core:exit-project"]);
   return (
     <SBMenu>
       <SidebarMenuButton
@@ -21,7 +18,7 @@ export function SidebarFooterMenu() {
           children: "Exit Editor",
         }}
         onClick={() => {
-          handleCommandButton("core:exit-project");
+          cmdState["core:exit-project"].run();
         }}
       >
         <LogOutIcon className="-scale-x-100" />

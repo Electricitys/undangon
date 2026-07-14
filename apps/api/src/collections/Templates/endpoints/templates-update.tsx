@@ -18,8 +18,11 @@ const dataSchema = z.object({
   assets: z.array(z.number()).optional(),
   data: z
     .object({
+      title: z.string(),
+      state: z.string(),
       dataSources: z.array(z.any()),
       pages: z.array(z.any()),
+      fontFamilies: z.array(z.any()),
       symbols: z.array(z.any()),
       styles: z.array(z.any()),
     })
