@@ -6,6 +6,8 @@ import { EditorSidebar } from "../SideBar";
 import EditorSidebarContent from "../SideBar/content";
 import BlockDetailsSidebar from "../SideBar/block-details";
 import { EditorTopBar } from "../TopBar";
+import { Editor } from "../..";
+import { EditorOverlayTarget } from "./editor-overlay-portal";
 
 export const Layout: FC<PropsWithChildren> = ({ children }) => {
   return (
@@ -21,10 +23,18 @@ export const Layout: FC<PropsWithChildren> = ({ children }) => {
                   "gjs-column-r w-75 border-r data-[selected=false]:border-0"
                 }
               />
-              <div className="gjs-column-m flex flex-col grow w-px">
-                <Canvas />
+              <div
+                id={"editor-canvas"}
+                className="relative flex h-full grow w-px"
+              >
+                <div className="gjs-column-m flex flex-col grow w-px">
+                  <Canvas />
+                </div>
+                <BlockDetailsSidebar
+                  className={"gjs-column-r max-w-67 border-l"}
+                />
+                <EditorOverlayTarget className="absolute z-50 inset-0 pointer-events-none" />
               </div>
-              <BlockDetailsSidebar className={"gjs-column-r w-67 border-l"}/>
             </div>
           </SidebarInset>
         </EditorSidebarContextProvider>

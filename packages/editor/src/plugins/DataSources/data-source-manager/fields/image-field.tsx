@@ -8,8 +8,9 @@ import {
 } from "@repo/ui/components/ui/input-group";
 import { ImageIcon } from "lucide-react";
 import { useDataSource } from "../provider";
+import { DataRecordFieldBaseType } from "./registry";
 
-export const ImageField: FC<{ record: DataRecord }> = ({ record }) => {
+export const ImageField: FC<DataRecordFieldBaseType> = ({ record }) => {
   const editor = useEditorMaybe();
   const { updateRecord } = useDataSource();
   const [internalValue, setInternalValue] = useState<string>(

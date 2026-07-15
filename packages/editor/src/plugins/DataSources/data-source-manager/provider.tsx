@@ -1,5 +1,10 @@
 import { useEditorMaybe } from "@grapesjs/react";
-import { DataRecord, DataRecordProps, DataSource } from "grapesjs";
+import {
+  DataRecord,
+  DataRecordProps,
+  DataSource,
+  DataSourceSchema,
+} from "grapesjs";
 import {
   createContext,
   FC,
@@ -14,8 +19,16 @@ import {
 type DataSourceContextValue = {
   isLoading: boolean;
   resources: DataSource[];
-  add: (id: string, records: DataRecordProps[]) => void;
-  remove: (id: string) => void;
+  add: (
+    id: number | string,
+    records: DataRecordProps[],
+    options?: Partial<{
+      label: string;
+      schema: DataSourceSchema;
+    }>,
+  ) => void;
+  remove: (id: number | string) => void;
+  getRecord: (sourceId: string, recordId: string) => DataRecord | null;
   addRecord: (source: DataSource, record: DataRecordProps) => void;
   removeRecord: (sourceId: string, recordId: string) => void;
   updateRecord: (record: DataRecord, attributes: Record<string, any>) => void;
@@ -30,8 +43,21 @@ export const DataSourceProvider: FC<PropsWithChildren> = ({ children }) => {
   const [isLoading, setIsLoading] = useState(true);
 
   const add = useCallback(
-    (id: string, records: DataRecordProps[]) => {
-      editor?.DataSources.add({ id, records });
+    (
+      id: string,
+      records: DataRecordProps[],
+      options?: Partial<{
+        label: string;
+        schema: DataSourceSchema;
+      }>,
+    ) => {
+      editor?.DataSources.add({
+        id,
+        uniqueColumn: "id",
+        records,
+        schema: { id: { type: "string" }, name: { type: "string" } },
+        ...options,
+      });
     },
     [editor],
   );
@@ -39,6 +65,18 @@ export const DataSourceProvider: FC<PropsWithChildren> = ({ children }) => {
   const remove = useCallback(
     (id: string) => {
       editor?.DataSources.remove(id);
+    },
+    [editor],
+  );
+
+  const getRecord = useCallback(
+    (sourceId: string, recordId: string) => {
+      const source = editor?.DataSources.get(sourceId);
+      if (source) {
+        return source.getRecord(recordId);
+      } else {
+        return null;
+      }
     },
     [editor],
   );
@@ -89,6 +127,8 @@ export const DataSourceProvider: FC<PropsWithChildren> = ({ children }) => {
       setIsLoading(false);
     };
 
+    console.log("UPDATE");
+
     editor.on(event, up);
     up();
     return () => {
@@ -97,16 +137,18 @@ export const DataSourceProvider: FC<PropsWithChildren> = ({ children }) => {
   }, [editor]);
 
   const value = useMemo(
-    () => ({
-      isLoading,
-      resources,
-      add,
-      remove,
-      addRecord,
-      removeRecord,
-      updateRecord,
-      sync,
-    }),
+    () =>
+      ({
+        isLoading,
+        resources,
+        add,
+        remove,
+        getRecord,
+        addRecord,
+        removeRecord,
+        updateRecord,
+        sync,
+      }) as DataSourceContextValue,
     [
       isLoading,
       resources,

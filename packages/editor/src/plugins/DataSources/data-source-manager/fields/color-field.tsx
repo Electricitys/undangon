@@ -19,12 +19,11 @@ import {
   InputGroupInput,
 } from "@repo/ui/components/ui/input-group";
 import { useDataSource } from "../provider";
+import { DataRecordFieldBaseType } from "./registry";
 
-type ColorFieldProps = {
-  record: DataRecord;
-};
+type ColorFieldProps = DataRecordFieldBaseType
 
-export const ColorField: FC<ColorFieldProps> = ({ record }) => {
+export const ColorField: FC<ColorFieldProps> = ({ record, name: key }) => {
   const { updateRecord } = useDataSource();
   const [internalValue, setInternalValue] = useState<string>(
     record.get("value") || "",
@@ -33,7 +32,7 @@ export const ColorField: FC<ColorFieldProps> = ({ record }) => {
   // Handle changes from parent (GrapesJS record)
   useEffect(() => {
     const handleRecordChange = () => {
-      const recordValue = record.get("value") || "";
+      const recordValue = record.get(key) || "";
       if (recordValue !== internalValue) {
         setInternalValue(recordValue);
       }
@@ -48,7 +47,7 @@ export const ColorField: FC<ColorFieldProps> = ({ record }) => {
   // Debounced update to the record to prevent brute trigger updates
   useEffect(() => {
     const timeout = setTimeout(() => {
-      const currentValue = record.get("value") || "";
+      const currentValue = record.get(key) || "";
       if (internalValue !== currentValue) {
         updateRecord(record, { value: internalValue });
       }

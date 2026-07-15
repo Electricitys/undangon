@@ -2,17 +2,18 @@ import { FC, useEffect, useState } from "react";
 import { DataRecord } from "grapesjs";
 import { Input } from "@repo/ui/components/ui/input";
 import { useDataSource } from "../provider";
+import { DataRecordFieldBaseType } from "./registry";
 
-export const TextField: FC<{ record: DataRecord }> = ({ record }) => {
+export const TextField: FC<DataRecordFieldBaseType> = ({ record, name }) => {
   const { updateRecord } = useDataSource();
   const [internalValue, setInternalValue] = useState<string>(
-    record.get("value") || "",
+    record.get(name) || "",
   );
 
   // Handle changes from parent (GrapesJS record)
   useEffect(() => {
     const handleRecordChange = () => {
-      const recordValue = record.get("value") || "";
+      const recordValue = record.get(name) || "";
       if (recordValue !== internalValue) {
         setInternalValue(recordValue);
       }
@@ -27,7 +28,7 @@ export const TextField: FC<{ record: DataRecord }> = ({ record }) => {
   // Debounced update to the record to prevent brute trigger updates
   useEffect(() => {
     const timeout = setTimeout(() => {
-      const currentValue = record.get("value") || "";
+      const currentValue = record.get(name) || "";
       if (internalValue !== currentValue) {
         updateRecord(record, { value: internalValue });
       }
@@ -38,7 +39,7 @@ export const TextField: FC<{ record: DataRecord }> = ({ record }) => {
 
   return (
     <Input
-      placeholder={record.get("placeholder") || "Enter value..."}
+      placeholder={record.get(name) || "Enter value..."}
       value={internalValue}
       onChange={(e) => setInternalValue(e.target.value)}
     />

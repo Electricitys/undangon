@@ -381,6 +381,9 @@ importers:
       '@repo/ui':
         specifier: workspace:*
         version: link:../ui
+      '@tanstack/react-table':
+        specifier: ^8.21.3
+        version: 8.21.3(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
       grapesjs:
         specifier: ^0.23.2
         version: 0.23.2
@@ -390,6 +393,9 @@ importers:
       react:
         specifier: ^19.2.7
         version: 19.2.7
+      slugify:
+        specifier: ^1.6.9
+        version: 1.6.9
       tailwind-merge:
         specifier: ^3.6.0
         version: 3.6.0
