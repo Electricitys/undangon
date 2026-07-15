@@ -10,17 +10,17 @@ import { ImageIcon } from "lucide-react";
 import { useDataSource } from "../provider";
 import { DataRecordFieldBaseType } from "./registry";
 
-export const ImageField: FC<DataRecordFieldBaseType> = ({ record }) => {
+export const ImageField: FC<DataRecordFieldBaseType> = ({ record, name }) => {
   const editor = useEditorMaybe();
   const { updateRecord } = useDataSource();
   const [internalValue, setInternalValue] = useState<string>(
-    record.get("value") || "",
+    record.get(name) || "",
   );
 
   // Handle changes from parent (GrapesJS record)
   useEffect(() => {
     const handleRecordChange = () => {
-      const recordValue = record.get("value") || "";
+      const recordValue = record.get(name) || "";
       if (recordValue !== internalValue) {
         setInternalValue(recordValue);
       }
@@ -35,9 +35,9 @@ export const ImageField: FC<DataRecordFieldBaseType> = ({ record }) => {
   // Debounced update to the record to prevent brute trigger updates
   useEffect(() => {
     const timeout = setTimeout(() => {
-      const currentValue = record.get("value") || "";
+      const currentValue = record.get(name) || "";
       if (internalValue !== currentValue) {
-        updateRecord(record, { value: internalValue });
+        updateRecord(record, { [name]: internalValue });
       }
     }, 400); // 400ms debounce
 

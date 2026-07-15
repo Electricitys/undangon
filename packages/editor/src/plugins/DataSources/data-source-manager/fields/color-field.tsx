@@ -23,16 +23,16 @@ import { DataRecordFieldBaseType } from "./registry";
 
 type ColorFieldProps = DataRecordFieldBaseType
 
-export const ColorField: FC<ColorFieldProps> = ({ record, name: key }) => {
+export const ColorField: FC<ColorFieldProps> = ({ record, name }) => {
   const { updateRecord } = useDataSource();
   const [internalValue, setInternalValue] = useState<string>(
-    record.get("value") || "",
+    record.get(name) || "",
   );
 
   // Handle changes from parent (GrapesJS record)
   useEffect(() => {
     const handleRecordChange = () => {
-      const recordValue = record.get(key) || "";
+      const recordValue = record.get(name) || "";
       if (recordValue !== internalValue) {
         setInternalValue(recordValue);
       }
@@ -47,9 +47,9 @@ export const ColorField: FC<ColorFieldProps> = ({ record, name: key }) => {
   // Debounced update to the record to prevent brute trigger updates
   useEffect(() => {
     const timeout = setTimeout(() => {
-      const currentValue = record.get(key) || "";
+      const currentValue = record.get(name) || "";
       if (internalValue !== currentValue) {
-        updateRecord(record, { value: internalValue });
+        updateRecord(record, { [name]: internalValue });
       }
     }, 400); // 400ms debounce
 

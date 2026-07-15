@@ -1,35 +1,19 @@
 "use client";
 
-import { Fragment, MouseEvent, MouseEventHandler, useState } from "react";
+import { Fragment, MouseEvent, useState } from "react";
 import { useDataSource } from "./provider";
-import { generateId } from "@repo/ui/lib/generate-id";
 import { DataSource } from "grapesjs";
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemHeader,
-  ItemMedia,
-} from "@repo/ui/components/ui/item";
-import {
-  InputGroup,
-  InputGroupInput,
-} from "@repo/ui/components/ui/input-group";
+import { Item, ItemActions, ItemContent } from "@repo/ui/components/ui/item";
 import { Separator } from "@repo/ui/components/ui/separator";
 import {
-  ChevronRightIcon,
   CopyIcon,
-  EllipseIcon,
   MoreHorizontalIcon,
   PencilIcon,
-  PlusIcon,
-  Trash2Icon,
   TrashIcon,
 } from "lucide-react";
 import { Button } from "@repo/ui/components/ui/button";
 import { EditorOverlayPortal } from "@repo/editor/components/Editor/components/Layout/editor-overlay-portal";
 import { DataSourceItemDetails } from "./data-source-item-details";
-import { InlineEdit } from "@repo/ui/components/ui/inline-edit";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -40,13 +24,7 @@ import {
 export const DataSourceItems = () => {
   const { resources, remove, addRecord } = useDataSource();
   const [selected, setSelected] = useState<DataSource["id"] | null>(null);
-
-  console.log("UPDATED DATASOURCE ITEMS");
-
-  const handleRemove = (
-    event: MouseEvent,
-    id: string | number,
-  ) => {
+  const handleRemove = (event: MouseEvent, id: string | number) => {
     event.stopPropagation();
     event.preventDefault();
     remove(id);
@@ -75,8 +53,12 @@ export const DataSourceItems = () => {
             >
               <a>
                 <ItemContent className="shrink-0 flex flex-row gap-1 items-center">
-                  <div className="px-1">{item.get("label") as string || item.id}</div>
-                  <div className="font-mono text-muted-foreground text-xs">{item.id}</div>
+                  <div className="px-1">
+                    {(item.get("label") as string) || item.id}
+                  </div>
+                  <div className="font-mono text-muted-foreground text-xs">
+                    {item.id}
+                  </div>
                 </ItemContent>
                 <ItemActions>
                   <DropdownMenu>

@@ -14,7 +14,10 @@ type EditorWrapperProps = {
   assets: Media[];
 };
 
-export const EditorWrapper: FC<EditorWrapperProps> = ({ invitation, assets }) => {
+export const EditorWrapper: FC<EditorWrapperProps> = ({
+  invitation,
+  assets,
+}) => {
   const initialData = useMemo(() => {
     const templateAssets: Media[] = (invitation.assets as Media[]) || [];
     const data: ProjectData = {
@@ -62,8 +65,7 @@ export const EditorWrapper: FC<EditorWrapperProps> = ({ invitation, assets }) =>
       })),
     ];
 
-    data.dataSources =
-      (invitation.data as Partial<ProjectData>)?.dataSources;
+    data.dataSources = (invitation.data as Partial<ProjectData>)?.dataSources;
     return data;
   }, [invitation, assets]);
 

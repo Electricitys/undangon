@@ -34,7 +34,13 @@ export const GjsFontManagerPlugin = (editor: Editor) => {
   // gets persisted into / restored from ProjectData under "fontFamilies".
   const selectedFonts = new Map<string, FontSourceItemResponse>();
 
-  const buildFontFaceRule = ({ family, subset, weight, style, id }: FontFaceRuleParams): string => {
+  const buildFontFaceRule = ({
+    family,
+    subset,
+    weight,
+    style,
+    id,
+  }: FontFaceRuleParams): string => {
     const base = `https://cdn.jsdelivr.net/fontsource/fonts/${id}@latest/${subset}-${weight}-${style}`;
     return [
       "@font-face {",
@@ -69,20 +75,28 @@ export const GjsFontManagerPlugin = (editor: Editor) => {
   // never went through CssComposer. Preserve the original method's
   // signature so callers/typings elsewhere don't break.
   const originalGetCss: Editor["getCss"] = editor.getCss.bind(editor);
-  editor.getCss = ((...args: Parameters<Editor["getCss"]>): ReturnType<Editor["getCss"]> => {
+  editor.getCss = ((
+    ...args: Parameters<Editor["getCss"]>
+  ): ReturnType<Editor["getCss"]> => {
     const css = originalGetCss(...args);
     return fontFaceCss ? `${fontFaceCss}\n${css ?? ""}` : css;
   }) as Editor["getCss"];
 
-  const addToStyleManagerDropdown = (fontData: FontSourceItemResponse): void => {
+  const addToStyleManagerDropdown = (
+    fontData: FontSourceItemResponse,
+  ): void => {
     const sm = editor.StyleManager;
     const fp = sm.getProperty("Typography", "font-family");
     if (!fp) return;
 
     // GrapesJS's Property typings don't expose "list"/"options" strongly,
     // so we go through `any` for this one get/set pair.
-    const prop = fp as unknown as { get: (k: string) => any; set: (k: string, v: any) => void };
-    const currentList: Array<{ name: string; value: string }> = prop.get("list") || [];
+    const prop = fp as unknown as {
+      get: (k: string) => any;
+      set: (k: string, v: any) => void;
+    };
+    const currentList: Array<{ name: string; value: string }> =
+      prop.get("list") || [];
     if (currentList.some((item) => item.name === fontData.family)) return;
 
     prop.set("list", [
@@ -98,7 +112,10 @@ export const GjsFontManagerPlugin = (editor: Editor) => {
 
   // Core logic shared by: (1) the font picker's "font:selected" event, and
   // (2) restoring fonts that were previously saved in ProjectData.
-  const registerFont = (fontData: FontSourceItemResponse, { silent = false }: { silent?: boolean } = {}): void => {
+  const registerFont = (
+    fontData: FontSourceItemResponse,
+    { silent = false }: { silent?: boolean } = {},
+  ): void => {
     if (!fontData || !fontData.id || !fontData.family) {
       console.error("Invalid font data received:", fontData);
       return;
@@ -109,8 +126,12 @@ export const GjsFontManagerPlugin = (editor: Editor) => {
     const subsets: string[] = fontData.subsets?.length
       ? fontData.subsets.map(String)
       : [String(fontData.defSubset || "latin")];
-    const weights: string[] = fontData.weights?.length ? fontData.weights.map(String) : ["400"];
-    const styles: string[] = fontData.styles?.length ? fontData.styles.map(String) : ["normal"];
+    const weights: string[] = fontData.weights?.length
+      ? fontData.weights.map(String)
+      : ["400"];
+    const styles: string[] = fontData.styles?.length
+      ? fontData.styles.map(String)
+      : ["normal"];
 
     let addedSomething = false;
 
@@ -131,7 +152,9 @@ export const GjsFontManagerPlugin = (editor: Editor) => {
           addedSomething = true;
 
           if (!silent) {
-            console.log(`Queued @font-face for ${fontData.family} ${weight} ${style} (${subset})`);
+            console.log(
+              `Queued @font-face for ${fontData.family} ${weight} ${style} (${subset})`,
+            );
           }
         });
       });
@@ -163,16 +186,21 @@ export const GjsFontManagerPlugin = (editor: Editor) => {
 
   // Fired on initial load (storageManager autoload) and whenever
   // editor.loadProjectData(...) is called manually.
-  editor.on("project:load", ({ project }: { project: ProjectDataWithFonts }) => {
-    const fontFamilies = project?.fontFamilies;
-    if (!Array.isArray(fontFamilies) || fontFamilies.length === 0) return;
+  editor.on(
+    "project:load",
+    ({ project }: { project: ProjectDataWithFonts }) => {
+      const fontFamilies = project?.fontFamilies;
+      if (!Array.isArray(fontFamilies) || fontFamilies.length === 0) return;
 
-    console.log(`Restoring ${fontFamilies.length} font(s) from ProjectData`);
-    fontFamilies.forEach((fontData) => registerFont(fontData, { silent: true }));
+      console.log(`Restoring ${fontFamilies.length} font(s) from ProjectData`);
+      fontFamilies.forEach((fontData) =>
+        registerFont(fontData, { silent: true }),
+      );
 
-    // The canvas iframe may not be mounted yet at this exact point (it's
-    // also re-applied on "canvas:frame:load"), but call it defensively
-    // in case the frame already exists.
-    injectIntoCanvas();
-  });
+      // The canvas iframe may not be mounted yet at this exact point (it's
+      // also re-applied on "canvas:frame:load"), but call it defensively
+      // in case the frame already exists.
+      injectIntoCanvas();
+    },
+  );
 };

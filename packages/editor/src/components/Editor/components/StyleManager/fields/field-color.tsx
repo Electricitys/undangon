@@ -17,7 +17,6 @@ export default function FieldColor({
   }, [localValue]);
 
   const debouncedOnChange = useDebouncedCallback((value: string) => {
-    console.log("CHANGED", value);
     onChange(value);
   }, 300);
 

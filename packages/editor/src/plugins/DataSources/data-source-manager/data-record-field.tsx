@@ -22,11 +22,9 @@ export const DataRecordField: FC<{
   name: string;
 }> = ({ recordId, sourceId, type, name: field }) => {
   const { getRecord } = useDataSource();
-  const [isEditing, setIsEditing] = useState(false);
   const record = getRecord(sourceId, recordId);
   const FieldComponent = FieldRegistry[type] || FieldRegistry.text;
   const handleCopyPath = () => {
-    // Generate path manually to avoid Backbone "cl is undefined" errors
     const recordId = record?.get("id");
     const path = `${sourceId}.${recordId}.value`;
     navigator.clipboard.writeText(path);

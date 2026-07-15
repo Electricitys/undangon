@@ -61,7 +61,6 @@ export default function UserCreatePage() {
   const selection = useSelections(ROLE_OPTIONS);
 
   const handleSubmit = (values: UserFormData) => {
-    console.log(values);
     mutate(
       { values },
       {
@@ -69,7 +68,7 @@ export default function UserCreatePage() {
           const { id } = data as User;
           router.replace(`/users/show/${id}`);
         },
-      }
+      },
     );
   };
 

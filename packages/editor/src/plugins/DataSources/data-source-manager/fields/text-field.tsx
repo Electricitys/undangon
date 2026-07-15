@@ -30,7 +30,7 @@ export const TextField: FC<DataRecordFieldBaseType> = ({ record, name }) => {
     const timeout = setTimeout(() => {
       const currentValue = record.get(name) || "";
       if (internalValue !== currentValue) {
-        updateRecord(record, { value: internalValue });
+        updateRecord(record, { [name]: internalValue });
       }
     }, 400); // 400ms debounce
 

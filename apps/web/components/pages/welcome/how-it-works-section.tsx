@@ -115,7 +115,7 @@ export function HowItWorksSection() {
                           `embla__progress__bar ease-linear transition-transform w-1 h-full bg-primary`,
                           step.number === current
                             ? "opacity-100 translate-y-0"
-                            : "opacity-0 -translate-y-full"
+                            : "opacity-0 -translate-y-full",
                         )}
                       />
                     </div>

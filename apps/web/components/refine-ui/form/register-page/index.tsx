@@ -78,7 +78,7 @@ export function RegisterFormPage({
   const { mutate: submit, isPending } = useRegister();
 
   const handleSignIn: SubmitHandler<z.input<typeof schema>> = async (
-    values
+    values,
   ) => {
     submit(
       {
@@ -98,7 +98,7 @@ export function RegisterFormPage({
             });
           }
         },
-      }
+      },
     );
   };
 

@@ -28,9 +28,7 @@ const DataSourceWrapper: FC = () => {
           name: "testing",
         },
       ],
-      {
-        label: id,
-      },
+      { label: id },
     );
   };
 

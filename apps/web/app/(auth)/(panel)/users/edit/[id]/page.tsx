@@ -63,7 +63,6 @@ export default function UserEdit() {
   });
 
   const handleSubmit = (values: UserFormData) => {
-    console.log("Submit", values);
     onFinish({
       email: values.email,
       username: values.username,
@@ -73,7 +72,6 @@ export default function UserEdit() {
   };
 
   const handleSubmitPassword = (values: PasswordFormData) => {
-    console.log("Submit", values);
     onFinish({
       password: values.password,
     });

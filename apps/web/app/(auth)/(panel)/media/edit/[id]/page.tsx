@@ -56,7 +56,6 @@ export default function MediaEditPage() {
       return undefined;
     }
     const thumbnailUrl = defaultValues.thumbnailURL;
-    console.log(defaultValues);
     return `${serverOrigin}${thumbnailUrl}`;
   }, [defaultValues]);
 
@@ -68,7 +67,6 @@ export default function MediaEditPage() {
   });
 
   const handleSubmit = (values: MediaFormData) => {
-    console.log("Submit", values);
     onFinish({
       alt: values.alt,
     });

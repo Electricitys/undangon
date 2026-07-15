@@ -37,7 +37,7 @@ interface StylePropertyFieldProps extends HTMLProps<HTMLDivElement> {
 }
 
 export type StylePropertyCustomField = {
-  fontPicker: typeof FieldFontPicker
+  fontPicker: typeof FieldFontPicker;
 };
 
 export default function StylePropertyField({

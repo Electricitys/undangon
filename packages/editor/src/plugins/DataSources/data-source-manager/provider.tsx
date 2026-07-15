@@ -29,7 +29,7 @@ type DataSourceContextValue = {
   ) => void;
   remove: (id: number | string) => void;
   getRecord: (sourceId: string, recordId: string) => DataRecord | null;
-  addRecord: (source: DataSource, record: DataRecordProps) => void;
+  addRecord: (sourceId: string, record: DataRecordProps) => void;
   removeRecord: (sourceId: string, recordId: string) => void;
   updateRecord: (record: DataRecord, attributes: Record<string, any>) => void;
   sync: () => void;
@@ -81,13 +81,14 @@ export const DataSourceProvider: FC<PropsWithChildren> = ({ children }) => {
     [editor],
   );
 
-  const addRecord = useCallback(
-    (source: DataSource, record: DataRecordProps) => {
+  const addRecord = useCallback((sourceId: string, record: DataRecordProps) => {
+    const source = editor?.DataSources.get(sourceId);
+    console.log("ADD", source);
+    if (source) {
       source.addRecord(record);
       source.trigger("data");
-    },
-    [],
-  );
+    }
+  }, []);
 
   const removeRecord = useCallback(
     (sourceId: string, recordId: string) => {
@@ -126,8 +127,6 @@ export const DataSourceProvider: FC<PropsWithChildren> = ({ children }) => {
       setResources([...DataSources.getAll()]);
       setIsLoading(false);
     };
-
-    console.log("UPDATE");
 
     editor.on(event, up);
     up();

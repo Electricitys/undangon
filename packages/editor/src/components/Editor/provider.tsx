@@ -173,6 +173,7 @@ const EditorInner: FC<PropsWithChildren<EditorProps>> = (props) => {
 
     Command.add("core:publish", {
       run: async (em) => {
+        console.log("RUN PUBLISH");
         await props.onPublish?.(getData(em), em);
         Command.stop("core:publish");
       },
@@ -187,10 +188,10 @@ const EditorInner: FC<PropsWithChildren<EditorProps>> = (props) => {
       stop: async () => {},
     });
 
-    Command.add("core:exit-project`", {
+    Command.add("core:exit-project", {
       run: async (em) => {
         await props.onExit?.(getData(em), em);
-        Command.stop("core:exit-project`");
+        Command.stop("core:exit-project");
       },
       stop: async () => {},
     });

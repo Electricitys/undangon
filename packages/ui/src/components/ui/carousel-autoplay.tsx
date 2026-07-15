@@ -9,7 +9,7 @@ type UseAutoplayProgressType = {
 
 export const useAutoplayProgress = <ProgressElement extends HTMLElement>(
   emblaApi: EmblaCarouselType | undefined,
-  progressNode: React.RefObject<ProgressElement>
+  progressNode: React.RefObject<ProgressElement>,
 ): UseAutoplayProgressType => {
   const [showAutoplayProgress, setShowAutoplayProgress] = useState(false);
   const animationName = useRef("");
@@ -68,7 +68,7 @@ type UseAutoplayType = {
 };
 
 export const useAutoplay = (
-  emblaApi: EmblaCarouselType | undefined
+  emblaApi: EmblaCarouselType | undefined,
 ): UseAutoplayType => {
   const [autoplayIsPlaying, setAutoplayIsPlaying] = useState(false);
 
@@ -85,7 +85,7 @@ export const useAutoplay = (
       resetOrStop();
       callback();
     },
-    [emblaApi]
+    [emblaApi],
   );
 
   const toggleAutoplay = useCallback(() => {

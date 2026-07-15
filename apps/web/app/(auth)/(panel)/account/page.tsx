@@ -74,7 +74,6 @@ export default function AccountPage() {
   });
 
   const handleSubmit = (values: AccountFormData) => {
-    console.log("Submit", values);
     onFinish({
       email: values.email,
       username: values.username,
@@ -84,7 +83,6 @@ export default function AccountPage() {
   };
 
   const handleSubmitPassword = (values: PasswordFormData) => {
-    console.log("Submit", values);
     onFinish({
       password: values.password,
     });
@@ -93,7 +91,6 @@ export default function AccountPage() {
   useEffect(() => {
     // if (form.formState.isDirty) return;
     if (!defaultValues) return;
-    console.log(defaultValues);
     form.reset({
       email: defaultValues.email || "",
       name: defaultValues.name || "",
