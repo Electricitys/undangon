@@ -30,7 +30,6 @@ import { Button } from "@repo/ui/components/ui/button";
 import { PlusIcon } from "lucide-react";
 import { DataSourceItemAddField } from "./data-source-item-detail-add-field";
 import { DataSourceItemEditField } from "./data-source-item-detail-edit-field";
-import { id } from "zod/v4/locales";
 import { useDataSource } from "./provider";
 import { generateId } from "@repo/ui/lib/generate-id";
 
@@ -152,20 +151,28 @@ export const DataSourceItemDetails: FC<{
 
     const DataSources = editor.DataSources;
     const ds = DataSources.get(dataSourceId as string) || null;
+    const handleDataUpdate = () => {
+      console.log("CALLED");
+      if (ds) {
+        setDataSource(ds);
+        setSchema(ds.get("schema") || EMPTY_SCHEMA);
 
-    if (ds) {
-      setDataSource(ds);
-      setSchema(ds.get("schema") || EMPTY_SCHEMA);
+        const rawRecords = ds.getRecords ? ds.getRecords() : [];
+        const formattedRecords = Array.isArray(rawRecords)
+          ? rawRecords.map((item) =>
+              typeof item.toJSON === "function" ? item.toJSON() : item,
+            )
+          : EMPTY_RECORDS;
 
-      const rawRecords = ds.getRecords ? ds.getRecords() : [];
-      const formattedRecords = Array.isArray(rawRecords)
-        ? rawRecords.map((item) =>
-            typeof item.toJSON === "function" ? item.toJSON() : item,
-          )
-        : EMPTY_RECORDS;
+        setRecords(formattedRecords);
+      }
+    };
 
-      setRecords(formattedRecords);
-    }
+    editor.on(`data`, handleDataUpdate);
+    handleDataUpdate();
+    return () => {
+      editor.off(`data`, handleDataUpdate);
+    };
   }, [editor, dataSourceId]);
 
   const handleTitleChange = (value: string) => {

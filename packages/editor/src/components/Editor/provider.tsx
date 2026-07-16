@@ -128,9 +128,9 @@ const EditorInner: FC<PropsWithChildren<EditorProps>> = (props) => {
       return;
     }
 
-    const handleDataUpdate = () => {
-      console.log("DATA", editor.getProjectData());
-    };
+    // const handleDataUpdate = () => {
+    //   console.log("DATA", editor.getProjectData());
+    // };
 
     const handleComponentSelected = () => {
       selectComponent();
@@ -141,11 +141,11 @@ const EditorInner: FC<PropsWithChildren<EditorProps>> = (props) => {
 
     editor.on("component:selected", handleComponentSelected);
     editor.on("component:deselected", handleComponentDeselected);
-    editor.on("update", handleDataUpdate);
+    // editor.on("update", handleDataUpdate);
     return () => {
       editor.off("component:selected", handleComponentSelected);
       editor.off("component:deselected", handleComponentDeselected);
-      editor.off("update", handleDataUpdate);
+      // editor.off("update", handleDataUpdate);
     };
   }, [editor]);
 

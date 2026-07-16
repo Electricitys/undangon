@@ -29,6 +29,17 @@ import {
 } from "@repo/ui/components/ui/select";
 import { cn } from "@repo/ui/lib/utils";
 
+// Flip to true to log internal color/position calculations to the console
+// (value parsing, HSV<->HSL conversions, drag updates). Safe to leave in
+// place - logging is a no-op when this is false.
+const DEBUG = false;
+
+const debugLog = (...args: unknown[]) => {
+  if (DEBUG) {
+    console.log(...args);
+  }
+};
+
 interface ColorPickerContextValue {
   hue: number;
   saturation: number;
@@ -38,12 +49,19 @@ interface ColorPickerContextValue {
   setHue: (hue: number) => void;
   setSaturation: (saturation: number) => void;
   setLightness: (lightness: number) => void;
+  setSaturationLightness: (saturation: number, lightness: number) => void;
+  setColor: (
+    hue: number,
+    saturation: number,
+    lightness: number,
+    alpha: number,
+  ) => void;
   setAlpha: (alpha: number) => void;
   setMode: (mode: string) => void;
 }
 
 const ColorPickerContext = createContext<ColorPickerContextValue | undefined>(
-  undefined
+  undefined,
 );
 
 export const useColorPicker = () => {
@@ -82,7 +100,7 @@ export const ColorPicker = ({
   };
 
   const [inputValue, setInputValue] = useState<string>(
-    value ?? defaultValue ?? "#000000"
+    value ?? defaultValue ?? "#000000",
   );
 
   const validColor = useMemo(() => safeColor(inputValue), [inputValue]);
@@ -91,7 +109,7 @@ export const ColorPicker = ({
 
   const [hue, setHue] = useState(initialColor.hue() || 0);
   const [saturation, setSaturation] = useState(
-    initialColor.saturationl() || 100
+    initialColor.saturationl() || 100,
   );
   const [lightness, setLightness] = useState(initialColor.lightness() || 50);
   const [alpha, setAlpha] = useState((initialColor.alpha() ?? 1) * 100);
@@ -102,10 +120,43 @@ export const ColorPicker = ({
       setInputValue(value);
       const color = safeColor(value);
       if (color) {
-        setHue(color.hue());
-        setSaturation(color.saturationl());
-        setLightness(color.lightness());
+        const parsedHue = color.hue();
+        const parsedSaturation = color.saturationl();
+        const parsedLightness = color.lightness();
+
+        // Hue is mathematically undefined for achromatic colors (black,
+        // white, or any 0%-saturation gray) - Color() falls back to 0 for
+        // these, which would otherwise snap the hue slider to the edge
+        // every time a controlled `value` round-trips through black/white.
+        // Keep whatever hue is already selected instead of adopting it.
+        const isAchromatic =
+          parsedSaturation <= 0.5 ||
+          parsedLightness <= 0.5 ||
+          parsedLightness >= 99.5;
+
+        debugLog("[ColorPicker DEBUG] incoming value prop:", value, {
+          parsedHue,
+          parsedSaturation,
+          parsedLightness,
+          parsedAlpha: color.alpha(),
+          isAchromatic,
+        });
+
+        if (!isAchromatic) {
+          setHue(parsedHue);
+        } else {
+          debugLog(
+            "[ColorPicker DEBUG] achromatic value, preserving current hue",
+          );
+        }
+        setSaturation(parsedSaturation);
+        setLightness(parsedLightness);
         setAlpha((color.alpha() ?? 1) * 100);
+      } else {
+        debugLog(
+          "[ColorPicker DEBUG] incoming value prop failed to parse:",
+          value,
+        );
       }
     }
   }, [value]);
@@ -115,15 +166,22 @@ export const ColorPicker = ({
       newHue: number,
       newSaturation: number,
       newLightness: number,
-      newAlpha: number
+      newAlpha: number,
     ) => {
+      debugLog("[ColorPicker DEBUG] handleColorChange called with:", {
+        newHue,
+        newSaturation,
+        newLightness,
+        newAlpha,
+        mode,
+      });
       setHue(newHue);
       setSaturation(newSaturation);
       setLightness(newLightness);
       setAlpha(newAlpha);
 
       const color = Color.hsl(newHue, newSaturation, newLightness).alpha(
-        newAlpha / 100
+        newAlpha / 100,
       );
 
       let output: string;
@@ -143,9 +201,10 @@ export const ColorPicker = ({
       }
 
       setInputValue(output);
+      debugLog("[ColorPicker DEBUG] handleColorChange output string:", output);
       onChange?.(output);
     },
-    [mode, onChange]
+    [mode, onChange],
   );
 
   const contextValue = useMemo(
@@ -158,10 +217,13 @@ export const ColorPicker = ({
       setHue: (h: number) => handleColorChange(h, saturation, lightness, alpha),
       setSaturation: (s: number) => handleColorChange(hue, s, lightness, alpha),
       setLightness: (l: number) => handleColorChange(hue, saturation, l, alpha),
+      setSaturationLightness: (s: number, l: number) =>
+        handleColorChange(hue, s, l, alpha),
+      setColor: handleColorChange,
       setAlpha: (a: number) => handleColorChange(hue, saturation, lightness, a),
       setMode,
     }),
-    [hue, saturation, lightness, alpha, mode, handleColorChange]
+    [hue, saturation, lightness, alpha, mode, handleColorChange],
   );
 
   return (
@@ -176,13 +238,63 @@ export const ColorPicker = ({
 
 export type ColorPickerSelectionProps = HTMLAttributes<HTMLDivElement>;
 
+// The selection square is an HSV plane: x = HSV saturation, y = 1 - HSV
+// value (brightness). The rest of the picker (Format, Preview, parsed
+// `value`) works in HSL, so we need real HSV <-> HSL conversions in both
+// directions rather than treating the two saturations as interchangeable.
+
+// HSL (0-100 each) -> square position (0-1 each)
+const hslToPosition = (saturation: number, lightness: number) => {
+  const s = Math.max(0, Math.min(1, saturation / 100));
+  const l = Math.max(0, Math.min(1, lightness / 100));
+
+  const v = l + s * Math.min(l, 1 - l);
+  const sv = v === 0 ? 0 : 2 * (1 - l / v);
+
+  return {
+    x: Math.max(0, Math.min(1, sv)),
+    y: Math.max(0, Math.min(1, 1 - v)),
+  };
+};
+
+// square position (0-1 each) -> HSL (0-100 each)
+const positionToHsl = (x: number, y: number) => {
+  const sv = Math.max(0, Math.min(1, x));
+  const v = 1 - Math.max(0, Math.min(1, y));
+
+  const l = v * (1 - sv / 2);
+  const sl = l === 0 || l === 1 ? 0 : (v - l) / Math.min(l, 1 - l);
+
+  return { saturation: sl * 100, lightness: l * 100 };
+};
+
 export const ColorPickerSelection = memo(
   ({ className, ...props }: ColorPickerSelectionProps) => {
     const containerRef = useRef<HTMLDivElement>(null);
     const [isDragging, setIsDragging] = useState(false);
     const [positionX, setPositionX] = useState(0);
     const [positionY, setPositionY] = useState(0);
-    const { hue, setSaturation, setLightness } = useColorPicker();
+    const { hue, saturation, lightness, setSaturationLightness } =
+      useColorPicker();
+
+    // Keep the pointer position in sync with saturation/lightness whenever
+    // they change from outside a drag (e.g. an incoming `value` prop, or
+    // programmatic updates), so the swatch doesn't reset to the top-left.
+    useEffect(() => {
+      if (isDragging) {
+        debugLog("[ColorPickerSelection DEBUG] skip sync, isDragging=true");
+        return;
+      }
+      const { x, y } = hslToPosition(saturation, lightness);
+      debugLog("[ColorPickerSelection DEBUG] sync from context ->", {
+        inputSaturation: saturation,
+        inputLightness: lightness,
+        computedX: x,
+        computedY: y,
+      });
+      setPositionX(x);
+      setPositionY(y);
+    }, [saturation, lightness, isDragging]);
 
     const backgroundGradient = useMemo(() => {
       return `linear-gradient(0deg, rgba(0,0,0,1), rgba(0,0,0,0)),
@@ -197,21 +309,30 @@ export const ColorPickerSelection = memo(
         if (!rect) return;
         const x = Math.max(
           0,
-          Math.min(1, (event.clientX - rect.left) / rect.width)
+          Math.min(1, (event.clientX - rect.left) / rect.width),
         );
         const y = Math.max(
           0,
-          Math.min(1, (event.clientY - rect.top) / rect.height)
+          Math.min(1, (event.clientY - rect.top) / rect.height),
         );
         setPositionX(x);
         setPositionY(y);
-        setSaturation(x * 100);
-        const topLightness = x < 0.01 ? 100 : 50 + 50 * (1 - x);
-        const lightness = topLightness * (1 - y);
-        setLightness(lightness);
+
+        // (x, y) are HSV coordinates on the square; convert to real HSL
+        // before storing. Set both atomically - calling setSaturation and
+        // setLightness separately here causes a stale-closure race where
+        // each call overwrites the other's update to the sibling field.
+        const { saturation, lightness } = positionToHsl(x, y);
+        debugLog("[ColorPickerSelection DEBUG] drag ->", {
+          x,
+          y,
+          computedSaturation: saturation,
+          computedLightness: lightness,
+        });
+        setSaturationLightness(saturation, lightness);
         setIsDragging(true);
       },
-      [isDragging, setSaturation, setLightness]
+      [isDragging, setSaturationLightness],
     );
 
     useEffect(() => {
@@ -248,7 +369,7 @@ export const ColorPickerSelection = memo(
         />
       </div>
     );
-  }
+  },
 );
 
 ColorPickerSelection.displayName = "ColorPickerSelection";
@@ -316,7 +437,7 @@ export const ColorPickerEyeDropper = ({
   className,
   ...props
 }: ColorPickerEyeDropperProps) => {
-  const { setHue, setSaturation, setLightness, setAlpha } = useColorPicker();
+  const { setColor } = useColorPicker();
 
   const handleEyeDropper = async () => {
     try {
@@ -326,10 +447,10 @@ export const ColorPickerEyeDropper = ({
       const color = Color(result.sRGBHex);
       const [h, s, l] = color.hsl().array();
 
-      setHue(h!);
-      setSaturation(s!);
-      setLightness(l!);
-      setAlpha(100);
+      // Set all four channels in a single call - setting them one at a
+      // time would race, with each call's stale closure overwriting the
+      // previous call's update to the other channels.
+      setColor(h!, s!, l!, 100);
     } catch (error) {
       console.error("EyeDropper failed:", error);
     }
@@ -385,8 +506,8 @@ const PercentageInput = ({ className, ...props }: PercentageInputProps) => {
         type="text"
         {...props}
         className={cn(
-          "h-8 w-[3.25rem] rounded-l-none bg-secondary px-2 text-xs shadow-none",
-          className
+          "h-8 w-13 rounded-l-none bg-secondary px-2 text-xs shadow-none",
+          className,
         )}
       />
       <span className="-translate-y-1/2 absolute top-1/2 right-2 text-muted-foreground text-xs">
@@ -412,7 +533,7 @@ export const ColorPickerFormat = ({
       <div
         className={cn(
           "-space-x-px relative flex w-full items-center rounded-md shadow-sm",
-          className
+          className,
         )}
         {...props}
       >
@@ -437,7 +558,7 @@ export const ColorPickerFormat = ({
       <div
         className={cn(
           "-space-x-px flex items-center rounded-md shadow-sm",
-          className
+          className,
         )}
         {...props}
       >
@@ -446,7 +567,7 @@ export const ColorPickerFormat = ({
             className={cn(
               "h-8 rounded-r-none px-2 text-xs shadow-none",
               index && "rounded-l-none",
-              className
+              className,
             )}
             key={index}
             readOnly
@@ -488,7 +609,7 @@ export const ColorPickerFormat = ({
       <div
         className={cn(
           "-space-x-px flex items-center rounded-md shadow-sm",
-          className
+          className,
         )}
         {...props}
       >
@@ -497,7 +618,7 @@ export const ColorPickerFormat = ({
             className={cn(
               "h-8 rounded-r-none px-2 text-xs shadow-none",
               index && "rounded-l-none",
-              className
+              className,
             )}
             key={index}
             readOnly
@@ -514,7 +635,7 @@ export const ColorPickerFormat = ({
 };
 
 export const ColorPickerPreview: FC<React.HTMLAttributes<HTMLDivElement>> = (
-  props
+  props,
 ) => {
   const { hue, saturation, lightness, alpha } = useColorPicker();
 
@@ -537,7 +658,7 @@ export const ColorPickerPreview: FC<React.HTMLAttributes<HTMLDivElement>> = (
 };
 
 export const ColorPickerValue: FC<React.HTMLAttributes<HTMLDivElement>> = (
-  props
+  props,
 ) => {
   const { hue, saturation, lightness, alpha } = useColorPicker();
 

@@ -9,6 +9,11 @@ export async function htmlToBase64(
   },
 ): Promise<string> {
   const { mime = "image/png", quality } = options || {};
-  const canvas = await html2canvas(dom, { useCORS: true });
+
+  const canvas = await html2canvas(dom, {
+    useCORS: true,
+    allowTaint: true,
+    logging: true,
+  });
   return canvas.toDataURL(mime, quality);
 }

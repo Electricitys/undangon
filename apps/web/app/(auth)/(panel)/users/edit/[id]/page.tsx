@@ -2,7 +2,7 @@
 
 import { useForm as useFormDispatch } from "@refinedev/core";
 import { LoadingOverlay } from "@/components/refine-ui/layout/loading-overlay";
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import * as z from "zod";
 import { useEffect } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -38,12 +38,11 @@ type UserFormData = z.infer<typeof userSchema>;
 type PasswordFormData = z.infer<typeof passwordSchema>;
 
 export default function UserEdit() {
-  // const router = useRouter();
   const { id } = useParams();
   const {
     onFinish,
     formLoading,
-    mutation: { isPending, mutate },
+    mutation: { isPending },
     query,
   } = useFormDispatch<UserFormData>({
     redirect: "list",
@@ -78,7 +77,6 @@ export default function UserEdit() {
   };
 
   useEffect(() => {
-    // if (form.formState.isDirty) return;
     if (!defaultValues) return;
     form.reset({
       email: defaultValues.email || "",

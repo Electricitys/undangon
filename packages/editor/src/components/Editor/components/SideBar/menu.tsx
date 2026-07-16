@@ -25,7 +25,7 @@ export function SidebarMenu() {
               isActive={isSelected(name)}
               onClick={() => toggle(name)}
             >
-              {icon}
+              {Icon}
             </SidebarMenuButton>
           );
         })}
