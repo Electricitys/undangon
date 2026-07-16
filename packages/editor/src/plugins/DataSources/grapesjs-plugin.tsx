@@ -7,29 +7,41 @@ export interface DataSourceOptions {
 
 const GjsDataSourcePlugin = (editor: Editor) => {
   // 1. Add 'data-path' trait to components
-  const addPathTrait = (type: string) => {
-    const compType = editor.Components.getType(type);
-    if (!compType) return;
+  const textType = editor.Components.getType("text");
 
-    editor.Components.addType(type, {
-      model: {
-        defaults: {
-          traits: [
-            ...(compType.model.prototype.defaults.traits || []),
-            {
-              type: "text",
-              name: "data-path",
-              label: "Data Source Path",
-              placeholder: "e.g. invitation.guest_name",
-            },
-          ],
-        },
+  editor.Components.addType("text", {
+    model: {
+      defaults: {
+        traits: [
+          ...(textType?.model.prototype.defaults.traits || []),
+          {
+            type: "text",
+            name: "content",
+            label: "Text",
+            canRef: true
+          },
+        ],
       },
-    });
-  };
+    },
+  });
 
-  addPathTrait("text");
-  addPathTrait("image");
+
+  const imageType = editor.Components.getType("image");
+  editor.Components.addType("image", {
+    model: {
+      defaults: {
+        traits: [
+          ...(imageType?.model.prototype.defaults.traits || []),
+          {
+            type: "text",
+            name: "src",
+            label: "Source",
+            canRef: true
+          },
+        ],
+      },
+    },
+  });
 };
 
 export default GjsDataSourcePlugin;

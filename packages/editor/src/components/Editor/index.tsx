@@ -21,32 +21,11 @@ export const DEFAULT_EDITOR_PLUGINS = [
 
 export const Editor: FC<PropsWithChildren<EditorProps>> = ({
   children,
-  data,
-  onChange,
-  onPublish,
-  onAction,
-  onSave,
-  onExit,
-  viewports,
   plugins,
-  editorConfig,
-
-  styleManager,
+  ...props
 }) => {
   return (
-    <EditorProvider
-      data={data}
-      onChange={onChange}
-      onPublish={onPublish}
-      onAction={onAction}
-      onSave={onSave}
-      onExit={onExit}
-      viewports={viewports}
-      plugins={plugins || DEFAULT_EDITOR_PLUGINS}
-      editorConfig={editorConfig}
-
-      styleManager={styleManager}
-    >
+    <EditorProvider {...props} plugins={plugins || DEFAULT_EDITOR_PLUGINS}>
       <Layout>{children}</Layout>
     </EditorProvider>
   );

@@ -29,7 +29,10 @@ export const DEFAULT_EDITOR_OPTIONS: EditorConfig = {
   },
   canvas: {
     styles: ["/editor-style.css"],
-    scripts: ["/tailwind_browser@4.1.18.js"],
+    scripts: [
+      // "/tailwind_browser@4.1.18.js",
+      "https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"
+    ],
   },
   deviceManager: {
     default: "mobile-small",

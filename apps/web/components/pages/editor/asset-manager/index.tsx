@@ -27,7 +27,7 @@ export type AssetType = GJSAssetProps & {
   assetId: number;
   alt: string;
   thumbnail?: string;
-  category: "project-assets" | "user-assets";
+  category: "public-assets" | "project-assets" | "user-assets";
 };
 
 export default function AssetManager({
@@ -95,6 +95,7 @@ export default function AssetManager({
               className="relative rounded border overflow-hidden"
             >
               <AspectRatio className="w-full">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   className="display-block object-contain size-full"
                   src={asset.get("thumbnail") || asset.getSrc()}

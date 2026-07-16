@@ -10,6 +10,8 @@ import { LoadingPage } from "@/components/pages/loading-page";
 import Head from "next/head";
 import { Button } from "@repo/ui/components/ui/button";
 
+export const dynamic = 'force-dynamic';
+
 export default function EditorPage(): ReactElement {
   const params = useParams();
   const router = useRouter();

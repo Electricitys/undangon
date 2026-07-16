@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import grapesjs, { ProjectData } from "grapesjs";
 import { Invitation } from "@/components/providers/payload-types";
 import { createClient } from "@/components/pages/public/createClient";
+import { GjsFontManagerPlugin } from "@/components/pages/editor/plugins/font-picker/grapesjs-plugin";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 120;
@@ -62,6 +63,8 @@ export default async function TemplatePreviewPage({
     projectData: res.data.data as ProjectData,
     headless: true,
     // avoidInlineStyle: false,
+    plugins: [GjsFontManagerPlugin],
+    devicePreviewMode: true
   });
 
   const html = editor.getHtml({
@@ -75,7 +78,6 @@ export default async function TemplatePreviewPage({
   });
 
   const completeHTML = `<style>${css}</style>${html}`;
-
   return (
     <div
       data-env="preview"
