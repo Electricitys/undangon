@@ -147,7 +147,7 @@ export default function StylePropertyField({
       >
         <div className="flex items-center gap-1 grow capitalize h-6">
           {label}
-          {canClear && !isDataBound && (
+          {(canClear || isDataBound) && (
             <div className="cursor-pointer" onClick={handleClear}>
               <XIcon size={14} />
             </div>
