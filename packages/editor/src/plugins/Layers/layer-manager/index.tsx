@@ -4,6 +4,7 @@ import type { Component, Editor } from "grapesjs";
 import { useRef, useState } from "react";
 import LayerItem from "./layer-item";
 import { cn } from "@repo/ui/lib/utils";
+import { LayersIcon } from "lucide-react";
 
 type DragRect = {
   y: number;
@@ -115,7 +116,10 @@ export default function LayerManager({
 
   return (
     <>
-      <h2 className="h-11 border-b text-sm flex items-center px-2">Layers</h2>
+      <h2 className="h-11 border-b text-sm flex gap-2 items-center px-2">
+        <LayersIcon className="size-4" />
+        Layers
+      </h2>
       <div
         className="gjs-custom-layer-manager h-full overflow-y-auto overflow-x-hidden text-sm text-left select-none relative"
         style={wrapGridStyle}

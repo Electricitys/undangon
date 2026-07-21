@@ -33,7 +33,7 @@ export const Invitations: CollectionConfig = {
     {
       name: 'thumbnailAsset',
       type: 'upload',
-      relationTo: 'media',
+      relationTo: 'media-thumbnails',
     },
     {
       name: 'data',

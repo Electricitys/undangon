@@ -108,6 +108,11 @@ export const EditorProvider: FC<PropsWithChildren<EditorProps>> = ({
 
 const EditorInner: FC<PropsWithChildren<EditorProps>> = (props) => {
   const editor = useGjsEditorMaybe();
+
+  const plugins = useMemo(() => {
+    console.log("PLUGINS REDRER");
+    return props.plugins?.map(({ plugin }) => plugin);
+  }, [props.plugins]);
   const getData = () => {
     if (!editor) return null;
     return editor.getProjectData() as ProjectData;

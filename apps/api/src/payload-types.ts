@@ -70,6 +70,7 @@ export interface Config {
   collections: {
     users: User;
     media: Media;
+    'media-thumbnails': MediaThumbnail;
     keys: Key;
     teams: Team;
     plans: Plan;
@@ -90,6 +91,7 @@ export interface Config {
   collectionsSelect: {
     users: UsersSelect<false> | UsersSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
+    'media-thumbnails': MediaThumbnailsSelect<false> | MediaThumbnailsSelect<true>;
     keys: KeysSelect<false> | KeysSelect<true>;
     teams: TeamsSelect<false> | TeamsSelect<true>;
     plans: PlansSelect<false> | PlansSelect<true>;
@@ -293,6 +295,37 @@ export interface Key {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "media-thumbnails".
+ */
+export interface MediaThumbnail {
+  id: number;
+  alt: string;
+  owner?: (number | null) | User;
+  tags?: string[];
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  focalX?: number | null;
+  focalY?: number | null;
+  sizes?: {
+    thumbnail?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+    };
+  };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "teams".
  */
 export interface Team {
@@ -353,7 +386,7 @@ export interface Template {
   slug?: string | null;
   visibility?: ('private' | 'public' | 'unlisted') | null;
   coverAsset?: (number | null) | Media;
-  thumbnailAsset?: (number | null) | Media;
+  thumbnailAsset?: (number | null) | MediaThumbnail;
   assets?: (number | Media)[] | null;
   data?: {
     title?: string;
@@ -401,7 +434,7 @@ export interface Invitation {
   title: string;
   slug?: string | null;
   assets?: (number | Media)[] | null;
-  thumbnailAsset?: (number | null) | Media;
+  thumbnailAsset?: (number | null) | MediaThumbnail;
   data?:
     | {
         [k: string]: unknown;
@@ -492,6 +525,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'media';
         value: number | Media;
+      } | null)
+    | ({
+        relationTo: 'media-thumbnails';
+        value: number | MediaThumbnail;
       } | null)
     | ({
         relationTo: 'keys';
@@ -649,6 +686,40 @@ export interface MediaSelect<T extends boolean = true> {
               filename?: T;
             };
         tablet?:
+          | T
+          | {
+              url?: T;
+              width?: T;
+              height?: T;
+              mimeType?: T;
+              filesize?: T;
+              filename?: T;
+            };
+      };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "media-thumbnails_select".
+ */
+export interface MediaThumbnailsSelect<T extends boolean = true> {
+  alt?: T;
+  owner?: T;
+  tags?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  url?: T;
+  thumbnailURL?: T;
+  filename?: T;
+  mimeType?: T;
+  filesize?: T;
+  width?: T;
+  height?: T;
+  focalX?: T;
+  focalY?: T;
+  sizes?:
+    | T
+    | {
+        thumbnail?:
           | T
           | {
               url?: T;

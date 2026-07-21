@@ -5,6 +5,7 @@ export type Plugin = {
   name: string;
   label?: string;
   icon: ReactNode;
+  renderToCanvas?: () => ReactElement;
   render?: () => ReactElement;
   plugin?: GjsPlugin;
   overrides?: Record<string, any>;

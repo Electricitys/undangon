@@ -22,6 +22,7 @@ import { Blocks } from './collections/Blocks'
 import { seed } from './seeds'
 import packageData from '../package.json' with { type: 'json' }
 import { Keys } from './collections/Keys'
+import { MediaThumbnails } from './collections/MediaThumbnails'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -53,7 +54,7 @@ export default buildConfig({
     },
   },
   globals: [SettingsGlobal],
-  collections: [Users, Media, Keys, Teams, Plans, Tags, Templates, Invitations, Blocks],
+  collections: [Users, Media, MediaThumbnails, Keys, Teams, Plans, Tags, Templates, Invitations, Blocks],
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || '',
   typescript: {

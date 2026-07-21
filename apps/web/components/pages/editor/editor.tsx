@@ -11,6 +11,7 @@ import { DEFAULT_EDITOR_PLUGINS } from "@repo/editor/components/Editor/index";
 import { htmlToBase64 } from "@/components/hooks/html-to-base64";
 import { generateId } from "@repo/ui/lib/generate-id";
 import { type Editor as GjsEditor } from "grapesjs";
+import { PluginAssetManager } from "./plugins/asset-manager";
 
 export type EditorSaveResult = {
   previewImage: string;
@@ -29,6 +30,18 @@ type EditorWrapperProps = {
   onPublish: (value: EditorSaveResult) => Promise<void>;
   onExit: (value: EditorSaveResult | null) => Promise<void>;
   onPreview: () => void;
+};
+
+const plugins = [
+  ...DEFAULT_EDITOR_PLUGINS,
+  PluginFontPicker,
+  PluginAssetManager,
+];
+
+const styleManager = {
+  customField: {
+    fontPicker: FieldFontPicker,
+  },
 };
 
 export const UserEditor: FC<EditorWrapperProps> = ({
@@ -62,14 +75,18 @@ export const UserEditor: FC<EditorWrapperProps> = ({
           records: [
             {
               id: "record-1",
-              value: "coba",
+              name: "coba",
             },
           ],
+          schema: {
+            id: { type: "string" },
+            name: { type: "string" },
+          },
         },
       ],
     } as ProjectData;
 
-    data.pages = templateData?.pages;
+    data.pages = templateData?.pages || data.pages;
 
     data.assets = [
       ...publicAssets.map(
@@ -156,12 +173,8 @@ export const UserEditor: FC<EditorWrapperProps> = ({
       onExit={async (data, editor) => {
         await handleExit(data, editor);
       }}
-      styleManager={{
-        customField: {
-          fontPicker: FieldFontPicker,
-        },
-      }}
-      plugins={[...DEFAULT_EDITOR_PLUGINS, PluginFontPicker]}
+      styleManager={styleManager}
+      plugins={plugins}
     />
   );
 };

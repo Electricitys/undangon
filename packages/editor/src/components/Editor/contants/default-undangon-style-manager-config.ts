@@ -47,7 +47,7 @@ export const DEFAULT_UNDANGON_STYLE_MANAGER_CONFIG = {
       name: "Typography",
       open: false,
       properties: [
-        "font-family",
+        { extend: "font-family", full: true },
         "font-size",
         "font-weight",
         "letter-spacing",
@@ -71,7 +71,23 @@ export const DEFAULT_UNDANGON_STYLE_MANAGER_CONFIG = {
     {
       name: "Extra",
       open: false,
-      properties: ["opacity", "transition", "transform"],
+      properties: [
+        "opacity",
+        "transition",
+        "transform",
+        {
+          type: "select",
+          name: "object-fit",
+          default: "fill",
+          options: [
+            { value: "fill", name: "Fill" },
+            { value: "contain", name: "Contain" },
+            { value: "cover", name: "Cover" },
+            { value: "none", name: "None" },
+            { value: "scale-down", name: "Scale Down" },
+          ],
+        },
+      ],
     },
   ],
   appendTo: "",

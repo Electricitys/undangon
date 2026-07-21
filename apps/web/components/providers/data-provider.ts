@@ -20,6 +20,7 @@ export const dataProvider = (): DataProvider => {
       const resource = props.resource as any;
       const values = props.variables as any;
       const file = values._file;
+      delete values._file;
       delete values._files;
       const res = await client.create(
         {

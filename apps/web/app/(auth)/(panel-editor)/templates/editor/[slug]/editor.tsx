@@ -57,7 +57,7 @@ export const EditorWrapper: FC<EditorWrapperProps> = ({ template, assets }) => {
       title={template.title}
       slug={template.slug as string}
       projectData={template.data as ProjectData}
-      publicAssets={[]}
+      publicAssets={assets}
       userAssets={[]}
       onSave={async (value) => {
         await handleSave(value);

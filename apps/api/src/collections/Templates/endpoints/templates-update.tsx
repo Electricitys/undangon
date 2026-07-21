@@ -58,7 +58,7 @@ export const TemplatesUpdateByIdHandler: PayloadHandler = async (req) => {
 
       if (thumbnailAsset) {
         thumbnailAsset = await payload.update({
-          collection: 'media',
+          collection: 'media-thumbnails',
           id: thumbnailAsset.id,
           file: {
             data: fileAsset.buffer,
@@ -72,7 +72,7 @@ export const TemplatesUpdateByIdHandler: PayloadHandler = async (req) => {
         })
       } else {
         thumbnailAsset = await payload.create({
-          collection: 'media',
+          collection: 'media-thumbnails',
           file: {
             data: fileAsset.buffer,
             mimetype: fileAsset.mimetype,
