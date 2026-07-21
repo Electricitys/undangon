@@ -14,6 +14,7 @@ type UseAssetMediaResult = {
   data?: GetListResponse<Media>[];
   select: (asset: Media) => void;
   upload: (file: File) => Promise<Media>;
+  refetch: () => void;
   pagination: {
     dataLength?: number;
     pages?: number[];
@@ -37,10 +38,7 @@ export const useAssetMedia = (): UseAssetMediaResult => {
     resource: "media",
   });
 
-  const {
-    result,
-    query,
-  } = useInfiniteList<Media>({
+  const { result, query } = useInfiniteList<Media>({
     resource: "media",
     pagination: {
       mode: "server",
@@ -70,6 +68,8 @@ export const useAssetMedia = (): UseAssetMediaResult => {
     data: result.data?.pages,
     select: handleSelect,
     upload: handleUpload,
+
+    refetch: query.refetch,
 
     pagination: {
       dataLength: result.data?.pages.flat().length ?? 0,

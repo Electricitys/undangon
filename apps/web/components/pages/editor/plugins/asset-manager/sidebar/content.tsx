@@ -1,4 +1,3 @@
-import { AssetsResultProps, useEditor } from "@grapesjs/react";
 import { AspectRatio } from "@repo/ui/components/ui/aspect-ratio";
 import { Button } from "@repo/ui/components/ui/button";
 import {
@@ -36,7 +35,7 @@ export const AssetManagerSidebarContent: FC = () => {
       hasNextPage={pagination.hasNextPage}
       isFetchingNextPage={pagination.isFetchingNextPage}
       getItemKey={(asset: Media) => asset.id}
-      estimateRowHeight={220}
+      estimateRowHeight={200}
       emptyState={
         <Empty className="col-span-4">
           <EmptyHeader>
@@ -62,16 +61,13 @@ export const AssetManagerSidebarContent: FC = () => {
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   className="size-full object-contain pointer-events-none"
+                  style={{ backgroundImage: "var(--srg-bg-checker)" }}
                   src={asset.url as string}
                   alt={asset.alt}
                 />
               </AspectRatio>
             </ItemMedia>
           </ItemHeader>
-          <ItemFooter className="border-t gap-0 flex flex-col items-center w-full">
-            <ItemTitle className="truncate w-full">{asset.filename}</ItemTitle>
-            <ItemDescription>{asset.mimeType}</ItemDescription>
-          </ItemFooter>
         </Item>
       )}
     />
