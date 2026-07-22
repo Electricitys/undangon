@@ -1,0 +1,161 @@
+// asset-provider.tsx
+import type { Editor, Block } from "grapesjs";
+import { useEditor } from "@grapesjs/react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactElement,
+  type JSX,
+} from "react";
+
+const noop = () => {};
+function isFunction(fn: unknown): fn is (...args: any[]) => any {
+  return typeof fn === "function";
+}
+
+// ---- your own external asset shape, fully decoupled from GrapesJS's Asset model ----
+export interface CustomAsset {
+  id: string;
+  src: string;
+  name?: string;
+  [key: string]: unknown;
+}
+
+export type AssetState = {
+  /**
+   * Start dragging an external asset into the canvas (JIT-registers it as
+   * a throwaway block under the hood, so no BlockManager bloat).
+   */
+  dragAssetStart: (asset: CustomAsset, ev?: Event) => void;
+  /**
+   * Finalize/cancel the current drag.
+   */
+  dragStop: (cancel?: boolean) => void;
+  /**
+   * True once the block-drag bridge is ready (i.e. after `block:custom` has
+   * fired at least once). Useful to disable drag handles until then.
+   */
+  ready: boolean;
+};
+
+export interface AssetProviderProps {
+  children: (props: AssetState) => ReactElement<any> | null;
+}
+
+const initialState: AssetState = {
+  dragAssetStart: noop,
+  dragStop: noop,
+  ready: false,
+};
+
+interface BlocksCustomEvent {
+  blocks: Block[];
+  container: HTMLElement;
+  dragStart: (block: Block, ev?: Event) => void;
+  drag: (ev: Event) => void;
+  dragStop: (cancel?: boolean) => void;
+}
+
+// GrapesJS aliases the block manager as `.Blocks`, but older/some builds
+// only expose `.BlockManager`. Resolve whichever is present at call time.
+function getBlockManager(editor: Editor): Editor["Blocks"] | undefined {
+  return (editor as any).Blocks ?? (editor as any).BlockManager;
+}
+
+export const AssetProvider = function ({
+  children,
+}: AssetProviderProps): JSX.Element {
+  const editor = useEditor() as Editor | undefined;
+  const [state, setState] = useState<AssetState>(initialState);
+
+  // holds the drag bridge from the Blocks custom event — never exposed to children
+  const blocksApiRef = useRef<{
+    dragStart: BlocksCustomEvent["dragStart"];
+    dragStop: BlocksCustomEvent["dragStop"];
+  } | null>(null);
+  const tempBlockIdRef = useRef<string | null>(null);
+
+  const clearTempBlock = useCallback(() => {
+    const Blocks = editor && getBlockManager(editor);
+    if (tempBlockIdRef.current && Blocks) {
+      Blocks.remove(tempBlockIdRef.current);
+      tempBlockIdRef.current = null;
+    }
+  }, [editor]);
+
+  useEffect(() => {
+    if (!editor) return;
+
+    let cleanup: (() => void) | null = null;
+
+    const setup = () => {
+      const Blocks = getBlockManager(editor);
+      if (!Blocks) {
+        console.error(
+          "[AssetProvider] BlockManager not found on editor instance (checked .Blocks and .BlockManager)"
+        );
+        return;
+      }
+
+      const dragAssetStart: AssetState["dragAssetStart"] = (asset, ev) => {
+        if (!blocksApiRef.current) return;
+        const tempId = `__jit-asset-${asset.id}-${Date.now()}`;
+        tempBlockIdRef.current = tempId;
+
+        const block = Blocks.add(tempId, {
+          label: asset.name || "Image",
+          content: { type: "image", src: asset.src }, // component JSON, no HTML re-parse
+          category: "__jit__",
+        });
+
+        blocksApiRef.current.dragStart(block, ev);
+      };
+
+      const dragStop: AssetState["dragStop"] = (cancel) => {
+        blocksApiRef.current?.dragStop(cancel);
+        clearTempBlock();
+      };
+
+      const onBlocksCustom = (payload: BlocksCustomEvent) => {
+        const { dragStart, dragStop: rawStop } = payload;
+        blocksApiRef.current = { dragStart, dragStop: rawStop };
+        setState({ dragAssetStart, dragStop, ready: true });
+      };
+
+      // covers Esc / drop-outside-canvas cancels too, not just successful drops
+      const onNativeDragStop = () => clearTempBlock();
+
+      editor.on(Blocks.events.custom, onBlocksCustom as any);
+      editor.on("block:drag:stop", onNativeDragStop);
+      (Blocks as any).__trgCustom();
+
+      cleanup = () => {
+        editor.off(Blocks.events.custom, onBlocksCustom as any);
+        editor.off("block:drag:stop", onNativeDragStop);
+      };
+    };
+
+    // If Blocks is already available, run immediately; otherwise wait for `load`.
+    if (getBlockManager(editor)) {
+      setup();
+    } else {
+      editor.on("load", setup);
+    }
+
+    return () => {
+      editor.off("load", setup);
+      cleanup?.();
+    };
+  }, [editor, clearTempBlock]);
+
+  useEffect(() => {
+    if (!editor) return;
+    editor.Config.blockManager = { ...editor.Config.blockManager, custom: true };
+  }, [editor]);
+
+  return editor ? (isFunction(children) ? children(state)! : <></>) : <></>;
+};
+
+export default AssetProvider;

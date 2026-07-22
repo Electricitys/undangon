@@ -1,13 +1,12 @@
 "use client";
 
-import { FC, useMemo } from "react";
-import { Editor } from "@repo/editor";
+import { FC, useCallback } from "react";
 import { ProjectData } from "@repo/editor/components/Editor/provider";
-import { FieldFontPicker } from "@/components/pages/editor/fields/field-font-picker";
-import { Media, Invitation } from "@/components/providers/payload-types";
-import { AssetType } from "@/components/pages/editor/asset-manager";
-import { PluginFontPicker } from "@/components/pages/editor/plugins/font-picker/index";
-import { DEFAULT_EDITOR_PLUGINS } from "@repo/editor/components/Editor/index";
+import { Invitation, Media } from "@/components/providers/payload-types";
+import { useCustomMutation } from "@refinedev/core";
+import { toast } from "sonner";
+import { useRouter } from "next/navigation";
+import { EditorSaveResult, UserEditor } from "@/components/pages/editor/editor";
 
 type EditorWrapperProps = {
   invitation: Invitation;
@@ -18,72 +17,51 @@ export const EditorWrapper: FC<EditorWrapperProps> = ({
   invitation,
   assets,
 }) => {
-  const initialData = useMemo(() => {
-    const templateAssets: Media[] = (invitation.assets as Media[]) || [];
-    const data: ProjectData = {
-      title: "Coba",
-      state: "draft",
-      assets: [],
-      pages: [
-        {
-          name: "Home page",
-          component: `<section class="p-2"><h1>Start to styling, double click me to edit</h1></section>`,
+  const route = useRouter();
+  const { mutateAsync: handleCustomMutate } = useCustomMutation();
+
+  const handleSave = useCallback(
+    async (value: EditorSaveResult) => {
+      const data = await handleCustomMutate({
+        method: "patch",
+        url: `/invitations/update-invitation/${invitation.id}`,
+        values: {
+          assets: [],
+          title: value.projectData.title,
+          data: value.projectData,
+          thumbnailAsset: value.previewImage,
         },
-      ],
-      dataSources: [
-        {
-          id: "globalData",
-          name: "Global Data",
-          records: [
-            {
-              id: "record-1",
-              value: "coba",
-            },
-          ],
-        },
-      ],
-    } as ProjectData;
+      });
+      const response = data?.data as Invitation;
+      toast.success("Successfully saved invitation", {
+        richColors: true,
+        description: `Invitation "${response?.slug}" has been saved successfully.`,
+      });
+    },
+    [invitation],
+  );
 
-    data.pages = (invitation.data as Partial<ProjectData>)?.pages;
-
-    data.assets = [
-      ...templateAssets.map(
-        ({ id, alt, url, thumbnailURL }: Media): AssetType => ({
-          assetId: id,
-          src: url as string,
-          alt,
-          thumbnail: thumbnailURL!,
-          category: "project-assets",
-        }),
-      ),
-      ...assets.map(({ id, alt, url, thumbnailURL }): AssetType => ({
-        assetId: id,
-        src: url as string,
-        alt,
-        thumbnail: thumbnailURL!,
-        category: "user-assets",
-      })),
-    ];
-
-    data.dataSources = (invitation.data as Partial<ProjectData>)?.dataSources;
-    return data;
-  }, [invitation, assets]);
+  const handlePreview = () => {
+    route.push(`/t/${invitation.slug}/preview`);
+  };
 
   return (
-    <Editor
-      data={initialData}
-      onSave={async (data) => {
-        console.log("save", data);
+    <UserEditor
+      title={invitation.title}
+      slug={invitation.slug as string}
+      projectData={invitation.data as ProjectData}
+      publicAssets={assets}
+      userAssets={[]}
+      onSave={async (value) => {
+        await handleSave(value);
       }}
-      onPublish={async (data) => {
-        console.log("publish", data);
+      onPreview={handlePreview}
+      onPublish={async () => {
+        // no-op
       }}
-      styleManager={{
-        customField: {
-          fontPicker: FieldFontPicker,
-        },
+      onExit={async () => {
+        route.replace(`/invitations/edit/${invitation.id}`);
       }}
-      plugins={[...DEFAULT_EDITOR_PLUGINS, PluginFontPicker]}
     />
   );
 };

@@ -54,20 +54,21 @@ export const InvitationUpdateByIdHandler: PayloadHandler = async (req) => {
         { status: 403 },
       )
 
-    let thumbnailAsset = invitation.thumbnailAsset as Media
+    let thumbnailAsset = invitation.thumbnailAsset as Media | undefined
+
     if (typeof data.thumbnailAsset !== 'undefined' && data.thumbnailAsset) {
       const fileName = `invitation_${data.slug || invitation.slug}_thumbnail_${generateId()}.jpeg`
       const fileAsset = base64ToFileBuffer(data.thumbnailAsset)
-      const tags = ['thumbnail', 'thumbnail-invitation', `thumbnail-${invitation?.id}`]
+      const tags = ['invitation', 'invitation-invitation', `invitation-${invitation?.id}`]
       const file = {
         data: fileAsset.buffer,
         mimetype: fileAsset.mimetype,
-        name: thumbnailAsset.filename || fileName,
+        name: thumbnailAsset?.filename || fileName,
         size: fileAsset.size,
       }
       if (thumbnailAsset) {
         thumbnailAsset = await payload.update({
-          collection: 'media',
+          collection: 'media-thumbnails',
           id: thumbnailAsset.id,
           file: file,
           data: {
@@ -76,7 +77,7 @@ export const InvitationUpdateByIdHandler: PayloadHandler = async (req) => {
         })
       } else {
         thumbnailAsset = await payload.create({
-          collection: 'media',
+          collection: 'media-thumbnails',
           file: file,
           data: {
             alt: fileName,

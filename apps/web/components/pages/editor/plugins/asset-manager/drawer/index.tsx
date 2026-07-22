@@ -92,7 +92,7 @@ const AssetManagerDrawerContent: FC<AssetManagerDrawerProps> = ({ close }) => {
               <EmptyTitle>No assets found</EmptyTitle>
             </EmptyHeader>
             <EmptyContent>
-              <Button variant="outline">Add asset</Button>
+              <Button variant="outline" onClick={open}>Add asset</Button>
             </EmptyContent>
           </Empty>
         }

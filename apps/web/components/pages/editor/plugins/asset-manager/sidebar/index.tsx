@@ -1,7 +1,6 @@
 import { ImagesIcon } from "lucide-react";
 import { AssetManagerSidebarContent } from "./content";
-import { WithEditor } from "@repo/editor";
-import { AssetsProvider } from "@grapesjs/react";
+import AssetProvider from "../asset-provider";
 
 export const AssetManagerSidebar = () => {
   return (
@@ -10,8 +9,9 @@ export const AssetManagerSidebar = () => {
         <ImagesIcon className="size-4" />
         Assets
       </h2>
-      {/*<WithEditor>*/}
-      <AssetManagerSidebarContent />
+      <AssetProvider>
+        {({ ready, dragAssetStart, dragStop }) => <AssetManagerSidebarContent ready={ready} dragAssetStart={dragAssetStart} dragStop={dragStop} />}
+      </AssetProvider>
       {/*</WithEditor>*/}
     </>
   );

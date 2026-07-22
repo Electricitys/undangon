@@ -1,5 +1,4 @@
-import * as React from "react";
-import { SelectorsResultProps } from "@grapesjs/react";
+import { SelectorsResultProps, useEditor } from "@grapesjs/react";
 import {
   Select,
   SelectContent,
@@ -17,6 +16,8 @@ import { Button } from "@repo/ui/components/ui/button";
 import { Separator } from "@repo/ui/components/ui/separator";
 import { SelectorItem } from "./selectors-item";
 import { Tabs, TabsList, TabsTrigger } from "@repo/ui/components/ui/tabs";
+import { Component } from "grapesjs";
+import { useEffect, useState } from "react";
 
 export default function SelectorManager({
   selectors,
@@ -27,12 +28,28 @@ export default function SelectorManager({
   addSelector,
   removeSelector,
 }: Omit<SelectorsResultProps, "Container">) {
+  const gjs = useEditor();
   const addNewSelector = () => {
     const next = selectors.length + 1;
     addSelector({ name: `new-${next}` });
   };
 
-  const targetStr = targets.join(", ");
+  const [selected, setSelected] = useState<Component[]>([]);
+
+  const targetStr = selected.map((c) => `${c.get("tagName")}#${c.getId()}`).join(", ");
+
+  useEffect(() => {
+    const handleSelect = () => {
+      setSelected(gjs.getSelectedAll());
+    };
+    handleSelect();
+    gjs.on("component:select", handleSelect);
+    gjs.on("component:deselected", handleSelect);
+    return () => {
+      gjs.off("component:select", handleSelect);
+      gjs.off("component:deselected", handleSelect);
+    };
+  }, [selectedState]);
 
   return (
     <Tabs value={selectedState}>

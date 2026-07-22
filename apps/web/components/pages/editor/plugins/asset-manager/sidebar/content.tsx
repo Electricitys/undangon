@@ -20,8 +20,13 @@ import { FC } from "react";
 import { useAssetMedia } from "./use-asset-media";
 import { Media } from "@/components/providers/payload-types";
 import { VirtualizedInfiniteGrid } from "@/components/seragam/virtualized-infinite-grid";
+import { AssetState } from "../asset-provider";
 
-export const AssetManagerSidebarContent: FC = () => {
+export const AssetManagerSidebarContent: FC<AssetState> = ({
+  ready,
+  dragAssetStart,
+  dragStop,
+}) => {
   const { data, select, pagination } = useAssetMedia();
 
   const assets = data?.flatMap((page) => page.data) ?? [];
@@ -54,6 +59,17 @@ export const AssetManagerSidebarContent: FC = () => {
           className="p-0 select-none"
           variant="outline"
           onClick={() => select(asset)}
+          draggable={ready}
+          onDragStart={(ev) => {
+            dragAssetStart({
+              id: String(asset.id),
+              src: asset.url as string,
+              name: asset.filename as string,
+            }, ev as any);
+          }}
+          onDragEnd={(ev) => {
+            dragStop();
+          }}
         >
           <ItemHeader>
             <ItemMedia className="w-full">

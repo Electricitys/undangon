@@ -1,5 +1,4 @@
 import { EditorConfig } from "grapesjs";
-import { DEFAULT_STYLE_MANAGER_CONFIG } from "./default-style-manager-config";
 import { DEFAULT_UNDANGON_STYLE_MANAGER_CONFIG } from "./default-undangon-style-manager-config";
 
 export const DEFAULT_EDITOR_OPTIONS: EditorConfig = {
