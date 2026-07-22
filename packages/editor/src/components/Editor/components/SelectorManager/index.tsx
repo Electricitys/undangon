@@ -1,19 +1,11 @@
 import { SelectorsResultProps, useEditor } from "@grapesjs/react";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@repo/ui/components/ui/select";
-import {
   MouseOffIcon,
   PlusIcon,
   SquareDashedMousePointerIcon,
   SquareMousePointerIcon,
 } from "lucide-react";
 import { Button } from "@repo/ui/components/ui/button";
-import { Separator } from "@repo/ui/components/ui/separator";
 import { SelectorItem } from "./selectors-item";
 import { Tabs, TabsList, TabsTrigger } from "@repo/ui/components/ui/tabs";
 import { Component } from "grapesjs";

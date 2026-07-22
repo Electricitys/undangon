@@ -2,7 +2,6 @@ import { Button, ButtonProps } from "@repo/ui/components/ui/button";
 import {
   Tooltip,
   TooltipContent,
-  TooltipProvider,
   TooltipTrigger,
 } from "@repo/ui/components/ui/tooltip";
 import {
@@ -10,15 +9,20 @@ import {
   LucideIcon,
   PlayIcon,
   RedoIcon,
+  RocketIcon,
   SquareDashedIcon,
+  StickyNoteXIcon,
   UndoIcon,
 } from "lucide-react";
-import { FC } from "react";
-import { useEditor } from "@grapesjs/react";
+import { FC, useEffect } from "react";
+import { useEditor as useEditorInstance } from "@grapesjs/react";
 import { useEditorCommandObserve } from "@repo/editor/hooks/use-editor-command-observe";
+import { useEditor } from "../../provider";
 
 export const ActionBar = () => {
-  const { UndoManager } = useEditor();
+  const { meta, setMeta } = useEditor();
+  const gjs = useEditorInstance();
+  const { UndoManager } = gjs;
   const cmdState = useEditorCommandObserve([
     "core:undo",
     "core:redo",
@@ -27,6 +31,17 @@ export const ActionBar = () => {
     "core:publish",
     "core:save",
   ]);
+
+  useEffect(() => {
+    if (!gjs) return;
+
+    console.log(gjs);
+    console.log(gjs.getProjectData());
+    // return () => {
+    //   gjs.off("update");
+    // };
+  }, [gjs]);
+
   return (
     <div className="flex px-2 gap-2 items-center">
       <div>
@@ -57,14 +72,33 @@ export const ActionBar = () => {
         variant={cmdState["core:preview"].isActive ? "outline" : "ghost"}
         onClick={() => cmdState["core:preview"].toggle()}
       />
-      <ActionBarButton
-        icon={BookCheckIcon}
-        label={"Publish"}
-        iconOnly={false}
-        variant={"default"}
-        size={"sm"}
-        onClick={() => cmdState["core:publish"].toggle()}
-      />
+      {meta.state === "production" ? (
+        <ActionBarButton
+          icon={StickyNoteXIcon}
+          label={"Unpublish"}
+          iconOnly={false}
+          variant={"default"}
+          size={"sm"}
+          onClick={() =>
+            cmdState["core:publish"].run({
+              state: "draft",
+            })
+          }
+        />
+      ) : (
+        <ActionBarButton
+          icon={RocketIcon}
+          label={"Publish"}
+          iconOnly={false}
+          variant={"default"}
+          size={"sm"}
+          onClick={() =>
+            cmdState["core:publish"].run({
+              state: "production",
+            })
+          }
+        />
+      )}
     </div>
   );
 };

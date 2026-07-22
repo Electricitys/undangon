@@ -13,6 +13,11 @@ type EditorWrapperProps = {
   assets: Media[];
 };
 
+const VISIBILITY_MAP = {
+  production: "public",
+  draft: "private",
+};
+
 export const EditorWrapper: FC<EditorWrapperProps> = ({ template, assets }) => {
   const route = useRouter();
   const { mutate: handleCustomMutate } = useCustomMutation();
@@ -25,6 +30,7 @@ export const EditorWrapper: FC<EditorWrapperProps> = ({ template, assets }) => {
             method: "patch",
             url: `/templates/update-template/${template.id}`,
             values: {
+              visibility: VISIBILITY_MAP[value.projectData.state],
               assets: [],
               title: value.projectData.title,
               data: value.projectData,

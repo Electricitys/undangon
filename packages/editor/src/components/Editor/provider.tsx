@@ -110,9 +110,10 @@ const EditorInner: FC<PropsWithChildren<EditorProps>> = (props) => {
   const editor = useGjsEditorMaybe();
 
   const plugins = useMemo(() => {
-    console.log("PLUGINS REDRER");
-    return props.plugins?.map(({ plugin }) => plugin);
+    if (props.plugins) return props.plugins;
+    return [];
   }, [props.plugins]);
+
   const getData = () => {
     if (!editor) return null;
     return editor.getProjectData() as ProjectData;
@@ -177,9 +178,17 @@ const EditorInner: FC<PropsWithChildren<EditorProps>> = (props) => {
     });
 
     Command.add("core:publish", {
-      run: async (em) => {
-        console.log("RUN PUBLISH");
-        await props.onPublish?.(getData(em), em);
+      run: async (
+        em,
+        sender,
+        options: {
+          state: "production" | "draft";
+        },
+      ) => {
+        const data = getData(em);
+        data.state = options.state || data.state;
+        setMeta((prev) => ({ ...prev, state: data.state }));
+        await props.onPublish?.(data, em);
         Command.stop("core:publish");
       },
       stop: async () => {},
@@ -208,7 +217,7 @@ const EditorInner: FC<PropsWithChildren<EditorProps>> = (props) => {
         meta,
         setMeta,
         getData,
-        plugins: props.plugins || [],
+        plugins: plugins || [],
         isComponentSelected,
 
         styleManager: props.styleManager,

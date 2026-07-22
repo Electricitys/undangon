@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 export type CommandState = {
   id: string;
   isActive: boolean;
-  run: () => void;
-  stop: () => void;
+  run: (options?: any) => void;
+  stop: (options?: any) => void;
   toggle: () => void;
 };
 
@@ -16,12 +16,12 @@ export const useEditorCommandObserve = <T extends string>(
   const [, setUpdateCounter] = useState(0);
   const { Commands } = editor;
 
-  const handleRun = (id: string) => {
-    Commands.run(id);
+  const handleRun = (id: string, options?: any) => {
+    Commands.run(id, options);
   };
 
-  const handleStop = (id: string) => {
-    Commands.stop(id);
+  const handleStop = (id: string, options?: any) => {
+    Commands.stop(id, options);
   };
 
   const handleToggle = (id: string) => {
@@ -61,8 +61,8 @@ export const useEditorCommandObserve = <T extends string>(
       acc[id] = {
         id,
         isActive: Commands.isActive(id),
-        run: () => handleRun(id),
-        stop: () => handleStop(id),
+        run: (options?: any) => handleRun(id, options),
+        stop: (options?: any) => handleStop(id, options),
         toggle: () => handleToggle(id),
       };
       return acc;

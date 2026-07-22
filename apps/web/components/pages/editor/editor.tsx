@@ -167,7 +167,6 @@ export const UserEditor: FC<EditorWrapperProps> = ({
       }}
       onPreview={handlePreview}
       onPublish={async (value, editor) => {
-        value.state = "production";
         await handlePublish(value, editor);
       }}
       onExit={async (data, editor) => {
