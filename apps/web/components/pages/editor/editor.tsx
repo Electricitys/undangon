@@ -59,7 +59,7 @@ export const UserEditor: FC<EditorWrapperProps> = ({
   const initialData = useMemo(() => {
     const templateData = projectData as Partial<ProjectData>;
     const data: ProjectData = {
-      title: title || "Coba",
+      title: title || "Untitled",
       state: templateData.state || "draft",
       assets: [],
       pages: [
@@ -72,12 +72,7 @@ export const UserEditor: FC<EditorWrapperProps> = ({
         {
           id: "globalData",
           name: "Global Data",
-          records: [
-            {
-              id: "record-1",
-              name: "coba",
-            },
-          ],
+          records: [],
           schema: {
             id: { type: "string" },
             name: { type: "string" },
@@ -107,7 +102,7 @@ export const UserEditor: FC<EditorWrapperProps> = ({
       })),
     ];
 
-    data.dataSources = templateData?.dataSources;
+    data.dataSources = templateData?.dataSources || data.dataSources;
     data.fontFamilies = templateData?.fontFamilies;
     data.styles = templateData?.styles;
 

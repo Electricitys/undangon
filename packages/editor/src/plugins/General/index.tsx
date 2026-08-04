@@ -1,10 +1,8 @@
 import { Plugin } from "@repo/editor";
-import { MapIcon, RectangleHorizontalIcon, VariableIcon } from "lucide-react";
 import { GjsGeneralPlugin } from "./grapesjs-plugin";
 
+// Headless plugin: contributes editor commands only, no sidebar UI.
 export const PluginGeneral: Plugin = {
   name: "General",
-  icon: <RectangleHorizontalIcon />,
-  // render: () => <DataSourcePluginContent />,
   plugin: GjsGeneralPlugin,
 };

@@ -11,5 +11,11 @@ export const isNumber = (value: unknown): value is number =>
 export const isUndef = (value: unknown): value is undefined =>
   typeof value === "undefined";
 
+// Minimal, dependency-free typing for `process.env.NODE_ENV`. Kept as a
+// module-local ambient declaration (rather than pulling in all of @types/node
+// into this browser package) so the literal `process.env.NODE_ENV` is still
+// statically replaced by the bundler.
+declare const process: { env: { NODE_ENV?: string } };
+
 export const isDev =
   process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test";

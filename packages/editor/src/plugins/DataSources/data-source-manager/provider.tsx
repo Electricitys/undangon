@@ -83,7 +83,6 @@ export const DataSourceProvider: FC<PropsWithChildren> = ({ children }) => {
 
   const addRecord = useCallback((sourceId: string, record: DataRecordProps) => {
     const source = editor?.DataSources.get(sourceId);
-    console.log("ADD", source);
     if (source) {
       source.addRecord(record);
       source.trigger("data");

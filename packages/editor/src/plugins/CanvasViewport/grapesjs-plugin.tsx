@@ -2,19 +2,17 @@ import { Plugin } from "grapesjs";
 
 type CanvasFullSizeOptions = {};
 
-let timer: any;
-
-function debounce(cb: () => void) {
-  clearTimeout(timer);
-  timer = setTimeout(() => {
-    cb();
-  }, 200);
-}
-
 export const GjsCanvasViewportPlugin: Plugin<CanvasFullSizeOptions> = (
   editor,
   config,
 ) => {
+  // Per-instance debounce so multiple mounted editors don't share one timer.
+  let timer: ReturnType<typeof setTimeout>;
+  const debounce = (cb: () => void) => {
+    clearTimeout(timer);
+    timer = setTimeout(cb, 200);
+  };
+
   const Canvas = editor.Canvas;
   const Commands = editor.Commands;
   let isFitted = false;

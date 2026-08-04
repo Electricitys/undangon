@@ -61,7 +61,6 @@ export default function FieldComposite({
       const currentValues = prop.getValues({ byName: true });
       const firstValue = Object.values(currentValues).join(" ") as string;
       const latestValue = firstValue ?? prop.getValue({ noDefault: true });
-      console.log(latestValue, prop.getValues({ byName: true }));
       // Break the loop: Ensure the value actually changed before updating React state.
       if (latestValue !== lastKnownValue.current) {
         lastKnownValue.current = latestValue;

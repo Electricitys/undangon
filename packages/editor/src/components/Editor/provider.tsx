@@ -8,6 +8,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import GjsEditor, {
@@ -16,13 +17,12 @@ import GjsEditor, {
 } from "@grapesjs/react";
 import grapesjs, { DeviceProperties, Editor, EditorConfig } from "grapesjs";
 import { Plugin } from "@repo/editor";
-import { DEFAULT_EDITOR_OPTIONS } from "./contants/default-options";
+import { DEFAULT_EDITOR_OPTIONS } from "./constants/default-options";
 import { normalizeProjectData } from "./helper/normalize-project-data";
 import { normalizeGjsEditorOptions } from "./helper/normalize-gjs-editor-options";
 import { useDisclosure } from "@repo/editor/hooks/use-disclosure";
 import { StyleManagerConfig } from "./components/StyleManager";
 
-export type EditorActionsType = "publish" | "change" | "save";
 export type ProjectMeta = {
   title: string;
   state: "draft" | "production";
@@ -39,15 +39,9 @@ export type ProjectData = ProjectMeta & {
 export type EditorProps = {
   data?: ProjectData;
 
-  onChange?: (data: ProjectData, editor: Editor) => void;
   onPreview?: (data: ProjectData, editor: Editor) => void;
   onPublish?: (data: ProjectData, editor: Editor) => Promise<void>;
   onSave?: (data: ProjectData, editor: Editor) => Promise<void>;
-  onAction?: (
-    action: EditorActionsType,
-    data: ProjectData,
-    editor: Editor,
-  ) => void;
   onExit?: (data: ProjectData, editor: Editor) => Promise<void>;
 
   viewports?: DeviceProperties[];
@@ -85,9 +79,10 @@ export const EditorProvider: FC<PropsWithChildren<EditorProps>> = ({
       normalizeGjsEditorOptions(
         DEFAULT_EDITOR_OPTIONS,
         { projectData: data },
+        props.viewports ? { deviceManager: { devices: props.viewports } } : {},
         props.editorConfig || {},
       ),
-    [data, props.editorConfig],
+    [data, props.viewports, props.editorConfig],
   );
 
   const gjsPlugins = props.plugins?.map(({ plugin }) => plugin);
@@ -109,15 +104,7 @@ export const EditorProvider: FC<PropsWithChildren<EditorProps>> = ({
 const EditorInner: FC<PropsWithChildren<EditorProps>> = (props) => {
   const editor = useGjsEditorMaybe();
 
-  const plugins = useMemo(() => {
-    if (props.plugins) return props.plugins;
-    return [];
-  }, [props.plugins]);
-
-  const getData = () => {
-    if (!editor) return null;
-    return editor.getProjectData() as ProjectData;
-  };
+  const plugins = props.plugins ?? [];
 
   const [
     isComponentSelected,
@@ -129,14 +116,22 @@ const EditorInner: FC<PropsWithChildren<EditorProps>> = (props) => {
     state: props.data?.state || "draft",
   });
 
+  // Keep the latest meta and callbacks in refs so the command effect can
+  // register once (on `editor`) without capturing stale closures.
+  const metaRef = useRef(meta);
+  metaRef.current = meta;
+  const propsRef = useRef(props);
+  propsRef.current = props;
+
+  const getData = (): ProjectData | null => {
+    if (!editor) return null;
+    return { ...(editor.getProjectData() as ProjectData), ...meta };
+  };
+
   useEffect(() => {
     if (!editor) {
       return;
     }
-
-    // const handleDataUpdate = () => {
-    //   console.log("DATA", editor.getProjectData());
-    // };
 
     const handleComponentSelected = () => {
       selectComponent();
@@ -147,11 +142,9 @@ const EditorInner: FC<PropsWithChildren<EditorProps>> = (props) => {
 
     editor.on("component:selected", handleComponentSelected);
     editor.on("component:deselected", handleComponentDeselected);
-    // editor.on("update", handleDataUpdate);
     return () => {
       editor.off("component:selected", handleComponentSelected);
       editor.off("component:deselected", handleComponentDeselected);
-      // editor.off("update", handleDataUpdate);
     };
   }, [editor]);
 
@@ -160,18 +153,16 @@ const EditorInner: FC<PropsWithChildren<EditorProps>> = (props) => {
       return;
     }
 
-    const getData = (em: Editor) => {
-      return {
-        ...(em.getProjectData() as ProjectData),
-        ...meta,
-      };
-    };
+    const getData = (em: Editor): ProjectData => ({
+      ...(em.getProjectData() as ProjectData),
+      ...metaRef.current,
+    });
 
     const Command = editor.Commands;
 
     Command.add("core:save", {
       run: async (em) => {
-        await props.onSave?.(getData(em), em);
+        await propsRef.current.onSave?.(getData(em), em);
         Command.stop("core:save");
       },
       stop: async () => {},
@@ -188,7 +179,7 @@ const EditorInner: FC<PropsWithChildren<EditorProps>> = (props) => {
         const data = getData(em);
         data.state = options.state || data.state;
         setMeta((prev) => ({ ...prev, state: data.state }));
-        await props.onPublish?.(data, em);
+        await propsRef.current.onPublish?.(data, em);
         Command.stop("core:publish");
       },
       stop: async () => {},
@@ -196,7 +187,7 @@ const EditorInner: FC<PropsWithChildren<EditorProps>> = (props) => {
 
     Command.add("core:preview", {
       run: async (em) => {
-        props.onPreview?.(getData(em), em);
+        propsRef.current.onPreview?.(getData(em), em);
         Command.stop("core:preview");
       },
       stop: async () => {},
@@ -204,12 +195,12 @@ const EditorInner: FC<PropsWithChildren<EditorProps>> = (props) => {
 
     Command.add("core:exit-project", {
       run: async (em) => {
-        await props.onExit?.(getData(em), em);
+        await propsRef.current.onExit?.(getData(em), em);
         Command.stop("core:exit-project");
       },
       stop: async () => {},
     });
-  }, [editor, meta]);
+  }, [editor]);
 
   return (
     <EditorContext.Provider
@@ -217,7 +208,7 @@ const EditorInner: FC<PropsWithChildren<EditorProps>> = (props) => {
         meta,
         setMeta,
         getData,
-        plugins: plugins || [],
+        plugins,
         isComponentSelected,
 
         styleManager: props.styleManager,
@@ -228,18 +219,15 @@ const EditorInner: FC<PropsWithChildren<EditorProps>> = (props) => {
   );
 };
 
-export const useEditorMaybe = () => {
-  const context = useContext(EditorContext);
-  if (!context) {
-    throw new Error("`useEditorMaybe()` must be in <EditorProvider />");
-  }
-  return context;
-};
+/** Returns the editor context, or `null` when rendered outside `<Editor />`. */
+export const useEditorMaybe = (): EditorContextValue | null =>
+  useContext(EditorContext);
 
+/** Returns the editor context; throws when rendered outside `<Editor />`. */
 export const useEditor = (): EditorContextValue => {
   const context = useEditorMaybe();
   if (!context) {
-    throw new Error("`useEditor()` must be in <WithEditor />");
+    throw new Error("`useEditor()` must be used within `<Editor />`");
   }
   return context;
 };

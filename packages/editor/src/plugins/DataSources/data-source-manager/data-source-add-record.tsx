@@ -11,7 +11,6 @@ export const DataSourceAddRecord: FC<{ sourceId: string }> = ({ sourceId }) => {
   const { addRecord } = useDataSource();
 
   const handleClick = () => {
-    console.log(`Adding record to source ${sourceId}`);
     addRecord(sourceId, {
       id: generateId(),
     });

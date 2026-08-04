@@ -1,18 +1,16 @@
 import { ProjectData } from "../provider";
 
+/**
+ * Ensures the collection fields GrapesJS expects are always present as arrays,
+ * while preserving everything else on the incoming project data.
+ */
 export const normalizeProjectData = (
-  ...args: Partial<ProjectData>[]
-): ProjectData => {
-  const data: any = args.reduce(
-    (acc, curr) => ({
-      ...acc,
-      ...curr,
-      pages: [...(acc.pages || []), ...(curr.pages || [])],
-      styles: [...(acc.styles || []), ...(curr.styles || [])],
-      assets: [...(acc.assets || []), ...(curr.assets || [])],
-      fontFamilies: [...(acc.fontFamilies || []), ...(curr.fontFamilies || [])],
-    }),
-    {},
-  );
-  return data;
-};
+  data: Partial<ProjectData> = {},
+): ProjectData =>
+  ({
+    ...data,
+    pages: data.pages ?? [],
+    styles: data.styles ?? [],
+    assets: data.assets ?? [],
+    fontFamilies: data.fontFamilies ?? [],
+  }) as ProjectData;

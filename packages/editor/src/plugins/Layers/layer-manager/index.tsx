@@ -92,7 +92,6 @@ export default function LayerManager({
     });
   };
   const onDragEnd = () => {
-    console.log(canMoveRes);
     canMoveRes?.result &&
       canMoveRes.source?.move(canMoveRes.target!, { at: canMoveRes.index });
     setCanMoveRes({});

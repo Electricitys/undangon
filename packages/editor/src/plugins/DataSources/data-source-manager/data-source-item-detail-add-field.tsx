@@ -46,7 +46,6 @@ export const DataSourceItemAddField: FC<{
   });
 
   const handleSubmit = (data: { name: string; type: string }) => {
-    console.log("submit", data);
     onSubmit(data);
     close();
   };

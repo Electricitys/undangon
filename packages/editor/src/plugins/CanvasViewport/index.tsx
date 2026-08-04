@@ -1,10 +1,8 @@
 import { Plugin } from "@repo/editor";
-import { MapIcon, RectangleHorizontalIcon, VariableIcon } from "lucide-react";
 import { GjsCanvasViewportPlugin } from "./grapesjs-plugin";
 
+// Headless plugin: auto-fits the canvas viewport, no sidebar UI.
 export const PluginCanvasViewport: Plugin = {
   name: "canvas-viewport",
-  icon: <RectangleHorizontalIcon />,
-  // render: () => <DataSourcePluginContent />,
   plugin: GjsCanvasViewportPlugin,
 };

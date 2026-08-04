@@ -13,7 +13,6 @@ export const Layout: FC<PropsWithChildren> = ({ children }) => {
   const editor = useEditor();
 
   const PluginRendererToCanvas = useMemo(() => {
-    console.log("RERENDER");
     return () => {
       return editor.plugins.map(({ name, renderToCanvas: RenderToCanvas }) => {
         if (!RenderToCanvas) return null;
@@ -21,8 +20,6 @@ export const Layout: FC<PropsWithChildren> = ({ children }) => {
       });
     };
   }, [editor]);
-
-  console.log("PluginRendererToCanvas", PluginRendererToCanvas);
 
   return (
     <div className="undangon">

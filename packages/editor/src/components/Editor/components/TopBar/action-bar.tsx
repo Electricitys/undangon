@@ -14,7 +14,7 @@ import {
   StickyNoteXIcon,
   UndoIcon,
 } from "lucide-react";
-import { FC, useEffect } from "react";
+import { FC } from "react";
 import { useEditor as useEditorInstance } from "@grapesjs/react";
 import { useEditorCommandObserve } from "@repo/editor/hooks/use-editor-command-observe";
 import { useEditor } from "../../provider";
@@ -31,16 +31,6 @@ export const ActionBar = () => {
     "core:publish",
     "core:save",
   ]);
-
-  useEffect(() => {
-    if (!gjs) return;
-
-    console.log(gjs);
-    console.log(gjs.getProjectData());
-    // return () => {
-    //   gjs.off("update");
-    // };
-  }, [gjs]);
 
   return (
     <div className="flex px-2 gap-2 items-center">
