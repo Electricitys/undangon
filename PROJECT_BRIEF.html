@@ -342,23 +342,23 @@
     <p class="eyebrow">Core feature · deep dive</p>
     <div class="col">
       <h2>The editor</h2>
-      <p>The editor is built on <strong>GrapesJS</strong> (an iframe DOM canvas) wrapped in a custom React <strong>provider + plugin system</strong> — the codebase's most developed asset, recently refactored into a single clean plugin contract. One unified <code>UserEditor</code> powers both invitation editing and template authoring.</p>
+      <p>The editor is built on <strong>GrapesJS</strong> (an iframe DOM canvas) wrapped in a custom React <strong>provider + plugin system</strong> — the codebase's most developed asset, recently refactored into a single clean plugin contract with per-environment classification. One unified <code>UserEditor</code> powers editing; a config-driven <code>ResourceEditor</code> + shared server loader collapse invitation and template authoring into one path.</p>
     </div>
     <div class="cards two">
       <div class="card">
         <span class="tag">The plugin contract</span>
         <h3>One shape, three surfaces</h3>
-        <p>Every plugin can contribute up to three things: a <strong>GrapesJS init</strong> (blocks, components, traits), a <strong>sidebar panel</strong>, and a <strong>canvas overlay</strong> — registered through one <code>Plugin</code> type.</p>
+        <p>Every plugin can contribute up to three things: a <strong>GrapesJS init</strong> (blocks, components, traits), a <strong>sidebar panel</strong>, and a <strong>canvas overlay</strong> — registered through one <code>Plugin</code> type. Each also declares an <code>environments</code> list (<code>editor</code> / <code>preview</code> / <code>production</code>) that gates where its init runs.</p>
         <ul class="clean">
           <li><b>Blocks</b> — grids, headers, text, image, link, video, map</li>
           <li><b>Layers</b> · <b>DataSources</b> · <b>CanvasViewport</b> (auto-fit)</li>
-          <li><b>AssetManager</b>, <b>FontPicker</b>, <b>Cover/Audio</b> block</li>
+          <li><b>AssetManager</b>, <b>FontPicker</b>, <b>Cover/Audio</b> block (runtime plugins run on every surface)</li>
         </ul>
       </div>
       <div class="card">
         <span class="tag">Storage &amp; render</span>
-        <h3>JSON in, static page out</h3>
-        <p>The editor serializes to a GrapesJS project JSON saved to Payload's <code>data</code> field (with drafts + up to 10 versions). Publishing re-renders that same JSON <strong>headless on the server</strong> into HTML + CSS for the public page.</p>
+        <h3>JSON in, consistent page out</h3>
+        <p>The editor serializes to a GrapesJS project JSON saved to Payload's <code>data</code> field (with drafts + up to 10 versions). A <strong>shared headless renderer</strong> (<code>renderProjectData</code>) turns it into HTML + CSS, applying only the plugins whose <code>environments</code> match the target. One server helper sits behind <strong>all four</strong> public pages, so preview and production differ only by <code>data-env</code> — never by missing plugins or CSS.</p>
         <p>A JPEG thumbnail is generated from the canvas on every save. Mobile-first device sizes reflect the phone-first nature of invitations.</p>
       </div>
     </div>
@@ -411,10 +411,22 @@
           <tr><td>Editor</td><td>GrapesJS 0.23 + @grapesjs/react</td><td>custom provider/plugin layer</td></tr>
           <tr><td>Styling</td><td>Tailwind v4 + shadcn/ui</td><td>Radix primitives, next-themes</td></tr>
           <tr><td>Forms / validation</td><td>react-hook-form + Zod v4</td><td>—</td></tr>
-          <tr><td>Auth</td><td>Payload built-in (JWT + API keys)</td><td>OAuth stubbed, local implemented</td></tr>
+          <tr><td>Auth</td><td>Payload built-in (JWT + API keys)</td><td>cookie-first sessions, proactive refresh; OAuth stubbed</td></tr>
           <tr><td>Infra</td><td>Docker Compose (web · api · db)</td><td>standalone Next build</td></tr>
         </tbody>
       </table>
+    </div>
+    <div class="cards two" style="margin-top:1.1rem;">
+      <div class="card">
+        <span class="tag">Auth &amp; sessions</span>
+        <h3>Cookie-first, refresh-ahead</h3>
+        <p>Payload issues an <strong>HttpOnly cookie</strong>; the client authorizes every <code>/api/*</code> call with it — no JWT in JS-readable storage. A session keeper refreshes shortly before expiry and on tab-refocus, so an active session never lapses.</p>
+      </div>
+      <div class="card">
+        <span class="tag">Expiry UX</span>
+        <h3>In-place re-login</h3>
+        <p>On a mid-session lapse the app shows a dialog <strong>over</strong> the current page (no navigation), so unsaved editor work survives. Server guards protect admin + editor, and SSR of protected pages runs as the <strong>user</strong> (per-user access control); the service API key is now used only for public pages. See <code>docs/auth/README.md</code>.</p>
+      </div>
     </div>
   </section>
 
@@ -452,10 +464,10 @@
       <table>
         <thead><tr><th>Capability</th><th>State</th><th>What exists in code</th></tr></thead>
         <tbody>
-          <tr><td>Visual invitation editor</td><td><span class="status s-good">Built</span></td><td>GrapesJS + plugin system, unified <code>UserEditor</code></td></tr>
+          <tr><td>Visual invitation editor</td><td><span class="status s-good">Built</span></td><td>GrapesJS + plugin system, unified <code>UserEditor</code> / <code>ResourceEditor</code></td></tr>
           <tr><td>Templates (create + public/private)</td><td><span class="status s-good">Built</span></td><td>visibility field, designer authoring</td></tr>
-          <tr><td>Invitation create &amp; publish</td><td><span class="status s-good">Built</span></td><td>copy-on-use, publish/unpublish, public render</td></tr>
-          <tr><td>Auth &amp; roles</td><td><span class="status s-good">Built</span></td><td>Payload auth; role-gated nav</td></tr>
+          <tr><td>Invitation create &amp; publish</td><td><span class="status s-good">Built</span></td><td>copy-on-use, publish/unpublish, env-consistent shared render</td></tr>
+          <tr><td>Auth &amp; roles</td><td><span class="status s-good">Built</span></td><td>cookie sessions, proactive refresh + in-place re-login, server guards, SSR-as-user; role-gated nav</td></tr>
           <tr><td>Media, fonts, versioning</td><td><span class="status s-good">Built</span></td><td>uploads, font service, drafts + versions</td></tr>
           <tr><td>Customer/designer differentiation</td><td><span class="status s-warn">Partial</span></td><td>role enum + one menu gate; little behavioral split</td></tr>
           <tr><td>Billing &amp; plans</td><td><span class="status s-warn">Partial</span></td><td><code>plans</code> schema + placeholder page; no logic</td></tr>
@@ -536,6 +548,13 @@
         <div>
           <span class="rk-t">Committed secrets in the repo</span>
           <p>Live-looking <code>SERVER_API_KEY</code> and <code>API_PAYLOAD_SECRET</code> values sit in committed <code>.env</code> files. Rotate them and move to untracked secrets before any public deploy.</p>
+        </div>
+      </div>
+      <div class="risk">
+        <span class="sev high">Security</span>
+        <div>
+          <span class="rk-t">Open CORS, no CSRF list</span>
+          <p><code>payload.config.ts</code> sets <code>cors: '*'</code> with no <code>csrf</code> allow-list. With cookie-based auth this should be restricted to known web origin(s) before a public deploy.</p>
         </div>
       </div>
       <div class="risk">

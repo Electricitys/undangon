@@ -1,0 +1,56 @@
+import "server-only";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { DataProvider } from "@refinedev/core";
+import { PAYLOAD_TOKEN_KEY } from "@/components/constants";
+import { CookieToken } from "@/components/types";
+import { decodeJWTUnsafe } from "@/components/utils/decodeJWTUnsafe";
+import { serverDataProvider } from "@/components/providers/server-side-data-provider";
+
+/** Raw Payload JWT from the HttpOnly cookie, or undefined if absent. */
+export const getServerToken = async (): Promise<string | undefined> => {
+  const store = await cookies();
+  return store.get(PAYLOAD_TOKEN_KEY)?.value;
+};
+
+/**
+ * Decoded, non-expired session payload, or null. The signature is NOT verified
+ * here (that's Payload's job on each request) — this is a cheap gate to avoid
+ * rendering authed UI / making calls we know will 401.
+ */
+export const getServerUser = async (): Promise<CookieToken | null> => {
+  const token = await getServerToken();
+  const parsed = decodeJWTUnsafe(token) as CookieToken | null;
+  if (!parsed || Date.now() / 1000 > parsed.exp) return null;
+  return parsed;
+};
+
+/**
+ * Server-side auth gate for protected layouts/pages. Redirects to /login
+ * (optionally preserving a return path) when there is no valid session.
+ */
+export const requireAuth = async (returnTo?: string): Promise<CookieToken> => {
+  const user = await getServerUser();
+  if (!user) {
+    redirect(returnTo ? `/login?to=${encodeURIComponent(returnTo)}` : "/login");
+  }
+  return user;
+};
+
+/**
+ * A server data provider authenticated as the current user (their JWT), so SSR
+ * fetches honor per-user access control instead of a shared service API key.
+ * Redirects to /login when unauthenticated.
+ */
+export const authedServerClient = async (
+  returnTo?: string,
+): Promise<DataProvider> => {
+  // Reject missing OR expired sessions before we ever call Payload with a token
+  // we know is dead (which would 401 and crash the page).
+  const user = await getServerUser();
+  if (!user) {
+    redirect(returnTo ? `/login?to=${encodeURIComponent(returnTo)}` : "/login");
+  }
+  const token = await getServerToken();
+  return serverDataProvider({ jwt: token });
+};

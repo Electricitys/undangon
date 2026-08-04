@@ -53,8 +53,10 @@ connects them.
    copy, not a live link.
 2. **Edit — design in the editor.** They edit blocks, text, images, cover screen, and background
    audio in the visual editor. Content can be bound to data sources for dynamic fields.
-3. **Publish — go live.** Publishing toggles state to *production* and renders a static page
-   server-side at `/i/[slug]`. Unpublish flips it back. Versions and drafts are kept.
+3. **Publish — go live.** Publishing toggles state to *production* and renders the page
+   server-side at `/i/[slug]` through the **same headless renderer** used by preview and the
+   editor canvas, so what you edit is what publishes. Unpublish flips it back. Versions and
+   drafts are kept.
 
 ---
 
@@ -62,8 +64,10 @@ connects them.
 
 The editor is built on **GrapesJS** (an iframe DOM canvas) wrapped in a custom React
 **provider + plugin system** — the codebase's most developed asset, recently refactored into a
-single clean plugin contract. One unified `UserEditor` powers both invitation editing and
-template authoring.
+single clean plugin contract with per-environment classification. One unified `UserEditor`
+powers editing; a config-driven `ResourceEditor` + shared server loader (`editor-page.tsx`)
+collapse invitation and template authoring into one path (differing only by endpoint, the
+`state → visibility` map, and routes).
 
 ### The plugin contract — one shape, three surfaces
 
@@ -74,20 +78,32 @@ Every plugin can contribute up to three things through one `Plugin` type
 - **Sidebar panel** — a tab in the editor sidebar (needs an icon to appear)
 - **Canvas overlay** — an element rendered into the canvas layout
 
+Each plugin also declares an **`environments`** list (`editor` / `preview` / `production`) that
+gates *where its GrapesJS init runs*. Editing plugins default to editor-only; runtime/styling
+plugins (fonts, cover block) opt into all three so preview and production wire up the same
+behavior the editor shows. Registered once in a single app registry
+(`apps/web/components/pages/editor/editor-config.tsx`), with the render-time subset kept in a
+server-safe `runtime-plugins.ts`.
+
 Registered plugins:
 
 - Package defaults: `Blocks` (grids, headers, text, image, link, video, map), `Layers`,
   `DataSources`, `CanvasViewport` (auto-fit), `General`.
 - App-added: `AssetManager`, `FontPicker`, `Cover/Audio` block (wedding cover screen +
-  background audio).
+  background audio) — the cover block now runs on every surface via `environments`.
 
-### Storage & render — JSON in, static page out
+### Storage & render — JSON in, consistent page out
 
 - The editor serializes to a **GrapesJS project JSON** saved to Payload's `data` field (with
   drafts + up to 10 versions).
 - On every save, a JPEG **thumbnail** is generated from the canvas.
-- Publishing re-renders that same JSON **headless on the server** (`getHtml()` + `getCss()`)
-  into the public page.
+- A **shared headless renderer** (`packages/editor/src/render/render-project-data.ts`,
+  `renderProjectData`) turns that JSON into HTML + CSS, applying only the plugins whose
+  `environments` include the target env. One server helper
+  (`apps/web/components/pages/public/render-public-project.tsx`) sits behind **all four** public
+  pages (`/i`, `/i/preview`, `/t`, `/t/preview`), so preview and production differ only by
+  `data-env` and preview-only options — never by missing plugins or CSS. (This fixed a real bug
+  where published invitations emitted no stylesheet.)
 - Mobile-first device sizes reflect the phone-first nature of invitations.
 
 ---
@@ -113,7 +129,7 @@ apps/web  (Next.js 16 + Refine 5)  ──▸ /api proxy ──▸  apps/api (Pay
 | Editor | GrapesJS 0.23 + @grapesjs/react | custom provider/plugin layer |
 | Styling | Tailwind v4 + shadcn/ui | Radix primitives, next-themes |
 | Forms / validation | react-hook-form + Zod v4 | — |
-| Auth | Payload built-in (JWT + API keys) | OAuth stubbed, local implemented |
+| Auth | Payload built-in (JWT + API keys) | cookie-first sessions, proactive refresh; OAuth stubbed |
 | Infra | Docker Compose (web · api · db) | standalone Next build |
 
 ### Apps & packages
@@ -126,6 +142,23 @@ apps/web  (Next.js 16 + Refine 5)  ──▸ /api proxy ──▸  apps/api (Pay
 - `apps/docs` — Turborepo starter, not yet a real product surface.
 - `packages/editor` — the shared GrapesJS wrapper + plugin system.
 - `packages/ui` — shadcn/ui + Radix component library.
+
+### Auth & sessions
+
+Auth is **cookie-first**: Payload issues an **HttpOnly `payload-token` cookie** and the client
+authorizes every `/api/*` call with it (`credentials: "include"`); no JWT is kept in JS-readable
+storage (only a non-sensitive expiry, for scheduling). The session flow is built for smoothness:
+
+- **Proactive + focus-driven refresh** keeps an active session alive; it refreshes shortly before
+  expiry and when the user returns to the tab (`session-keeper.tsx`, `authProvider.check`).
+- **In-place re-login** — on a mid-session 401 the app shows a dialog *over* the current page
+  (no navigation), so unsaved editor work survives (`relogin-dialog.tsx`, `session-store.ts`).
+- **Server guards** redirect to `/login?to=…` when the cookie is missing/expired (admin +
+  editor), and **SSR of protected pages runs as the user** (their JWT), so per-user access
+  control applies — the shared **API key** is now used only for **public** pages
+  (`server-auth.ts`). Token lifetime + cookie flags are set explicitly on the Users collection.
+
+See `docs/auth/README.md` for the full flow and a prioritized best-practice list.
 
 ---
 
@@ -157,10 +190,10 @@ it (something a marketplace will eventually need).
 
 | Capability | State | What exists in code |
 |---|---|---|
-| Visual invitation editor | ✅ Built | GrapesJS + plugin system, unified `UserEditor` |
+| Visual invitation editor | ✅ Built | GrapesJS + plugin system, unified `UserEditor` / `ResourceEditor` |
 | Templates (create + public/private) | ✅ Built | visibility field, designer authoring |
-| Invitation create & publish | ✅ Built | copy-on-use, publish/unpublish, public render |
-| Auth & roles | ✅ Built | Payload auth; role-gated nav |
+| Invitation create & publish | ✅ Built | copy-on-use, publish/unpublish, env-consistent shared render |
+| Auth & roles | ✅ Built | cookie sessions, proactive refresh + in-place re-login, server guards, SSR-as-user; role-gated nav |
 | Media, fonts, versioning | ✅ Built | uploads, font service, drafts + versions |
 | Customer/designer differentiation | 🟡 Partial | role enum + one menu gate; little behavioral split |
 | Billing & plans | 🟡 Partial | `plans` schema + placeholder page; no logic |
@@ -210,6 +243,9 @@ promising template sales and revenue sharing
 - **[Security] Committed secrets in the repo.** Live-looking `SERVER_API_KEY` and
   `API_PAYLOAD_SECRET` values sit in committed `.env` files (`apps/web/.env`, root `.env`).
   Rotate them and move to untracked secrets before any public deploy.
+- **[Security] Open CORS, no CSRF list.** `apps/api/src/payload.config.ts` sets `cors: '*'` with
+  no `csrf` allow-list. With cookie-based auth this should be restricted to known web origin(s)
+  before a public deploy. (See `docs/auth/README.md`.)
 - **[Product] Designer/customer split is thin.** Both sides share one user table with only a
   role enum and a single menu gate. A real marketplace will need distinct designer identity,
   profiles, and permissions.
@@ -228,11 +264,13 @@ promising template sales and revenue sharing
 - **Backend config:** `apps/api/src/payload.config.ts`
 - **Data models:** `apps/api/src/collections/` (`Users`, `Templates`, `Invitations`, `Plans`, `Teams`, `Blocks`, `Media`, `Tags`, `Keys`)
 - **Access / RBAC:** `apps/api/src/collections/*/access.ts`, `apps/api/src/utils/check-rbac.ts`
-- **Editor package:** `packages/editor/src/` (core: `components/Editor/{index,provider}.tsx`; plugin contract: `types/plugin.ts`)
-- **App editor wrapper:** `apps/web/components/pages/editor/editor.tsx` (`UserEditor`)
-- **Frontend providers:** `apps/web/components/providers/{auth,data,server-side-data}-provider.ts`
+- **Editor package:** `packages/editor/src/` (core: `components/Editor/{index,provider}.tsx`; plugin contract: `types/plugin.ts`; env selector: `helper/plugins-for-env.ts`)
+- **Shared headless renderer:** `packages/editor/src/render/render-project-data.ts` (`renderProjectData`)
+- **App editor:** `apps/web/components/pages/editor/{editor.tsx (UserEditor), resource-editor.tsx, editor-page.tsx, editor-config.tsx, runtime-plugins.ts}`
+- **Public render helper:** `apps/web/components/pages/public/render-public-project.tsx` (behind `app/(public)/{i,t}/[slug]/{page,preview/page}.tsx`)
+- **Frontend providers:** `apps/web/components/providers/{auth-provider, data-provider, server-side-data-provider}.ts`
+- **Auth / sessions:** `apps/web/components/providers/{server-auth, session-store, session-actions, auth-storage}.ts`; `apps/web/components/pages/panel/{auth-route, session-keeper, relogin-dialog}.tsx`; Payload auth on `apps/api/src/collections/Users.ts`; docs: `docs/auth/README.md`
 - **API proxy:** `apps/web/proxy.ts`
-- **Public render:** `apps/web/app/(public)/{i,t}/[slug]/page.tsx`
 - **Copy-on-use flow:** `apps/web/app/(auth)/(panel)/invitations/create/page.tsx`
 - **Marketplace vision (copy only):** `apps/web/components/pages/welcome/{pricing,features,how-it-works-section}.tsx`
 - **Infra:** `docker-compose.yml`, `apps/web/Dockerfile`, `apps/api/Dockerfile`, `turbo.json`, `pnpm-workspace.yaml`

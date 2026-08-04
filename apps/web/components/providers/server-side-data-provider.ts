@@ -5,17 +5,23 @@ import { serverSideClientSDK } from "./server-side-client-sdk";
 // import { useLocalStorage } from "../hooks/use-local-storage";
 
 type ServerDataProviderProps = {
+  /** Payload API key — server/service auth (bypasses per-user access rules). */
   token?: string;
+  /** A logged-in user's Payload JWT — fetch runs with that user's permissions. */
+  jwt?: string;
 };
 
 export const serverDataProvider = (
   config?: ServerDataProviderProps,
 ): DataProvider => {
   const client = serverSideClientSDK();
-  const token = config?.token || process.env.SERVER_API_KEY;
+  // Prefer the user's JWT (per-user access control) when provided; otherwise
+  // fall back to the service API key for public/unauthenticated server calls.
+  const authorization = config?.jwt
+    ? `JWT ${config.jwt}`
+    : `users API-Key ${config?.token || process.env.SERVER_API_KEY}`;
   const clientConfig: RequestInit = {
-    // credentials: "include",
-    headers: { Authorization: `users API-Key ${token}` },
+    headers: { Authorization: authorization },
   };
   return {
     create: async (props) => {

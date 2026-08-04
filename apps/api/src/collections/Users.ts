@@ -9,6 +9,18 @@ export const Users: CollectionConfig = {
   },
   auth: {
     useAPIKey: true,
+    // Explicit session length. The web app refreshes the token proactively
+    // before this elapses (see apps/web session-keeper), so an *active* session
+    // stays alive; an idle session past this window requires re-login.
+    tokenExpiration: 60 * 60 * 2, // 2 hours (seconds)
+    cookies: {
+      // The browser only ever talks to the web origin (/api is proxied to this
+      // backend), so the auth cookie is first-party → "Lax" is correct.
+      // If you split web/api onto different sites, switch to sameSite: "None".
+      sameSite: 'Lax',
+      secure: process.env.NODE_ENV === 'production', // HTTPS-only in prod
+      // domain: process.env.COOKIE_DOMAIN, // set if serving across subdomains
+    },
     loginWithUsername: {
       allowEmailLogin: true,
       requireEmail: true,

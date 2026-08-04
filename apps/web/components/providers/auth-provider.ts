@@ -8,17 +8,12 @@ import type {
 } from "@refinedev/core";
 import type { User } from "./payload-types";
 import { clientSDK } from "./client-sdk";
+import { getStoredExpiry } from "./auth-storage";
+import { authenticate, refreshSession, endSession } from "./session-actions";
+import { markSessionExpired } from "./session-store";
 
-const TOKEN_KEY = "undangon-token";
-const EXPIRE_KEY = "undangon-token-expire";
-
-type LoginResult = {
-  exp?: number;
-  message: string;
-  token?: string;
-  user: User;
-  errors?: { message: string }[];
-};
+/** Refresh this many seconds before the token actually expires. */
+const REFRESH_SKEW_SECONDS = 60;
 
 type LoginParams =
   | {
@@ -41,216 +36,163 @@ type RegisterParams =
   | { provider: "google"; redirectTo: string }
   | { provider: "github"; redirectTo: string };
 
+const readErrorStatus = (error: unknown): number | undefined => {
+  const e = error as {
+    statusCode?: number;
+    status?: number;
+    response?: { status?: number };
+  } | null;
+  return e?.statusCode ?? e?.status ?? e?.response?.status;
+};
+
 export const authProvider = (): AuthProvider => {
   const client = clientSDK();
   const self = {
-    // required methods
     login: async (params: LoginParams): Promise<AuthActionResponse> => {
-      let result: AuthActionResponse = {
-        success: false,
-        redirectTo: params.redirectTo,
-      };
-      try {
-        if (params.provider === "local") {
-          const res = (await client.login(
-            {
-              collection: "users",
-              data: {
-                email: params.email,
-                password: params.password,
-              },
-            },
-            { credentials: "include" },
-          )) as LoginResult;
-          if (res.errors) {
-            result.success = false;
-            result.error = new Error(res.errors[0]?.message);
-          } else {
-            result.success = true;
-            result.successNotification = {
-              message: "Login Successful",
-              description: "You have successfully logged in.",
-            };
-            if (res.token) {
-              localStorage.setItem(TOKEN_KEY, res.token);
-              if (res.exp) {
-                localStorage.setItem(EXPIRE_KEY, res.exp.toString());
-              }
-            }
-          }
-        }
-      } catch (err) {
-        console.log("error", err);
+      if (params.provider !== "local") {
+        // OAuth providers are not wired up yet — surface a clear error.
+        return {
+          success: false,
+          error: new Error(`"${params.provider}" login is not available yet.`),
+        };
       }
-      return result;
-    },
-    check: async (params: any): Promise<CheckResponse> => {
-      const result: CheckResponse = {
-        authenticated: false,
-      };
 
-      try {
-        const token = localStorage.getItem(TOKEN_KEY);
-        const expireStr = localStorage.getItem(EXPIRE_KEY);
-        const tokenExpireDate = expireStr ? parseInt(expireStr) : undefined;
-
-        // If no token in localStorage, try to check the session via /me
-        // Payload will send the HttpOnly cookie automatically if credentials: 'include' is set.
-        if (!token || !tokenExpireDate) {
-          try {
-            const meRes = await client.me(
-              { collection: "users" },
-              { credentials: "include" },
-            );
-            if (meRes?.user) {
-              result.authenticated = true;
-              return result;
-            } else {
-              result.authenticated = false;
-              result.redirectTo = "/login";
-              return result;
-            }
-          } catch (e) {
-            result.authenticated = false;
-            result.redirectTo = "/login";
-            return result;
-          }
-        }
-
-        const nowSec = Math.floor(Date.now() / 1000);
-
-        // If we don't have an expiry or token is expired (or about to expire), try refresh.
-        // Refresh a little earlier (30s) to avoid edge cases.
-        const needsRefresh = !tokenExpireDate || nowSec > tokenExpireDate - 30;
-
-        if (needsRefresh) {
-          // Use a global/shared promise to avoid multiple concurrent refresh calls.
-          const key = "__undangon_refreshPromise";
-          if (!(globalThis as any)[key]) {
-            (globalThis as any)[key] = client
-              .refreshToken({ collection: "users" }, { credentials: "include" })
-              .finally(() => {
-                // cleanup promise once settled
-                delete (globalThis as any)[key];
-              });
-          }
-
-          const res = await (globalThis as any)[key];
-
-          // If refresh failed, clear stored auth and redirect to login
-          if ((res as any).errors || !res.refreshedToken) {
-            localStorage.removeItem(TOKEN_KEY);
-            localStorage.removeItem(EXPIRE_KEY);
-            result.authenticated = false;
-            result.redirectTo = "/login";
-            return result;
-          }
-
-          // Save updated token & expiry
-          localStorage.setItem(TOKEN_KEY, res.refreshedToken);
-          if (res.exp) {
-            localStorage.setItem(EXPIRE_KEY, res.exp.toString());
-          }
-        }
-        // console.log(result);
-        // if (!result.authenticated) {
-        // await self.logout();
-        // result.redirectTo = "/login";
-        // return result;
-        // }
-        // Token valid
-        result.authenticated = true;
-        return result;
-      } catch (error) {
-        // On error, clear tokens and require login
-        localStorage.removeItem(TOKEN_KEY);
-        localStorage.removeItem(EXPIRE_KEY);
-        result.authenticated = false;
-        result.redirectTo = "/login";
-        return result;
+      const res = await authenticate(params.email, params.password);
+      if (!res.success) {
+        return {
+          success: false,
+          error:
+            res.error ??
+            new Error("Invalid email/username or password."),
+        };
       }
-    },
-    logout: async (params?: any): Promise<AuthActionResponse> => {
-      await client.request({
-        path: `/users/logout`,
-        method: "POST",
-        init: {
-          credentials: "include",
-          // headers: { Authorization: `JWT ${token}` }
-        },
-      });
-      localStorage.removeItem(TOKEN_KEY);
-      localStorage.removeItem(EXPIRE_KEY);
+
       return {
         success: true,
+        redirectTo: params.redirectTo,
+        successNotification: {
+          message: "Login Successful",
+          description: "You have successfully logged in.",
+        },
       };
     },
-    onError: async (params: any): Promise<OnErrorResponse> => {
+
+    check: async (): Promise<CheckResponse> => {
+      try {
+        const exp = getStoredExpiry();
+        const nowSec = Math.floor(Date.now() / 1000);
+
+        // Fast path: token comfortably valid — no network call.
+        if (exp && nowSec < exp - REFRESH_SKEW_SECONDS) {
+          return { authenticated: true };
+        }
+
+        // Near/after expiry, or expiry unknown → try to extend the session.
+        if (await refreshSession()) {
+          return { authenticated: true };
+        }
+
+        // Refresh failed but a valid cookie may still exist (e.g. logged in on
+        // another tab, expiry not yet cached locally) — confirm via /me.
+        const me = await client
+          .me({ collection: "users" }, { credentials: "include" })
+          .catch(() => null);
+        if (me?.user) {
+          return { authenticated: true };
+        }
+
+        endSession();
+        return { authenticated: false, redirectTo: "/login" };
+      } catch {
+        endSession();
+        return { authenticated: false, redirectTo: "/login" };
+      }
+    },
+
+    logout: async (): Promise<AuthActionResponse> => {
+      try {
+        await client.request({
+          path: `/users/logout`,
+          method: "POST",
+          init: { credentials: "include" },
+        });
+      } catch {
+        // Ignore network/logout errors — we clear local state regardless.
+      }
+      endSession();
+      return { success: true, redirectTo: "/login" };
+    },
+
+    onError: async (error: unknown): Promise<OnErrorResponse> => {
+      // A 401 mid-session means the token lapsed. Flag the session as expired so
+      // the UI can offer an in-place re-login (preserving unsaved work) instead
+      // of hard-navigating away. 403 = forbidden (re-login won't help) → ignore.
+      if (readErrorStatus(error) === 401) {
+        markSessionExpired();
+      }
       return {};
     },
-    // optional methods
+
     register: async (params: RegisterParams): Promise<AuthActionResponse> => {
-      const result: AuthActionResponse = {
-        success: false,
-        // redirectTo: "/dashboard",
-      };
+      if (params.provider !== "local") {
+        return {
+          success: false,
+          error: new Error(`"${params.provider}" sign-up is not available yet.`),
+        };
+      }
       try {
-        if (params.provider === "local") {
-          const res = await client.create(
-            {
+        await client.create(
+          {
+            collection: "users",
+            data: {
+              email: params.email,
+              username: params.username,
+              password: params.password,
+              roles: ["user"],
               collection: "users",
-              data: {
-                email: params.email,
-                username: params.username,
-                password: params.password,
-                roles: ["user"],
-                collection: "users",
-              },
             },
-            {
-              credentials: "include",
-            },
-          );
-          if (typeof res !== "undefined") {
-            result.success = true;
-            result.redirectTo = "/dashboard";
-          }
-          console.log(res);
-          return result;
-        } else {
-          throw new Error("Invalid provider");
-        }
+          },
+          { credentials: "include" },
+        );
+        return { success: true, redirectTo: "/dashboard" };
       } catch (err) {
         return {
           success: false,
+          error: new Error(
+            (err as { message?: string })?.message ||
+              "Could not create your account.",
+          ),
         };
       }
     },
-    forgotPassword: async (params: any): Promise<AuthActionResponse> => {
+
+    forgotPassword: async (): Promise<AuthActionResponse> => {
+      // Not implemented server-side yet — report honestly rather than faking success.
       return {
-        success: true,
+        success: false,
+        error: new Error("Password reset is not available yet."),
       };
     },
-    updatePassword: async (params: any): Promise<AuthActionResponse> => {
+
+    updatePassword: async (): Promise<AuthActionResponse> => {
       return {
-        success: true,
+        success: false,
+        error: new Error("Password update is not available yet."),
       };
     },
-    getPermissions: async (params: any): Promise<unknown> => {
-      return {
-        success: true,
-      };
+
+    getPermissions: async (): Promise<User["roles"]> => {
+      const me = await client
+        .me({ collection: "users" }, { credentials: "include" })
+        .catch(() => null);
+      return me?.user?.roles ?? [];
     },
-    getIdentity: async (params: any): Promise<User> => {
-      await self.check(params);
-      const res = await client.me(
-        { collection: "users" },
-        {
-          // headers: { Authorization: `JWT ${token}` },
-          credentials: "include",
-        },
-      );
-      return res.user;
+
+    getIdentity: async (): Promise<User | null> => {
+      const res = await client
+        .me({ collection: "users" }, { credentials: "include" })
+        .catch(() => null);
+      return res?.user ?? null;
     },
   };
 

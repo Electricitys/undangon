@@ -46,12 +46,15 @@ export function LoginForm({
       },
       {
         onSuccess: (data) => {
-          if (data.success) {
-            // console.log("success", data);
-            // open?.({
-            //   type: "success",
-            //   message: "Success",
-            // });
+          if (!data.success) {
+            open?.({
+              type: "error",
+              key: "login-error",
+              message: "Login failed",
+              description:
+                data.error?.message ||
+                "Invalid email/username or password.",
+            });
           }
         },
       },
