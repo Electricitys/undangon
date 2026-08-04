@@ -5,7 +5,6 @@ import { InputColor } from "@repo/ui/components/ui/seragam/input-color";
 import { useDebouncedCallback } from "@repo/editor/hooks/use-debounced-callback";
 
 export default function FieldColor({
-  prop,
   localValue,
   valueWithDef,
   onChange,

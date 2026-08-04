@@ -15,7 +15,6 @@ import {
   EyeOffIcon,
   ImageIcon,
   Link2Icon,
-  PlayIcon,
   SquareIcon,
   SquarePlayIcon,
   TypeIcon,
@@ -54,7 +53,7 @@ export default function LayerItem({
   const componentType = component.getType() || "default";
 
   useEffect(() => {
-    level === 0 && setLayerData(Layers.getLayerData(component));
+    if (level === 0) setLayerData(Layers.getLayerData(component));
     if (layerRef.current) {
       (layerRef.current as any).__cmp = component;
     }
@@ -62,7 +61,7 @@ export default function LayerItem({
 
   useEffect(() => {
     const up = (cmp: Component) => {
-      cmp === component && setLayerData(Layers.getLayerData(cmp));
+      if (cmp === component) setLayerData(Layers.getLayerData(cmp));
     };
     const ev = Layers.events.component;
     editor.on(ev, up);
@@ -88,7 +87,7 @@ export default function LayerItem({
     Layers.setLayerData(component, { open: !open });
   };
 
-  const toggleVisibility = (ev: MouseEvent) => {
+  const toggleVisibility = () => {
     Layers.setLayerData(component, { visible: !visible });
   };
 

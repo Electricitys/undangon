@@ -14,8 +14,6 @@ import { useEffect, useState } from "react";
 export default function SelectorManager({
   selectors,
   selectedState,
-  states,
-  targets,
   setState,
   addSelector,
   removeSelector,

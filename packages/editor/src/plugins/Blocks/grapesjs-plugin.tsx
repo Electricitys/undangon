@@ -1,6 +1,5 @@
 import { Plugin } from "grapesjs";
 import { attrsToString } from "./utils/attrs-to-string";
-import { generateId } from "@repo/ui/lib/generate-id";
 
 type BasicBlocksOptions = {
   category?: string;

@@ -5,7 +5,6 @@ import {
   TooltipTrigger,
 } from "@repo/ui/components/ui/tooltip";
 import {
-  BookCheckIcon,
   LucideIcon,
   PlayIcon,
   RedoIcon,
@@ -20,7 +19,7 @@ import { useEditorCommandObserve } from "@repo/editor/hooks/use-editor-command-o
 import { useEditor } from "../../provider";
 
 export const ActionBar = () => {
-  const { meta, setMeta } = useEditor();
+  const { meta } = useEditor();
   const gjs = useEditorInstance();
   const { UndoManager } = gjs;
   const cmdState = useEditorCommandObserve([

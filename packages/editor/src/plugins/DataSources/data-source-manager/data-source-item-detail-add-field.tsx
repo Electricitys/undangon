@@ -1,4 +1,3 @@
-import { useEditor } from "@grapesjs/react";
 import { useDisclosure } from "@repo/editor/hooks/use-disclosure";
 import { Button } from "@repo/ui/components/ui/button";
 import {
@@ -8,11 +7,10 @@ import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
-  DialogPortal,
   DialogTitle,
   DialogTrigger,
 } from "@repo/ui/components/ui/dialog";
-import { Field, FieldError, FieldLabel } from "@repo/ui/components/ui/field";
+import { Field, FieldLabel } from "@repo/ui/components/ui/field";
 import { Input } from "@repo/ui/components/ui/input";
 import {
   Select,

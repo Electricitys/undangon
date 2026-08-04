@@ -1,9 +1,6 @@
 "use client";
 
-import slugify from "slugify";
 import { useEditor } from "@grapesjs/react";
-import { InlineEdit } from "@repo/ui/components/ui/inline-edit";
-import { Separator } from "@repo/ui/components/ui/separator";
 import {
   Table,
   TableBody,
@@ -27,11 +24,8 @@ import {
 import { FC, useEffect, useMemo, useState } from "react";
 import { DataRecordField } from "./data-record-field";
 import { Button } from "@repo/ui/components/ui/button";
-import { PlusIcon } from "lucide-react";
 import { DataSourceItemAddField } from "./data-source-item-detail-add-field";
 import { DataSourceItemEditField } from "./data-source-item-detail-edit-field";
-import { useDataSource } from "./provider";
-import { generateId } from "@repo/ui/lib/generate-id";
 
 const EMPTY_RECORDS: any[] = [];
 const EMPTY_SCHEMA: DataSourceSchema = {};
@@ -40,7 +34,6 @@ export const DataSourceItemDetailsList: FC<{
   dataSourceId: DataSource["id"];
 }> = ({ dataSourceId }) => {
   const editor = useEditor();
-  const { addRecord } = useDataSource();
   const [schema, setSchema] = useState<DataSourceSchema>(EMPTY_SCHEMA);
   const [records, setRecords] = useState<any[]>(EMPTY_RECORDS);
 
@@ -150,7 +143,7 @@ export const DataSourceItemDetailsList: FC<{
 
     const DataSources = editor.DataSources;
     const ds = DataSources.get(dataSourceId as string) || null;
-    const handleDataUpdate = (...args: any) => {
+    const handleDataUpdate = () => {
       if (ds) {
         setSchema(ds.get("schema") || EMPTY_SCHEMA);
         const rawRecords = ds.getRecords ? ds.getRecords() : [];
@@ -169,12 +162,6 @@ export const DataSourceItemDetailsList: FC<{
       editor.off(`data:change`, handleDataUpdate);
     };
   }, [editor, dataSourceId]);
-
-  const handleAddRecord = () => {
-    addRecord(dataSourceId as string, {
-      id: generateId(),
-    });
-  };
 
   return (
     <div className="overflow-auto">

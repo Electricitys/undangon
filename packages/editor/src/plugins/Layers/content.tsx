@@ -1,5 +1,5 @@
 import { ScrollArea } from "@repo/ui/components/ui/scroll-area";
-import { BlocksProvider, LayersProvider } from "@grapesjs/react";
+import { LayersProvider } from "@grapesjs/react";
 import LayerManager from "./layer-manager";
 
 export const LayerPluginContent = () => {

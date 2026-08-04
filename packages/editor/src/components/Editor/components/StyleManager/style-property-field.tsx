@@ -13,7 +13,7 @@ import { Input } from "@repo/ui/components/ui/input";
 import { Button } from "@repo/ui/components/ui/button";
 import { PlusIcon, XIcon } from "lucide-react";
 import { cn } from "@repo/ui/lib/utils";
-import { HTMLProps, ReactElement, ReactNode, useEffect, useState } from "react";
+import { HTMLProps, useEffect, useState } from "react";
 
 // Components & Hooks
 import DataBindingButton from "./data-bind-button"; // Adjust path
@@ -28,7 +28,6 @@ import FieldFile from "./fields/field-file";
 import FieldComposite from "./fields/field-composite";
 import FieldStack from "./fields/field-stack";
 import FieldColor from "./fields/field-color";
-import { useEditor } from "../../provider";
 import FieldFontPicker from "./fields/field-font-picker";
 
 interface StylePropertyFieldProps extends HTMLProps<HTMLDivElement> {
@@ -42,20 +41,18 @@ export type StylePropertyCustomField = {
 
 export default function StylePropertyField({
   prop,
-  customField,
   ...rest
 }: StylePropertyFieldProps) {
   const label = prop.getLabel();
   const type = prop.getType();
   const defValue = prop.getDefaultValue();
   const canClear = prop.canClear();
-  const isVisible = prop.attributes.isVisible;
   const canRef = prop.attributes["canRef"];
   const propertyName = prop.getName();
   const propGetValue = () => prop.getValue({ noDefault: true });
 
   // 1. PLUG AND PLAY HOOK
-  const { isDataBound, boundData, bindData, clearBinding } =
+  const { isDataBound, bindData, clearBinding } =
     useStyleDataBinding(propertyName);
 
   // 2. STANDARD VALUE STATE

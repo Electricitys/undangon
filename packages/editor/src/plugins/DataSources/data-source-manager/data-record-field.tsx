@@ -1,18 +1,5 @@
-import { FC, useState } from "react";
-import { DataRecord } from "grapesjs";
-import {
-  InputGroup,
-  InputGroupButton,
-  InputGroupInput,
-} from "@repo/ui/components/ui/input-group";
-import {
-  ClipboardIcon,
-  Settings2Icon,
-  CheckIcon,
-  Trash2Icon,
-} from "lucide-react";
+import { FC } from "react";
 import { FieldRegistry } from "./fields/registry";
-import { Button } from "@repo/ui/components/ui/button";
 import { useDataSource } from "./provider";
 
 export const DataRecordField: FC<{
@@ -24,11 +11,6 @@ export const DataRecordField: FC<{
   const { getRecord } = useDataSource();
   const record = getRecord(sourceId, recordId);
   const FieldComponent = FieldRegistry[type] || FieldRegistry.text;
-  const handleCopyPath = () => {
-    const recordId = record?.get("id");
-    const path = `${sourceId}.${recordId}.value`;
-    navigator.clipboard.writeText(path);
-  };
   if (!FieldComponent || !record) {
     return "Unrecognize type.";
   }

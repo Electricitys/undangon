@@ -4,38 +4,13 @@ import slugify from "slugify";
 import { useEditor } from "@grapesjs/react";
 import { InlineEdit } from "@repo/ui/components/ui/inline-edit";
 import { Separator } from "@repo/ui/components/ui/separator";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@repo/ui/components/ui/table";
-import {
-  ColumnDef,
-  flexRender,
-  getCoreRowModel,
-  useReactTable,
-} from "@tanstack/react-table";
-import {
-  DataRecord,
-  DataSource,
-  DataSourceSchema,
-  type DataFieldSchemas,
-} from "grapesjs";
-import { FC, useEffect, useMemo, useState } from "react";
-import { DataRecordField } from "./data-record-field";
+import { DataSource } from "grapesjs";
+import { FC, useEffect, useState } from "react";
 import { Button } from "@repo/ui/components/ui/button";
 import { PlusIcon } from "lucide-react";
-import { DataSourceItemAddField } from "./data-source-item-detail-add-field";
-import { DataSourceItemEditField } from "./data-source-item-detail-edit-field";
 import { useDataSource } from "./provider";
 import { generateId } from "@repo/ui/lib/generate-id";
 import { DataSourceItemDetailsList } from "./data-source-item-details-list";
-
-const EMPTY_RECORDS: any[] = [];
-const EMPTY_SCHEMA: DataSourceSchema = {};
 
 export const DataSourceItemDetails: FC<{
   dataSourceId: DataSource["id"];

@@ -1,11 +1,6 @@
 import { Plugin } from "grapesjs";
 
-type CanvasFullSizeOptions = {};
-
-export const GjsCanvasViewportPlugin: Plugin<CanvasFullSizeOptions> = (
-  editor,
-  config,
-) => {
+export const GjsCanvasViewportPlugin: Plugin = (editor) => {
   // Per-instance debounce so multiple mounted editors don't share one timer.
   let timer: ReturnType<typeof setTimeout>;
   const debounce = (cb: () => void) => {
@@ -37,7 +32,7 @@ export const GjsCanvasViewportPlugin: Plugin<CanvasFullSizeOptions> = (
   editor.onReady(() => {
     Commands.run("core:fit-viewport");
     const canvasEl = Canvas.getElement();
-    const observer = new ResizeObserver((entries) => {
+    const observer = new ResizeObserver(() => {
       debounce(() => {
         if (!isFitted) return;
         Canvas.fitViewport();

@@ -1,5 +1,4 @@
-import { Editor, Component } from "grapesjs";
-import _ from "lodash";
+import { Editor } from "grapesjs";
 
 export interface DataSourceOptions {
   data: Record<string, any>;

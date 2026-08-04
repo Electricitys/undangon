@@ -1,6 +1,5 @@
 "use client";
 
-import { useEditor } from "@grapesjs/react";
 import { Button } from "@repo/ui/components/ui/button";
 import { EyeIcon } from "lucide-react";
 import { FC } from "react";

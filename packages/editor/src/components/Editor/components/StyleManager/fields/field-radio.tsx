@@ -1,10 +1,5 @@
 import type { PropertyRadio } from "grapesjs";
-import { RadioGroup, RadioGroupItem } from "@repo/ui/components/ui/radio-group";
-import { Label } from "@repo/ui/components/ui/label";
 import { BaseFieldProps } from "@repo/editor/types/base-field";
-import { Item } from "@repo/ui/components/ui/item";
-import { Button } from "@repo/ui/components/ui/button";
-import { ButtonGroup } from "@repo/ui/components/ui/button-group";
 import { Tabs, TabsList, TabsTrigger } from "@repo/ui/components/ui/tabs";
 
 export default function FieldRadio({

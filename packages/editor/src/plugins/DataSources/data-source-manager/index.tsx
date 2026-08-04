@@ -2,7 +2,7 @@ import { FC } from "react";
 import { DataSourceProvider, useDataSource } from "./provider";
 import { WithEditor } from "@grapesjs/react";
 import { Button } from "@repo/ui/components/ui/button";
-import { DatabaseIcon, PlusIcon, RefreshCwIcon, VariableIcon } from "lucide-react";
+import { DatabaseIcon, PlusIcon, RefreshCwIcon } from "lucide-react";
 import { generateId } from "@repo/ui/lib/generate-id";
 import { DataSourceItems } from "./data-source-items";
 

@@ -3,7 +3,6 @@ import {
   Dispatch,
   FC,
   PropsWithChildren,
-  ReactNode,
   SetStateAction,
   useContext,
   useEffect,
@@ -119,9 +118,11 @@ const EditorInner: FC<PropsWithChildren<EditorProps>> = (props) => {
   // Keep the latest meta and callbacks in refs so the command effect can
   // register once (on `editor`) without capturing stale closures.
   const metaRef = useRef(meta);
-  metaRef.current = meta;
   const propsRef = useRef(props);
-  propsRef.current = props;
+  useEffect(() => {
+    metaRef.current = meta;
+    propsRef.current = props;
+  });
 
   const getData = (): ProjectData | null => {
     if (!editor) return null;

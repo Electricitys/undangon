@@ -22,7 +22,7 @@ import {
 } from "@repo/ui/components/ui/dropdown-menu";
 
 export const DataSourceItems = () => {
-  const { resources, remove, addRecord } = useDataSource();
+  const { resources, remove } = useDataSource();
   const [selected, setSelected] = useState<DataSource["id"] | null>(null);
   const handleRemove = (event: MouseEvent, id: string | number) => {
     event.stopPropagation();

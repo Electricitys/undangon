@@ -1,5 +1,4 @@
 import { FC, useEffect, useState } from "react";
-import { DataRecord } from "grapesjs";
 import {
   ColorPicker,
   ColorPickerAlpha,

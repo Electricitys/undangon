@@ -3,18 +3,7 @@ import {
   StylesProvider,
   TraitsProvider,
 } from "@grapesjs/react";
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@repo/ui/components/ui/tabs";
-import {
-  BrushIcon,
-  CogIcon,
-  MousePointerClickIcon,
-  MousePointerIcon,
-} from "lucide-react";
+import { MousePointerClickIcon } from "lucide-react";
 import { cn } from "@repo/ui/lib/utils";
 import { ScrollArea } from "@repo/ui/components/ui/scroll-area";
 import SelectorManager from "../SelectorManager";
@@ -26,9 +15,7 @@ import {
   EmptyContent,
   EmptyDescription,
   EmptyHeader,
-  EmptyTitle,
 } from "@repo/ui/components/ui/empty";
-import { useState } from "react";
 import { useEditor } from "../../provider";
 
 export default function BlockDetailsSidebar({

@@ -1,5 +1,4 @@
 import { FC, useEffect, useState } from "react";
-import { DataRecord } from "grapesjs";
 import { Input } from "@repo/ui/components/ui/input";
 import { useDataSource } from "../provider";
 import { DataRecordFieldBaseType } from "./registry";

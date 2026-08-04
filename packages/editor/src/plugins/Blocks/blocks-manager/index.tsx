@@ -1,12 +1,6 @@
 import * as React from "react";
 import { BlocksResultProps } from "@grapesjs/react";
 import { cn } from "@repo/ui/lib/utils";
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@repo/ui/components/ui/tabs";
 import { BlocksIcon } from "lucide-react";
 
 export type CustomBlockManagerProps = Pick<

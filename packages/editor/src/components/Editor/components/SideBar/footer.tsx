@@ -5,7 +5,6 @@ import {
   SidebarMenuButton,
 } from "@repo/ui/components/ui/sidebar";
 import { LogOutIcon } from "lucide-react";
-import { useEditor, useEditorMaybe } from "@grapesjs/react";
 import { useEditorCommandObserve } from "@repo/editor/hooks/use-editor-command-observe";
 
 export function SidebarFooterMenu() {

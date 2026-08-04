@@ -1,4 +1,4 @@
-import { Property, type PropertyComposite } from "grapesjs";
+import { type PropertyComposite } from "grapesjs";
 import StylePropertyField from "../style-property-field"; // Adjust import path
 import { BaseFieldProps } from "@repo/editor/types/base-field";
 import { Input } from "@repo/ui/components/ui/input";

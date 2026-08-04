@@ -10,7 +10,6 @@ import {
   SelectValue,
 } from "@repo/ui/components/ui/select";
 import { InputColor } from "@repo/ui/components/ui/seragam/input-color";
-import { Checkbox } from "@repo/ui/components/ui/checkbox";
 import { Button } from "@repo/ui/components/ui/button";
 import { cn } from "@repo/ui/lib/utils";
 import { Label } from "@repo/ui/components/ui/label";
@@ -40,16 +39,17 @@ export default function TraitPropertyField({
   const handleButtonClick = () => {
     const command = trait.get("command");
     if (command) {
-      typeof command === "string"
-        ? editor.runCommand(command)
-        : command(editor, trait);
+      if (typeof command === "string") {
+        editor.runCommand(command);
+      } else {
+        command(editor, trait);
+      }
     }
   };
 
   const type = trait.getType();
   const defValue = trait.getDefault() || trait.attributes.placeholder;
   const value = trait.getValue();
-  const valueWithDef = typeof value !== "undefined" ? value : defValue;
 
   let inputToRender = (
     <Input

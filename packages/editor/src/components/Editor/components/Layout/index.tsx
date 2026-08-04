@@ -9,7 +9,7 @@ import { EditorTopBar } from "../TopBar";
 import { EditorOverlayTarget } from "./editor-overlay-portal";
 import { useEditor } from "../../provider";
 
-export const Layout: FC<PropsWithChildren> = ({ children }) => {
+export const Layout: FC<PropsWithChildren> = () => {
   const editor = useEditor();
 
   const PluginRendererToCanvas = useMemo(() => {

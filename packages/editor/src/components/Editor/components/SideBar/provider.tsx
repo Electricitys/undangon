@@ -4,7 +4,6 @@ import {
   createContext,
   FC,
   PropsWithChildren,
-  ReactElement,
   useContext,
 } from "react";
 import { useEditor } from "@repo/editor";
