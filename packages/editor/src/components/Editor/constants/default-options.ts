@@ -13,9 +13,7 @@ export const DEFAULT_EDITOR_OPTIONS: EditorConfig = {
   styleManager: {
     custom: true,
     clearProperties: true,
-    // sectors: [...(DEFAULT_STYLE_MANAGER_CONFIG["sectors"] as any)],
     sectors: [...(DEFAULT_UNDANGON_STYLE_MANAGER_CONFIG["sectors"] as any)],
-
     showComputed: false,
   },
   undoManager: {
@@ -63,6 +61,27 @@ export const DEFAULT_EDITOR_OPTIONS: EditorConfig = {
     ],
   },
   telemetry: false,
-  // avoidInlineStyle: false,
+  avoidDefaults: true,
+};
+
+/**
+ * Headless-safe subset of {@link DEFAULT_EDITOR_OPTIONS} for `grapesjs.init({ headless: true })`
+ * in preview/production render (see `render/render-project-data.ts`).
+ *
+ * Intentionally excludes browser-only config: `canvas` (the `/editor-style.css` +
+ * Tailwind-CDN scripts), `deviceManager`, `styleManager` (custom sectors) and
+ * `assetManager.custom`. Dropping `styleManager` is what keeps the font plugin
+ * headless-safe — with no "Typography" sector registered, its StyleManager
+ * lookup no-ops instead of trying to render a view that doesn't exist headless.
+ */
+export const HEADLESS_RENDER_OPTIONS: EditorConfig = {
+  storageManager: false,
+  selectorManager: { componentFirst: true },
+  parser: {
+    optionsHtml: {
+      allowScripts: true,
+    },
+  },
+  telemetry: false,
   avoidDefaults: true,
 };

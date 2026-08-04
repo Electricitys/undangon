@@ -3,9 +3,10 @@
 import { FC, useMemo } from "react";
 import { Editor } from "@repo/editor";
 import { ProjectData } from "@repo/editor/components/Editor/provider";
-import { FieldFontPicker } from "@/components/pages/editor/fields/field-font-picker";
-import { DEFAULT_EDITOR_PLUGINS } from "@repo/editor/components/Editor/index";
-import { PluginFontPicker } from "@/components/pages/editor/plugins/font-picker/index";
+import {
+  UNDANGON_EDITOR_PLUGINS,
+  UNDANGON_STYLE_MANAGER,
+} from "@/components/pages/editor/editor-config";
 
 export const EditorWrapper: FC = () => {
   const initialData = useMemo(() => {
@@ -47,12 +48,8 @@ export const EditorWrapper: FC = () => {
       onPublish={async (data) => {
         console.log("publish", data);
       }}
-      styleManager={{
-        customField: {
-          fontPicker: FieldFontPicker,
-        },
-      }}
-      plugins={[...DEFAULT_EDITOR_PLUGINS, PluginFontPicker]}
+      styleManager={UNDANGON_STYLE_MANAGER}
+      plugins={UNDANGON_EDITOR_PLUGINS}
     />
   );
 };

@@ -2,6 +2,14 @@ import { ReactElement, ReactNode } from "react";
 import { Plugin as GjsPlugin } from "grapesjs";
 
 /**
+ * Environments in which a plugin's GrapesJS init fn runs:
+ * - `editor`     the interactive editor canvas.
+ * - `preview`    headless render of the preview page (`devicePreviewMode`).
+ * - `production` headless render of the published page.
+ */
+export type PluginEnv = "editor" | "preview" | "production";
+
+/**
  * A plugin bundles up to three independent surfaces. A plugin may use any
  * combination — e.g. a "headless" plugin only sets `plugin`, while a panel
  * plugin sets `icon` + `render` (+ optionally `plugin`).
@@ -18,6 +26,12 @@ export type Plugin = {
   renderToCanvas?: () => ReactElement;
   render?: () => ReactElement;
   plugin?: GjsPlugin;
+  /**
+   * Environments in which `plugin` (the GrapesJS init fn) runs. Only gates the
+   * raw `plugin` fn — `render`/`renderToCanvas`/`icon` are editor-only surfaces
+   * regardless. Defaults to `["editor"]` (editing-only) when omitted.
+   */
+  environments?: PluginEnv[];
 };
 
 /** A plugin that is guaranteed to contribute a sidebar panel. */

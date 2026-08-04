@@ -1,9 +1,7 @@
 import { ReactElement } from "react";
-import { notFound } from "next/navigation";
-import grapesjs, { ProjectData } from "grapesjs";
-import { Invitation } from "@/components/providers/payload-types";
+import { Template } from "@/components/providers/payload-types";
 import { createClient } from "@/components/pages/public/createClient";
-import { GjsFontManagerPlugin } from "@/components/pages/editor/plugins/font-picker/grapesjs-plugin";
+import { renderPublicProject } from "@/components/pages/public/render-public-project";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 120;
@@ -13,20 +11,14 @@ type Props = {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 };
 
-export async function generateMetadata(
-  { params }: Props,
-  // parent: ResolvingMetadata
-) {
+export async function generateMetadata({ params }: Props) {
   const { slug } = await params;
   const { client } = await createClient();
-  const res = await client.getOne<Invitation>({
+  const res = await client.getOne<Template>({
     resource: "templates",
     id: 0,
-    meta: {
-      slug,
-    },
+    meta: { slug },
   });
-
   const data = res.data;
   if (!data) {
     return {
@@ -44,47 +36,5 @@ export default async function TemplatePreviewPage({
   params,
 }: Props): Promise<ReactElement> {
   const { slug } = await params;
-
-  const { client } = await createClient();
-
-  const res = await client.getOne<Invitation>({
-    resource: "templates",
-    id: 0,
-    meta: {
-      slug,
-    },
-  });
-
-  if (!res.data) {
-    notFound();
-  }
-
-  const editor = grapesjs.init({
-    projectData: res.data.data as ProjectData,
-    headless: true,
-    // avoidInlineStyle: false,
-    plugins: [GjsFontManagerPlugin],
-    devicePreviewMode: true
-  });
-
-  const html = editor.getHtml({
-    asDocument: false,
-    tag: "div",
-    keepInlineStyle: true,
-  });
-
-  const css = editor.getCss({
-    keepUnusedStyles: true,
-  });
-
-  const completeHTML = `<style>${css}</style>${html}`;
-  return (
-    <div
-      data-env="preview"
-      dangerouslySetInnerHTML={{ __html: completeHTML }}
-      suppressHydrationWarning
-    >
-      {/* <GenerateContent data={{}} /> */}
-    </div>
-  );
+  return renderPublicProject({ resource: "templates", slug, env: "preview" });
 }

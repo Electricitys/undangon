@@ -1,4 +1,5 @@
-import { Plugin } from "grapesjs";
+import type { Plugin } from "grapesjs";
+import type { Plugin as EditorPlugin } from "@repo/editor/types/plugin";
 
 type CoverBlockOptions = {
   category?: string;
@@ -113,6 +114,19 @@ export const GjsPluginCoverBlock: Plugin<CoverBlockOptions> = (
       },
     },
   });
+};
+
+/**
+ * Cover block as an Undangon {@link EditorPlugin}. Runs on every surface: the
+ * editor (so the block appears in the panel) and headless preview/production
+ * (so the `data-env`-driven open/close/audio `script` wires up). Registered via
+ * `UNDANGON_EDITOR_PLUGINS` in `editor-config.tsx`.
+ */
+export const PluginCoverBlock: EditorPlugin = {
+  name: "cover-block",
+  label: "Cover Block",
+  plugin: GjsPluginCoverBlock,
+  environments: ["editor", "preview", "production"],
 };
 
 const script = function (

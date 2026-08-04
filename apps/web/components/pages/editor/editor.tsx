@@ -3,21 +3,33 @@
 import { FC, useMemo } from "react";
 import { Editor } from "@repo/editor";
 import { ProjectData } from "@repo/editor/components/Editor/provider";
-import { FieldFontPicker } from "@/components/pages/editor/fields/field-font-picker";
 import { Media } from "@/components/providers/payload-types";
 import { AssetType } from "@/components/pages/editor/asset-manager";
-import { PluginFontPicker } from "@/components/pages/editor/plugins/font-picker/index";
-import { DEFAULT_EDITOR_PLUGINS } from "@repo/editor/components/Editor/index";
 import { htmlToBase64 } from "@/components/hooks/html-to-base64";
 import { generateId } from "@repo/ui/lib/generate-id";
 import { type Editor as GjsEditor } from "grapesjs";
-import { PluginAssetManager } from "./plugins/asset-manager";
+import {
+  UNDANGON_EDITOR_PLUGINS,
+  UNDANGON_STYLE_MANAGER,
+} from "@/components/pages/editor/editor-config";
 
 export type EditorSaveResult = {
   previewImage: string;
   projectData: ProjectData;
   projectAssets: any[];
 };
+
+/** Maps a Payload `Media` record to a GrapesJS asset in a given category. */
+const toAsset = (
+  { id, alt, url, thumbnailURL }: Media,
+  category: AssetType["category"],
+): AssetType => ({
+  assetId: id,
+  src: url as string,
+  alt,
+  thumbnail: thumbnailURL!,
+  category,
+});
 
 type EditorWrapperProps = {
   title: string;
@@ -30,18 +42,6 @@ type EditorWrapperProps = {
   onPublish: (value: EditorSaveResult) => Promise<void>;
   onExit: (value: EditorSaveResult | null) => Promise<void>;
   onPreview: () => void;
-};
-
-const plugins = [
-  ...DEFAULT_EDITOR_PLUGINS,
-  PluginFontPicker,
-  PluginAssetManager,
-];
-
-const styleManager = {
-  customField: {
-    fontPicker: FieldFontPicker,
-  },
 };
 
 export const UserEditor: FC<EditorWrapperProps> = ({
@@ -84,22 +84,8 @@ export const UserEditor: FC<EditorWrapperProps> = ({
     data.pages = templateData?.pages || data.pages;
 
     data.assets = [
-      ...publicAssets.map(
-        ({ id, alt, url, thumbnailURL }: Media): AssetType => ({
-          assetId: id,
-          src: url as string,
-          alt,
-          thumbnail: thumbnailURL!,
-          category: "public-assets",
-        }),
-      ),
-      ...userAssets.map(({ id, alt, url, thumbnailURL }): AssetType => ({
-        assetId: id,
-        src: url as string,
-        alt,
-        thumbnail: thumbnailURL!,
-        category: "user-assets",
-      })),
+      ...publicAssets.map((m) => toAsset(m, "public-assets")),
+      ...userAssets.map((m) => toAsset(m, "user-assets")),
     ];
 
     data.dataSources = templateData?.dataSources || data.dataSources;
@@ -107,68 +93,58 @@ export const UserEditor: FC<EditorWrapperProps> = ({
     data.styles = templateData?.styles;
 
     return data;
-  }, [publicAssets, userAssets]);
+  }, [title, projectData, publicAssets, userAssets]);
 
-  const handleSave = async (value: ProjectData, editor: GjsEditor) => {
+  // Snapshots the current project into an EditorSaveResult (with a thumbnail of
+  // the canvas). Callers decide how to persist — save, publish and exit each
+  // invoke exactly one callback so there is no double write.
+  const buildResult = async (
+    value: ProjectData,
+    editor: GjsEditor,
+  ): Promise<EditorSaveResult | null> => {
     const el = editor.getContainer();
-    const html = (
-      el?.getElementsByClassName("gjs-frame")[0] as HTMLIFrameElement
-    ).contentDocument?.body as HTMLBodyElement;
     if (!el) return null;
+
+    const html = (
+      el.getElementsByClassName("gjs-frame")[0] as HTMLIFrameElement
+    ).contentDocument?.body as HTMLBodyElement;
 
     const fileBase64 = await htmlToBase64(html, {
       filename: `${slug}_thumbnail_${generateId()}.jpeg`,
       mime: "image/jpeg",
     });
 
-    const assets = [...publicAssets, ...userAssets].map(
-      ({ id, alt, url, thumbnailURL }) => ({
-        assetId: id,
-        src: url as string,
-        alt,
-        thumbnail: thumbnailURL!,
-        category: "user-assets",
-      }),
-    );
+    const assets = [
+      ...publicAssets.map((m) => toAsset(m, "public-assets")),
+      ...userAssets.map((m) => toAsset(m, "user-assets")),
+    ];
 
     delete value.assets;
 
-    const result: EditorSaveResult = {
+    return {
       projectData: value,
       previewImage: fileBase64,
       projectAssets: assets,
     };
-    await onSave(result);
-    return result;
-  };
-
-  const handlePreview = () => {
-    onPreview();
-  };
-
-  const handlePublish = async (value: ProjectData, editor: GjsEditor) => {
-    await onPublish((await handleSave(value, editor)) as EditorSaveResult);
-  };
-
-  const handleExit = async (value: ProjectData, editor: GjsEditor) => {
-    await onExit(await handleSave(value, editor));
   };
 
   return (
     <Editor
       data={initialData}
       onSave={async (value, editor) => {
-        await handleSave(value, editor);
+        const result = await buildResult(value, editor);
+        if (result) await onSave(result);
       }}
-      onPreview={handlePreview}
+      onPreview={onPreview}
       onPublish={async (value, editor) => {
-        await handlePublish(value, editor);
+        const result = await buildResult(value, editor);
+        if (result) await onPublish(result);
       }}
-      onExit={async (data, editor) => {
-        await handleExit(data, editor);
+      onExit={async (value, editor) => {
+        await onExit(await buildResult(value, editor));
       }}
-      styleManager={styleManager}
-      plugins={plugins}
+      styleManager={UNDANGON_STYLE_MANAGER}
+      plugins={UNDANGON_EDITOR_PLUGINS}
     />
   );
 };

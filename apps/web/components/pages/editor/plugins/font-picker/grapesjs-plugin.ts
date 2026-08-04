@@ -1,4 +1,4 @@
-import { FontSourceItemResponse } from "@/components/providers/font-source-provider";
+import type { FontSourceItemResponse } from "@/components/providers/font-source-provider";
 import type { Editor, ProjectData, Property } from "grapesjs";
 
 // Local, minimal shape for whatever fields buildFontFaceRule actually needs.

@@ -1,8 +1,7 @@
 import { ReactElement } from "react";
-import { notFound } from "next/navigation";
-import grapesjs, { ProjectData } from "grapesjs";
 import { Invitation } from "@/components/providers/payload-types";
 import { createClient } from "@/components/pages/public/createClient";
+import { renderPublicProject } from "@/components/pages/public/render-public-project";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 120;
@@ -11,18 +10,14 @@ type Props = {
   params: Promise<{ slug: string }>;
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 };
-export async function generateMetadata(
-  { params }: Props,
-  // parent: ResolvingMetadata
-) {
+
+export async function generateMetadata({ params }: Props) {
   const { slug } = await params;
   const { client } = await createClient();
   const res = await client.getOne<Invitation>({
     resource: "invitations",
     id: 0,
-    meta: {
-      slug,
-    },
+    meta: { slug },
   });
   const data = res.data;
   if (!data) {
@@ -41,32 +36,5 @@ export default async function InvitationPreviewPage({
   params,
 }: Props): Promise<ReactElement> {
   const { slug } = await params;
-  const { client } = await createClient();
-  const res = await client.getOne<Invitation>({
-    resource: "invitations",
-    id: 0,
-    meta: {
-      slug,
-    },
-  });
-
-  if (!res.data) {
-    notFound();
-  }
-
-  const editor = grapesjs.init({
-    projectData: res.data.data as ProjectData,
-    headless: true,
-  });
-  const html = editor.getHtml({
-    asDocument: false,
-    tag: "div",
-    keepInlineStyle: true,
-  });
-
-  return (
-    <div dangerouslySetInnerHTML={{ __html: html }}>
-      {/* <GenerateContent data={{}} /> */}
-    </div>
-  );
+  return renderPublicProject({ resource: "invitations", slug, env: "preview" });
 }
