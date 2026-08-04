@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Undangon — Project Brief</title>
+<style>
+  html, body { margin: 0; }
+  *, *::before, *::after { box-sizing: border-box; }
+  :root {
+    --paper: #F7F5F3;
+    --surface: #FFFFFF;
+    --surface-2: #F1EEEB;
+    --ink: #211C24;
+    --ink-soft: #4A424E;
+    --ink-faint: #7B7280;
+    --line: #E4DFDA;
+    --line-strong: #D3CCC4;
+    --accent: #8E3A63;
+    --accent-soft: #F3E4EC;
+    --gold: #B08A4F;
+    --good: #4E7C59;
+    --good-bg: #E7F0E8;
+    --warn: #A9701A;
+    --warn-bg: #F6ECD8;
+    --plan: #5B6B8C;
+    --plan-bg: #E7EBF3;
+    --shadow: 0 1px 2px rgba(33,28,36,.04), 0 8px 24px rgba(33,28,36,.05);
+    --radius: 12px;
+    --maxw: 74ch;
+    --font-serif: "Iowan Old Style", "Hoefler Text", "Palatino Linotype", Palatino, Georgia, serif;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #16131A;
+      --surface: #1E1A24;
+      --surface-2: #241F2B;
+      --ink: #EFEAF0;
+      --ink-soft: #C3BAC8;
+      --ink-faint: #8E8497;
+      --line: #322B3A;
+      --line-strong: #423A4C;
+      --accent: #D883AC;
+      --accent-soft: #35202C;
+      --gold: #CBA766;
+      --good: #7FB98C;
+      --good-bg: #1E2A22;
+      --warn: #D9A752;
+      --warn-bg: #2C2416;
+      --plan: #9AAAD0;
+      --plan-bg: #1D222E;
+      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.35);
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper: #16131A; --surface: #1E1A24; --surface-2: #241F2B;
+    --ink: #EFEAF0; --ink-soft: #C3BAC8; --ink-faint: #8E8497;
+    --line: #322B3A; --line-strong: #423A4C;
+    --accent: #D883AC; --accent-soft: #35202C; --gold: #CBA766;
+    --good: #7FB98C; --good-bg: #1E2A22; --warn: #D9A752; --warn-bg: #2C2416;
+    --plan: #9AAAD0; --plan-bg: #1D222E;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.35);
+  }
+  :root[data-theme="light"] {
+    --paper: #F7F5F3; --surface: #FFFFFF; --surface-2: #F1EEEB;
+    --ink: #211C24; --ink-soft: #4A424E; --ink-faint: #7B7280;
+    --line: #E4DFDA; --line-strong: #D3CCC4;
+    --accent: #8E3A63; --accent-soft: #F3E4EC; --gold: #B08A4F;
+    --good: #4E7C59; --good-bg: #E7F0E8; --warn: #A9701A; --warn-bg: #F6ECD8;
+    --plan: #5B6B8C; --plan-bg: #E7EBF3;
+    --shadow: 0 1px 2px rgba(33,28,36,.04), 0 8px 24px rgba(33,28,36,.05);
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+  .col { max-width: var(--maxw); }
+
+  a { color: var(--accent); }
+
+  /* ---- Hero ---- */
+  header.hero {
+    border-bottom: 1px solid var(--line);
+    background:
+      radial-gradient(120% 80% at 88% -10%, var(--accent-soft), transparent 60%);
+  }
+  .hero-inner { padding: 72px 24px 56px; max-width: 1040px; margin: 0 auto; }
+  .wordmark {
+    display: inline-flex; align-items: baseline; gap: .55rem;
+    font-family: var(--font-serif);
+    font-size: clamp(2.6rem, 6vw, 4rem);
+    font-weight: 600; letter-spacing: -0.015em; line-height: 1;
+    margin: 0; color: var(--ink);
+  }
+  .wordmark .dot { color: var(--accent); }
+  .seal {
+    display:inline-grid; place-items:center;
+    width: 44px; height: 44px; border-radius: 50%;
+    border: 1.5px solid var(--gold);
+    color: var(--gold); font-family: var(--font-serif); font-size: 1.2rem;
+    transform: translateY(-.35rem) rotate(-8deg);
+  }
+  .tagline {
+    font-family: var(--font-serif);
+    font-size: clamp(1.15rem, 2.4vw, 1.5rem);
+    color: var(--ink-soft); font-style: italic;
+    margin: 1.1rem 0 0; max-width: 46ch; text-wrap: balance;
+  }
+  .meta-strip {
+    display: flex; flex-wrap: wrap; gap: 8px 10px; margin-top: 1.8rem;
+  }
+  .chip {
+    font-size: .72rem; font-weight: 600; letter-spacing: .04em;
+    text-transform: uppercase;
+    padding: .34rem .7rem; border-radius: 999px;
+    border: 1px solid var(--line-strong); background: var(--surface);
+    color: var(--ink-soft);
+  }
+  .chip.accent { border-color: color-mix(in srgb, var(--accent) 45%, transparent); color: var(--accent); background: var(--accent-soft); }
+
+  /* ---- Sections ---- */
+  section { padding: 52px 0; border-bottom: 1px solid var(--line); }
+  section:last-of-type { border-bottom: 0; }
+  .eyebrow {
+    font-size: .74rem; font-weight: 700; letter-spacing: .14em;
+    text-transform: uppercase; color: var(--accent);
+    display: flex; align-items: center; gap: .6rem; margin: 0 0 .5rem;
+  }
+  .eyebrow::before {
+    content: ""; width: 22px; height: 1.5px; background: var(--gold);
+  }
+  h2 {
+    font-family: var(--font-serif); font-weight: 600;
+    font-size: clamp(1.6rem, 3.4vw, 2.1rem); line-height: 1.15;
+    letter-spacing: -0.01em; margin: 0 0 .5rem; text-wrap: balance;
+  }
+  h3 {
+    font-family: var(--font-serif); font-weight: 600;
+    font-size: 1.16rem; margin: 0 0 .3rem; letter-spacing: -0.005em;
+  }
+  p { margin: 0 0 1rem; color: var(--ink-soft); }
+  .lead { font-size: 1.08rem; color: var(--ink); }
+  strong { color: var(--ink); font-weight: 650; }
+  code {
+    font-family: var(--font-mono); font-size: .84em;
+    background: var(--surface-2); padding: .1em .4em; border-radius: 5px;
+    color: var(--ink); border: 1px solid var(--line);
+  }
+
+  /* ---- Fact grid ---- */
+  .facts {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 1px; background: var(--line); border: 1px solid var(--line);
+    border-radius: var(--radius); overflow: hidden; margin-top: 1.6rem;
+  }
+  .fact { background: var(--surface); padding: 1.1rem 1.15rem; }
+  .fact .k { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-faint); font-weight: 600; }
+  .fact .v { font-family: var(--font-serif); font-size: 1.28rem; color: var(--ink); margin-top: .25rem; }
+  .fact .v small { font-family: var(--font-sans); font-size: .8rem; color: var(--ink-faint); display:block; font-weight: 400; letter-spacing: 0; text-transform: none; }
+
+  /* ---- Cards ---- */
+  .cards { display: grid; gap: 16px; margin-top: 1.5rem; }
+  .cards.two { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  .cards.three { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+  .card {
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: var(--radius); padding: 1.3rem 1.35rem; box-shadow: var(--shadow);
+  }
+  .card p { margin-bottom: 0; font-size: .95rem; }
+  .card .tag {
+    font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em;
+    color: var(--accent); margin-bottom: .5rem; display: block;
+  }
+  .card .persona { font-family: var(--font-serif); color: var(--gold); font-style: italic; font-size:.9rem; }
+
+  ul.clean { margin: .4rem 0 0; padding: 0; list-style: none; }
+  ul.clean li { position: relative; padding-left: 1.3rem; margin-bottom: .5rem; color: var(--ink-soft); font-size: .95rem; }
+  ul.clean li::before { content: ""; position: absolute; left: .1rem; top: .62em; width: 6px; height: 6px; border-radius: 50%; background: var(--gold); }
+
+  /* ---- Architecture diagram ---- */
+  .arch {
+    margin-top: 1.6rem; background: var(--surface); border: 1px solid var(--line);
+    border-radius: var(--radius); padding: 1.5rem; box-shadow: var(--shadow);
+  }
+  .arch-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+  .node {
+    border: 1px solid var(--line-strong); border-radius: 10px; padding: .95rem 1rem;
+    background: var(--surface-2);
+  }
+  .node.hl { border-color: color-mix(in srgb, var(--accent) 50%, transparent); background: var(--accent-soft); }
+  .node .nm { font-family: var(--font-mono); font-size: .82rem; color: var(--accent); font-weight: 600; }
+  .node .nd { font-size: .85rem; color: var(--ink-soft); margin-top: .25rem; }
+  .arch-flow { text-align: center; color: var(--ink-faint); font-size: .8rem; letter-spacing: .04em; padding: .7rem 0; font-family: var(--font-mono); }
+
+  /* ---- Table ---- */
+  .table-scroll { overflow-x: auto; margin-top: 1.5rem; border: 1px solid var(--line); border-radius: var(--radius); }
+  table { border-collapse: collapse; width: 100%; font-size: .92rem; min-width: 460px; }
+  th, td { text-align: left; padding: .72rem .95rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+  thead th { background: var(--surface-2); font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-faint); font-weight: 700; }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--surface-2) 45%, transparent); }
+  td code { background: transparent; border: 0; padding: 0; color: var(--accent); }
+
+  .status { display: inline-flex; align-items: center; gap: .4rem; font-size: .78rem; font-weight: 650; padding: .2rem .6rem; border-radius: 999px; white-space: nowrap; }
+  .status::before { content:""; width: 7px; height: 7px; border-radius: 50%; }
+  .s-good { color: var(--good); background: var(--good-bg); }
+  .s-good::before { background: var(--good); }
+  .s-warn { color: var(--warn); background: var(--warn-bg); }
+  .s-warn::before { background: var(--warn); }
+  .s-plan { color: var(--plan); background: var(--plan-bg); }
+  .s-plan::before { background: var(--plan); }
+
+  /* ---- Roadmap ---- */
+  .timeline { margin-top: 1.6rem; display: grid; gap: 0; position: relative; }
+  .phase { display: grid; grid-template-columns: 34px 1fr; gap: 1rem; padding-bottom: 1.6rem; position: relative; }
+  .phase:not(:last-child)::before { content:""; position: absolute; left: 16px; top: 30px; bottom: -4px; width: 2px; background: var(--line-strong); }
+  .phase .num {
+    z-index: 1; width: 34px; height: 34px; border-radius: 50%;
+    display: grid; place-items: center; font-family: var(--font-serif); font-weight: 600;
+    background: var(--accent); color: #fff; font-size: .95rem;
+    box-shadow: 0 0 0 4px var(--paper);
+  }
+  .phase.future .num { background: var(--surface); color: var(--plan); border: 1.5px solid var(--plan); }
+  .phase-body h3 { margin-top: .15rem; }
+  .phase-body .need { font-size: .84rem; color: var(--ink-faint); margin-top: .5rem; }
+  .phase-body .need b { color: var(--ink-soft); font-weight: 650; }
+
+  /* ---- Risks ---- */
+  .risk { display: grid; grid-template-columns: auto 1fr; gap: .9rem; padding: 1rem 0; border-bottom: 1px solid var(--line); }
+  .risk:last-child { border-bottom: 0; }
+  .risk .sev { font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; padding: .28rem .55rem; border-radius: 6px; height: fit-content; white-space: nowrap; }
+  .sev.high { background: var(--accent-soft); color: var(--accent); }
+  .sev.med { background: var(--warn-bg); color: var(--warn); }
+  .risk .rk-t { color: var(--ink); font-weight: 600; }
+  .risk p { margin: .2rem 0 0; font-size: .92rem; }
+
+  footer { padding: 40px 0 60px; }
+  footer p { font-size: .84rem; color: var(--ink-faint); }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+  @media (max-width: 560px) {
+    .hero-inner { padding: 52px 20px 40px; }
+    section { padding: 42px 0; }
+  }
+</style>
+</head>
+<body>
+
+<h2 class="sr-only">Project brief for Undangon, a two-sided digital invitation SaaS: vision, architecture, current build state, business model, and roadmap.</h2>
+
+<header class="hero">
+  <div class="hero-inner">
+    <h1 class="wordmark">Undangon<span class="dot">.</span> <span class="seal">U</span></h1>
+    <p class="tagline">A builder-first platform for digital invitations — where anyone can design their own, and designers can publish templates for everyone.</p>
+    <div class="meta-strip">
+      <span class="chip accent">Project Brief</span>
+      <span class="chip">Stage · Working MVP</span>
+      <span class="chip">Web SaaS</span>
+      <span class="chip">Two-sided ecosystem</span>
+      <span class="chip">Updated Aug 2026</span>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <!-- AT A GLANCE -->
+  <section>
+    <p class="eyebrow">At a glance</p>
+    <div class="col">
+      <h2>What Undangon is today</h2>
+      <p class="lead">Undangon is a web app for building and publishing <strong>digital invitations</strong>. The heart of the product is a drag-and-drop <strong>visual editor</strong>: a customer picks a template, edits it freely in the browser, and publishes it to a public link. Designers can create templates and make them public for customers to reuse.</p>
+      <p>The invitation editor, template library, publishing flow, and the customer/designer roles are <strong>built and working</strong>. The larger vision — AI template generation, a paid template marketplace with revenue sharing, and subscriptions — is <strong>designed but not yet built</strong>. This brief maps both, and is honest about the line between them.</p>
+    </div>
+    <div class="facts">
+      <div class="fact"><div class="k">Core feature</div><div class="v">Visual editor<small>GrapesJS + plugin system</small></div></div>
+      <div class="fact"><div class="k">Architecture</div><div class="v">Monorepo<small>Turborepo · 4 apps</small></div></div>
+      <div class="fact"><div class="k">Backend</div><div class="v">Payload CMS<small>Postgres · REST/GraphQL</small></div></div>
+      <div class="fact"><div class="k">Sides</div><div class="v">Customer + Designer<small>single role model</small></div></div>
+    </div>
+  </section>
+
+  <!-- VISION -->
+  <section>
+    <p class="eyebrow">Product vision</p>
+    <div class="col">
+      <h2>A two-sided invitation ecosystem</h2>
+      <p>Undangon serves two groups on one platform. Customers create invitations for their events; designers supply the taste and templates that make those invitations beautiful. The platform is the marketplace and the tooling that connects them.</p>
+    </div>
+    <div class="cards two">
+      <div class="card">
+        <span class="tag">Demand side</span>
+        <h3>Customers &amp; organizers</h3>
+        <p>People planning a wedding, event, or celebration — plus event organizers and teams handling many events. They build an invitation from scratch or start from a designer's template, personalize it, and share a live link.</p>
+      </div>
+      <div class="card">
+        <span class="tag">Supply side</span>
+        <h3>Designers</h3>
+        <p>Creators who build reusable templates in the same editor and publish them <em>public</em>. In the target model they earn by selling templates in an in-app marketplace with revenue sharing.</p>
+        <p class="persona">Their taste is the product's supply.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- HOW IT WORKS -->
+  <section>
+    <p class="eyebrow">How it works today</p>
+    <div class="col">
+      <h2>From template to published link</h2>
+    </div>
+    <div class="cards three">
+      <div class="card">
+        <span class="tag">1 · Start</span>
+        <h3>Pick or build</h3>
+        <p>A customer creates an invitation and optionally chooses a public template. The template's design is <strong>snapshot-copied</strong> into their invitation — an independent copy, not a live link.</p>
+      </div>
+      <div class="card">
+        <span class="tag">2 · Edit</span>
+        <h3>Design in the editor</h3>
+        <p>They edit blocks, text, images, cover screen, and background audio in the visual editor. Content can be bound to data sources for dynamic fields.</p>
+      </div>
+      <div class="card">
+        <span class="tag">3 · Publish</span>
+        <h3>Go live</h3>
+        <p>Publishing toggles state to <em>production</em> and renders a static page server-side at <code>/i/[slug]</code>. Unpublish flips it back. Versions and drafts are kept.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- EDITOR -->
+  <section>
+    <p class="eyebrow">Core feature · deep dive</p>
+    <div class="col">
+      <h2>The editor</h2>
+      <p>The editor is built on <strong>GrapesJS</strong> (an iframe DOM canvas) wrapped in a custom React <strong>provider + plugin system</strong> — the codebase's most developed asset, recently refactored into a single clean plugin contract. One unified <code>UserEditor</code> powers both invitation editing and template authoring.</p>
+    </div>
+    <div class="cards two">
+      <div class="card">
+        <span class="tag">The plugin contract</span>
+        <h3>One shape, three surfaces</h3>
+        <p>Every plugin can contribute up to three things: a <strong>GrapesJS init</strong> (blocks, components, traits), a <strong>sidebar panel</strong>, and a <strong>canvas overlay</strong> — registered through one <code>Plugin</code> type.</p>
+        <ul class="clean">
+          <li><b>Blocks</b> — grids, headers, text, image, link, video, map</li>
+          <li><b>Layers</b> · <b>DataSources</b> · <b>CanvasViewport</b> (auto-fit)</li>
+          <li><b>AssetManager</b>, <b>FontPicker</b>, <b>Cover/Audio</b> block</li>
+        </ul>
+      </div>
+      <div class="card">
+        <span class="tag">Storage &amp; render</span>
+        <h3>JSON in, static page out</h3>
+        <p>The editor serializes to a GrapesJS project JSON saved to Payload's <code>data</code> field (with drafts + up to 10 versions). Publishing re-renders that same JSON <strong>headless on the server</strong> into HTML + CSS for the public page.</p>
+        <p>A JPEG thumbnail is generated from the canvas on every save. Mobile-first device sizes reflect the phone-first nature of invitations.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ARCHITECTURE -->
+  <section>
+    <p class="eyebrow">Under the hood</p>
+    <div class="col">
+      <h2>Architecture</h2>
+      <p>A Turborepo monorepo (pnpm) in TypeScript. A decoupled headless backend (Payload CMS) serves a Refine-based Next.js frontend; a shared editor package and a font microservice round it out.</p>
+    </div>
+
+    <div class="arch">
+      <div class="arch-row">
+        <div class="node hl">
+          <div class="nm">apps/web</div>
+          <div class="nd">Next.js 16 + Refine 5 frontend — panel, editor, public site</div>
+        </div>
+        <div class="node hl">
+          <div class="nm">apps/api</div>
+          <div class="nd">Payload CMS 3.85 — data, auth, REST + GraphQL</div>
+        </div>
+      </div>
+      <div class="arch-flow">web ──▸ /api proxy ──▸ api ──▸ Postgres</div>
+      <div class="arch-row">
+        <div class="node">
+          <div class="nm">packages/editor</div>
+          <div class="nd">GrapesJS wrapper + plugin system (shared)</div>
+        </div>
+        <div class="node">
+          <div class="nm">apps/font-source</div>
+          <div class="nd">Express font-serving microservice</div>
+        </div>
+        <div class="node">
+          <div class="nm">packages/ui</div>
+          <div class="nd">shadcn/ui + Radix component library</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Layer</th><th>Choice</th><th>Notes</th></tr></thead>
+        <tbody>
+          <tr><td>Language / runtime</td><td>TypeScript · React 19 · Node 20</td><td>strict, monorepo-wide</td></tr>
+          <tr><td>Framework</td><td>Next.js 16 (App Router)</td><td>every app</td></tr>
+          <tr><td>Backend / data</td><td>Payload CMS 3.85</td><td>Postgres 17 (SQLite fallback)</td></tr>
+          <tr><td>App framework</td><td>Refine 5 + TanStack Query</td><td>custom data provider over Payload SDK</td></tr>
+          <tr><td>Editor</td><td>GrapesJS 0.23 + @grapesjs/react</td><td>custom provider/plugin layer</td></tr>
+          <tr><td>Styling</td><td>Tailwind v4 + shadcn/ui</td><td>Radix primitives, next-themes</td></tr>
+          <tr><td>Forms / validation</td><td>react-hook-form + Zod v4</td><td>—</td></tr>
+          <tr><td>Auth</td><td>Payload built-in (JWT + API keys)</td><td>OAuth stubbed, local implemented</td></tr>
+          <tr><td>Infra</td><td>Docker Compose (web · api · db)</td><td>standalone Next build</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- DATA MODEL -->
+  <section>
+    <p class="eyebrow">Domain model</p>
+    <div class="col">
+      <h2>Data &amp; the two sides</h2>
+      <p>Everything lives in Payload collections. Notably, <strong>customers and designers share one <code>users</code> table</strong> distinguished only by a <code>roles</code> multi-select — the two-sided split exists as a role enum, but is barely differentiated in behavior today (the one real gate: the Templates menu is shown only to designers/admins).</p>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Collection</th><th>Role</th><th>Key detail</th></tr></thead>
+        <tbody>
+          <tr><td><code>users</code></td><td>Accounts + roles</td><td>roles: <code>system-admin / admin / user / designer</code></td></tr>
+          <tr><td><code>templates</code></td><td>Designer output</td><td>visibility: <code>private / public / unlisted</code>; versioned</td></tr>
+          <tr><td><code>invitations</code></td><td>Customer product</td><td>snapshot-copies <code>template.data</code>; drafts + versions</td></tr>
+          <tr><td><code>media</code> / <code>tags</code> / <code>blocks</code></td><td>Assets &amp; content</td><td>uploads, tagging, reusable editor blocks</td></tr>
+          <tr><td><code>plans</code></td><td>Billing (stub)</td><td>schema only: <code>priceCents</code>, <code>currency</code></td></tr>
+          <tr><td><code>teams</code></td><td>Org accounts</td><td>collection exists, not wired into flows</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p style="margin-top:1.1rem; font-size:.9rem;"><strong>Copy-on-use, by design:</strong> using a template snapshots its data into the invitation with no back-reference. Simple and safe — but later template edits don't propagate, and there's no link between a template and who used it (something a marketplace will eventually need).</p>
+  </section>
+
+  <!-- CURRENT STATE MATRIX -->
+  <section>
+    <p class="eyebrow">Reality check</p>
+    <div class="col">
+      <h2>Built vs. planned</h2>
+      <p>The honest map of where the product stands — so vision and shipped code aren't confused.</p>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Capability</th><th>State</th><th>What exists in code</th></tr></thead>
+        <tbody>
+          <tr><td>Visual invitation editor</td><td><span class="status s-good">Built</span></td><td>GrapesJS + plugin system, unified <code>UserEditor</code></td></tr>
+          <tr><td>Templates (create + public/private)</td><td><span class="status s-good">Built</span></td><td>visibility field, designer authoring</td></tr>
+          <tr><td>Invitation create &amp; publish</td><td><span class="status s-good">Built</span></td><td>copy-on-use, publish/unpublish, public render</td></tr>
+          <tr><td>Auth &amp; roles</td><td><span class="status s-good">Built</span></td><td>Payload auth; role-gated nav</td></tr>
+          <tr><td>Media, fonts, versioning</td><td><span class="status s-good">Built</span></td><td>uploads, font service, drafts + versions</td></tr>
+          <tr><td>Customer/designer differentiation</td><td><span class="status s-warn">Partial</span></td><td>role enum + one menu gate; little behavioral split</td></tr>
+          <tr><td>Billing &amp; plans</td><td><span class="status s-warn">Partial</span></td><td><code>plans</code> schema + placeholder page; no logic</td></tr>
+          <tr><td>Teams / organizers</td><td><span class="status s-warn">Partial</span></td><td>collection exists, unused in flows</td></tr>
+          <tr><td>AI template generation</td><td><span class="status s-plan">Planned</span></td><td>no code or AI dependencies yet</td></tr>
+          <tr><td>Marketplace + revenue share</td><td><span class="status s-plan">Planned</span></td><td>marketing copy only; no purchase model</td></tr>
+          <tr><td>Subscriptions / payments</td><td><span class="status s-plan">Planned</span></td><td>no payment gateway integrated</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- BUSINESS MODEL -->
+  <section>
+    <p class="eyebrow">Monetization · roadmap</p>
+    <div class="col">
+      <h2>How it will make money</h2>
+      <p>Two revenue streams are envisioned, both currently <strong>planned rather than built</strong>. Pricing tiers already appear in the marketing site (Free · one-time · monthly), including a designer tier promising template sales and revenue sharing.</p>
+    </div>
+    <div class="cards two">
+      <div class="card">
+        <span class="tag">Stream A</span>
+        <h3>Designer marketplace</h3>
+        <p>Designers sell premium templates in-app; the platform takes a cut via revenue sharing. Requires a purchase/entitlement model and payouts — neither exists yet.</p>
+      </div>
+      <div class="card">
+        <span class="tag">Stream B</span>
+        <h3>Customer subscriptions</h3>
+        <p>Recurring plans for customers, event organizers, and teams (more invitations, premium features, white-label). Requires a payment gateway and plan-enforcement — not yet integrated.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ROADMAP -->
+  <section>
+    <p class="eyebrow">What's next</p>
+    <div class="col">
+      <h2>Roadmap</h2>
+      <p>The stated priorities, sequenced with the groundwork each one depends on.</p>
+    </div>
+    <div class="timeline">
+      <div class="phase">
+        <div class="num">1</div>
+        <div class="phase-body">
+          <h3>AI template generation</h3>
+          <p style="font-size:.95rem;">Let customers and designers generate a starting template from a prompt, producing editor-ready project JSON.</p>
+          <p class="need"><b>Needs:</b> an AI provider integration, a prompt→GrapesJS-JSON pipeline that conforms to the existing template schema, and guardrails/validation.</p>
+        </div>
+      </div>
+      <div class="phase future">
+        <div class="num">2</div>
+        <div class="phase-body">
+          <h3>Designer marketplace</h3>
+          <p style="font-size:.95rem;">Designers list and sell templates; customers buy and use them; platform takes a share.</p>
+          <p class="need"><b>Needs:</b> payment gateway, a purchase/entitlement model linking template ↔ buyer, payouts, and stronger designer identity (currently just a role flag).</p>
+        </div>
+      </div>
+      <div class="phase future">
+        <div class="num">3</div>
+        <div class="phase-body">
+          <h3>Subscriptions for customers &amp; teams</h3>
+          <p style="font-size:.95rem;">Recurring plans for individuals, event organizers, and teams — wiring up the existing <code>plans</code> and <code>teams</code> collections.</p>
+          <p class="need"><b>Needs:</b> billing logic on top of the gateway, plan enforcement across features, and activating the dormant Teams model.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- RISKS -->
+  <section>
+    <p class="eyebrow">Before scaling</p>
+    <div class="col">
+      <h2>Things worth addressing</h2>
+    </div>
+    <div style="margin-top:1.4rem;">
+      <div class="risk">
+        <span class="sev high">Security</span>
+        <div>
+          <span class="rk-t">Committed secrets in the repo</span>
+          <p>Live-looking <code>SERVER_API_KEY</code> and <code>API_PAYLOAD_SECRET</code> values sit in committed <code>.env</code> files. Rotate them and move to untracked secrets before any public deploy.</p>
+        </div>
+      </div>
+      <div class="risk">
+        <span class="sev med">Product</span>
+        <div>
+          <span class="rk-t">Designer/customer split is thin</span>
+          <p>Both sides share one user table with only a role enum and a single menu gate. A real marketplace will need distinct designer identity, profiles, and permissions.</p>
+        </div>
+      </div>
+      <div class="risk">
+        <span class="sev med">Foundations</span>
+        <div>
+          <span class="rk-t">Monetization has no plumbing</span>
+          <p>No payment gateway, no entitlement model, empty billing page. These are prerequisites for both the marketplace and subscriptions — likely the biggest build ahead.</p>
+        </div>
+      </div>
+      <div class="risk">
+        <span class="sev med">Hygiene</span>
+        <div>
+          <span class="rk-t">Stale docs &amp; dead scaffolding</span>
+          <p>README describes the wrong database (says MongoDB; it's Postgres), and legacy pieces (<code>app-sidebar.tsx</code>, <code>/testing-editor</code>, starter <code>apps/docs</code>) linger. Cheap cleanup that reduces confusion.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <p>Project brief for <strong>Undangon</strong> — generated from a full read of the codebase. Reflects the state of the <code>overhaul</code> branch. Claims about "planned" features mean no supporting code was found at review time, not that they're off the roadmap.</p>
+  </footer>
+
+</div>
+
+</body>
+</html>

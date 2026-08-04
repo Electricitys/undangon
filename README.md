@@ -2,7 +2,9 @@
 
 ## Introduction
 
-Undangon is a monorepo powered by Turborepo, designed to streamline the development of web applications and their supporting services. It includes Next.js-based frontend applications (`web` and `docs`), a shared UI component library, and a robust backend API built with Payload CMS. This setup facilitates efficient development, shared tooling, and scalable deployment.
+Undangon is a web-based **Digital Invitation SaaS** with a two-sided customer + designer ecosystem: customers build and publish invitations in a drag-and-drop editor, and designers publish reusable templates. It is a monorepo powered by Turborepo — a Next.js + Refine frontend (`web`), a Payload CMS backend (`api`), a shared GrapesJS editor package, a font microservice, and a shared UI component library.
+
+> 📄 For a full product + architecture overview (vision, data model, build state, roadmap), see **[PROJECT_BRIEF.md](./PROJECT_BRIEF.md)**.
 
 ## Getting Started
 
@@ -12,8 +14,8 @@ To get Undangon up and running on your local machine, follow these steps.
 
 - [Node.js](https://nodejs.org/en/) (LTS recommended)
 - [pnpm](https://pnpm.io/installation) (recommended package manager for this monorepo)
-- [MongoDB](https://www.mongodb.com/try/download/community) (for the API, or use Docker)
-- [Docker](https://www.docker.com/products/docker-desktop) (optional, for MongoDB)
+- [PostgreSQL](https://www.postgresql.org/download/) 17 (for the API, or use Docker) — SQLite is supported as a fallback
+- [Docker](https://www.docker.com/products/docker-desktop) (optional, runs Postgres + both apps via `docker-compose.yml`)
 
 ### Installation
 
@@ -35,9 +37,11 @@ To get Undangon up and running on your local machine, follow these steps.
     ```sh
     cp apps/api/.env.example apps/api/.env
     ```
-    Edit `apps/api/.env` and set your `MONGODB_URI`. For local development, you might use `mongodb://127.0.0.1:27017/undangon-api`.
+    Edit `apps/api/.env`. The API selects its database adapter via `DATABASE_TYPE` (`postgres` or `sqlite`):
+    - **Postgres (default):** set `POSTGRES_URI`, e.g. `postgres://postgres:@127.0.0.1/undangon-db`.
+    - **SQLite (fallback):** set `DATABASE_TYPE=sqlite` and `SQLITE_URI`, e.g. `file:./databases/undangon.sql`.
 
-```
+    Also set `PAYLOAD_SECRET` (JWT signing key) and `SERVER_URL`.
 
 ## What's inside?
 
@@ -45,9 +49,13 @@ This Turborepo includes the following packages/apps:
 
 ### Apps and Packages
 
-- `docs`: a [Next.js](https://nextjs.org/) app
-- `web`: another [Next.js](https://nextjs.org/) app
-- `@repo/ui`: a stub React component library shared by both `web` and `docs` applications
+- `web`: the main [Next.js](https://nextjs.org/) 16 app — Refine-based panel, invitation/template editor, and public site
+- `api`: the [Payload CMS](https://payloadcms.com/) backend — data models, auth, and REST/GraphQL API
+- `font-source`: an Express microservice serving fonts
+- `docs`: a [Next.js](https://nextjs.org/) app (Turborepo starter — not yet a real product surface)
+- `@repo/editor`: the shared [GrapesJS](https://grapesjs.com/) editor wrapper + plugin system (the core feature)
+- `@repo/ui`: a shared React component library (shadcn/ui + Radix)
+- `@repo/font-preview-gen`: font preview generation used by the font pipeline
 - `@repo/eslint-config`: `eslint` configurations (includes `eslint-config-next` and `eslint-config-prettier`)
 - `@repo/typescript-config`: `tsconfig.json`s used throughout the monorepo
 
