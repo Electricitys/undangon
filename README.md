@@ -8,40 +8,134 @@ Undangon is a web-based **Digital Invitation SaaS** with a two-sided customer + 
 
 ## Getting Started
 
-To get Undangon up and running on your local machine, follow these steps.
-
 ### Prerequisites
 
-- [Node.js](https://nodejs.org/en/) (LTS recommended)
-- [pnpm](https://pnpm.io/installation) (recommended package manager for this monorepo)
-- [PostgreSQL](https://www.postgresql.org/download/) 17 (for the API, or use Docker) — SQLite is supported as a fallback
-- [Docker](https://www.docker.com/products/docker-desktop) (optional, runs Postgres + both apps via `docker-compose.yml`)
+- [Node.js](https://nodejs.org/en/) (LTS recommended) and [pnpm](https://pnpm.io/installation)
+- [PostgreSQL](https://www.postgresql.org/download/) 17 — or just use the `db` service in `docker-compose.yml`. SQLite is supported as a fallback.
 
-### Installation
+### 1. Install
 
-1.  **Clone the repository:**
+```bash
+pnpm install
+```
 
-    ```sh
-    git clone <your-repo-url> # Replace with your actual repository URL
-    cd undangon
-    ```
+### 2. Configure environment
 
-2.  **Install dependencies:**
+Both apps need their own env file. Next.js loads `.env.local` with **higher precedence** than
+`.env`, so prefer `.env.local` for local secrets:
 
-    ```sh
-    pnpm install
-    ```
+```bash
+cp apps/api/.env.example apps/api/.env.local
+cp apps/web/.env.example apps/web/.env.local
+```
 
-3.  **Environment Configuration:**
-    Copy the example environment variables for the API:
-    ```sh
-    cp apps/api/.env.example apps/api/.env
-    ```
-    Edit `apps/api/.env`. The API selects its database adapter via `DATABASE_TYPE` (`postgres` or `sqlite`):
-    - **Postgres (default):** set `POSTGRES_URI`, e.g. `postgres://postgres:@127.0.0.1/undangon-db`.
-    - **SQLite (fallback):** set `DATABASE_TYPE=sqlite` and `SQLITE_URI`, e.g. `file:./databases/undangon.sql`.
+**`apps/api/.env.local`** — the API picks its adapter via `DATABASE_TYPE`:
 
-    Also set `PAYLOAD_SECRET` (JWT signing key) and `SERVER_URL`.
+| Variable | Notes |
+|---|---|
+| `PAYLOAD_SECRET` | JWT signing key (required) |
+| `DATABASE_TYPE` | `postgres` (default) or `sqlite` |
+| `POSTGRES_URI` | e.g. `postgres://postgres:changeme@127.0.0.1:5432/undangon-db` |
+| `POSTGRES_PUSH` | `true` syncs the schema from code on boot — **dev only** (see [Database schema](#database-schema)) |
+| `SQLITE_URI` | only when `DATABASE_TYPE=sqlite` |
+
+**`apps/web/.env.local`**:
+
+| Variable | Notes |
+|---|---|
+| `SERVER_URL` | Where the web app proxies `/api/*` — `http://localhost:3001/api` |
+| `NEXT_PUBLIC_SERVER_URL` | Public origin of the API — `http://localhost:3000/api` |
+| `NEXT_PUBLIC_FONT_SOURCE_URL` | Font microservice — `http://localhost:3003/api` |
+| `SERVER_API_KEY` | Payload API key used for **public** page rendering (see below) |
+
+### 3. Start the database
+
+```bash
+docker compose up -d db
+```
+
+### 4. Run the apps
+
+```bash
+pnpm dev
+```
+
+| App | URL |
+|---|---|
+| Web (panel, editor, public site) | http://localhost:3000 |
+| API (Payload) | http://localhost:3001 |
+| Payload admin UI | http://localhost:3001/admin |
+| Font microservice | http://localhost:3003 |
+
+Run just one app with a filter: `pnpm dev --filter=web`.
+
+### 5. First login
+
+On a **completely empty** database the API seeds an admin account:
+
+| Email | Password |
+|---|---|
+| `admin@undangon.com` | `changeme` |
+
+It also creates a `public` user plus a **"Public Access"** API key. Copy that key's value into
+`SERVER_API_KEY` in `apps/web/.env.local` — the public invitation/template pages render with it.
+Change both passwords before deploying anywhere.
+
+---
+
+## Usage
+
+### Database schema
+
+Dev uses **schema push** (`POSTGRES_PUSH=true`): the DB is synced from the code on boot, so no
+migration step is needed while iterating. Production uses migrations:
+
+```bash
+pnpm --filter api payload migrate:status
+pnpm --filter api payload migrate
+pnpm --filter api payload migrate:create <name>
+```
+
+> Because push and migrations can drift apart, run `migrate:status` before deploying and reconcile
+> any migration that is marked *not run* but whose columns already exist.
+
+### Regenerate Payload types
+
+After changing any collection, refresh the generated types (the web app re-exports them):
+
+```bash
+pnpm --filter api generate:types
+```
+
+### Tests
+
+Integration tests run against a **live database** (the same one dev uses), so start the `db`
+service first:
+
+```bash
+pnpm --filter api test:int     # Payload integration tests (vitest)
+pnpm --filter api test:e2e     # Playwright
+```
+
+Coverage and conventions are documented in [`apps/api/tests/README.md`](./apps/api/tests/README.md).
+
+### Type-check, lint, format
+
+```bash
+pnpm --filter web check-types
+pnpm lint
+pnpm format
+```
+
+### Full stack in Docker
+
+`docker-compose.yml` builds and runs web + api + Postgres together. Ports come from the root
+`.env` (`WEB_PORT`, `API_PORT`, `DB_PORT`):
+
+```bash
+cp .env.example .env
+docker compose up --build
+```
 
 ## What's inside?
 
@@ -71,117 +165,30 @@ This Turborepo has some additional tools already setup for you:
 
 ### Build
 
-To build all apps and packages, run the following command:
+Build everything, or filter to one package:
 
-```
-
-cd my-turborepo
-
-# With [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation) installed (recommended)
-
-turbo build
-
-# Without [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation), use your package manager
-
-npx turbo build
-yarn dlx turbo build
-pnpm exec turbo build
-
-```
-
-You can build a specific package by using a [filter](https://turborepo.com/docs/crafting-your-repository/running-tasks#using-filters):
-
-```
-
-# With [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation) installed (recommended)
-
-turbo build --filter=docs
-
-# Without [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation), use your package manager
-
-npx turbo build --filter=docs
-yarn exec turbo build --filter=docs
-pnpm exec turbo build --filter=docs
-
+```bash
+pnpm build
+pnpm build --filter=web
 ```
 
 ### Develop
 
-To develop all apps and packages, run the following command:
-
+```bash
+pnpm dev
+pnpm dev --filter=web
 ```
 
-cd my-turborepo
-
-# With [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation) installed (recommended)
-
-turbo dev
-
-# Without [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation), use your package manager
-
-npx turbo dev
-yarn exec turbo dev
-pnpm exec turbo dev
-
-```
-
-You can develop a specific package by using a [filter](https://turborepo.com/docs/crafting-your-repository/running-tasks#using-filters):
-
-```
-
-# With [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation) installed (recommended)
-
-turbo dev --filter=web
-
-# Without [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation), use your package manager
-
-npx turbo dev --filter=web
-yarn exec turbo dev --filter=web
-pnpm exec turbo dev --filter=web
-
-```
 
 ### Remote Caching
 
-> [!TIP]
-> Vercel Remote Cache is free for all plans. Get started today at [vercel.com](https://vercel.com/signup?/signup?utm_source=remote-cache-sdk&utm_campaign=free_remote_cache).
+Turborepo can share build caches across machines and CI via
+[Remote Caching](https://turborepo.com/docs/core-concepts/remote-caching). It caches locally by
+default; to enable the remote cache, authenticate and link the repo:
 
-Turborepo can use a technique known as [Remote Caching](https://turborepo.com/docs/core-concepts/remote-caching) to share cache artifacts across machines, enabling you to share build caches with your team and CI/CD pipelines.
-
-By default, Turborepo will cache locally. To enable Remote Caching you will need an account with Vercel. If you don't have an account you can [create one](https://vercel.com/signup?utm_source=turborepo-examples), then enter the following commands:
-
-```
-
-cd my-turborepo
-
-# With [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation) installed (recommended)
-
-turbo login
-
-# Without [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation), use your package manager
-
-npx turbo login
-yarn exec turbo login
+```bash
 pnpm exec turbo login
-
-```
-
-This will authenticate the Turborepo CLI with your [Vercel account](https://vercel.com/docs/concepts/personal-accounts/overview).
-
-Next, you can link your Turborepo to your Remote Cache by running the following command from the root of your Turborepo:
-
-```
-
-# With [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation) installed (recommended)
-
-turbo link
-
-# Without [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation), use your package manager
-
-npx turbo link
-yarn exec turbo link
 pnpm exec turbo link
-
 ```
 
 ## Useful Links

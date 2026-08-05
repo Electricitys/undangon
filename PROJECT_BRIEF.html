@@ -428,6 +428,18 @@
         <p>On a mid-session lapse the app shows a dialog <strong>over</strong> the current page (no navigation), so unsaved editor work survives. Server guards protect admin + editor, and SSR of protected pages runs as the <strong>user</strong> (per-user access control); the service API key is now used only for public pages. See <code>docs/auth/README.md</code>.</p>
       </div>
     </div>
+    <div class="cards two" style="margin-top:1.1rem;">
+      <div class="card">
+        <span class="tag">Spaces &amp; teams</span>
+        <h3>Everything is a team</h3>
+        <p>A user's private space is a real team flagged <code>isPersonal</code>, auto-provisioned on signup — so all content shares one access rule: <strong>membership of the content's team</strong>. Invitations and templates carry a <code>team</code>, defaulted to the creator's personal space and validated against membership on write.</p>
+      </div>
+      <div class="card">
+        <span class="tag">Switching &amp; integrity</span>
+        <h3>One active space</h3>
+        <p>The active space lives in a cookie, read by both the client provider and SSR, so lists and creates stay scoped to the switcher. A unique <code>personalKey</code> index makes a second personal team physically impossible — closing a duplicate-team race in the untransacted <code>/teams/mine</code> endpoint.</p>
+      </div>
+    </div>
   </section>
 
   <!-- DATA MODEL -->
@@ -446,7 +458,8 @@
           <tr><td><code>invitations</code></td><td>Customer product</td><td>snapshot-copies <code>template.data</code>; drafts + versions</td></tr>
           <tr><td><code>media</code> / <code>tags</code> / <code>blocks</code></td><td>Assets &amp; content</td><td>uploads, tagging, reusable editor blocks</td></tr>
           <tr><td><code>plans</code></td><td>Billing (stub)</td><td>schema only: <code>priceCents</code>, <code>currency</code></td></tr>
-          <tr><td><code>teams</code></td><td>Org accounts</td><td>collection exists, not wired into flows</td></tr>
+          <tr><td><code>teams</code></td><td>Spaces (personal + shared)</td><td><code>isPersonal</code>, <code>owner</code>, members with owner/member roles; unique <code>personalKey</code></td></tr>
+          <tr><td><code>keys</code></td><td>API keys</td><td>API-key-only auth, owned by a user</td></tr>
         </tbody>
       </table>
     </div>
@@ -469,9 +482,11 @@
           <tr><td>Invitation create &amp; publish</td><td><span class="status s-good">Built</span></td><td>copy-on-use, publish/unpublish, env-consistent shared render</td></tr>
           <tr><td>Auth &amp; roles</td><td><span class="status s-good">Built</span></td><td>cookie sessions, proactive refresh + in-place re-login, server guards, SSR-as-user; role-gated nav</td></tr>
           <tr><td>Media, fonts, versioning</td><td><span class="status s-good">Built</span></td><td>uploads, font service, drafts + versions</td></tr>
+          <tr><td>Teams / spaces</td><td><span class="status s-good">Built</span></td><td>personal + shared spaces, switcher, <code>/teams</code> member management, team-scoped access control</td></tr>
+          <tr><td>Automated tests</td><td><span class="status s-good">Built</span></td><td>73 Payload integration tests covering every collection + the global</td></tr>
           <tr><td>Customer/designer differentiation</td><td><span class="status s-warn">Partial</span></td><td>role enum + one menu gate; little behavioral split</td></tr>
           <tr><td>Billing &amp; plans</td><td><span class="status s-warn">Partial</span></td><td><code>plans</code> schema + placeholder page; no logic</td></tr>
-          <tr><td>Teams / organizers</td><td><span class="status s-warn">Partial</span></td><td>collection exists, unused in flows</td></tr>
+          
           <tr><td>AI template generation</td><td><span class="status s-plan">Planned</span></td><td>no code or AI dependencies yet</td></tr>
           <tr><td>Marketplace + revenue share</td><td><span class="status s-plan">Planned</span></td><td>marketing copy only; no purchase model</td></tr>
           <tr><td>Subscriptions / payments</td><td><span class="status s-plan">Planned</span></td><td>no payment gateway integrated</td></tr>
@@ -529,8 +544,8 @@
         <div class="num">3</div>
         <div class="phase-body">
           <h3>Subscriptions for customers &amp; teams</h3>
-          <p style="font-size:.95rem;">Recurring plans for individuals, event organizers, and teams — wiring up the existing <code>plans</code> and <code>teams</code> collections.</p>
-          <p class="need"><b>Needs:</b> billing logic on top of the gateway, plan enforcement across features, and activating the dormant Teams model.</p>
+          <p style="font-size:.95rem;">Recurring plans for individuals, event organizers, and teams — wiring up the existing <code>plans</code> collection.</p>
+          <p class="need"><b>Needs:</b> billing logic on top of the gateway and plan enforcement across features. Teams now ship as real spaces, so a subscription/quota attaches cleanly to a team.</p>
         </div>
       </div>
     </div>
@@ -558,6 +573,20 @@
         </div>
       </div>
       <div class="risk">
+        <span class="sev high">Security</span>
+        <div>
+          <span class="rk-t">settings-global is world-readable</span>
+          <p>Its <code>access.read</code> is <code>() =&gt; true</code>, so <code>GET /api/globals/settings-global</code> exposes <code>privateApiKey</code> to anonymous callers. Current behaviour is pinned by a test; lock it down before a public deploy.</p>
+        </div>
+      </div>
+      <div class="risk">
+        <span class="sev med">Ops</span>
+        <div>
+          <span class="rk-t">Migration / push drift</span>
+          <p>Dev syncs the schema via <code>POSTGRES_PUSH</code>, so committed migrations can show as <em>not run</em> while their columns already exist. Run <code>payload migrate:status</code> and reconcile before deploying.</p>
+        </div>
+      </div>
+      <div class="risk">
         <span class="sev med">Product</span>
         <div>
           <span class="rk-t">Designer/customer split is thin</span>
@@ -574,8 +603,8 @@
       <div class="risk">
         <span class="sev med">Hygiene</span>
         <div>
-          <span class="rk-t">Stale docs &amp; dead scaffolding</span>
-          <p>README describes the wrong database (says MongoDB; it's Postgres), and legacy pieces (<code>app-sidebar.tsx</code>, <code>/testing-editor</code>, starter <code>apps/docs</code>) linger. Cheap cleanup that reduces confusion.</p>
+          <span class="rk-t">Dead scaffolding</span>
+          <p>Legacy pieces (<code>/testing-editor</code>, starter <code>apps/docs</code>, the unused <code>Tags.access.ts</code> / <code>Tags.hooks.ts</code>) linger. Cheap cleanup that reduces confusion.</p>
         </div>
       </div>
     </div>

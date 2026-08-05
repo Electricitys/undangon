@@ -48,6 +48,9 @@ connects them.
 
 ## 3. How it works today — from template to published link
 
+0. **Choose a space.** Every user works inside a **space** — their private *Personal* space or a
+   shared **team**. The space switcher in the sidebar decides which invitations and templates they
+   see, and which space new content is created in.
 1. **Start — pick or build.** A customer creates an invitation and optionally chooses a public
    template. The template's design is **snapshot-copied** into their invitation — an independent
    copy, not a live link.
@@ -160,6 +163,28 @@ storage (only a non-sensitive expiry, for scheduling). The session flow is built
 
 See `docs/auth/README.md` for the full flow and a prioritized best-practice list.
 
+### Spaces & teams
+
+Collaboration is modelled as **"everything is a team"**. A user's private space is a real team
+flagged `isPersonal`, auto-provisioned on signup, so *all* content shares one access rule —
+**membership of the content's team** — rather than branching on per-user ownership:
+
+- Invitations and templates carry a `team` relationship. A `beforeChange` hook defaults new content
+  to the creator's personal team and rejects any attempt to plant it in a team the user isn't in.
+- Access control is membership-scoped (`utils/content-access.ts`), with a legacy fallback for
+  pre-teams content and the existing `visibility: public` read exception for templates. The custom
+  editor-save endpoints enforce the same rule imperatively.
+- The active space lives in a cookie (`undangon-space`), read by both the client `SpaceProvider`
+  and SSR, so lists and creates stay scoped to whatever the switcher shows.
+- Members are managed at `/teams` (add/remove by email or username, owner/member roles). Personal
+  teams cannot be deleted, and are torn down with their owner.
+
+**Uniqueness is enforced in the database.** `teams.personalKey` (`personal:<userId>`, null for
+normal teams) has a unique index, so a second personal team is physically impossible; the
+provisioning helper adds an advisory lock, in-process single-flight, and catch-conflict-and-refetch
+on top. This closed a real duplicate-team bug caused by a check-then-act race in the untransacted
+`/teams/mine` endpoint.
+
 ---
 
 ## 6. Domain model — data & the two sides
@@ -173,11 +198,12 @@ real gate: the Templates menu is shown only to designers/admins via
 | Collection | Role | Key detail |
 |---|---|---|
 | `users` | Accounts + roles | roles: `system-admin / admin / user / designer` |
-| `templates` | Designer output | visibility: `private / public / unlisted`; versioned |
-| `invitations` | Customer product | snapshot-copies `template.data`; drafts + versions |
+| `templates` | Designer output | belongs to a `team`; visibility: `private / public / unlisted`; versioned |
+| `invitations` | Customer product | belongs to a `team`; snapshot-copies `template.data`; drafts + versions |
 | `media` / `tags` / `blocks` | Assets & content | uploads, tagging, reusable editor blocks |
 | `plans` | Billing (stub) | schema only: `priceCents`, `currency` |
-| `teams` | Org accounts | collection exists, not wired into flows |
+| `teams` | Spaces (personal + shared) | `isPersonal`, `owner`, members[] with owner/member roles; unique `personalKey` |
+| `keys` | API keys | API-key-only auth (`disableLocalStrategy`), owned by a user |
 
 **Copy-on-use, by design.** Using a template snapshots its `data` into the invitation with no
 back-reference (`apps/web/app/(auth)/(panel)/invitations/create/page.tsx`). Simple and safe —
@@ -195,9 +221,10 @@ it (something a marketplace will eventually need).
 | Invitation create & publish | ✅ Built | copy-on-use, publish/unpublish, env-consistent shared render |
 | Auth & roles | ✅ Built | cookie sessions, proactive refresh + in-place re-login, server guards, SSR-as-user; role-gated nav |
 | Media, fonts, versioning | ✅ Built | uploads, font service, drafts + versions |
+| Teams / spaces | ✅ Built | personal + shared spaces, switcher, `/teams` member management, team-scoped content & access control |
+| Automated tests | ✅ Built | 73 Payload integration tests (vitest) covering every collection + the global |
 | Customer/designer differentiation | 🟡 Partial | role enum + one menu gate; little behavioral split |
 | Billing & plans | 🟡 Partial | `plans` schema + placeholder page; no logic |
-| Teams / organizers | 🟡 Partial | collection exists, unused in flows |
 | AI template generation | 🔭 Planned | no code or AI dependencies yet |
 | Marketplace + revenue share | 🔭 Planned | marketing copy only; no purchase model |
 | Subscriptions / payments | 🔭 Planned | no payment gateway integrated |
@@ -232,9 +259,9 @@ promising template sales and revenue sharing
    *Needs:* payment gateway, a purchase/entitlement model linking template ↔ buyer, payouts, and
    stronger designer identity (currently just a role flag).
 3. **Subscriptions for customers & teams.** Recurring plans for individuals, event organizers,
-   and teams — wiring up the existing `plans` and `teams` collections.
-   *Needs:* billing logic on top of the gateway, plan enforcement across features, and activating
-   the dormant Teams model.
+   and teams — wiring up the existing `plans` collection.
+   *Needs:* billing logic on top of the gateway and plan enforcement across features. Teams now
+   ship as real spaces, so a subscription/quota attaches cleanly to a `team`.
 
 ---
 
@@ -253,9 +280,14 @@ promising template sales and revenue sharing
   empty billing page (`apps/web/app/(auth)/(panel)/billing/page.tsx` renders a placeholder div).
   These are prerequisites for both the marketplace and subscriptions — likely the biggest build
   ahead.
-- **[Hygiene] Stale docs & dead scaffolding.** README describes the wrong database (says
-  MongoDB; it's Postgres), and legacy pieces (`app-sidebar.tsx`, `/testing-editor`, starter
-  `apps/docs`) linger. Cheap cleanup that reduces confusion.
+- **[Security] `settings-global` is world-readable.** Its `access.read` is `() => true`, so
+  `GET /api/globals/settings-global` exposes `privateApiKey` to anonymous callers. Current behaviour
+  is pinned by a test; it should be locked down before a public deploy.
+- **[Ops] Migration/push drift.** Dev syncs the schema via `POSTGRES_PUSH`, so committed migrations
+  can show as *not run* while their columns already exist. Run `payload migrate:status` and
+  reconcile before deploying.
+- **[Hygiene] Dead scaffolding.** Legacy pieces (`/testing-editor`, starter `apps/docs`, the unused
+  `Tags.access.ts` / `Tags.hooks.ts`) linger. Cheap cleanup that reduces confusion.
 
 ---
 
@@ -270,6 +302,8 @@ promising template sales and revenue sharing
 - **Public render helper:** `apps/web/components/pages/public/render-public-project.tsx` (behind `app/(public)/{i,t}/[slug]/{page,preview/page}.tsx`)
 - **Frontend providers:** `apps/web/components/providers/{auth-provider, data-provider, server-side-data-provider}.ts`
 - **Auth / sessions:** `apps/web/components/providers/{server-auth, session-store, session-actions, auth-storage}.ts`; `apps/web/components/pages/panel/{auth-route, session-keeper, relogin-dialog}.tsx`; Payload auth on `apps/api/src/collections/Users.ts`; docs: `docs/auth/README.md`
+- **Teams / spaces:** `apps/api/src/collections/Teams/` (config, access, `endpoints/teams-mine.ts`); `apps/api/src/utils/{ensure-personal-team, with-user-lock, content-access, attach-team-hook}.ts`; web: `components/providers/space-provider.tsx`, `components/pages/panel/{team-switcher, create-team-dialog}.tsx`, `app/(auth)/(panel)/teams/`
+- **Tests:** `apps/api/tests/int/` (+ `helpers.ts`, coverage map in `tests/README.md`); config `apps/api/vitest.config.mts`
 - **API proxy:** `apps/web/proxy.ts`
 - **Copy-on-use flow:** `apps/web/app/(auth)/(panel)/invitations/create/page.tsx`
 - **Marketplace vision (copy only):** `apps/web/components/pages/welcome/{pricing,features,how-it-works-section}.tsx`
