@@ -1,4 +1,3 @@
-import crypto from 'node:crypto'
 import type { Payload } from 'payload'
 
 export const seedFirstUser = async (payload: Payload) => {
@@ -20,31 +19,14 @@ export const seedFirstUser = async (payload: Payload) => {
         name: 'Admin User',
       },
     })
-    const apiKey = crypto.randomUUID()
-    const publicUser = await payload.create({
-      collection: 'users',
-      data: {
-        email: 'public@undangon.local',
-        username: 'public',
-        password: 'changeme', // Ensure you change this in production
-        roles: ['admin'],
-        name: 'Public User',
-        enableAPIKey: true,
-        apiKey: apiKey,
-      },
-    })
-    payload.logger.info('Admin and Public user created successfully.')
+    payload.logger.info('Admin user created successfully.')
 
-    await payload.create({
-      collection: 'keys',
-      data: {
-        apiKey: apiKey,
-        enableAPIKey: true,
-        name: 'Public Access',
-        owner: publicUser.id,
-      },
-    })
-    payload.logger.info('Key for public access was created successfully.')
+    // NOTE: this used to also create a `public` user with `roles: ['admin']` plus
+    // a "Public Access" API key, which the web app used to render public pages.
+    // Public pages now authenticate with nothing — they read published content
+    // through the `/{invitations,templates}/public/:slug` endpoints — so that
+    // admin-privileged key no longer exists. If you need a service credential
+    // for a script, create a dedicated least-privilege user for it.
   } else {
     payload.logger.info('Users already exist, skipping initial seed.')
   }

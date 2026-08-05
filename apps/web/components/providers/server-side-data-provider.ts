@@ -11,6 +11,22 @@ type ServerDataProviderProps = {
   jwt?: string;
 };
 
+const serviceApiKey = (explicit?: string): string => {
+  const key = explicit || process.env.SERVER_API_KEY;
+  if (!key) {
+    // Previously this silently sent `users API-Key undefined`, which fails as an
+    // opaque 403 at request time instead of a clear misconfiguration error.
+    // Nothing in the app takes this path today — public pages use the API's
+    // credential-free `/public/:slug` endpoints and everything else passes a
+    // user JWT. It only fires if new code asks for service-key auth.
+    throw new Error(
+      "A service API key is required for this call but SERVER_API_KEY is not set. " +
+        "Prefer authenticating as the user (see components/providers/server-auth.ts).",
+    );
+  }
+  return key;
+};
+
 export const serverDataProvider = (
   config?: ServerDataProviderProps,
 ): DataProvider => {
@@ -19,7 +35,7 @@ export const serverDataProvider = (
   // fall back to the service API key for public/unauthenticated server calls.
   const authorization = config?.jwt
     ? `JWT ${config.jwt}`
-    : `users API-Key ${config?.token || process.env.SERVER_API_KEY}`;
+    : `users API-Key ${serviceApiKey(config?.token)}`;
   const clientConfig: RequestInit = {
     headers: { Authorization: authorization },
   };

@@ -1,0 +1,39 @@
+import "server-only";
+import { serverSideClientSDK } from "@/components/providers/server-side-client-sdk";
+
+export type PublicResource = "invitations" | "templates";
+
+export type PublicDoc = {
+  id: number;
+  title?: string | null;
+  description?: string | null;
+  slug?: string | null;
+  data?: unknown;
+  updatedAt?: string;
+};
+
+/**
+ * Fetches the render data for a **published** invitation/template by slug using
+ * the API's credential-free public endpoint.
+ *
+ * Public pages have no user session, and they no longer borrow a service API
+ * key — that key's user was an admin, so a leak or SSRF exposed the whole API.
+ * Returns null when the document is missing or not published (the endpoint 404s
+ * either way, so it never confirms whether a slug exists).
+ */
+export const fetchPublicDoc = async (
+  resource: PublicResource,
+  slug: string,
+): Promise<PublicDoc | null> => {
+  try {
+    const res = await serverSideClientSDK().request({
+      method: "GET",
+      path: `/${resource}/public/${encodeURIComponent(slug)}`,
+    });
+
+    if (!res.ok) return null;
+    return (await res.json()) as PublicDoc;
+  } catch {
+    return null;
+  }
+};

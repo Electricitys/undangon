@@ -27,6 +27,28 @@ import { MediaThumbnails } from './collections/MediaThumbnails'
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 
+/**
+ * Origins allowed to make credentialed (cookie-bearing) requests.
+ *
+ * In normal operation the browser never talks to this API cross-origin — it
+ * calls the web app's own `/api/*`, which is rewritten server-side by
+ * `apps/web/proxy.ts`. So this list only needs the web origin(s), and can stay
+ * empty-ish in production. Set `ALLOWED_ORIGINS` as a comma-separated list.
+ */
+const allowedOrigins = (): string[] => {
+  const configured = (process.env.ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean)
+
+  if (configured.length) return configured
+
+  // Sensible local defaults so dev works out of the box.
+  return isDev
+    ? ['http://localhost:3000', 'http://localhost:3001', 'http://127.0.0.1:3000']
+    : []
+}
+
 const dbAdapter = () => {
   if (process.env.DATABASE_TYPE === 'sqlite') {
     return sqliteAdapter({
@@ -76,7 +98,19 @@ export default buildConfig({
     payload.logger.info('Payload Admin Initialized')
     await seed(payload)
   },
-  cors: '*',
+  // NOTE: `serverURL` is deliberately NOT set. Doing so makes Payload emit
+  // absolute upload URLs, and the web app builds its own (`${origin}${thumbnailURL}`),
+  // which would double up the host. CSRF works off the explicit list below.
+  //
+  // Was `'*'`, which is unsafe with cookie-based auth: any site could call the
+  // API with the user's session cookie attached.
+  cors: {
+    origins: allowedOrigins(),
+    headers: ['authorization', 'content-type'],
+  },
+  // Payload rejects cookie-authenticated requests whose Origin is not listed
+  // here — the CSRF defence for the session cookie.
+  csrf: allowedOrigins(),
 })
 
 declare module 'payload' {

@@ -5,6 +5,7 @@ import { TemplateDataSchema } from './field-data-schema'
 import { TagsField } from '@/fields/tags-field'
 import { SlugField } from '@/fields/slug-field'
 import { attachTeamBeforeChange } from '@/utils/attach-team-hook'
+import { createPublicDocHandler, isTemplatePublished } from '@/utils/public-doc-handler'
 
 export const Templates: CollectionConfig = {
   slug: 'templates',
@@ -93,6 +94,12 @@ export const Templates: CollectionConfig = {
       path: '/update-template/:id',
       handler: TemplatesUpdateByIdHandler,
       method: 'patch',
+    },
+    {
+      // Anonymous render data for a public/unlisted template.
+      path: '/public/:slug',
+      method: 'get',
+      handler: createPublicDocHandler('templates', isTemplatePublished),
     },
   ],
 }

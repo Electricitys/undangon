@@ -38,6 +38,7 @@ cp apps/web/.env.example apps/web/.env.local
 | `POSTGRES_URI` | e.g. `postgres://postgres:changeme@127.0.0.1:5432/undangon-db` |
 | `POSTGRES_PUSH` | `true` syncs the schema from code on boot — **dev only** (see [Database schema](#database-schema)) |
 | `SQLITE_URI` | only when `DATABASE_TYPE=sqlite` |
+| `ALLOWED_ORIGINS` | Comma-separated origins allowed to send cookie-authenticated requests (CORS + CSRF). Defaults to localhost in dev; **empty in production unless set** |
 
 **`apps/web/.env.local`**:
 
@@ -46,7 +47,7 @@ cp apps/web/.env.example apps/web/.env.local
 | `SERVER_URL` | Where the web app proxies `/api/*` — `http://localhost:3001/api` |
 | `NEXT_PUBLIC_SERVER_URL` | Public origin of the API — `http://localhost:3000/api` |
 | `NEXT_PUBLIC_FONT_SOURCE_URL` | Font microservice — `http://localhost:3003/api` |
-| `SERVER_API_KEY` | Payload API key used for **public** page rendering (see below) |
+| `SERVER_API_KEY` | *Optional.* Public pages need no credentials; this is only a fallback for server-side calls made outside a user session |
 
 ### 3. Start the database
 
@@ -77,9 +78,13 @@ On a **completely empty** database the API seeds an admin account:
 |---|---|
 | `admin@undangon.com` | `changeme` |
 
-It also creates a `public` user plus a **"Public Access"** API key. Copy that key's value into
-`SERVER_API_KEY` in `apps/web/.env.local` — the public invitation/template pages render with it.
-Change both passwords before deploying anywhere.
+That's the only account seeded. Public pages need no credentials at all — they read published
+content through the API's `/{invitations,templates}/public/:slug` endpoints — so there is no service
+API key to copy anywhere. Change the seeded password before deploying, and see
+[`docs/auth/README.md`](./docs/auth/README.md) for the full auth model.
+
+> In Docker, the API and database ports are bound to **loopback only**. The web app reaches the API
+> over the internal network; `localhost:3001/admin` remains available to you locally.
 
 ---
 

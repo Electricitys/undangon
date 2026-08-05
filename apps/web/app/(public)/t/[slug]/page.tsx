@@ -1,7 +1,6 @@
 import { ReactElement } from "react";
 import { Metadata } from "next";
-import { Template } from "@/components/providers/payload-types";
-import { createClient } from "@/components/pages/public/createClient";
+import { fetchPublicDoc } from "@/components/pages/public/public-doc";
 import { renderPublicProject } from "@/components/pages/public/render-public-project";
 
 export const dynamic = "force-dynamic";
@@ -14,23 +13,13 @@ type Props = {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const { client } = await createClient();
-  const res = await client.getOne<Template>({
-    resource: "templates",
-    id: 0,
-    meta: { slug },
-  });
-  const data = res.data;
-  if (!data) {
-    return {
-      title: "Not Found - Preview",
-      description: "No invitation found",
-    };
+  const doc = await fetchPublicDoc("templates", slug);
+  if (!doc) {
+    return { title: "Not Found", description: "No template found" };
   }
   return {
-    title: `${data.title} - Undangon`,
-    description:
-      data.description || `This is the preview of ${data.title} invitation`,
+    title: `${doc.title} - Undangon`,
+    description: doc.description || `Invitation template: ${doc.title}`,
     keywords: ["digital-invitation", "paperless"],
   };
 }
@@ -39,5 +28,9 @@ export default async function TemplatePage({
   params,
 }: Props): Promise<ReactElement> {
   const { slug } = await params;
-  return renderPublicProject({ resource: "templates", slug, env: "production" });
+  return renderPublicProject({
+    resource: "templates",
+    slug,
+    env: "production",
+  });
 }

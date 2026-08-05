@@ -50,6 +50,18 @@ export const requireAuth = async (returnTo?: string): Promise<CookieToken> => {
  * fetches honor per-user access control instead of a shared service API key.
  * Redirects to /login when unauthenticated.
  */
+/**
+ * Like {@link authedServerClient} but returns null instead of redirecting, for
+ * places where a redirect is inappropriate (e.g. `generateMetadata`, or a page
+ * that prefers to 404 rather than bounce to login).
+ */
+export const optionalAuthedServerClient = async (): Promise<DataProvider | null> => {
+  const user = await getServerUser();
+  if (!user) return null;
+  const token = await getServerToken();
+  return serverDataProvider({ jwt: token });
+};
+
 export const authedServerClient = async (
   returnTo?: string,
 ): Promise<DataProvider> => {

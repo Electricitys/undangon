@@ -898,6 +898,9 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
 export interface SettingsGlobal {
   id: number;
   publicApiKey: string;
+  /**
+   * Service API key. Never expose this to the browser.
+   */
   privateApiKey: string;
   updatedAt?: string | null;
   createdAt?: string | null;

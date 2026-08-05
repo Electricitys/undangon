@@ -8,6 +8,10 @@ services:
     restart: always
     environment:
       - SERVER_URL=http://api:3001/api
+      # Optional. Public pages authenticate with nothing (they use the API's
+      # /public/:slug endpoints); this is only a fallback for server-side calls
+      # made outside a user session.
+      - SERVER_API_KEY=${SERVER_API_KEY:-}
     ports:
       - ${WEB_PORT:-3000}:3000
   api:
@@ -23,8 +27,15 @@ services:
       - POSTGRES_PUSH=false
       - PAYLOAD_SECRET=${API_PAYLOAD_SECRET:-super-secure-jwt-payload-key-32}
       - SERVER_URL=localhost:3001
+      # Origins allowed to send cookie-authenticated requests (CORS + CSRF).
+      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-http://localhost:3000}
     ports:
-      - ${API_PORT:-3001}:3001
+      # Bound to loopback only. `web` reaches the API over the internal Docker
+      # network (http://api:3001), so this mapping exists purely so you can open
+      # the Payload admin UI at http://localhost:3001/admin. Publishing it on all
+      # interfaces would let anything on your network hit the API directly,
+      # bypassing the web proxy.
+      - 127.0.0.1:${API_PORT:-3001}:3001
     volumes:
       - ./apps/api/media:/app/apps/api/media
   db:
@@ -38,4 +49,6 @@ services:
     volumes:
       - ./postgres:/data/postgres
     ports:
-      - ${DB_PORT:-5432}:5432
+      # Loopback only — `api` connects over the internal network. This mapping is
+      # just for local psql / GUI clients, and the password is a known default.
+      - 127.0.0.1:${DB_PORT:-5432}:5432

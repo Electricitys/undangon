@@ -150,7 +150,16 @@ apps/web  (Next.js 16 + Refine 5)  ──▸ /api proxy ──▸  apps/api (Pay
 
 Auth is **cookie-first**: Payload issues an **HttpOnly `payload-token` cookie** and the client
 authorizes every `/api/*` call with it (`credentials: "include"`); no JWT is kept in JS-readable
-storage (only a non-sensitive expiry, for scheduling). The session flow is built for smoothness:
+storage (only a non-sensitive expiry, for scheduling). The browser never talks to the API
+cross-origin — it calls the web app's own `/api/*`, which the proxy rewrites server-side — so the
+cookie stays first-party and the API's CORS/CSRF allowlist (`ALLOWED_ORIGINS`) can stay tight.
+
+There are exactly three credentials, chosen by who is asking: the **cookie** (browser), the
+**user's own JWT** (SSR of protected pages), and **nothing at all** for public pages — which read
+published content through dedicated `/{invitations,templates}/public/:slug` endpoints that return a
+whitelisted payload, 404 unpublished and unknown slugs alike, and expose no list form to enumerate.
+Preview pages are *not* public: they can show unpublished work, so they render as the signed-in
+user. The session flow is built for smoothness:
 
 - **Proactive + focus-driven refresh** keeps an active session alive; it refreshes shortly before
   expiry and when the user returns to the tab (`session-keeper.tsx`, `authProvider.check`).
@@ -267,12 +276,12 @@ promising template sales and revenue sharing
 
 ## 10. Things worth addressing before scaling
 
-- **[Security] Committed secrets in the repo.** Live-looking `SERVER_API_KEY` and
-  `API_PAYLOAD_SECRET` values sit in committed `.env` files (`apps/web/.env`, root `.env`).
-  Rotate them and move to untracked secrets before any public deploy.
-- **[Security] Open CORS, no CSRF list.** `apps/api/src/payload.config.ts` sets `cors: '*'` with
-  no `csrf` allow-list. With cookie-based auth this should be restricted to known web origin(s)
-  before a public deploy. (See `docs/auth/README.md`.)
+- **[Security] Rotate the on-disk secrets.** `apps/web/.env` and `apps/api/.env.local` are correctly
+  **untracked**, but the live-looking `SERVER_API_KEY` / `PAYLOAD_SECRET` values in them have been
+  exposed in terminals and logs — rotate before any public deploy.
+- **[Security] Set `ALLOWED_ORIGINS` per environment.** CORS + CSRF are now an allowlist (was
+  `cors: '*'`), and that list is **empty by default in production**. Deliberate, but it must be
+  configured wherever cross-origin credentialed calls are expected.
 - **[Product] Designer/customer split is thin.** Both sides share one user table with only a
   role enum and a single menu gate. A real marketplace will need distinct designer identity,
   profiles, and permissions.
@@ -280,9 +289,6 @@ promising template sales and revenue sharing
   empty billing page (`apps/web/app/(auth)/(panel)/billing/page.tsx` renders a placeholder div).
   These are prerequisites for both the marketplace and subscriptions — likely the biggest build
   ahead.
-- **[Security] `settings-global` is world-readable.** Its `access.read` is `() => true`, so
-  `GET /api/globals/settings-global` exposes `privateApiKey` to anonymous callers. Current behaviour
-  is pinned by a test; it should be locked down before a public deploy.
 - **[Ops] Migration/push drift.** Dev syncs the schema via `POSTGRES_PUSH`, so committed migrations
   can show as *not run* while their columns already exist. Run `payload migrate:status` and
   reconcile before deploying.

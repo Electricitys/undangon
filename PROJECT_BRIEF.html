@@ -425,7 +425,7 @@
       <div class="card">
         <span class="tag">Expiry UX</span>
         <h3>In-place re-login</h3>
-        <p>On a mid-session lapse the app shows a dialog <strong>over</strong> the current page (no navigation), so unsaved editor work survives. Server guards protect admin + editor, and SSR of protected pages runs as the <strong>user</strong> (per-user access control); the service API key is now used only for public pages. See <code>docs/auth/README.md</code>.</p>
+        <p>On a mid-session lapse the app shows a dialog <strong>over</strong> the current page (no navigation), so unsaved editor work survives. Server guards protect admin + editor, and SSR of protected pages runs as the <strong>user</strong>. Public pages need <strong>no credentials at all</strong> — they read published content via dedicated <code>/public/:slug</code> endpoints. See <code>docs/auth/README.md</code>.</p>
       </div>
     </div>
     <div class="cards two" style="margin-top:1.1rem;">
@@ -561,22 +561,15 @@
       <div class="risk">
         <span class="sev high">Security</span>
         <div>
-          <span class="rk-t">Committed secrets in the repo</span>
-          <p>Live-looking <code>SERVER_API_KEY</code> and <code>API_PAYLOAD_SECRET</code> values sit in committed <code>.env</code> files. Rotate them and move to untracked secrets before any public deploy.</p>
+          <span class="rk-t">Rotate the on-disk secrets</span>
+          <p><code>apps/web/.env</code> and <code>apps/api/.env.local</code> are correctly <strong>untracked</strong>, but their live-looking <code>SERVER_API_KEY</code> / <code>PAYLOAD_SECRET</code> values have been exposed in terminals and logs — rotate before any public deploy.</p>
         </div>
       </div>
       <div class="risk">
         <span class="sev high">Security</span>
         <div>
-          <span class="rk-t">Open CORS, no CSRF list</span>
-          <p><code>payload.config.ts</code> sets <code>cors: '*'</code> with no <code>csrf</code> allow-list. With cookie-based auth this should be restricted to known web origin(s) before a public deploy.</p>
-        </div>
-      </div>
-      <div class="risk">
-        <span class="sev high">Security</span>
-        <div>
-          <span class="rk-t">settings-global is world-readable</span>
-          <p>Its <code>access.read</code> is <code>() =&gt; true</code>, so <code>GET /api/globals/settings-global</code> exposes <code>privateApiKey</code> to anonymous callers. Current behaviour is pinned by a test; lock it down before a public deploy.</p>
+          <span class="rk-t">Set ALLOWED_ORIGINS per environment</span>
+          <p>CORS + CSRF are now an allowlist (was <code>cors: '*'</code>), driven by <code>ALLOWED_ORIGINS</code> — and that list is <strong>empty by default in production</strong>. Deliberate, but it must be configured wherever cross-origin credentialed calls are expected.</p>
         </div>
       </div>
       <div class="risk">
