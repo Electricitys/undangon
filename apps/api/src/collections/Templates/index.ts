@@ -1,9 +1,10 @@
 import type { CollectionConfig } from 'payload'
-import { canReadPage, canUpdatePage } from './access'
+import { canCreatePage, canDeletePage, canReadPage, canUpdatePage } from './access'
 import { TemplatesUpdateByIdHandler } from '@/collections/Templates/endpoints/templates-update'
 import { TemplateDataSchema } from './field-data-schema'
 import { TagsField } from '@/fields/tags-field'
 import { SlugField } from '@/fields/slug-field'
+import { attachTeamBeforeChange } from '@/utils/attach-team-hook'
 
 export const Templates: CollectionConfig = {
   slug: 'templates',
@@ -15,9 +16,12 @@ export const Templates: CollectionConfig = {
   },
   access: {
     update: canUpdatePage,
-    delete: canReadPage,
-    create: canReadPage,
+    delete: canDeletePage,
+    create: canCreatePage,
     read: canReadPage,
+  },
+  hooks: {
+    beforeChange: [attachTeamBeforeChange],
   },
   fields: [
     {
@@ -76,6 +80,12 @@ export const Templates: CollectionConfig = {
         const { user, req } = props
         return req.user?.id || user?.id
       },
+    },
+    {
+      name: 'team',
+      type: 'relationship',
+      relationTo: 'teams',
+      index: true,
     },
   ],
   endpoints: [

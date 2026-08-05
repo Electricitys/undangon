@@ -1,6 +1,8 @@
 import { Media, Template } from '@/payload-types'
 import { base64ToFileBuffer } from '@/utils/base64-to-file-constructor'
 import { generateId } from '@/utils/generate-id'
+import { userCanManageContent } from '@/utils/content-access'
+import { authNormalize } from '@/utils/user-normalize'
 import { NotFound, PayloadHandler } from 'payload'
 import z, { ZodError } from 'zod'
 
@@ -50,6 +52,16 @@ export const TemplatesUpdateByIdHandler: PayloadHandler = async (req) => {
       collection: 'templates',
       id: params.id,
     })
+
+    const currentUser = authNormalize(user)?.user
+    const allowed =
+      currentUser &&
+      (await userCanManageContent(payload, template, currentUser, req))
+    if (!allowed)
+      return Response.json(
+        { errors: [{ message: 'You are not allowed to perform this action.' }] },
+        { status: 403 },
+      )
 
     let thumbnailAsset = template.thumbnailAsset as Media
     if (typeof data.thumbnailAsset !== 'undefined' && data.thumbnailAsset) {

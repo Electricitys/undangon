@@ -6,6 +6,7 @@ import {
   ListViewHeader,
 } from "@/components/refine-ui/views/list-view";
 import { useList } from "@refinedev/core";
+import { useSpace } from "@/components/providers/space-provider";
 import { AspectRatio } from "@repo/ui/components/ui/aspect-ratio";
 import { Button } from "@repo/ui/components/ui/button";
 import {
@@ -22,11 +23,16 @@ import Image from "next/image";
 import Link from "next/link";
 
 export default function InvitationList() {
+  const { activeTeamId } = useSpace();
   const {
     result,
     query: { isFetched },
   } = useList<Invitation>({
     resource: "invitations",
+    filters: activeTeamId
+      ? [{ field: "team", operator: "eq", value: activeTeamId }]
+      : [],
+    queryOptions: { enabled: activeTeamId != null },
     meta: {
       select: {
         thumnailAsset: true,

@@ -67,18 +67,24 @@ describe('Invitations Service', () => {
   })
 
   it('patch invitations with new tags', async () => {
+    // `tags` is a flat JSON array of strings; the TagsField hook back-fills the
+    // `tags` collection for any string it has not seen before.
+    const labels = [tags[0].slug, 'Tag Baru', 'Tag Baru 2']
     const invitations = await payload.update({
       collection: 'invitations',
       id: invitation.id,
-      data: {
-        tags: [tags[0].id, { name: 'Tag Baru', slug: 'tag-baru' }, { name: 'Tag Baru 2' }],
-      },
+      data: { tags: labels },
     })
     expect(invitations).toBeDefined()
-    expect(invitations.tags?.[0]).toBeDefined()
-    expect(invitations.tags?.length).toEqual(3)
-    for (let inv of invitations.tags!) {
-      tags.push(inv as Tag)
+    expect(invitations.tags).toEqual(labels)
+
+    const created = await payload.find({
+      collection: 'tags',
+      where: { slug: { in: ['tag-baru', 'tag-baru-2'] } },
+    })
+    expect(created.totalDocs).toEqual(2)
+    for (const doc of created.docs) {
+      tags.push(doc)
     }
   })
 

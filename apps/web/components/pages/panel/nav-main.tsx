@@ -8,6 +8,7 @@ import {
   Settings2Icon,
   SquareTerminalIcon,
   Users2Icon,
+  UsersRoundIcon,
   type LucideIcon,
 } from "lucide-react";
 
@@ -51,6 +52,12 @@ const navMain: Item[] = [
     can: (roles: string[]) => {
       return checkRBAC(roles, ["admin", "designer"]);
     },
+  },
+  {
+    title: "Teams",
+    url: "/teams",
+    icon: UsersRoundIcon,
+    can: () => true,
   },
 ];
 

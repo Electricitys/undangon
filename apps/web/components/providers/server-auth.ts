@@ -2,7 +2,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { DataProvider } from "@refinedev/core";
-import { PAYLOAD_TOKEN_KEY } from "@/components/constants";
+import { ACTIVE_SPACE_KEY, PAYLOAD_TOKEN_KEY } from "@/components/constants";
 import { CookieToken } from "@/components/types";
 import { decodeJWTUnsafe } from "@/components/utils/decodeJWTUnsafe";
 import { serverDataProvider } from "@/components/providers/server-side-data-provider";
@@ -11,6 +11,14 @@ import { serverDataProvider } from "@/components/providers/server-side-data-prov
 export const getServerToken = async (): Promise<string | undefined> => {
   const store = await cookies();
   return store.get(PAYLOAD_TOKEN_KEY)?.value;
+};
+
+/** The active space (team id) from the cookie, for scoping SSR data fetches. */
+export const getActiveSpace = async (): Promise<number | null> => {
+  const store = await cookies();
+  const raw = store.get(ACTIVE_SPACE_KEY)?.value;
+  const id = raw ? Number(raw) : NaN;
+  return Number.isFinite(id) ? id : null;
 };
 
 /**

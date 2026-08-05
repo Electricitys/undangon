@@ -1,5 +1,26 @@
 # Unit test Plan
 
+## Current coverage
+
+Run with `pnpm test:int` (needs the Postgres container up — the suite uses the **dev**
+database, so every fixture is uniquely suffixed and removed in `afterAll`).
+
+| Spec | Covers |
+|---|---|
+| `users.int.spec.ts` | `users` CRUD |
+| `teams.int.spec.ts` | `teams` CRUD + personal-team provisioning (concurrency, DB uniqueness, determinism) |
+| `templates.int.spec.ts` | `templates` CRUD, slug auto-generation |
+| `invitations.int.spec.ts` | `invitations` CRUD, tag back-fill |
+| `plans.int.spec.ts` | `plans` CRUD |
+| `media.int.spec.ts` | `media` + `media-thumbnails` uploads, image sizes, mime restrictions |
+| `tags.int.spec.ts` | `tags` CRUD, unique slug, `GET /tags/sync-distinct-tags` |
+| `blocks.int.spec.ts` | `blocks` CRUD, JSON-schema validation, versions |
+| `keys.int.spec.ts` | `keys` API-key collection, `authNormalize` |
+| `settings-global.int.spec.ts` | `settings-global` read/update |
+| `access-control.int.spec.ts` | team-scoped authorization across templates/invitations |
+
+Shared fixtures live in `tests/int/helpers.ts` (payload init, users, upload files).
+
 ## Services
 
 - [Users](#users)

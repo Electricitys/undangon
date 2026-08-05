@@ -19,6 +19,7 @@ import {
 import { LoadingPage } from "../loading-page";
 import SessionKeeper from "@/components/pages/panel/session-keeper";
 import { ReloginDialog } from "@/components/pages/panel/relogin-dialog";
+import { SpaceProvider } from "@/components/providers/space-provider";
 import {
   markSessionActive,
   markSessionExpired,
@@ -105,7 +106,7 @@ const UserContextProvider: FC<PropsWithChildren> = ({ children }) => {
 
   return (
     <UserContext.Provider value={{ user: effectiveUser }}>
-      {children}
+      <SpaceProvider>{children}</SpaceProvider>
       <SessionKeeper />
       {sessionStatus === "expired" && <ReloginDialog />}
     </UserContext.Provider>

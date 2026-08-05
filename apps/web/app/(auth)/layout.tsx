@@ -8,7 +8,7 @@ import { dataProvider } from "@/components/providers/data-provider";
 import { authProvider } from "@/components/providers/auth-provider";
 import { useNotificationProvider } from "@/components/refine-ui/notification/use-notification-provider";
 import { Toaster } from "@/components/refine-ui/notification/toaster";
-import { Suspense } from "react";
+import { Suspense, useMemo } from "react";
 import dayjs from "dayjs";
 import dayjsDuration from "dayjs/plugin/duration";
 import dayjsRelativeTime from "dayjs/plugin/relativeTime";
@@ -30,6 +30,10 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Stable provider identities — these were re-instantiated on every render.
+  const auth = useMemo(() => authProvider(), []);
+  const data = useMemo(() => dataProvider(), []);
+
   return (
     <html lang="en">
       {/* <ThemeProvider defaultTheme="system" storageKey="rf-ui-theme"> */}
@@ -39,8 +43,8 @@ export default function RootLayout({
             options={{
               disableTelemetry: true,
             }}
-            authProvider={authProvider()}
-            dataProvider={dataProvider()}
+            authProvider={auth}
+            dataProvider={data}
             routerProvider={routerProvider}
             notificationProvider={useNotificationProvider}
             resources={[
@@ -67,6 +71,11 @@ export default function RootLayout({
                 list: "/media",
                 edit: "/media/edit/:id",
                 create: "/media/create",
+              },
+              {
+                name: "teams",
+                list: "/teams",
+                edit: "/teams/edit/:id",
               },
             ]}
           >

@@ -1,0 +1,136 @@
+import { getPayload, Payload } from 'payload'
+import sharp from 'sharp'
+import config from '@/payload.config'
+import type { User } from '@/payload-types'
+
+/**
+ * Shared helpers for the integration suite.
+ *
+ * Note: these tests run against the *dev* database (vitest.setup loads
+ * `.env.local`), so every fixture is uniquely suffixed and cleaned up to avoid
+ * colliding with real data or with a previous run.
+ */
+
+let cached: Payload | undefined
+
+export const initPayload = async (): Promise<Payload> => {
+  if (!cached) cached = await getPayload({ config: await config })
+  return cached
+}
+
+/** Short random suffix so fixtures never collide across runs. */
+export const uid = (): string => Math.random().toString(36).slice(2, 8)
+
+export const createTestUser = async (
+  payload: Payload,
+  opts: { roles?: User['roles']; prefix?: string } = {},
+): Promise<User> => {
+  const username = `${opts.prefix ?? 'test'}-${uid()}`
+  return payload.create({
+    collection: 'users',
+    data: {
+      email: `${username}@example.com`,
+      username,
+      password: 'changeme',
+      roles: opts.roles ?? ['user'],
+    },
+  })
+}
+
+/** Deleting a user also removes their personal team (Users.afterDelete). */
+export const deleteUsers = async (payload: Payload, ids: Array<number | undefined>) => {
+  for (const id of ids) {
+    if (id == null) continue
+    await payload.delete({ collection: 'users', id }).catch(() => undefined)
+  }
+}
+
+export type CleanableCollection =
+  | 'templates'
+  | 'invitations'
+  | 'media'
+  | 'media-thumbnails'
+  | 'tags'
+  | 'blocks'
+  | 'keys'
+  | 'teams'
+
+export const deleteDocs = async (
+  payload: Payload,
+  collection: CleanableCollection,
+  ids: Array<number | undefined>,
+) => {
+  for (const id of ids) {
+    if (id == null) continue
+    await payload
+      .delete({
+        collection,
+        id,
+        overrideAccess: true,
+        context: { allowPersonalTeamDelete: true },
+      })
+      .catch(() => undefined)
+  }
+}
+
+export const deleteTagsBySlug = async (payload: Payload, slugs: string[]) => {
+  if (!slugs.length) return
+  await payload
+    .delete({ collection: 'tags', where: { slug: { in: slugs } }, overrideAccess: true })
+    .catch(() => undefined)
+}
+
+export type UploadFile = { data: Buffer; mimetype: string; name: string; size: number }
+
+const toFile = (data: Buffer, mimetype: string, name: string): UploadFile => ({
+  data,
+  mimetype,
+  name,
+  size: data.length,
+})
+
+/**
+ * A real PNG, generated at 1200x900 so it exceeds every configured `imageSize`
+ * (the widest is `tablet` at 1024). Payload/sharp will not enlarge a source
+ * image, so a tiny fixture silently yields null sizes.
+ *
+ * Payload also sniffs the buffer with `file-type`, so fixtures must be genuinely
+ * decodable — hand-rolled bytes get rejected as an invalid MIME type.
+ */
+export const imageFile = async (
+  name = `pixel-${uid()}.png`,
+  { width = 1200, height = 900 }: { width?: number; height?: number } = {},
+): Promise<UploadFile> => {
+  const data = await sharp({
+    create: { width, height, channels: 3, background: { r: 200, g: 120, b: 60 } },
+  })
+    .png()
+    .toBuffer()
+  return toFile(data, 'image/png', name)
+}
+
+/** Rejected by both upload collections' `mimeTypes`. */
+export const textFile = (name = `note-${uid()}.txt`): UploadFile =>
+  toFile(Buffer.from('not an image', 'utf8'), 'text/plain', name)
+
+/**
+ * A minimal but valid WAV (RIFF header, no samples). Accepted by `media`
+ * (`audio/*`) and rejected by `media-thumbnails` (images only).
+ */
+export const audioFile = (name = `clip-${uid()}.wav`): UploadFile => {
+  const data = Buffer.alloc(44)
+  data.write('RIFF', 0)
+  data.writeUInt32LE(36, 4) // chunk size = 36 + data length (0)
+  data.write('WAVE', 8)
+  data.write('fmt ', 12)
+  data.writeUInt32LE(16, 16) // fmt chunk size
+  data.writeUInt16LE(1, 20) // PCM
+  data.writeUInt16LE(1, 22) // mono
+  data.writeUInt32LE(8000, 24) // sample rate
+  data.writeUInt32LE(8000, 28) // byte rate
+  data.writeUInt16LE(1, 32) // block align
+  data.writeUInt16LE(8, 34) // bits per sample
+  data.write('data', 36)
+  data.writeUInt32LE(0, 40) // data length
+  return toFile(data, 'audio/wav', name)
+}

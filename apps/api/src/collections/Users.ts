@@ -1,11 +1,54 @@
 import type { CollectionConfig } from 'payload'
 import { canCreatePage, canReadPage } from './Users.access'
+import { ensurePersonalTeam, personalTeamKey } from '@/utils/ensure-personal-team'
 
 export const Users: CollectionConfig = {
   slug: 'users',
   admin: {
     useAsTitle: 'email',
     defaultColumns: ['email', 'username', 'avatarAsset', 'roles'],
+  },
+  hooks: {
+    // Give every new user a personal team (their private space).
+    afterChange: [
+      async ({ doc, operation, req }) => {
+        if (operation === 'create' && doc?.id) {
+          try {
+            await ensurePersonalTeam(req.payload, doc.id, req)
+          } catch (err) {
+            req.payload.logger.error(
+              `Users.afterChange: could not provision personal team for user ${doc.id}: ${
+                err instanceof Error ? err.message : String(err)
+              }`,
+            )
+          }
+        }
+        return doc
+      },
+    ],
+    // Tear the personal team down with its owner. The `owner` FK is ON DELETE
+    // SET NULL, so without this the team is stranded — and, because it keeps
+    // holding `personal:<id>`, it would block that id from ever being reused.
+    // Matching on personalKey works precisely because it survives the FK nulling.
+    afterDelete: [
+      async ({ id, req }) => {
+        try {
+          await req.payload.delete({
+            collection: 'teams',
+            where: { personalKey: { equals: personalTeamKey(Number(id)) } },
+            overrideAccess: true,
+            context: { allowPersonalTeamDelete: true },
+            req,
+          })
+        } catch (err) {
+          req.payload.logger.error(
+            `Users.afterDelete: could not remove personal team for user ${id}: ${
+              err instanceof Error ? err.message : String(err)
+            }`,
+          )
+        }
+      },
+    ],
   },
   auth: {
     useAPIKey: true,

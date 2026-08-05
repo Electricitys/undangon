@@ -1,7 +1,8 @@
 import type { CollectionConfig } from 'payload'
-import { canReadPage } from './access'
+import { canCreatePage, canDeletePage, canReadPage, canUpdatePage } from './access'
 import { SlugField } from '@/fields/slug-field'
 import { TagsField } from '@/fields/tags-field'
+import { attachTeamBeforeChange } from '@/utils/attach-team-hook'
 import { InvitationUpdateByIdHandler } from './endpoints/invitation-update'
 
 export const Invitations: CollectionConfig = {
@@ -15,6 +16,12 @@ export const Invitations: CollectionConfig = {
   },
   access: {
     read: canReadPage,
+    create: canCreatePage,
+    update: canUpdatePage,
+    delete: canDeletePage,
+  },
+  hooks: {
+    beforeChange: [attachTeamBeforeChange],
   },
   fields: [
     {
@@ -54,6 +61,12 @@ export const Invitations: CollectionConfig = {
         const { user, req } = props
         return req.user?.id || user?.id
       },
+    },
+    {
+      name: 'team',
+      type: 'relationship',
+      relationTo: 'teams',
+      index: true,
     },
   ],
   endpoints: [

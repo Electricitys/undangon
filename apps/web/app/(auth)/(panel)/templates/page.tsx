@@ -9,6 +9,7 @@ import Link from "next/link";
 import dayjs from "dayjs";
 import { FolderCodeIcon, PlusIcon } from "lucide-react";
 import { useList } from "@refinedev/core";
+import { useSpace } from "@/components/providers/space-provider";
 import {
   Empty,
   EmptyContent,
@@ -23,11 +24,16 @@ import { useDocumentTitle } from "@refinedev/nextjs-router/pages";
 import { useOrigin } from "@/components/hooks/use-hostname";
 
 export default function TemplateList() {
+  const { activeTeamId } = useSpace();
   const {
     result,
     query: { isFetched },
   } = useList<Template>({
     resource: "templates",
+    filters: activeTeamId
+      ? [{ field: "team", operator: "eq", value: activeTeamId }]
+      : [],
+    queryOptions: { enabled: activeTeamId != null },
     meta: {
       select: {},
     },

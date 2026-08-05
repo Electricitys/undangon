@@ -331,6 +331,9 @@ export interface MediaThumbnail {
 export interface Team {
   id: number;
   name: string;
+  isPersonal?: boolean | null;
+  personalKey?: string | null;
+  owner?: (number | null) | User;
   members?:
     | {
         role?: ('owner' | 'member')[] | null;
@@ -422,6 +425,7 @@ export interface Template {
     | null;
   tags?: string[];
   owner?: (number | null) | User;
+  team?: (number | null) | Team;
   updatedAt: string;
   createdAt: string;
 }
@@ -455,6 +459,7 @@ export interface Invitation {
     | null;
   tags?: string[];
   owner?: (number | null) | User;
+  team?: (number | null) | Team;
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
@@ -753,6 +758,9 @@ export interface KeysSelect<T extends boolean = true> {
  */
 export interface TeamsSelect<T extends boolean = true> {
   name?: T;
+  isPersonal?: T;
+  personalKey?: T;
+  owner?: T;
   members?:
     | T
     | {
@@ -803,6 +811,7 @@ export interface TemplatesSelect<T extends boolean = true> {
   meta?: T;
   tags?: T;
   owner?: T;
+  team?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -819,6 +828,7 @@ export interface InvitationsSelect<T extends boolean = true> {
   meta?: T;
   tags?: T;
   owner?: T;
+  team?: T;
   updatedAt?: T;
   createdAt?: T;
   _status?: T;

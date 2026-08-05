@@ -2,6 +2,8 @@ import * as migration_20260105_010048 from './20260105_010048';
 import * as migration_20260209_120426 from './20260209_120426';
 import * as migration_20260619_054023 from './20260619_054023';
 import * as migration_20260716_232825 from './20260716_232825';
+import * as migration_20260804_080904 from './20260804_080904';
+import * as migration_20260805_015423_personal_team_key from './20260805_015423_personal_team_key';
 
 export const migrations = [
   {
@@ -22,6 +24,16 @@ export const migrations = [
   {
     up: migration_20260716_232825.up,
     down: migration_20260716_232825.down,
-    name: '20260716_232825'
+    name: '20260716_232825',
+  },
+  {
+    up: migration_20260804_080904.up,
+    down: migration_20260804_080904.down,
+    name: '20260804_080904',
+  },
+  {
+    up: migration_20260805_015423_personal_team_key.up,
+    down: migration_20260805_015423_personal_team_key.down,
+    name: '20260805_015423_personal_team_key'
   },
 ];

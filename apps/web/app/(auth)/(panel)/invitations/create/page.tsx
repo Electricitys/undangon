@@ -16,6 +16,7 @@ import { Invitation, Template } from "@/components/providers/payload-types";
 import { FormInput } from "@/components/pages/panel/form-input";
 import { fakerID_ID as faker } from "@faker-js/faker";
 import { isDev } from "@/components/hooks/utils";
+import { useSpace } from "@/components/providers/space-provider";
 
 const invitationSchema = z.object({
   title: z.string().min(10, "Must contain title. min: 10 words"),
@@ -26,6 +27,7 @@ type InvitationFormData = z.infer<typeof invitationSchema>;
 
 export default function TemplateCreatePage() {
   const router = useRouter();
+  const { activeTeamId } = useSpace();
   const {
     mutate,
     mutation: { isPending },
@@ -61,6 +63,7 @@ export default function TemplateCreatePage() {
         values: {
           title: values.title,
           data: template.data,
+          ...(activeTeamId ? { team: activeTeamId } : {}),
         },
       },
       {

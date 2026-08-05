@@ -1,6 +1,8 @@
-import { Invitation, Media, User } from '@/payload-types'
+import { Invitation, Media } from '@/payload-types'
 import { base64ToFileBuffer } from '@/utils/base64-to-file-constructor'
 import { generateId } from '@/utils/generate-id'
+import { userCanManageContent } from '@/utils/content-access'
+import { authNormalize } from '@/utils/user-normalize'
 import { NotFound, PayloadHandler } from 'payload'
 import z, { ZodError } from 'zod'
 
@@ -48,7 +50,11 @@ export const InvitationUpdateByIdHandler: PayloadHandler = async (req) => {
       id: params.id,
     })
 
-    if ((invitation.owner as User).id !== user.id)
+    const currentUser = authNormalize(user)?.user
+    const allowed =
+      currentUser &&
+      (await userCanManageContent(payload, invitation, currentUser, req))
+    if (!allowed)
       return Response.json(
         { errors: [{ message: 'You are not allowed to perform this action.' }] },
         { status: 403 },

@@ -6,7 +6,7 @@ import { Tag, Template, User } from '@/payload-types'
 
 let payload: Payload
 
-describe.only('Templates Service', () => {
+describe('Templates Service', () => {
   let template: Template
   let tag: Tag
   let user: User
@@ -36,7 +36,8 @@ describe.only('Templates Service', () => {
       collection: 'templates',
       data: {
         title: 'Test Template',
-        tags: [tag.id],
+        // `tags` is a flat JSON array of strings (see TagsField), not relationship ids.
+        tags: [tag.slug],
       },
       user: user,
     })

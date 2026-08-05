@@ -1,6 +1,9 @@
 export const PAYLOAD_TOKEN_KEY =
   (process.env.PAYLOAD_TOKEN_KEY as string) || "payload-token";
 
+/** Cookie holding the active space (team id) the user is currently working in. */
+export const ACTIVE_SPACE_KEY = "undangon-space";
+
 export const SERVER_URL = process.env.NEXT_PUBLIC_SERVER_URL as string;
 export const FONT_SOURCE_URL = process.env
   .NEXT_PUBLIC_FONT_SOURCE_URL as string;

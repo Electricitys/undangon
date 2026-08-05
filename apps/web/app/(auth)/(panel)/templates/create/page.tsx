@@ -23,6 +23,7 @@ import { Template } from "@/components/providers/payload-types";
 import { isDev } from "@/components/hooks/utils";
 import { fakerID_ID as faker } from "@faker-js/faker";
 import { FormInput } from "@/components/pages/panel/form-input";
+import { useSpace } from "@/components/providers/space-provider";
 
 const templateSchema = z.object({
   title: z.string(),
@@ -32,6 +33,7 @@ type TemplateFormData = z.infer<typeof templateSchema>;
 
 export default function TemplateCreatePage() {
   const router = useRouter();
+  const { activeTeamId } = useSpace();
   const {
     mutate,
     mutation: { isPending },
@@ -51,6 +53,7 @@ export default function TemplateCreatePage() {
       {
         values: {
           title: values.title,
+          ...(activeTeamId ? { team: activeTeamId } : {}),
         },
       },
       {
