@@ -6,6 +6,11 @@ Undangon is a web-based **Digital Invitation SaaS** with a two-sided customer + 
 
 > 📄 For a full product + architecture overview (vision, data model, build state, roadmap), see **[PROJECT_BRIEF.md](./PROJECT_BRIEF.md)**.
 
+Deeper dives live in [`docs/`](./docs/README.md) — notably
+[auth & sessions](./docs/auth/README.md) and
+[content fields](./docs/features/content-fields.md) (the designer ↔ customer contract that lets a
+customer personalise an invitation by filling a form instead of driving the editor).
+
 ## Getting Started
 
 ### Prerequisites
@@ -114,15 +119,20 @@ pnpm --filter api generate:types
 
 ### Tests
 
-Integration tests run against a **live database** (the same one dev uses), so start the `db`
+API integration tests run against a **live database** (the same one dev uses), so start the `db`
 service first:
 
 ```bash
-pnpm --filter api test:int     # Payload integration tests (vitest)
-pnpm --filter api test:e2e     # Playwright
+pnpm --filter api test:int             # Payload integration tests (vitest)
+pnpm --filter api test:e2e             # Playwright
+pnpm --filter @repo/editor test        # editor unit tests — no DB, no browser
 ```
 
 Coverage and conventions are documented in [`apps/api/tests/README.md`](./apps/api/tests/README.md).
+
+> If a wave of API tests fails on inserts into unrelated tables, the schema is usually behind the
+> code. Tests run with `NODE_ENV=test`, so `POSTGRES_PUSH` does **not** apply — apply the pending
+> migration (or start `pnpm dev` once) before running them.
 
 ### Type-check, lint, format
 

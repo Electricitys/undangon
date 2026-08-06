@@ -30,7 +30,34 @@ export const Invitations: CollectionConfig = {
       type: 'text',
       required: true,
     },
+    {
+      // Already accepted by the update endpoint and returned by the public
+      // handler, and the edit form has always had an input for it — but the
+      // field did not exist, so it silently discarded whatever the user typed.
+      name: 'description',
+      type: 'text',
+    },
     SlugField({ basedOn: 'title', unique: true, index: true }),
+    {
+      // Which template this invitation started from. The design is still
+      // copy-on-use (`data` is snapshotted, not linked), so this is a
+      // provenance back-reference, not a live dependency: it lets the content
+      // form re-read the designer's field definitions, and is the join a
+      // marketplace will need to attribute a template's usage.
+      name: 'template',
+      type: 'relationship',
+      relationTo: 'templates',
+      index: true,
+    },
+    {
+      // The customer's answers to the designer's content fields, keyed by field
+      // name. Authoritative: these are merged into the reserved `content` data
+      // source at render/load time rather than written into `data`, so there is
+      // exactly one copy of the truth and it stays queryable.
+      name: 'contentValues',
+      type: 'json',
+      defaultValue: {},
+    },
     {
       name: 'assets',
       type: 'upload',
@@ -81,7 +108,12 @@ export const Invitations: CollectionConfig = {
       // cannot be used to enumerate other people's invitations.
       path: '/public/:slug',
       method: 'get',
-      handler: createPublicDocHandler('invitations', isInvitationPublished),
+      // `contentValues` is whitelisted because the published page renders the
+      // customer's answers. Without it, production would render the designer's
+      // placeholders while preview (which reads the full doc as the owner)
+      // rendered the real values — the exact preview/production divergence the
+      // shared renderer exists to prevent.
+      handler: createPublicDocHandler('invitations', isInvitationPublished, ['contentValues']),
     },
   ],
 }

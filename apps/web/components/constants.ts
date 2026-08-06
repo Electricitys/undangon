@@ -19,6 +19,41 @@ export const ROLE_OPTIONS = [
   { label: "Designer", value: "designer" },
 ];
 
+/**
+ * Display labels for `templates.category`. Mirrors `TEMPLATE_CATEGORIES` in
+ * `apps/api/src/collections/Templates/categories.ts` — the same hand-mirroring
+ * `ROLE_OPTIONS` does for `users.roles`. The generated `Template['category']`
+ * union keeps the two in step at compile time.
+ */
+export const TEMPLATE_CATEGORY_OPTIONS = [
+  { label: "Wedding", value: "wedding" },
+  { label: "Engagement", value: "engagement" },
+  { label: "Birthday", value: "birthday" },
+  { label: "Baby & Aqiqah", value: "baby" },
+  { label: "Graduation", value: "graduation" },
+  { label: "Thanksgiving", value: "thanksgiving" },
+  { label: "Corporate", value: "corporate" },
+  { label: "Other", value: "other" },
+];
+
+export const templateCategoryLabel = (value?: string | null): string =>
+  TEMPLATE_CATEGORY_OPTIONS.find((c) => c.value === value)?.label ?? "Other";
+
+/**
+ * Named role groups, so the customer/designer split is expressed once instead of
+ * being re-spelled at every gate. Used by both the server guards
+ * (`requireRole`) and the sidebar predicates, which must agree — a menu item
+ * visible to a role the route rejects is a dead link.
+ */
+/**
+ * May author templates: the supply side. `system-admin` is deliberately excluded
+ * — it is a platform-operator role, and today's nav already hides both Templates
+ * and Invitations from it.
+ */
+export const DESIGNER_ROLES = ["designer", "admin"];
+/** May administer the platform (users, global settings). */
+export const ADMIN_ROLES = ["system-admin", "admin"];
+
 export default {
   SERVER_URL,
   FONT_SOURCE_URL,

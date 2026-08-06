@@ -1,7 +1,8 @@
 "use client";
 
 import { FC, useMemo } from "react";
-import { Editor } from "@repo/editor";
+import { Editor, Plugin } from "@repo/editor";
+import { withContentValues } from "@repo/editor/content-fields";
 import { ProjectData } from "@repo/editor/components/Editor/provider";
 import { Media } from "@/components/providers/payload-types";
 import { AssetType } from "@/components/pages/editor/asset-manager";
@@ -37,6 +38,10 @@ type EditorWrapperProps = {
   projectData: Partial<ProjectData>;
   publicAssets: Media[];
   userAssets: Media[];
+  /** Plugin set for this resource; defaults to the shared editor set. */
+  plugins?: Plugin[];
+  /** Customer answers to merge into the reserved `content` data source. */
+  contentValues?: Record<string, unknown> | null;
 
   onSave: (value: EditorSaveResult) => Promise<void>;
   onPublish: (value: EditorSaveResult) => Promise<void>;
@@ -55,6 +60,8 @@ export const UserEditor: FC<EditorWrapperProps> = ({
   projectData,
   publicAssets,
   userAssets,
+  plugins,
+  contentValues,
 }) => {
   const initialData = useMemo(() => {
     const templateData = projectData as Partial<ProjectData>;
@@ -92,8 +99,11 @@ export const UserEditor: FC<EditorWrapperProps> = ({
     data.fontFamilies = templateData?.fontFamilies;
     data.styles = templateData?.styles;
 
-    return data;
-  }, [title, projectData, publicAssets, userAssets]);
+    // Layer the customer's answers over the designer's placeholders, so the
+    // canvas shows exactly what preview and production will show. Non-mutating,
+    // and a no-op when there are no content fields.
+    return withContentValues(data, contentValues);
+  }, [title, projectData, publicAssets, userAssets, contentValues]);
 
   // Snapshots the current project into an EditorSaveResult (with a thumbnail of
   // the canvas). Callers decide how to persist — save, publish and exit each
@@ -144,7 +154,7 @@ export const UserEditor: FC<EditorWrapperProps> = ({
         await onExit(await buildResult(value, editor));
       }}
       styleManager={UNDANGON_STYLE_MANAGER}
-      plugins={UNDANGON_EDITOR_PLUGINS}
+      plugins={plugins ?? UNDANGON_EDITOR_PLUGINS}
     />
   );
 };

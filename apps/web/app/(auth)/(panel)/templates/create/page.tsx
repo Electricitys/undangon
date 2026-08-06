@@ -24,9 +24,11 @@ import { isDev } from "@/components/hooks/utils";
 import { fakerID_ID as faker } from "@faker-js/faker";
 import { FormInput } from "@/components/pages/panel/form-input";
 import { useSpace } from "@/components/providers/space-provider";
+import { TEMPLATE_CATEGORY_OPTIONS } from "@/components/constants";
 
 const templateSchema = z.object({
-  title: z.string(),
+  title: z.string().min(1, "Give your template a title."),
+  category: z.string().min(1, "Pick the kind of event this is for."),
 });
 
 type TemplateFormData = z.infer<typeof templateSchema>;
@@ -45,6 +47,7 @@ export default function TemplateCreatePage() {
     resolver: zodResolver(templateSchema),
     defaultValues: {
       title: isDev ? faker.book.title() : "",
+      category: "wedding",
     },
   });
 
@@ -53,6 +56,7 @@ export default function TemplateCreatePage() {
       {
         values: {
           title: values.title,
+          category: values.category,
           ...(activeTeamId ? { team: activeTeamId } : {}),
         },
       },
@@ -80,6 +84,14 @@ export default function TemplateCreatePage() {
               type="input"
               label="Title"
               placeholder="Enter your template title"
+            />
+            <FormInput
+              control={form.control}
+              name="category"
+              type="select"
+              label="Category"
+              options={TEMPLATE_CATEGORY_OPTIONS}
+              helperText="Where customers will find this template in the catalog."
             />
 
             <div className="flex space-x-2 mt-4">

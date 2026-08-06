@@ -2,6 +2,7 @@ import type { CollectionConfig } from 'payload'
 import { canCreatePage, canDeletePage, canReadPage, canUpdatePage } from './access'
 import { TemplatesUpdateByIdHandler } from '@/collections/Templates/endpoints/templates-update'
 import { TemplateDataSchema } from './field-data-schema'
+import { TEMPLATE_CATEGORIES } from './categories'
 import { TagsField } from '@/fields/tags-field'
 import { SlugField } from '@/fields/slug-field'
 import { attachTeamBeforeChange } from '@/utils/attach-team-hook'
@@ -43,6 +44,19 @@ export const Templates: CollectionConfig = {
       type: 'select',
       options: ['private', 'public', 'unlisted'],
       defaultValue: 'private',
+    },
+    {
+      // What kind of event this template is for. Drives the customer-facing
+      // catalog (`/catalog`), so it is indexed — every catalog page filters on
+      // it. A closed enum rather than a `tags` entry: tags are an unconstrained
+      // JSONB array already overloaded with plumbing values ('template',
+      // 'thumbnail-<id>'), so a category there could not be enforced or filtered
+      // cheaply.
+      name: 'category',
+      type: 'select',
+      options: [...TEMPLATE_CATEGORIES],
+      defaultValue: 'other',
+      index: true,
     },
     {
       name: 'coverAsset',

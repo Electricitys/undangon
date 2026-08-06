@@ -13,8 +13,15 @@ interface FieldDataBoundProps {
 export default function FieldDataBound({ path, onClear }: FieldDataBoundProps) {
   return (
     <InputGroup>
-      <InputGroupInput value={path || "Bound to DataSource"} />
-      <InputGroupButton onClick={onClear}>
+      {/* Read-only: the value is owned by the data record, and typing here would
+          replace the resolver with a plain string, silently unbinding. */}
+      <InputGroupInput
+        value={path || "Bound to DataSource"}
+        readOnly
+        onChange={() => {}}
+        title={path}
+      />
+      <InputGroupButton onClick={onClear} title="Remove binding">
         <XIcon size={14} />
       </InputGroupButton>
     </InputGroup>

@@ -23,12 +23,14 @@ import { useEffect, useMemo } from "react";
 import { Media, Tag, Template } from "@/components/providers/payload-types";
 import { PencilIcon } from "lucide-react";
 import { FormInput } from "@/components/pages/panel/form-input";
+import { TEMPLATE_CATEGORY_OPTIONS } from "@/components/constants";
 import { DeleteButton } from "@/components/refine-ui/buttons/delete";
 import { PreviewButton } from "./preview-button";
 import { GoToButton } from "./goto-button";
 
 const templateSchema = z.object({
   title: z.string(),
+  category: z.string(),
   description: z.string().optional(),
   slug: z.string().readonly(),
   tags: z.array(z.string()),
@@ -55,6 +57,7 @@ export default function TemplateEditPage() {
     meta: {
       select: {
         title: true,
+        category: true,
         thumbnailAsset: true,
         description: true,
         slug: true,
@@ -105,6 +108,7 @@ export default function TemplateEditPage() {
     resolver: zodResolver(templateSchema),
     defaultValues: {
       title: "",
+      category: "other",
       slug: "",
       description: "",
       tags: [],
@@ -114,6 +118,7 @@ export default function TemplateEditPage() {
   const handleSubmit = (values: TemplateFormData) => {
     onFinish({
       title: values.title,
+      category: values.category,
       slug: values.slug,
       description: values.description,
       tags: values.tags,
@@ -124,7 +129,9 @@ export default function TemplateEditPage() {
     if (!defaultValues) return;
     form.reset({
       title: defaultValues.title,
+      category: defaultValues.category || "other",
       slug: defaultValues.slug || "",
+      description: defaultValues.description || "",
       tags: defaultValues.tags || [],
     });
   }, [defaultValues]);
@@ -181,6 +188,14 @@ export default function TemplateEditPage() {
                 name="title"
                 label="Title"
                 placeholder="Enter your template title"
+              />
+              <FormInput
+                control={form.control}
+                type="select"
+                name="category"
+                label="Category"
+                options={TEMPLATE_CATEGORY_OPTIONS}
+                helperText="Where customers will find this template in the catalog."
               />
               <FormInput
                 control={form.control}

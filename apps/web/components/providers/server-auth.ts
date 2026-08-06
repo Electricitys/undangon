@@ -6,6 +6,7 @@ import { ACTIVE_SPACE_KEY, PAYLOAD_TOKEN_KEY } from "@/components/constants";
 import { CookieToken } from "@/components/types";
 import { decodeJWTUnsafe } from "@/components/utils/decodeJWTUnsafe";
 import { serverDataProvider } from "@/components/providers/server-side-data-provider";
+import { checkRBAC } from "@/components/providers/utils/check-rbac";
 
 /** Raw Payload JWT from the HttpOnly cookie, or undefined if absent. */
 export const getServerToken = async (): Promise<string | undefined> => {
@@ -41,6 +42,30 @@ export const requireAuth = async (returnTo?: string): Promise<CookieToken> => {
   const user = await getServerUser();
   if (!user) {
     redirect(returnTo ? `/login?to=${encodeURIComponent(returnTo)}` : "/login");
+  }
+  return user;
+};
+
+/**
+ * Server-side *role* gate, layered on {@link requireAuth}. Roles ride in the JWT
+ * (`saveToJWT` on the Users collection), so this costs no extra request.
+ *
+ * Without this, role differentiation was cosmetic: `nav-main.tsx` hid the
+ * Templates menu item from customers, but `/templates/*` was still reachable by
+ * typing the URL. Payload's access control still has the last word on the data —
+ * this just stops us rendering a panel the user has no business seeing.
+ *
+ * Unauthenticated → /login (preserving `returnTo`). Authenticated but
+ * under-privileged → `fallback`, because bouncing them to login would be a dead
+ * end: logging in again changes nothing.
+ */
+export const requireRole = async (
+  allowedRoles: string[],
+  opts?: { returnTo?: string; fallback?: string },
+): Promise<CookieToken> => {
+  const user = await requireAuth(opts?.returnTo);
+  if (!checkRBAC((user.roles ?? []) as string[], allowedRoles)) {
+    redirect(opts?.fallback ?? "/dashboard");
   }
   return user;
 };

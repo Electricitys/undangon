@@ -1,18 +1,23 @@
 import { FC } from "react";
-import { FieldRegistry } from "./fields/registry";
+import { fieldRendererFor } from "./fields/registry";
 import { useDataSource } from "./provider";
 
 export const DataRecordField: FC<{
   recordId: string;
   sourceId: string;
-  type: string;
+  /** The field's full schema entry — carries the control, placeholder, options. */
+  schema?: Record<string, unknown>;
   name: string;
-}> = ({ recordId, sourceId, type, name: field }) => {
+}> = ({ recordId, sourceId, schema, name: field }) => {
   const { getRecord } = useDataSource();
   const record = getRecord(sourceId, recordId);
-  const FieldComponent = FieldRegistry[type] || FieldRegistry.text;
-  if (!FieldComponent || !record) {
-    return "Unrecognize type.";
+
+  if (!record) {
+    return (
+      <div className="text-muted-foreground text-xs">Record not found.</div>
+    );
   }
-  return <FieldComponent name={field} record={record} />;
+
+  const FieldComponent = fieldRendererFor(schema);
+  return <FieldComponent name={field} record={record} schema={schema} />;
 };

@@ -388,6 +388,8 @@ export interface Template {
   description?: string | null;
   slug?: string | null;
   visibility?: ('private' | 'public' | 'unlisted') | null;
+  category?:
+    ('wedding' | 'engagement' | 'birthday' | 'baby' | 'graduation' | 'thanksgiving' | 'corporate' | 'other') | null;
   coverAsset?: (number | null) | Media;
   thumbnailAsset?: (number | null) | MediaThumbnail;
   assets?: (number | Media)[] | null;
@@ -436,7 +438,18 @@ export interface Template {
 export interface Invitation {
   id: number;
   title: string;
+  description?: string | null;
   slug?: string | null;
+  template?: (number | null) | Template;
+  contentValues?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   assets?: (number | Media)[] | null;
   thumbnailAsset?: (number | null) | MediaThumbnail;
   data?:
@@ -804,6 +817,7 @@ export interface TemplatesSelect<T extends boolean = true> {
   description?: T;
   slug?: T;
   visibility?: T;
+  category?: T;
   coverAsset?: T;
   thumbnailAsset?: T;
   assets?: T;
@@ -821,7 +835,10 @@ export interface TemplatesSelect<T extends boolean = true> {
  */
 export interface InvitationsSelect<T extends boolean = true> {
   title?: T;
+  description?: T;
   slug?: T;
+  template?: T;
+  contentValues?: T;
   assets?: T;
   thumbnailAsset?: T;
   data?: T;

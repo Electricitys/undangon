@@ -30,9 +30,21 @@ import { Textarea } from "@repo/ui/components/ui/textarea";
 import { AspectRatio } from "@repo/ui/components/ui/aspect-ratio";
 import { useForm } from "react-hook-form";
 import { useEffect, useMemo } from "react";
-import { Media, Tag, Template } from "@/components/providers/payload-types";
+import {
+  Invitation,
+  Media,
+  Tag,
+  Template,
+} from "@/components/providers/payload-types";
 import { PencilIcon } from "lucide-react";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@repo/ui/components/ui/tabs";
 import { FormInput } from "@/components/pages/panel/form-input";
+import { InvitationContentForm } from "@/components/pages/panel/invitation-content-form";
 import { DeleteButton } from "@/components/refine-ui/buttons/delete";
 import { PreviewButton } from "./preview-button";
 import { GoToButton } from "./goto-button";
@@ -68,6 +80,12 @@ export default function TemplateEditPage() {
         description: true,
         slug: true,
         tags: true,
+        // `data` carries the designer's content-field definitions (they live on
+        // the reserved `content` data source's schema), and `contentValues` the
+        // customer's answers. `data` is the project JSON, so this is not a cheap
+        // field to select — but it is the only source of the field list.
+        data: true,
+        contentValues: true,
       },
       depth: 1,
     },
@@ -128,6 +146,7 @@ export default function TemplateEditPage() {
     form.reset({
       title: defaultValues.title,
       slug: defaultValues.slug || "",
+      description: defaultValues.description || "",
       tags: defaultValues.tags || [],
     });
   }, [defaultValues]);
@@ -148,10 +167,35 @@ export default function TemplateEditPage() {
         ]}
       />
       <LoadingOverlay loading={formLoading || isPending}>
+        <Tabs defaultValue="content" className="px-12">
+          {/* Content first: filling it in is the customer's actual job, and the
+              editor is the advanced path. */}
+          <TabsList>
+            <TabsTrigger value="content">Content</TabsTrigger>
+            <TabsTrigger value="details">Details</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="content" className="pt-4">
+            {defaultValues && (
+              <InvitationContentForm
+                invitationId={id as string}
+                data={defaultValues.data}
+                contentValues={
+                  (defaultValues as unknown as Invitation).contentValues as Record<
+                    string,
+                    unknown
+                  > | null
+                }
+                onSaved={() => query?.refetch()}
+              />
+            )}
+          </TabsContent>
+
+          <TabsContent value="details">
         <Form {...form}>
           <form
             onSubmit={form.handleSubmit(handleSubmit)}
-            className="px-12 flex flex-row-reverse gap-5"
+            className="flex flex-row-reverse gap-5"
           >
             <div className="flex flex-col grow gap-5">
               <div className="flex flex-col gap-2 w-2xs">
@@ -220,6 +264,8 @@ export default function TemplateEditPage() {
             </div>
           </form>
         </Form>
+          </TabsContent>
+        </Tabs>
       </LoadingOverlay>
     </EditView>
   );

@@ -36,7 +36,14 @@ describe('Public by-slug endpoints', () => {
     return { status: res.status, body: await res.json() }
   }
 
-  const invitationHandler = createPublicDocHandler('invitations', isInvitationPublished)
+  // Must mirror the wiring in the collection configs, or these tests stop
+  // guarding the real endpoints. `contentValues` is whitelisted for invitations
+  // only: the published page renders the customer's answers, and omitting it
+  // would make production show the designer's placeholders while preview showed
+  // the real values.
+  const invitationHandler = createPublicDocHandler('invitations', isInvitationPublished, [
+    'contentValues',
+  ])
   const templateHandler = createPublicDocHandler('templates', isTemplatePublished)
 
   beforeAll(async () => {
@@ -48,6 +55,7 @@ describe('Public by-slug endpoints', () => {
       data: {
         title: `Published Invitation ${uid()}`,
         data: { state: 'production', pages: [] },
+        contentValues: { brideName: 'Ayu' },
       },
       user: owner,
     })
@@ -88,11 +96,23 @@ describe('Public by-slug endpoints', () => {
   it('never leaks owner, team or internal wiring', async () => {
     const { body } = await callAnonymously(invitationHandler, publishedInvitation.slug)
     expect(Object.keys(body).sort()).toEqual(
-      ['data', 'description', 'id', 'slug', 'title', 'updatedAt'].sort(),
+      ['contentValues', 'data', 'description', 'id', 'slug', 'title', 'updatedAt'].sort(),
     )
     expect(body.owner).toBeUndefined()
     expect(body.team).toBeUndefined()
     expect(body.meta).toBeUndefined()
+  })
+
+  it("serves the customer's content answers, so production matches preview", async () => {
+    const { body } = await callAnonymously(invitationHandler, publishedInvitation.slug)
+    expect(body.contentValues).toEqual({ brideName: 'Ayu' })
+  })
+
+  it('does not add contentValues to templates, which have no such field', async () => {
+    const { body } = await callAnonymously(templateHandler, publicTemplate.slug)
+    expect(Object.keys(body).sort()).toEqual(
+      ['data', 'description', 'id', 'slug', 'title', 'updatedAt'].sort(),
+    )
   })
 
   it('404s an unpublished invitation', async () => {

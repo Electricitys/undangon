@@ -9,6 +9,8 @@ export type PublicDoc = {
   description?: string | null;
   slug?: string | null;
   data?: unknown;
+  /** Invitations only: the customer's content-field answers. */
+  contentValues?: unknown;
   updatedAt?: string;
 };
 

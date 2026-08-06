@@ -14,14 +14,21 @@ const dataSchema = z.object({
   title: z.string().optional(),
   description: z.string().optional(),
   slug: z.string().optional(),
-  visibility: z.string().optional(),
-  coverAsset: z.string().optional(),
   thumbnailAsset: z.string().optional(),
   assets: z.array(z.number()).optional(),
+  contentValues: z.record(z.string(), z.unknown()).optional(),
+  // Zod strips unknown keys, so every key the editor persists must be listed
+  // here or it is silently dropped. `state` in particular gates the public
+  // endpoint (`isInvitationPublished`) — omitting it made publishing a no-op
+  // and left `/i/[slug]` permanently 404. Inner keys are optional so a save
+  // from an older project shape cannot 400.
   data: z
     .object({
+      title: z.string().optional(),
+      state: z.string().optional(),
       dataSources: z.array(z.any()),
       pages: z.array(z.any()),
+      fontFamilies: z.array(z.any()).optional(),
       symbols: z.array(z.any()),
       styles: z.array(z.any()),
     })
@@ -101,9 +108,8 @@ export const InvitationUpdateByIdHandler: PayloadHandler = async (req) => {
       ...(data.title !== undefined && { title: data.title }),
       ...(data.description !== undefined && { description: data.description }),
       ...(data.slug !== undefined && { slug: data.slug }),
-      ...(data.visibility !== undefined && { visibility: data.visibility as any }),
-      ...(data.coverAsset !== undefined && { coverAsset: data.coverAsset as any }),
       ...(data.assets !== undefined && { assets: data.assets as any }),
+      ...(data.contentValues !== undefined && { contentValues: data.contentValues }),
       ...(data.data !== undefined && { data: data.data }),
       ...(data.meta !== undefined && { meta: data.meta }),
       ...(data.tags !== undefined && { tags: data.tags }), // Clean array of strings saved right to your JSON type field

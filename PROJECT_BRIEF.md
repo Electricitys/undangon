@@ -51,12 +51,17 @@ connects them.
 0. **Choose a space.** Every user works inside a **space** — their private *Personal* space or a
    shared **team**. The space switcher in the sidebar decides which invitations and templates they
    see, and which space new content is created in.
-1. **Start — pick or build.** A customer creates an invitation and optionally chooses a public
-   template. The template's design is **snapshot-copied** into their invitation — an independent
-   copy, not a live link.
-2. **Edit — design in the editor.** They edit blocks, text, images, cover screen, and background
-   audio in the visual editor. Content can be bound to data sources for dynamic fields.
-3. **Publish — go live.** Publishing toggles state to *production* and renders the page
+1. **Start — browse and pick.** A customer browses `/catalog` by event **category** (wedding,
+   birthday, thanksgiving…) and starts an invitation from a public template. The template's design
+   is **snapshot-copied** into their invitation — an independent copy, not a live link — along with
+   the designer's **content fields** and their placeholder values.
+2. **Fill in — the content form.** The customer's main surface is the *Content* tab on their
+   invitation: a plain form of exactly the fields the designer declared (names, photos, date,
+   venue). No drag-and-drop required. The editor remains available as the advanced path.
+3. **Edit — design in the editor.** Designers (and customers who want to) edit blocks, text,
+   images, cover screen, and background audio in the visual editor. Elements can be bound to
+   content fields or to data sources for dynamic values.
+4. **Publish — go live.** Publishing toggles state to *production* and renders the page
    server-side at `/i/[slug]` through the **same headless renderer** used by preview and the
    editor canvas, so what you edit is what publishes. Unpublish flips it back. Versions and
    drafts are kept.
@@ -94,6 +99,57 @@ Registered plugins:
   `DataSources`, `CanvasViewport` (auto-fit), `General`.
 - App-added: `AssetManager`, `FontPicker`, `Cover/Audio` block (wedding cover screen +
   background audio) — the cover block now runs on every surface via `environments`.
+- Template editor only: `ContentFields` (see below).
+
+Plugin sets are **per resource**, chosen through `ResourceEditorConfig` in `resource-editor.tsx`
+(`UNDANGON_TEMPLATE_EDITOR_PLUGINS` vs. `UNDANGON_INVITATION_EDITOR_PLUGINS`) — this is where the
+customer/designer split reaches inside the editor.
+
+### Content fields — the designer ↔ customer contract
+
+A designer declares *what content the customer must supply*; the customer fills a plain form; the
+values render into the published page. The whole thing hangs off **one reserved data source**, so
+every binding path is deterministic:
+
+```
+content.values.<fieldName>  →  data.dataSources[{id:"content"}].records[{id:"values"}][fieldName]
+```
+
+- **Field definitions** live as extra keys on that source's `schema`, *inside* the project JSON —
+  GrapesJS permits arbitrary schema keys and persists them, and `TemplateDataSchema`'s
+  `additionalProperties: false` only binds the *top* level of `data`. So the schema needs no column
+  of its own, and copy-on-use carries it to the invitation for free. Authored in the **Content
+  Fields** sidebar panel (`packages/editor/src/plugins/ContentFields/`); a field's `name` is
+  immutable after creation, because renaming would orphan every binding placed on the canvas.
+- **Binding** is a `{type:"data-variable", path}` resolver, which GrapesJS core resolves in props,
+  attributes *and* styles, watches for record changes, and round-trips through `toJSON()`. The
+  engine was already there; what was added is the UI — a picker on the `content` (text) and `src`
+  (image) traits, which offers content fields flat plus **every other data source** as
+  source → record → field. Two GrapesJS constraints are load-bearing: bound text must have its
+  children cleared and `editable: false` (or the RTE's `set('content','')` silently drops the
+  resolver), and bound images need `removeAttributes('src')` before setting the prop (or the
+  constructor clobbers it on the next load). See
+  [`docs/features/content-fields.md`](./docs/features/content-fields.md).
+- **Customer answers** live in `invitations.contentValues`, which is authoritative. They are merged
+  into the record at read time by `withContentValues` and stripped again on write by
+  `withoutContentValues` (`packages/editor/src/content-fields/` — pure, dependency-free, unit
+  tested), so `data` never holds a second divergent copy. The merge happens inside
+  `renderProjectData`, which means all four public routes and the editor canvas agree by
+  construction. An unresolvable path renders **empty, never literal**.
+
+### Field kinds — one vocabulary, `control` vs. `type`
+
+Every editable field declares a **`control`** (how it is edited: text, textarea, image, colour,
+url, choice, number, yes/no, date, date & time) and a **`type`** (how GrapesJS stores it: `string`,
+`number`, `boolean`, `date`). `CONTENT_FIELD_CONTROLS` in `packages/editor/src/content-fields/` is
+the single registry behind the Content Fields panel, the Data Sources record editor, and the
+renderers — add a kind once and it appears in all three.
+
+The split exists because the two were previously conflated: the data-source editor offered
+`string | number | color | image` as one "type", where `color`/`image` are not GrapesJS primitives
+and `string`/`number` had no matching renderer — so a number field silently rendered a text input
+and stored a string. `inferContentFieldControl` migrates fields written under the old scheme, so
+existing projects keep working.
 
 ### Storage & render — JSON in, consistent page out
 
@@ -198,26 +254,35 @@ on top. This closed a real duplicate-team bug caused by a check-then-act race in
 
 ## 6. Domain model — data & the two sides
 
-Everything lives in Payload collections (`apps/api/src/collections/`). Notably, **customers and
-designers share one `users` table**, distinguished only by a `roles` multi-select — the
-two-sided split exists as a role enum but is barely differentiated in behavior today (the one
-real gate: the Templates menu is shown only to designers/admins via
-`apps/web/components/pages/panel/nav-main.tsx`).
+Everything lives in Payload collections (`apps/api/src/collections/`). **Customers and designers
+share one `users` table**, distinguished by a `roles` multi-select (`saveToJWT`, so role checks are
+free on both client and server). The split is now behavioural, not just cosmetic:
+
+- **Server guards.** `requireRole()` (`components/providers/server-auth.ts`) gates route segments via
+  `layout.tsx` files — `(panel)/templates`, `(panel-editor)/templates` and `(panel)/users`. Hiding a
+  menu item is not a guard; before this, `/templates/*` was reachable by typing the URL.
+- **Role-aware nav.** `nav-main.tsx` renders grouped, gated sections: customers get *Browse
+  Templates* (`/catalog`), designers additionally get a *Designer Studio* group. Groups with no
+  visible items render nothing, label included. The predicates and the server guards share
+  `DESIGNER_ROLES` / `ADMIN_ROLES` from `components/constants.ts` so they cannot drift.
+- **Editor surface.** The Content Fields authoring panel appears only in the template editor.
+- `system-admin` is deliberately excluded from `DESIGNER_ROLES`: it is a platform-operator role.
 
 | Collection | Role | Key detail |
 |---|---|---|
 | `users` | Accounts + roles | roles: `system-admin / admin / user / designer` |
-| `templates` | Designer output | belongs to a `team`; visibility: `private / public / unlisted`; versioned |
-| `invitations` | Customer product | belongs to a `team`; snapshot-copies `template.data`; drafts + versions |
+| `templates` | Designer output | belongs to a `team`; visibility: `private / public / unlisted`; `category` enum (indexed); content-field schema inside `data`; versioned |
+| `invitations` | Customer product | belongs to a `team`; snapshot-copies `template.data`; `template` back-reference; `contentValues` (customer answers); `description`; drafts + versions |
 | `media` / `tags` / `blocks` | Assets & content | uploads, tagging, reusable editor blocks |
 | `plans` | Billing (stub) | schema only: `priceCents`, `currency` |
 | `teams` | Spaces (personal + shared) | `isPersonal`, `owner`, members[] with owner/member roles; unique `personalKey` |
 | `keys` | API keys | API-key-only auth (`disableLocalStrategy`), owned by a user |
 
-**Copy-on-use, by design.** Using a template snapshots its `data` into the invitation with no
-back-reference (`apps/web/app/(auth)/(panel)/invitations/create/page.tsx`). Simple and safe —
-but later template edits don't propagate, and there's no link between a template and who used
-it (something a marketplace will eventually need).
+**Copy-on-use, by design.** Using a template snapshots its `data` into the invitation
+(`apps/web/app/(auth)/(panel)/invitations/create/page.tsx`), and seeds `contentValues` from the
+designer's placeholder defaults so the page never renders blank. Simple and safe — later template
+edits still don't propagate. There is now a `template` relationship, but it is **provenance only**
+(who used what — the join a marketplace needs), not a live dependency.
 
 ---
 
@@ -226,13 +291,14 @@ it (something a marketplace will eventually need).
 | Capability | State | What exists in code |
 |---|---|---|
 | Visual invitation editor | ✅ Built | GrapesJS + plugin system, unified `UserEditor` / `ResourceEditor` |
-| Templates (create + public/private) | ✅ Built | visibility field, designer authoring |
+| Templates (create + public/private) | ✅ Built | visibility field, `category` enum, designer authoring |
+| Content fields (designer form → customer form) | ✅ Built | reserved `content` data source, authoring panel, bind-to-field UI, render-time merge |
 | Invitation create & publish | ✅ Built | copy-on-use, publish/unpublish, env-consistent shared render |
 | Auth & roles | ✅ Built | cookie sessions, proactive refresh + in-place re-login, server guards, SSR-as-user; role-gated nav |
 | Media, fonts, versioning | ✅ Built | uploads, font service, drafts + versions |
 | Teams / spaces | ✅ Built | personal + shared spaces, switcher, `/teams` member management, team-scoped content & access control |
 | Automated tests | ✅ Built | 73 Payload integration tests (vitest) covering every collection + the global |
-| Customer/designer differentiation | 🟡 Partial | role enum + one menu gate; little behavioral split |
+| Customer/designer differentiation | ✅ Built | role enum, server-side route guards, role-aware grouped nav, per-resource editor plugin sets, customer catalog vs. designer authoring |
 | Billing & plans | 🟡 Partial | `plans` schema + placeholder page; no logic |
 | AI template generation | 🔭 Planned | no code or AI dependencies yet |
 | Marketplace + revenue share | 🔭 Planned | marketing copy only; no purchase model |
@@ -258,6 +324,38 @@ promising template sales and revenue sharing
 
 ## 9. Roadmap
 
+### 9a. Event features — the near-term product bets
+
+These are the features that make a digital invitation useful *as an event tool* rather than a
+pretty page, and they are what the Indonesian market expects. All four are **planned, not built**,
+and each needs an external service or a new public write path — call that out in any estimate.
+
+1. **RSVP + unique guest codes.** A `guests` collection per invitation, each guest holding a unique
+   code, reached via `/i/[slug]?to=CODE`. At render, inject a **second data source** (`guest`)
+   alongside `content`, so a designer binds "Dear {guest.name}" exactly the way they bind content
+   fields today — the merge layer built for content fields extends to this directly. Guests confirm
+   attendance and companion count. *Needs:* a rate-limited anonymous write endpoint, per-code
+   lookup that resists enumeration, and a share kit (per-guest WhatsApp message with their link).
+   Highest-value item on this list, and the natural next step architecturally.
+2. **Digital gift / cashless (kado digital).** Bank and e-wallet accounts with copy-to-clipboard,
+   plus a QRIS image. Near-universal in Indonesian wedding invitations. Cheap once content fields
+   support a **repeatable** field type — which today's scalar-only binding does not, so this needs a
+   repeater block (GrapesJS data collections) first. *Needs:* no external service for the display
+   itself; a payment gateway only if the platform wants to intermediate the money.
+3. **Wishes / guestbook (buku tamu).** Public moderated message stream on the published page. Drives
+   return visits and sharing. *Needs:* an anonymous public **write** endpoint — the first one in the
+   system, so rate limiting, spam/abuse handling, and moderation tooling are the real work, not the
+   UI.
+4. **QR check-in for organizers.** Scan a guest's QR at the door to mark arrival; pairs with (1) and
+   is the feature that sells to event organizers, so it justifies a paid tier. *Needs:* a camera
+   scanning surface (or a companion app), an operator role distinct from the invitation owner, and
+   offline tolerance at venues with poor signal.
+
+Gallery/repeatable content fields are a shared prerequisite for (2) and for photo galleries
+generally: the current binding is scalar-only.
+
+### 9b. Platform roadmap
+
 1. **AI template generation.** Let customers and designers generate a starting template from a
    prompt, producing editor-ready project JSON.
    *Needs:* an AI provider integration, a prompt→GrapesJS-JSON pipeline that conforms to the
@@ -282,18 +380,32 @@ promising template sales and revenue sharing
 - **[Security] Set `ALLOWED_ORIGINS` per environment.** CORS + CSRF are now an allowlist (was
   `cors: '*'`), and that list is **empty by default in production**. Deliberate, but it must be
   configured wherever cross-origin credentialed calls are expected.
-- **[Product] Designer/customer split is thin.** Both sides share one user table with only a
-  role enum and a single menu gate. A real marketplace will need distinct designer identity,
-  profiles, and permissions.
+- **[Product] Designer identity is still thin.** The split is now enforced (route guards, nav,
+  editor surfaces), but `designer` is a role flag, not an identity: no public profile, no portfolio,
+  no payout details. A marketplace needs all three.
+- **[Editor] Content fields are scalar-only.** Repeatable fields (galleries, gift accounts, an
+  agenda) need a GrapesJS data-collection repeater. This blocks two roadmap items (§9a.2 and photo
+  galleries), and is the most-requested shape.
 - **[Foundations] Monetization has no plumbing.** No payment gateway, no entitlement model,
   empty billing page (`apps/web/app/(auth)/(panel)/billing/page.tsx` renders a placeholder div).
   These are prerequisites for both the marketplace and subscriptions — likely the biggest build
   ahead.
-- **[Ops] Migration/push drift.** Dev syncs the schema via `POSTGRES_PUSH`, so committed migrations
-  can show as *not run* while their columns already exist. Run `payload migrate:status` and
-  reconcile before deploying.
+- **[Ops] Migration/push drift — now three migrations deep.** Dev syncs the schema via
+  `POSTGRES_PUSH`, so committed migrations show as *not run* while their columns already exist.
+  `payload migrate:status` currently reports `20260804_080904`,
+  `20260805_015423_personal_team_key` and `20260805_063923_template_category_invitation_content` as
+  not run; all three are in fact applied to the dev database. Running `payload migrate` against dev
+  would therefore fail on the first of them. Reconcile (baseline the migrations table) before any
+  deploy — this gets more expensive with every migration added.
+- **[Editor] Field renaming is blocked, not solved.** A field's `name` is immutable after creation
+  in both the Content Fields and Data Sources panels, because a rename would orphan every
+  `<source>.<record>.<field>` resolver already placed on the canvas. Supporting it properly means
+  rewriting binding paths across all pages — worth doing, but it is its own piece of work.
 - **[Hygiene] Dead scaffolding.** Legacy pieces (`/testing-editor`, starter `apps/docs`, the unused
   `Tags.access.ts` / `Tags.hooks.ts`) linger. Cheap cleanup that reduces confusion.
+- **[Docs] `PROJECT_BRIEF.html` is hand-written, not generated.** It drifts from the markdown on
+  every substantive edit and has to be updated by hand. Either generate it from `PROJECT_BRIEF.md`
+  or drop it.
 
 ---
 
@@ -303,13 +415,16 @@ promising template sales and revenue sharing
 - **Data models:** `apps/api/src/collections/` (`Users`, `Templates`, `Invitations`, `Plans`, `Teams`, `Blocks`, `Media`, `Tags`, `Keys`)
 - **Access / RBAC:** `apps/api/src/collections/*/access.ts`, `apps/api/src/utils/check-rbac.ts`
 - **Editor package:** `packages/editor/src/` (core: `components/Editor/{index,provider}.tsx`; plugin contract: `types/plugin.ts`; env selector: `helper/plugins-for-env.ts`)
+- **Content fields:** contract + control registry + merge helpers `packages/editor/src/content-fields/` (+ `content-fields.test.ts`, run with `pnpm --filter @repo/editor test`); designer panel `packages/editor/src/plugins/ContentFields/`; bind UI `packages/editor/src/components/Editor/components/ContentBinding/`; customer form `apps/web/components/pages/panel/invitation-content-form.tsx`; catalog `apps/web/app/(auth)/(panel)/catalog/page.tsx`; deep dive `docs/features/content-fields.md`
+- **Data sources panel:** `packages/editor/src/plugins/DataSources/data-source-manager/` — record editor (`data-source-item-details-list.tsx`), field dialog (`data-source-item-field-dialog.tsx`), renderers `fields/` keyed by control via `fields/registry.tsx`, shared two-way binding `fields/use-record-field.ts`
+- **Role split:** `apps/web/components/providers/server-auth.ts` (`requireRole`), `apps/web/components/constants.ts` (`DESIGNER_ROLES` / `ADMIN_ROLES` / `TEMPLATE_CATEGORY_OPTIONS`), route guards at `app/(auth)/(panel)/{templates,users}/layout.tsx` and `app/(auth)/(panel-editor)/templates/layout.tsx`, nav `components/pages/panel/nav-main.tsx`
 - **Shared headless renderer:** `packages/editor/src/render/render-project-data.ts` (`renderProjectData`)
 - **App editor:** `apps/web/components/pages/editor/{editor.tsx (UserEditor), resource-editor.tsx, editor-page.tsx, editor-config.tsx, runtime-plugins.ts}`
 - **Public render helper:** `apps/web/components/pages/public/render-public-project.tsx` (behind `app/(public)/{i,t}/[slug]/{page,preview/page}.tsx`)
 - **Frontend providers:** `apps/web/components/providers/{auth-provider, data-provider, server-side-data-provider}.ts`
 - **Auth / sessions:** `apps/web/components/providers/{server-auth, session-store, session-actions, auth-storage}.ts`; `apps/web/components/pages/panel/{auth-route, session-keeper, relogin-dialog}.tsx`; Payload auth on `apps/api/src/collections/Users.ts`; docs: `docs/auth/README.md`
 - **Teams / spaces:** `apps/api/src/collections/Teams/` (config, access, `endpoints/teams-mine.ts`); `apps/api/src/utils/{ensure-personal-team, with-user-lock, content-access, attach-team-hook}.ts`; web: `components/providers/space-provider.tsx`, `components/pages/panel/{team-switcher, create-team-dialog}.tsx`, `app/(auth)/(panel)/teams/`
-- **Tests:** `apps/api/tests/int/` (+ `helpers.ts`, coverage map in `tests/README.md`); config `apps/api/vitest.config.mts`
+- **Tests:** `apps/api/tests/int/` (+ `helpers.ts`, coverage map in `tests/README.md`); config `apps/api/vitest.config.mts`. Note `invitation-update-endpoint.int.spec.ts` guards the editor save path: its zod schema *strips* unknown keys, which once silently dropped `data.state` and made publishing a no-op.
 - **API proxy:** `apps/web/proxy.ts`
 - **Copy-on-use flow:** `apps/web/app/(auth)/(panel)/invitations/create/page.tsx`
 - **Marketplace vision (copy only):** `apps/web/components/pages/welcome/{pricing,features,how-it-works-section}.tsx`

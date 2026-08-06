@@ -5,25 +5,23 @@ import { useDataSource } from "./provider";
 import { DataSource } from "grapesjs";
 import { Item, ItemActions, ItemContent } from "@repo/ui/components/ui/item";
 import { Separator } from "@repo/ui/components/ui/separator";
-import {
-  CopyIcon,
-  MoreHorizontalIcon,
-  PencilIcon,
-  TrashIcon,
-} from "lucide-react";
+import { CopyIcon, LockIcon, MoreHorizontalIcon, TrashIcon } from "lucide-react";
 import { Button } from "@repo/ui/components/ui/button";
 import { EditorOverlayPortal } from "@repo/editor/components/Editor/components/Layout/editor-overlay-portal";
-import { DataSourceItemDetails } from "./data-source-item-details";
+import { generateId } from "@repo/ui/lib/generate-id";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@repo/ui/components/ui/dropdown-menu";
+import { CONTENT_DS_ID } from "../../../content-fields";
+import { DataSourceItemDetails } from "./data-source-item-details";
 
 export const DataSourceItems = () => {
-  const { resources, remove } = useDataSource();
+  const { resources, remove, add } = useDataSource();
   const [selected, setSelected] = useState<DataSource["id"] | null>(null);
+
   const handleRemove = (event: MouseEvent, id: string | number) => {
     event.stopPropagation();
     event.preventDefault();
@@ -31,18 +29,41 @@ export const DataSourceItems = () => {
     setSelected(null);
   };
 
+  /**
+   * Clone was a no-op menu item. Copies the schema and records under a fresh id;
+   * record ids are regenerated so the two sources cannot alias each other.
+   */
+  const handleClone = (event: MouseEvent, item: DataSource) => {
+    event.stopPropagation();
+    event.preventDefault();
+    const id = generateId();
+    add(
+      id,
+      item.getRecords().map((record) => ({
+        ...record.toJSON(),
+        id: generateId(),
+      })),
+      {
+        label: `${(item.get("label") as string) || item.id} copy`,
+        schema: item.get("schema") || {},
+      },
+    );
+  };
+
   const handleSelect = (item: DataSource) => {
-    if (item.id === selected) {
-      setSelected(null);
-    } else {
-      setSelected(null);
-      setSelected(item.id);
-    }
+    setSelected(item.id === selected ? null : item.id);
   };
 
   return (
     <div>
       {resources.map((item) => {
+        // The reserved content source's id is baked into every
+        // `content.values.*` binding on the canvas, and its schema is the
+        // designer's authored field list. Deleting or renaming it (rename
+        // rewrites the id) would orphan all of them, so it is read-only here and
+        // managed from the Content Fields panel instead.
+        const isReserved = item.id === CONTENT_DS_ID;
+
         return (
           <Fragment key={item.id}>
             <Item
@@ -61,30 +82,37 @@ export const DataSourceItems = () => {
                   </div>
                 </ItemContent>
                 <ItemActions>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant={"ghost"} size={"icon-sm"}>
-                        <MoreHorizontalIcon className="size-5" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent>
-                      <DropdownMenuItem>
-                        <PencilIcon />
-                        <span>Rename</span>
-                      </DropdownMenuItem>
-                      <DropdownMenuItem>
-                        <CopyIcon />
-                        <span>Clone</span>
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        variant="destructive"
-                        onClick={(e) => handleRemove(e, item.id)}
-                      >
-                        <TrashIcon />
-                        <span>Delete</span>
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+                  {isReserved ? (
+                    <span
+                      className="text-muted-foreground px-2"
+                      title="Managed from the Content Fields panel"
+                    >
+                      <LockIcon className="size-3.5" />
+                    </span>
+                  ) : (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant={"ghost"} size={"icon-sm"}>
+                          <MoreHorizontalIcon className="size-5" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent>
+                        {/* Rename lives in the detail view's inline-edit title;
+                            a second entry point here was a dead stub. */}
+                        <DropdownMenuItem onClick={(e) => handleClone(e, item)}>
+                          <CopyIcon />
+                          <span>Clone</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          variant="destructive"
+                          onClick={(e) => handleRemove(e, item.id)}
+                        >
+                          <TrashIcon />
+                          <span>Delete</span>
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  )}
                 </ItemActions>
               </a>
             </Item>
@@ -97,8 +125,6 @@ export const DataSourceItems = () => {
           <DataSourceItemDetails dataSourceId={selected} />
         </EditorOverlayPortal>
       )}
-      {/*{selected &&
-        <DataSourceItemDetails dataSourceId={selected} />}*/}
     </div>
   );
 };

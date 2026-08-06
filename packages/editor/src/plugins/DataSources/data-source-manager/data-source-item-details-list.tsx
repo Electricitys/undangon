@@ -15,79 +15,159 @@ import {
   getCoreRowModel,
   useReactTable,
 } from "@tanstack/react-table";
-import {
-  DataRecord,
-  DataSource,
-  DataSourceSchema,
-  type DataFieldSchemas,
-} from "grapesjs";
-import { FC, useEffect, useMemo, useState } from "react";
-import { DataRecordField } from "./data-record-field";
+import { DataRecord, DataSource, DataSourceSchema } from "grapesjs";
+import { FC, useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "@repo/ui/components/ui/button";
-import { DataSourceItemAddField } from "./data-source-item-detail-add-field";
-import { DataSourceItemEditField } from "./data-source-item-detail-edit-field";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@repo/ui/components/ui/dropdown-menu";
+import { MoreHorizontalIcon, PencilIcon, PlusIcon, TrashIcon } from "lucide-react";
+import {
+  CONTENT_DS_ID,
+  contentFieldControl,
+  inferContentFieldControl,
+} from "../../../content-fields";
+import { DataRecordField } from "./data-record-field";
+import {
+  DataSourceItemFieldDialog,
+  FieldDraft,
+} from "./data-source-item-field-dialog";
+import { useDataSource } from "./provider";
 
 const EMPTY_RECORDS: any[] = [];
 const EMPTY_SCHEMA: DataSourceSchema = {};
+
+/** `id` is the record key, not an editable field. */
+const isEditableField = (key: string) => key !== "id" && key !== "__p";
 
 export const DataSourceItemDetailsList: FC<{
   dataSourceId: DataSource["id"];
 }> = ({ dataSourceId }) => {
   const editor = useEditor();
+  const { removeRecord } = useDataSource();
   const [schema, setSchema] = useState<DataSourceSchema>(EMPTY_SCHEMA);
   const [records, setRecords] = useState<any[]>(EMPTY_RECORDS);
+  const [editing, setEditing] = useState<
+    { name: string; schema: Record<string, unknown> } | undefined
+  >();
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
 
-  const handleUpdateSchema = (updatedSchema: DataSourceSchema) => {
-    if (!editor || !dataSourceId) return;
-    const DataSources = editor.DataSources;
+  const isReserved = dataSourceId === CONTENT_DS_ID;
 
-    const ds = DataSources.get(dataSourceId as string) || null;
-    ds.upSchema(updatedSchema);
-    setSchema(updatedSchema);
+  const source = useCallback(
+    () => editor?.DataSources.get(dataSourceId as string) ?? null,
+    [editor, dataSourceId],
+  );
+
+  /**
+   * Whole-object `set`, not `upSchema`. `upSchema` is an `Object.assign` merge,
+   * so it cannot express a field deletion or a rename.
+   */
+  const commitSchema = useCallback(
+    (next: Record<string, unknown>) => {
+      const ds = source();
+      if (!ds) return;
+      ds.set("schema", next as never);
+      ds.trigger("data");
+      setSchema(next as DataSourceSchema);
+    },
+    [source],
+  );
+
+  const rawSchema = useCallback((): Record<string, unknown> => {
+    const current = source()?.get("schema");
+    return current && typeof current === "object" ? { ...(current as object) } : {};
+  }, [source]);
+
+  const handleSubmitField = useCallback(
+    (draft: FieldDraft) => {
+      const next = rawSchema();
+      const previous = (next[draft.name] ?? {}) as Record<string, unknown>;
+
+      // Merge over the existing entry rather than replacing it. The old edit
+      // handler wrote `{ type }` and nothing else, which silently destroyed every
+      // other key — including the content-field metadata (group, required,
+      // helpText, default, order) that the Content Fields panel authors.
+      next[draft.name] = {
+        ...previous,
+        type: draft.type,
+        control: draft.control,
+        ...(draft.label !== undefined && { label: draft.label }),
+        ...(draft.placeholder !== undefined && { placeholder: draft.placeholder }),
+        ...(draft.options !== undefined && { options: draft.options }),
+      };
+      commitSchema(next);
+    },
+    [commitSchema, rawSchema],
+  );
+
+  const handleRemoveField = useCallback(
+    (name: string) => {
+      const { [name]: _dropped, ...rest } = rawSchema();
+      commitSchema(rest);
+    },
+    [commitSchema, rawSchema],
+  );
+
+  const openCreate = () => {
+    setEditing(undefined);
+    setIsDialogOpen(true);
   };
 
-  const handleUpdateField = (fieldName: string, fieldType: string) => {
-    handleUpdateSchema({
-      ...schema,
-      [fieldName]: { type: fieldType } as DataFieldSchemas,
-    });
+  const openEdit = (name: string, fieldSchema: Record<string, unknown>) => {
+    setEditing({ name, schema: fieldSchema });
+    setIsDialogOpen(true);
   };
 
   const columns = useMemo<ColumnDef<DataRecord>[]>(() => {
-    const result = Object.keys(schema).map((key): ColumnDef<DataRecord> => {
-      const fieldMeta = (schema[key] || {}) as Record<string, string>;
-      const fieldLabel = "label" in fieldMeta ? fieldMeta.label : key;
-      const fieldType = "type" in fieldMeta ? fieldMeta.type : "string";
+    const fieldColumns = Object.keys(schema).map((key): ColumnDef<DataRecord> => {
+      const fieldSchema = (schema[key] ?? {}) as Record<string, unknown>;
+      const label = (fieldSchema.label as string) || key;
+      const control = contentFieldControl(inferContentFieldControl(fieldSchema));
 
       return {
         accessorKey: key,
         id: key,
-        header: () => {
-          return (
-            <div className="flex gap-2 items-center">
-              <div>{fieldLabel || key}</div>
-              <div className="text-xs text-muted-foreground font-mono grow">
-                {fieldType}
-              </div>
-              {key !== "id" && (
-                <div>
-                  <DataSourceItemEditField
-                    name={key}
-                    type={fieldType}
-                    onSubmit={({ name, type }) => handleUpdateField(name, type)}
-                  />
-                </div>
-              )}
+        header: () => (
+          <div className="flex gap-2 items-center">
+            <div>{label}</div>
+            <div className="text-xs text-muted-foreground font-mono grow">
+              {/* Show the control, which is what actually drives the editor,
+                  rather than the storage primitive the header used to print. */}
+              {control.value}
             </div>
-          );
-        },
+            {isEditableField(key) && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon-sm">
+                    <MoreHorizontalIcon className="size-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent>
+                  <DropdownMenuItem onClick={() => openEdit(key, fieldSchema)}>
+                    <PencilIcon />
+                    <span>Edit field</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    variant="destructive"
+                    onClick={() => handleRemoveField(key)}
+                  >
+                    <TrashIcon />
+                    <span>Delete field</span>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </div>
+        ),
         cell: (info) => {
-          const value = info.getValue();
-
-          if (key === "id") {
+          if (!isEditableField(key)) {
             return (
-              <div className="text-muted-foreground font-mono">
-                {String(value)}
+              <div className="text-muted-foreground font-mono text-xs">
+                {String(info.getValue() ?? "")}
               </div>
             );
           }
@@ -96,41 +176,52 @@ export const DataSourceItemDetailsList: FC<{
             <DataRecordField
               recordId={info.row.original.id as string}
               sourceId={dataSourceId as string}
-              type={fieldType}
+              schema={fieldSchema}
               name={key}
             />
           );
         },
       };
     });
+
     return [
-      ...result,
-      {
-        accessorKey: "preview",
-        id: "preview",
-        header: "Preview",
-        cell: () => {
-          return (
-            <Button size={"sm"} variant={"outline"}>
-              Preview
-            </Button>
-          );
-        },
-      },
+      ...fieldColumns,
       {
         accessorKey: "add-field",
         id: "add-field",
         header: () => (
-          <DataSourceItemAddField
-            onSubmit={({ name, type }) => handleUpdateField(name, type)}
-          />
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={openCreate}
+            title="Add field"
+          >
+            <PlusIcon />
+          </Button>
         ),
-        cell: () => {
-          return null;
-        },
+        // Row actions live in this column so every record can be removed —
+        // previously there was no way to delete a record at all. The reserved
+        // content source is exempt: its single `values` record is what every
+        // `content.values.*` path resolves through.
+        cell: (info) =>
+          isReserved ? null : (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              title="Delete record"
+              onClick={() =>
+                removeRecord(
+                  dataSourceId as string,
+                  info.row.original.id as string,
+                )
+              }
+            >
+              <TrashIcon className="size-4" />
+            </Button>
+          ),
       },
     ];
-  }, [schema, dataSourceId]);
+  }, [schema, dataSourceId, handleRemoveField, removeRecord, isReserved]);
 
   const table = useReactTable({
     data: records,
@@ -141,25 +232,26 @@ export const DataSourceItemDetailsList: FC<{
   useEffect(() => {
     if (!editor || !dataSourceId) return;
 
-    const DataSources = editor.DataSources;
-    const ds = DataSources.get(dataSourceId as string) || null;
-    const handleDataUpdate = () => {
-      if (ds) {
-        setSchema(ds.get("schema") || EMPTY_SCHEMA);
-        const rawRecords = ds.getRecords ? ds.getRecords() : [];
-        const formattedRecords = Array.isArray(rawRecords)
-          ? rawRecords.map((item) =>
-              typeof item.toJSON === "function" ? item.toJSON() : item,
-            )
-          : EMPTY_RECORDS;
-        setRecords(formattedRecords);
-      }
+    const refresh = () => {
+      const ds = editor.DataSources.get(dataSourceId as string);
+      if (!ds) return;
+      setSchema((ds.get("schema") as DataSourceSchema) || EMPTY_SCHEMA);
+      const raw = ds.getRecords?.() ?? [];
+      setRecords(
+        raw.map((item) =>
+          typeof item.toJSON === "function" ? item.toJSON() : item,
+        ),
+      );
     };
 
-    editor.on(`data:change`, handleDataUpdate);
-    handleDataUpdate();
+    // `data:change` is not a GrapesJS event — the previous listener never fired,
+    // so this table populated once on mount and then never reflected an added
+    // record, an edited field, or an undo. These are the real event names.
+    const events = "data data:add data:remove data:update data:path";
+    editor.on(events, refresh);
+    refresh();
     return () => {
-      editor.off(`data:change`, handleDataUpdate);
+      editor.off(events, refresh);
     };
   }, [editor, dataSourceId]);
 
@@ -208,6 +300,14 @@ export const DataSourceItemDetailsList: FC<{
           )}
         </TableBody>
       </Table>
+
+      <DataSourceItemFieldDialog
+        open={isDialogOpen}
+        onOpenChange={setIsDialogOpen}
+        existing={editing}
+        takenNames={Object.keys(schema)}
+        onSubmit={handleSubmitField}
+      />
     </div>
   );
 };

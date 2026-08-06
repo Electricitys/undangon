@@ -53,9 +53,13 @@ export const DataSourceProvider: FC<PropsWithChildren> = ({ children }) => {
     ) => {
       editor?.DataSources.add({
         id,
-        uniqueColumn: "id",
         records,
-        schema: { id: { type: "string" }, name: { type: "string" } },
+        // Defaults must not win over an explicit `schema` in `options`, and a
+        // caller that passes none should still get a usable starting field.
+        // (`uniqueColumn` used to be passed here; GrapesJS 0.23 has no such
+        // option — records are keyed by `DataRecord.id` — so it was dead weight
+        // being written into every saved project.)
+        schema: { name: { type: "string", control: "text" } },
         ...options,
       });
     },
@@ -81,13 +85,18 @@ export const DataSourceProvider: FC<PropsWithChildren> = ({ children }) => {
     [editor],
   );
 
-  const addRecord = useCallback((sourceId: string, record: DataRecordProps) => {
-    const source = editor?.DataSources.get(sourceId);
-    if (source) {
-      source.addRecord(record);
-      source.trigger("data");
-    }
-  }, []);
+  const addRecord = useCallback(
+    (sourceId: string, record: DataRecordProps) => {
+      const source = editor?.DataSources.get(sourceId);
+      if (source) {
+        source.addRecord(record);
+        source.trigger("data");
+      }
+    },
+    // `editor` was missing from the dependency list, so this closed over the
+    // first render's `undefined` editor and silently did nothing.
+    [editor],
+  );
 
   const removeRecord = useCallback(
     (sourceId: string, recordId: string) => {
@@ -120,7 +129,7 @@ export const DataSourceProvider: FC<PropsWithChildren> = ({ children }) => {
   useEffect(() => {
     if (!editor) return;
     const { DataSources } = editor;
-    const event = "data data:add data:remove data:update";
+    const event = "data data:add data:remove data:update data:path";
 
     const up = () => {
       setResources([...DataSources.getAll()]);
@@ -152,6 +161,7 @@ export const DataSourceProvider: FC<PropsWithChildren> = ({ children }) => {
       resources,
       add,
       remove,
+      getRecord,
       addRecord,
       removeRecord,
       updateRecord,

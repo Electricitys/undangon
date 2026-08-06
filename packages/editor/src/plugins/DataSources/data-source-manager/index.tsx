@@ -20,16 +20,9 @@ const DataSourceWrapper: FC = () => {
   const { add, sync } = useDataSource();
   const handleAddSource = () => {
     const id = generateId();
-    add(
-      id,
-      [
-        {
-          id: generateId(),
-          name: "testing",
-        },
-      ],
-      { label: id },
-    );
+    // One empty starter record, rather than the literal `name: "testing"` this
+    // used to seed into every new source (and into the saved project JSON).
+    add(id, [{ id: generateId() }], { label: `Data source ${id}` });
   };
 
   return (

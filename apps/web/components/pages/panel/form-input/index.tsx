@@ -21,11 +21,15 @@ import { Textarea } from "@repo/ui/components/ui/textarea";
 import { ControllerProps, FieldPath, FieldValues } from "react-hook-form";
 import {
   FormInputProps,
+  ImageFormInput,
   RadioFormInput,
   SelectFormInput,
   TagsFormInput,
 } from "./types";
 import { TagsInput } from "./tags-input";
+import { ImagePicker } from "./image-picker";
+import { Switch } from "@repo/ui/components/ui/switch";
+import { InputColor } from "@repo/ui/components/ui/seragam/input-color";
 import { cn } from "@repo/ui/lib/utils";
 import { Skeleton } from "@repo/ui/components/ui/skeleton";
 import {
@@ -74,7 +78,13 @@ export const FormInput = <
     case "select": {
       const { options } = props as SelectFormInput;
       renderInput = ({ field }) => (
-        <Select onValueChange={(value) => field.onChange(value)}>
+        // `value` is required: without it the trigger never reflects
+        // `form.reset(...)`, so every edit form silently showed an empty
+        // dropdown over a real stored value.
+        <Select
+          value={field.value ? String(field.value) : ""}
+          onValueChange={(value) => field.onChange(value)}
+        >
           <SelectTrigger className="w-full">
             <SelectValue placeholder={rest.placeholder} />
           </SelectTrigger>
@@ -111,6 +121,66 @@ export const FormInput = <
             <RadioGroupItem value={value as string}>{label}</RadioGroupItem>
           ))}
         </RadioGroup>
+      );
+      break;
+    }
+    case "number": {
+      renderInput = ({ field }) => (
+        <Input
+          {...field}
+          type="number"
+          value={field.value ?? ""}
+          onChange={(e) =>
+            field.onChange(e.target.value === "" ? "" : Number(e.target.value))
+          }
+          {...rest}
+        />
+      );
+      break;
+    }
+    case "date":
+    case "datetime": {
+      renderInput = ({ field }) => (
+        <Input
+          {...field}
+          type={type === "date" ? "date" : "datetime-local"}
+          value={(field.value as string) || ""}
+          {...rest}
+        />
+      );
+      break;
+    }
+    case "color": {
+      renderInput = ({ field }) => (
+        <InputColor
+          value={(field.value as string) || ""}
+          onChange={(value) => field.onChange(value)}
+          placeholder={rest.placeholder}
+        />
+      );
+      break;
+    }
+    case "switch": {
+      renderInput = ({ field }) => (
+        <div className="flex h-9 items-center">
+          <Switch
+            checked={!!field.value}
+            onCheckedChange={(v) => field.onChange(v)}
+            disabled={rest.readOnly}
+          />
+        </div>
+      );
+      break;
+    }
+    case "image": {
+      const { options } = props as ImageFormInput;
+      renderInput = ({ field }) => (
+        <ImagePicker
+          value={(field.value as string) || ""}
+          options={options}
+          onChange={(v) => field.onChange(v)}
+          placeholder={rest.placeholder}
+        />
       );
       break;
     }

@@ -1,4 +1,4 @@
-import { FC, useEffect, useState } from "react";
+import { FC } from "react";
 import { useEditorMaybe } from "@grapesjs/react";
 import {
   InputGroupInput,
@@ -6,47 +6,17 @@ import {
   InputGroup,
 } from "@repo/ui/components/ui/input-group";
 import { ImageIcon } from "lucide-react";
-import { useDataSource } from "../provider";
 import { DataRecordFieldBaseType } from "./registry";
+import { useRecordField } from "./use-record-field";
 
 export const ImageField: FC<DataRecordFieldBaseType> = ({ record, name }) => {
   const editor = useEditorMaybe();
-  const { updateRecord } = useDataSource();
-  const [internalValue, setInternalValue] = useState<string>(
-    record.get(name) || "",
-  );
-
-  // Handle changes from parent (GrapesJS record)
-  useEffect(() => {
-    const handleRecordChange = () => {
-      const recordValue = record.get(name) || "";
-      if (recordValue !== internalValue) {
-        setInternalValue(recordValue);
-      }
-    };
-
-    record.on("change:value", handleRecordChange);
-    return () => {
-      record.off("change:value", handleRecordChange);
-    };
-  }, [record, internalValue]);
-
-  // Debounced update to the record to prevent brute trigger updates
-  useEffect(() => {
-    const timeout = setTimeout(() => {
-      const currentValue = record.get(name) || "";
-      if (internalValue !== currentValue) {
-        updateRecord(record, { [name]: internalValue });
-      }
-    }, 400); // 400ms debounce
-
-    return () => clearTimeout(timeout);
-  }, [internalValue, record, updateRecord]);
+  const { value, setValue, focusProps } = useRecordField<string>(record, name);
 
   const handleOpenAssets = () => {
     editor?.AssetManager.open({
       select(asset, complete) {
-        setInternalValue(asset.getSrc());
+        setValue(asset.getSrc());
         if (complete) editor.AssetManager.close();
       },
     });
@@ -56,10 +26,11 @@ export const ImageField: FC<DataRecordFieldBaseType> = ({ record, name }) => {
     <InputGroup>
       <InputGroupInput
         placeholder="Image URL"
-        value={internalValue}
-        onChange={(e) => setInternalValue(e.target.value)}
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        {...focusProps}
       />
-      <InputGroupButton onClick={handleOpenAssets}>
+      <InputGroupButton onClick={handleOpenAssets} title="Choose from assets">
         <ImageIcon size={14} />
       </InputGroupButton>
     </InputGroup>

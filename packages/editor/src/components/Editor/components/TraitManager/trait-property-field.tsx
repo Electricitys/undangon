@@ -14,6 +14,9 @@ import { Button } from "@repo/ui/components/ui/button";
 import { cn } from "@repo/ui/lib/utils";
 import { Label } from "@repo/ui/components/ui/label";
 import { Switch } from "@repo/ui/components/ui/switch";
+import { ContentBindButton } from "../ContentBinding/content-bind-button";
+import { useContentBinding } from "../ContentBinding/use-content-binding";
+import FieldDataBound from "../StyleManager/fields/field-data-bound";
 
 interface StylePropertyFieldProps extends React.HTMLProps<HTMLDivElement> {
   trait: Trait;
@@ -50,6 +53,25 @@ export default function TraitPropertyField({
   const type = trait.getType();
   const defValue = trait.getDefault() || trait.attributes.placeholder;
   const value = trait.getValue();
+
+  // Custom flags set by the DataSources GrapesJS plugin. GrapesJS types
+  // `attributes` as `Partial<TraitProperties>`, which does not admit extra keys,
+  // but it accepts and preserves them at runtime.
+  const traitFlags = trait.attributes as Record<string, unknown>;
+
+  // Only traits declaring `canRef` offer content binding — today `content` on
+  // text and `src` on image.
+  const canRef = traitFlags["canRef"];
+  const {
+    isBindable,
+    bound,
+    sources,
+    contentFields,
+    bind,
+    bindContentField,
+    clear,
+  } = useContentBinding(trait.getName());
+  const showBindButton = Boolean(canRef) && isBindable;
 
   let inputToRender = (
     <Input
@@ -129,11 +151,38 @@ export default function TraitPropertyField({
       break;
   }
 
+  // A bound trait must not render its normal input: it would display the
+  // *resolved* value, and any keystroke would write a plain string — which is
+  // exactly what drops the resolver and silently unbinds.
+  if (bound) {
+    inputToRender = <FieldDataBound path={bound.path} onClear={clear} />;
+  } else if (traitFlags["bindOnly"]) {
+    inputToRender = (
+      <Input
+        value=""
+        readOnly
+        onChange={() => {}}
+        placeholder="Edit on canvas, or bind to a field"
+        className="w-full"
+      />
+    );
+  }
+
   return (
     <div {...rest} className={cn("mb-3 px-1 w-full")}>
       {type !== "checkbox" && (
-        <div className={cn("flex mb-2 items-center")}>
+        <div className={cn("flex mb-2 items-center gap-1")}>
           <Label className="grow capitalize">{trait.getLabel()}</Label>
+          {showBindButton && (
+            <ContentBindButton
+              contentFields={contentFields}
+              sources={sources}
+              boundPath={bound?.path}
+              onBindContentField={bindContentField}
+              onBindPath={bind}
+              onClear={clear}
+            />
+          )}
         </div>
       )}
       {inputToRender}

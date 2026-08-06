@@ -70,6 +70,43 @@ export type TagsFormInput<
   type: "tags";
   options: Option[];
 };
+export type NumberFormInput<
+  TFieldValues extends FieldValues = FieldValues,
+  TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>,
+  TTransformedValues = TFieldValues,
+> = GeneralFormInput<TFieldValues, TName, TTransformedValues> & {
+  type: "number";
+};
+export type DateFormInput<
+  TFieldValues extends FieldValues = FieldValues,
+  TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>,
+  TTransformedValues = TFieldValues,
+> = GeneralFormInput<TFieldValues, TName, TTransformedValues> & {
+  type: "date" | "datetime";
+};
+export type ColorFormInput<
+  TFieldValues extends FieldValues = FieldValues,
+  TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>,
+  TTransformedValues = TFieldValues,
+> = GeneralFormInput<TFieldValues, TName, TTransformedValues> & {
+  type: "color";
+};
+export type SwitchFormInput<
+  TFieldValues extends FieldValues = FieldValues,
+  TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>,
+  TTransformedValues = TFieldValues,
+> = GeneralFormInput<TFieldValues, TName, TTransformedValues> & {
+  type: "switch";
+};
+/** Selects an existing media URL. `options` are the user's library entries. */
+export type ImageFormInput<
+  TFieldValues extends FieldValues = FieldValues,
+  TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>,
+  TTransformedValues = TFieldValues,
+> = GeneralFormInput<TFieldValues, TName, TTransformedValues> & {
+  type: "image";
+  options: Option[];
+};
 
 export type FormInputProps<
   TFieldValues extends FieldValues = FieldValues,
@@ -82,4 +119,9 @@ export type FormInputProps<
   | SelectFormInput<TFieldValues, TName, TTransformedValues>
   | RadioFormInput<TFieldValues, TName, TTransformedValues>
   | TagsFormInput<TFieldValues, TName, TTransformedValues>
-  | FileFormInput<TFieldValues, TName, TTransformedValues>;
+  | FileFormInput<TFieldValues, TName, TTransformedValues>
+  | NumberFormInput<TFieldValues, TName, TTransformedValues>
+  | DateFormInput<TFieldValues, TName, TTransformedValues>
+  | ColorFormInput<TFieldValues, TName, TTransformedValues>
+  | SwitchFormInput<TFieldValues, TName, TTransformedValues>
+  | ImageFormInput<TFieldValues, TName, TTransformedValues>;

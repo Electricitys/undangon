@@ -31,12 +31,13 @@ export async function renderPublicProject({
   slug: string;
   env: RenderEnv;
 }): Promise<ReactElement> {
-  const projectData = await loadProjectData(resource, slug, env);
-  if (!projectData) notFound();
+  const loaded = await loadProjectData(resource, slug, env);
+  if (!loaded) notFound();
 
-  const { html, css } = renderProjectData(projectData, {
+  const { html, css } = renderProjectData(loaded.projectData, {
     plugins: UNDANGON_RUNTIME_PLUGINS,
     env,
+    contentValues: loaded.contentValues,
   });
 
   return (
@@ -48,14 +49,36 @@ export async function renderPublicProject({
   );
 }
 
+type LoadedProject = {
+  projectData: ProjectData;
+  /** Customer answers, merged into the reserved `content` data source at render. */
+  contentValues: Record<string, unknown> | null;
+};
+
+const asContentValues = (value: unknown): Record<string, unknown> | null =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+
+/**
+ * Both branches must return `contentValues` alongside the project, or preview and
+ * production diverge: preview reads the whole document as the owner and would
+ * show the customer's answers, while production would fall back to the
+ * designer's placeholders. The public endpoint whitelists `contentValues`
+ * explicitly for this reason.
+ */
 const loadProjectData = async (
   resource: PublicResource,
   slug: string,
   env: RenderEnv,
-): Promise<ProjectData | null> => {
+): Promise<LoadedProject | null> => {
   if (env === "production") {
     const doc = await fetchPublicDoc(resource, slug);
-    return (doc?.data as ProjectData) ?? null;
+    if (!doc?.data) return null;
+    return {
+      projectData: doc.data as ProjectData,
+      contentValues: asContentValues(doc.contentValues),
+    };
   }
 
   // Preview: only the owning team may see unpublished work.
@@ -63,12 +86,16 @@ const loadProjectData = async (
   if (!client) return null;
 
   const res = await client
-    .getOne<{ id: number; data: unknown }>({
+    .getOne<{ id: number; data: unknown; contentValues?: unknown }>({
       resource,
       id: 0,
       meta: { slug },
     })
     .catch(() => null);
 
-  return (res?.data?.data as ProjectData) ?? null;
+  if (!res?.data?.data) return null;
+  return {
+    projectData: res.data.data as ProjectData,
+    contentValues: asContentValues(res.data.contentValues),
+  };
 };

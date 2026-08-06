@@ -280,7 +280,7 @@
     <div class="col">
       <h2>What Undangon is today</h2>
       <p class="lead">Undangon is a web app for building and publishing <strong>digital invitations</strong>. The heart of the product is a drag-and-drop <strong>visual editor</strong>: a customer picks a template, edits it freely in the browser, and publishes it to a public link. Designers can create templates and make them public for customers to reuse.</p>
-      <p>The invitation editor, template library, publishing flow, and the customer/designer roles are <strong>built and working</strong>. The larger vision — AI template generation, a paid template marketplace with revenue sharing, and subscriptions — is <strong>designed but not yet built</strong>. This brief maps both, and is honest about the line between them.</p>
+      <p>The invitation editor, template library, publishing flow, the customer/designer split, and the content-field system that lets a customer personalise an invitation by filling a form are <strong>built and working</strong>. The larger vision — RSVP and guest management, AI template generation, a paid template marketplace with revenue sharing, and subscriptions — is <strong>designed but not yet built</strong>. This brief maps both, and is honest about the line between them.</p>
     </div>
     <div class="facts">
       <div class="fact"><div class="k">Core feature</div><div class="v">Visual editor<small>GrapesJS + plugin system</small></div></div>
@@ -478,13 +478,14 @@
         <thead><tr><th>Capability</th><th>State</th><th>What exists in code</th></tr></thead>
         <tbody>
           <tr><td>Visual invitation editor</td><td><span class="status s-good">Built</span></td><td>GrapesJS + plugin system, unified <code>UserEditor</code> / <code>ResourceEditor</code></td></tr>
-          <tr><td>Templates (create + public/private)</td><td><span class="status s-good">Built</span></td><td>visibility field, designer authoring</td></tr>
+          <tr><td>Templates (create + public/private)</td><td><span class="status s-good">Built</span></td><td>visibility field, <code>category</code> enum, designer authoring</td></tr>
+          <tr><td>Content fields (designer form &rarr; customer form)</td><td><span class="status s-good">Built</span></td><td>reserved <code>content</code> data source, authoring panel, bind-to-field UI, render-time merge</td></tr>
           <tr><td>Invitation create &amp; publish</td><td><span class="status s-good">Built</span></td><td>copy-on-use, publish/unpublish, env-consistent shared render</td></tr>
           <tr><td>Auth &amp; roles</td><td><span class="status s-good">Built</span></td><td>cookie sessions, proactive refresh + in-place re-login, server guards, SSR-as-user; role-gated nav</td></tr>
           <tr><td>Media, fonts, versioning</td><td><span class="status s-good">Built</span></td><td>uploads, font service, drafts + versions</td></tr>
           <tr><td>Teams / spaces</td><td><span class="status s-good">Built</span></td><td>personal + shared spaces, switcher, <code>/teams</code> member management, team-scoped access control</td></tr>
-          <tr><td>Automated tests</td><td><span class="status s-good">Built</span></td><td>73 Payload integration tests covering every collection + the global</td></tr>
-          <tr><td>Customer/designer differentiation</td><td><span class="status s-warn">Partial</span></td><td>role enum + one menu gate; little behavioral split</td></tr>
+          <tr><td>Automated tests</td><td><span class="status s-good">Built</span></td><td>83 Payload integration tests covering every collection, the global and the public/update endpoints, plus editor unit tests</td></tr>
+          <tr><td>Customer/designer differentiation</td><td><span class="status s-good">Built</span></td><td>role enum, server-side route guards, role-aware grouped nav, per-resource editor plugin sets, customer catalog vs. designer authoring</td></tr>
           <tr><td>Billing &amp; plans</td><td><span class="status s-warn">Partial</span></td><td><code>plans</code> schema + placeholder page; no logic</td></tr>
           
           <tr><td>AI template generation</td><td><span class="status s-plan">Planned</span></td><td>no code or AI dependencies yet</td></tr>
@@ -522,6 +523,47 @@
     <div class="col">
       <h2>Roadmap</h2>
       <p>The stated priorities, sequenced with the groundwork each one depends on.</p>
+      <h3 style="margin-top:1.5rem;">Event features — the near-term product bets</h3>
+      <p>What makes a digital invitation useful <em>as an event tool</em> rather than a pretty page,
+        and what the Indonesian market expects. All four are planned, not built, and each needs an
+        external service or a new public write path.</p>
+    </div>
+    <div class="timeline">
+      <div class="phase future">
+        <div class="num">1</div>
+        <div class="phase-body">
+          <h3>RSVP + unique guest codes</h3>
+          <p style="font-size:.95rem;">A <code>guests</code> collection per invitation, each guest holding a unique code, reached via <code>/i/[slug]?to=CODE</code>. At render, inject a second <code>guest</code> data source alongside <code>content</code>, so a designer binds &ldquo;Dear {guest.name}&rdquo; exactly the way they bind content fields today. Guests confirm attendance and companion count.</p>
+          <p class="need"><b>Needs:</b> a rate-limited anonymous write endpoint, per-code lookup that resists enumeration, and a share kit (per-guest message with their link). Highest-value item on this list, and the natural next step architecturally.</p>
+        </div>
+      </div>
+      <div class="phase future">
+        <div class="num">2</div>
+        <div class="phase-body">
+          <h3>Digital gift / cashless (kado digital)</h3>
+          <p style="font-size:.95rem;">Bank and e-wallet accounts with copy-to-clipboard, plus a QRIS image. Near-universal in Indonesian wedding invitations.</p>
+          <p class="need"><b>Needs:</b> a <em>repeatable</em> content field type, which today&rsquo;s scalar-only binding does not support — so a repeater block comes first. No external service for the display itself; a payment gateway only if the platform intermediates the money.</p>
+        </div>
+      </div>
+      <div class="phase future">
+        <div class="num">3</div>
+        <div class="phase-body">
+          <h3>Wishes / guestbook (buku tamu)</h3>
+          <p style="font-size:.95rem;">Public moderated message stream on the published page. Drives return visits and sharing.</p>
+          <p class="need"><b>Needs:</b> an anonymous public <em>write</em> endpoint — the first in the system, so rate limiting, spam handling and moderation tooling are the real work, not the UI.</p>
+        </div>
+      </div>
+      <div class="phase future">
+        <div class="num">4</div>
+        <div class="phase-body">
+          <h3>QR check-in for organizers</h3>
+          <p style="font-size:.95rem;">Scan a guest&rsquo;s QR at the door to mark arrival; pairs with RSVP and is the feature that sells to event organizers, so it justifies a paid tier.</p>
+          <p class="need"><b>Needs:</b> a camera scanning surface (or companion app), an operator role distinct from the invitation owner, and offline tolerance at venues with poor signal.</p>
+        </div>
+      </div>
+    </div>
+    <div class="col">
+      <h3 style="margin-top:2rem;">Platform roadmap</h3>
     </div>
     <div class="timeline">
       <div class="phase">
@@ -575,15 +617,22 @@
       <div class="risk">
         <span class="sev med">Ops</span>
         <div>
-          <span class="rk-t">Migration / push drift</span>
-          <p>Dev syncs the schema via <code>POSTGRES_PUSH</code>, so committed migrations can show as <em>not run</em> while their columns already exist. Run <code>payload migrate:status</code> and reconcile before deploying.</p>
+          <span class="rk-t">Migration / push drift — now three migrations deep</span>
+          <p>Dev syncs the schema via <code>POSTGRES_PUSH</code>, so committed migrations show as <em>not run</em> while their columns already exist. Three currently read that way and are in fact applied, so <code>payload migrate</code> against dev would fail on the first. Baseline the migrations table before any deploy — this gets more expensive with every migration added.</p>
         </div>
       </div>
       <div class="risk">
         <span class="sev med">Product</span>
         <div>
-          <span class="rk-t">Designer/customer split is thin</span>
-          <p>Both sides share one user table with only a role enum and a single menu gate. A real marketplace will need distinct designer identity, profiles, and permissions.</p>
+          <span class="rk-t">Designer identity is still thin</span>
+          <p>The split is now enforced (route guards, nav, editor surfaces), but <code>designer</code> is a role flag, not an identity: no public profile, no portfolio, no payout details. A marketplace needs all three.</p>
+        </div>
+      </div>
+      <div class="risk">
+        <span class="sev med">Editor</span>
+        <div>
+          <span class="rk-t">Content fields are scalar-only</span>
+          <p>Repeatable fields (galleries, gift accounts, an agenda) need a GrapesJS data-collection repeater. This blocks the digital-gift roadmap item and photo galleries, and is the most-requested shape. Relatedly, a field&rsquo;s name and a data source&rsquo;s id are immutable — renaming would orphan every binding on the canvas.</p>
         </div>
       </div>
       <div class="risk">

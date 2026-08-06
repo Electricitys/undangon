@@ -4,6 +4,7 @@ import * as migration_20260619_054023 from './20260619_054023';
 import * as migration_20260716_232825 from './20260716_232825';
 import * as migration_20260804_080904 from './20260804_080904';
 import * as migration_20260805_015423_personal_team_key from './20260805_015423_personal_team_key';
+import * as migration_20260805_063923_template_category_invitation_content from './20260805_063923_template_category_invitation_content';
 
 export const migrations = [
   {
@@ -34,6 +35,11 @@ export const migrations = [
   {
     up: migration_20260805_015423_personal_team_key.up,
     down: migration_20260805_015423_personal_team_key.down,
-    name: '20260805_015423_personal_team_key'
+    name: '20260805_015423_personal_team_key',
+  },
+  {
+    up: migration_20260805_063923_template_category_invitation_content.up,
+    down: migration_20260805_063923_template_category_invitation_content.down,
+    name: '20260805_063923_template_category_invitation_content'
   },
 ];

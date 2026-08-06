@@ -4,9 +4,15 @@ import { FC, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useCustomMutation } from "@refinedev/core";
 import { toast } from "sonner";
+import { Plugin } from "@repo/editor";
+import { withoutContentValues } from "@repo/editor/content-fields";
 import { ProjectData } from "@repo/editor/components/Editor/provider";
 import { Media } from "@/components/providers/payload-types";
 import { EditorSaveResult, UserEditor } from "@/components/pages/editor/editor";
+import {
+  UNDANGON_INVITATION_EDITOR_PLUGINS,
+  UNDANGON_TEMPLATE_EDITOR_PLUGINS,
+} from "@/components/pages/editor/editor-config";
 
 export type EditorResource = "invitations" | "templates";
 
@@ -16,6 +22,8 @@ export type EditorRecord = {
   title: string;
   slug?: string | null;
   data?: unknown;
+  /** Invitations only: the customer's content-field answers. */
+  contentValues?: unknown;
 };
 
 type ResourceEditorConfig = {
@@ -29,6 +37,14 @@ type ResourceEditorConfig = {
   exitPath: (id: string | number) => string;
   /** Human label used in toasts, e.g. "invitation". */
   label: string;
+  /** Plugin set for this resource — the designer/customer split in the editor. */
+  plugins: Plugin[];
+  /**
+   * Whether the customer's content answers are merged into the canvas. When
+   * true, they must be stripped again on write so `data` never holds a second,
+   * divergent copy of what `contentValues` owns.
+   */
+  mergesContentValues?: boolean;
 };
 
 const VISIBILITY_MAP: Record<ProjectData["state"], string> = {
@@ -42,6 +58,8 @@ const CONFIGS: Record<EditorResource, ResourceEditorConfig> = {
     previewPath: (slug) => `/i/${slug}/preview`,
     exitPath: (id) => `/invitations/edit/${id}`,
     label: "invitation",
+    plugins: UNDANGON_INVITATION_EDITOR_PLUGINS,
+    mergesContentValues: true,
   },
   templates: {
     updateUrl: (id) => `/templates/update-template/${id}`,
@@ -51,6 +69,7 @@ const CONFIGS: Record<EditorResource, ResourceEditorConfig> = {
     previewPath: (slug) => `/t/${slug}/preview`,
     exitPath: (id) => `/templates/edit/${id}`,
     label: "template",
+    plugins: UNDANGON_TEMPLATE_EDITOR_PLUGINS,
   },
 };
 
@@ -79,13 +98,20 @@ export const ResourceEditor: FC<ResourceEditorProps> = ({
 
   const persist = useCallback(
     async (value: EditorSaveResult) => {
+      // `getProjectData()` serializes whatever is loaded, including the merged
+      // customer answers. Strip them back to the designer's placeholders so the
+      // authoritative copy stays in `contentValues` alone.
+      const data = config.mergesContentValues
+        ? withoutContentValues(value.projectData)
+        : value.projectData;
+
       await mutateAsync({
         method: "patch",
         url: config.updateUrl(record.id),
         values: {
           assets: [],
           title: value.projectData.title,
-          data: value.projectData,
+          data,
           thumbnailAsset: value.previewImage,
           ...config.extraValues?.(value),
         },
@@ -101,6 +127,12 @@ export const ResourceEditor: FC<ResourceEditorProps> = ({
       projectData={record.data as ProjectData}
       publicAssets={assets}
       userAssets={[]}
+      plugins={config.plugins}
+      contentValues={
+        config.mergesContentValues
+          ? (record.contentValues as Record<string, unknown> | null)
+          : null
+      }
       onSave={async (value) => {
         await persist(value);
         toast.success(`Successfully saved ${config.label}`, {

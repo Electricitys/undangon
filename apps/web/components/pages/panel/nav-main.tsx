@@ -1,10 +1,11 @@
 "use client";
 
 import {
-  BotIcon,
   CreditCardIcon,
   HomeIcon,
   ImageIcon,
+  LayoutTemplateIcon,
+  PaletteIcon,
   Settings2Icon,
   SquareTerminalIcon,
   Users2Icon,
@@ -22,6 +23,7 @@ import {
 import { FC } from "react";
 import Link from "next/link";
 import { checkRBAC } from "@/components/providers/utils/check-rbac";
+import { ADMIN_ROLES, DESIGNER_ROLES } from "@/components/constants";
 import { useUser } from "./auth-route";
 
 type Item = {
@@ -32,88 +34,111 @@ type Item = {
   can: (roles: string[]) => boolean;
 };
 
-const navMain: Item[] = [
-  {
-    title: "Dashboard",
-    url: "/dashboard",
-    icon: HomeIcon,
-    can: () => true,
-  },
-  {
-    title: "Invitations",
-    url: "/invitations",
-    icon: SquareTerminalIcon,
-    can: (roles: string[]) => !checkRBAC(roles, ["system-admin"]),
-  },
-  {
-    title: "Templates",
-    url: "/templates",
-    icon: BotIcon,
-    can: (roles: string[]) => {
-      return checkRBAC(roles, ["admin", "designer"]);
-    },
-  },
-  {
-    title: "Teams",
-    url: "/teams",
-    icon: UsersRoundIcon,
-    can: () => true,
-  },
-];
+type Group = {
+  /** Omit for the leading, unlabelled group. */
+  label?: string;
+  items: Item[];
+};
 
-const navPlatform: Item[] = [
+const isDesigner = (roles: string[]) => checkRBAC(roles, DESIGNER_ROLES);
+
+/**
+ * Role-aware navigation. Each item's `can` predicate MUST agree with the
+ * server-side guard on its route (`requireRole` in `server-auth.ts`) — a visible
+ * item the route rejects is a dead link, and a hidden item with no guard is
+ * security theatre.
+ *
+ * The customer/designer split shows up as two things: customers get a read-only
+ * `/catalog` instead of template authoring, and designers get their own
+ * "Designer Studio" group. Designers are also customers, so they keep
+ * Invitations.
+ */
+const navGroups: Group[] = [
   {
-    title: "Media",
-    url: "/media",
-    icon: ImageIcon,
-    can: () => true,
+    items: [
+      { title: "Dashboard", url: "/dashboard", icon: HomeIcon, can: () => true },
+      {
+        title: "My Invitations",
+        url: "/invitations",
+        icon: SquareTerminalIcon,
+        can: (roles) => !checkRBAC(roles, ["system-admin"]),
+      },
+      {
+        title: "Browse Templates",
+        url: "/catalog",
+        icon: LayoutTemplateIcon,
+        can: (roles) => !checkRBAC(roles, ["system-admin"]),
+      },
+      {
+        title: "Teams",
+        url: "/teams",
+        icon: UsersRoundIcon,
+        can: () => true,
+      },
+    ],
   },
   {
-    title: "Plans and Pricing",
-    url: "/pricing",
-    icon: CreditCardIcon,
-    can: () => true,
+    label: "Designer Studio",
+    items: [
+      {
+        title: "My Templates",
+        url: "/templates",
+        icon: PaletteIcon,
+        can: isDesigner,
+      },
+    ],
   },
   {
-    title: "Users",
-    url: "/users",
-    icon: Users2Icon,
-    can: (roles: string[]) => {
-      return checkRBAC(roles, ["system-admin", "admin"]);
-    },
-  },
-  {
-    title: "Settings",
-    url: "/settings",
-    icon: Settings2Icon,
-    can: () => true,
+    label: "Platform",
+    items: [
+      { title: "Media", url: "/media", icon: ImageIcon, can: () => true },
+      {
+        title: "Plans and Pricing",
+        url: "/pricing",
+        icon: CreditCardIcon,
+        can: () => true,
+      },
+      {
+        title: "Users",
+        url: "/users",
+        icon: Users2Icon,
+        can: (roles) => checkRBAC(roles, ADMIN_ROLES),
+      },
+      {
+        title: "Settings",
+        url: "/settings",
+        icon: Settings2Icon,
+        can: () => true,
+      },
+    ],
   },
 ];
 
 export function NavMain() {
   const { user } = useUser();
+  const roles = (user?.roles ?? []) as string[];
+
+  // A group whose every item is gated away must not render its label — an empty
+  // "Designer Studio" heading is what a customer would otherwise see.
+  const visible = navGroups
+    .map((group) => ({ ...group, items: group.items.filter((i) => i.can(roles)) }))
+    .filter((group) => group.items.length > 0);
+
   return (
     <>
-      <SidebarGroup>
-        <SidebarMenu>
-          {navMain.map((item) => {
-            const allowed = item.can(user?.roles as string[]);
-            if (!allowed) return null;
-            return <MenuButton key={item.title} item={item} />;
-          })}
-        </SidebarMenu>
-      </SidebarGroup>
-      <SidebarSeparator className="mx-0" />
-      <SidebarGroup>
-        <SidebarGroupLabel>Platform</SidebarGroupLabel>
-        <SidebarMenu>
-          {navPlatform.map((item) => {
-            const allowed = item.can(user?.roles as string[]);
-            if (!allowed) return null;
-            return <MenuButton key={item.title} item={item} />;
-          })}
-        </SidebarMenu>
-      </SidebarGroup>
+      {visible.map((group, index) => (
+        <div key={group.label ?? "main"}>
+          {index > 0 && <SidebarSeparator className="mx-0" />}
+          <SidebarGroup>
+            {group.label && <SidebarGroupLabel>{group.label}</SidebarGroupLabel>}
+            <SidebarMenu>
+              {group.items.map((item) => (
+                <MenuButton key={item.title} item={item} />
+              ))}
+            </SidebarMenu>
+          </SidebarGroup>
+        </div>
+      ))}
     </>
   );
 }

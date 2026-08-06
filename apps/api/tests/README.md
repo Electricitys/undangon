@@ -18,8 +18,16 @@ database, so every fixture is uniquely suffixed and removed in `afterAll`).
 | `keys.int.spec.ts` | `keys` API-key collection, `authNormalize` |
 | `settings-global.int.spec.ts` | `settings-global` read/update |
 | `access-control.int.spec.ts` | team-scoped authorization across templates/invitations |
+| `public-endpoints.int.spec.ts` | anonymous `GET /{invitations,templates}/public/:slug` — credential-free, published-only, response whitelist (incl. `contentValues`), no existence oracle |
+| `invitation-update-endpoint.int.spec.ts` | `PATCH /invitations/update-invitation/:id` — the editor save path: key pass-through (`data.state`, `fontFamilies`, `contentValues`), no-wipe semantics, authorization, 400 on bad input |
 
 Shared fixtures live in `tests/int/helpers.ts` (payload init, users, upload files).
+
+> **Why the update-endpoint spec matters.** The custom save endpoints validate with zod, and zod v4
+> *strips* unknown keys instead of erroring. Every accepted key has to be spelled out twice — once in
+> the schema and once in the `updateData` spread — so a forgotten key fails silently. That is exactly
+> how `data.state` came to be dropped, which made `isInvitationPublished` permanently false and left
+> every published invitation 404ing at `/i/[slug]`. Add a case here whenever you add a key.
 
 ## Services
 

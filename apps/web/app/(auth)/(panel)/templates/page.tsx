@@ -19,7 +19,9 @@ import {
   EmptyTitle,
 } from "@repo/ui/components/ui/empty";
 import { Button } from "@repo/ui/components/ui/button";
+import { Badge } from "@repo/ui/components/ui/badge";
 import { AspectRatio } from "@repo/ui/components/ui/aspect-ratio";
+import { templateCategoryLabel } from "@/components/constants";
 import { useDocumentTitle } from "@refinedev/nextjs-router/pages";
 import { useOrigin } from "@/components/hooks/use-hostname";
 
@@ -41,7 +43,8 @@ export default function TemplateList() {
 
   const origin = useOrigin();
 
-  useDocumentTitle({ i18nKey: "documentTitle.templates.list" });
+  // useDocumentTitle({ i18nKey: "documentTitle.templates.list" });
+  useDocumentTitle("Templates");
 
   return (
     <ListView>
@@ -103,6 +106,20 @@ export default function TemplateList() {
                 >
                   {template.title}
                 </Button>
+                <div className="mb-1 flex flex-wrap gap-1">
+                  <Badge variant="secondary">
+                    {templateCategoryLabel(template.category)}
+                  </Badge>
+                  {template.visibility && (
+                    <Badge
+                      variant={
+                        template.visibility === "public" ? "default" : "outline"
+                      }
+                    >
+                      {template.visibility}
+                    </Badge>
+                  )}
+                </div>
                 <p className="text-xs text-muted-foreground">
                   Edited {dayjs(template.updatedAt).fromNow(true)}
                   <span className="px-1">•</span>

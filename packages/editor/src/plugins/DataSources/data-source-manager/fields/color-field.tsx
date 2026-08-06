@@ -1,4 +1,4 @@
-import { FC, useEffect, useState } from "react";
+import { FC } from "react";
 import {
   ColorPicker,
   ColorPickerAlpha,
@@ -17,55 +17,27 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "@repo/ui/components/ui/input-group";
-import { useDataSource } from "../provider";
 import { DataRecordFieldBaseType } from "./registry";
+import { useRecordField } from "./use-record-field";
 
-type ColorFieldProps = DataRecordFieldBaseType
-
-export const ColorField: FC<ColorFieldProps> = ({ record, name }) => {
-  const { updateRecord } = useDataSource();
-  const [internalValue, setInternalValue] = useState<string>(
-    record.get(name) || "",
-  );
-
-  // Handle changes from parent (GrapesJS record)
-  useEffect(() => {
-    const handleRecordChange = () => {
-      const recordValue = record.get(name) || "";
-      if (recordValue !== internalValue) {
-        setInternalValue(recordValue);
-      }
-    };
-
-    record.on("change:value", handleRecordChange);
-    return () => {
-      record.off("change:value", handleRecordChange);
-    };
-  }, [record, internalValue]);
-
-  // Debounced update to the record to prevent brute trigger updates
-  useEffect(() => {
-    const timeout = setTimeout(() => {
-      const currentValue = record.get(name) || "";
-      if (internalValue !== currentValue) {
-        updateRecord(record, { [name]: internalValue });
-      }
-    }, 400); // 400ms debounce
-
-    return () => clearTimeout(timeout);
-  }, [internalValue, record, updateRecord]);
+export const ColorField: FC<DataRecordFieldBaseType> = ({
+  record,
+  name,
+  schema,
+}) => {
+  const { value, setValue, focusProps } = useRecordField<string>(record, name);
 
   return (
-    <ColorPicker
-      value={internalValue}
-      onChange={(e) => setInternalValue(e.toString())}
-    >
+    <ColorPicker value={value} onChange={(e) => setValue(e.toString())}>
       <Popover>
         <InputGroup>
           <InputGroupInput
-            onChange={(e) => setInternalValue(e.target.value)}
-            value={internalValue}
-            placeholder={record.get("placeholder") || "none"}
+            onChange={(e) => setValue(e.target.value)}
+            value={value}
+            // Was `record.get("placeholder")`, which read a *record field* named
+            // "placeholder" rather than this field's schema metadata.
+            placeholder={(schema?.placeholder as string) || "none"}
+            {...focusProps}
           />
           <PopoverTrigger asChild={true}>
             <InputGroupAddon align="inline-end">

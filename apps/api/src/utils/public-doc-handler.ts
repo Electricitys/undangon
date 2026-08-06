@@ -9,6 +9,7 @@ type PublicDoc = {
   description?: string | null
   slug?: string | null
   data?: unknown
+  contentValues?: unknown
   updatedAt?: string
 }
 
@@ -27,6 +28,13 @@ type PublicDoc = {
 export const createPublicDocHandler = (
   collection: PublicCollection,
   isPublished: (doc: Record<string, unknown>) => boolean,
+  /**
+   * Extra whitelisted keys, for fields only one collection has. Opt-in so
+   * templates do not grow a meaningless `contentValues` key — and so adding a
+   * field to a collection is a deliberate decision to publish it, not a
+   * side effect.
+   */
+  extraFields: readonly string[] = [],
 ): PayloadHandler => {
   return async (req) => {
     const slug = req.routeParams?.slug
@@ -60,6 +68,7 @@ export const createPublicDocHandler = (
       slug: (doc.slug as string) ?? null,
       data: doc.data,
       updatedAt: doc.updatedAt as string,
+      ...Object.fromEntries(extraFields.map((key) => [key, doc[key] ?? null])),
     }
 
     return Response.json(publicDoc)
