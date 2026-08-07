@@ -7,7 +7,6 @@ import { toast } from "sonner";
 import { Plugin } from "@repo/editor";
 import { withoutContentValues } from "@repo/editor/content-fields";
 import { ProjectData } from "@repo/editor/components/Editor/provider";
-import { Media } from "@/components/providers/payload-types";
 import { EditorSaveResult, UserEditor } from "@/components/pages/editor/editor";
 import {
   UNDANGON_INVITATION_EDITOR_PLUGINS,
@@ -78,7 +77,6 @@ const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 type ResourceEditorProps = {
   resource: EditorResource;
   record: EditorRecord;
-  assets: Media[];
 };
 
 /**
@@ -90,7 +88,6 @@ type ResourceEditorProps = {
 export const ResourceEditor: FC<ResourceEditorProps> = ({
   resource,
   record,
-  assets,
 }) => {
   const route = useRouter();
   const { mutateAsync } = useCustomMutation();
@@ -125,8 +122,6 @@ export const ResourceEditor: FC<ResourceEditorProps> = ({
       title={record.title}
       slug={record.slug as string}
       projectData={record.data as ProjectData}
-      publicAssets={assets}
-      userAssets={[]}
       plugins={config.plugins}
       contentValues={
         config.mergesContentValues

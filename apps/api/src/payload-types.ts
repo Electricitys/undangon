@@ -228,6 +228,9 @@ export interface Media {
   id: number;
   alt: string;
   owner?: (number | null) | User;
+  team?: (number | null) | Team;
+  scope?: ('team' | 'platform') | null;
+  kind?: ('photo' | 'illustration' | 'icon' | 'shape' | 'sticker' | 'background' | 'audio') | null;
   tags?: string[];
   updatedAt: string;
   createdAt: string;
@@ -266,6 +269,26 @@ export interface Media {
       filename?: string | null;
     };
   };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "teams".
+ */
+export interface Team {
+  id: number;
+  name: string;
+  isPersonal?: boolean | null;
+  personalKey?: string | null;
+  owner?: (number | null) | User;
+  members?:
+    | {
+        role?: ('owner' | 'member')[] | null;
+        member?: (number | null) | User;
+        id?: string | null;
+      }[]
+    | null;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -323,26 +346,6 @@ export interface MediaThumbnail {
       filename?: string | null;
     };
   };
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "teams".
- */
-export interface Team {
-  id: number;
-  name: string;
-  isPersonal?: boolean | null;
-  personalKey?: string | null;
-  owner?: (number | null) | User;
-  members?:
-    | {
-        role?: ('owner' | 'member')[] | null;
-        member?: (number | null) | User;
-        id?: string | null;
-      }[]
-    | null;
-  updatedAt: string;
-  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -668,6 +671,9 @@ export interface UsersSelect<T extends boolean = true> {
 export interface MediaSelect<T extends boolean = true> {
   alt?: T;
   owner?: T;
+  team?: T;
+  scope?: T;
+  kind?: T;
   tags?: T;
   updatedAt?: T;
   createdAt?: T;

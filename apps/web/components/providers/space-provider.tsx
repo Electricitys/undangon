@@ -90,8 +90,17 @@ export const SpaceProvider: FC<PropsWithChildren> = ({ children }) => {
   const setActiveSpace = (id: number) => {
     writeCookie(ACTIVE_SPACE_KEY, String(id));
     setActiveId(id);
+    // Everything scoped to a space has to refetch, `media` included — the asset
+    // library filters on the active team, so keeping its cache would show the
+    // previous space's uploads.
+    //
+    // Media uses `resourceAll` because its surfaces are `useInfiniteList`, which
+    // Refine keys under `action("infinite")`; `invalidates: ["list"]` only busts
+    // `action("list")` and would be a no-op here. Invitations and templates are
+    // plain lists, so "list" is correct for them.
     invalidate({ resource: "invitations", invalidates: ["list"] });
     invalidate({ resource: "templates", invalidates: ["list"] });
+    invalidate({ resource: "media", invalidates: ["resourceAll"] });
   };
 
   const value: SpaceContextValue = {

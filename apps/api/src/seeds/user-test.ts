@@ -1,5 +1,6 @@
 import { User } from '@/payload-types'
 import type { Payload } from 'payload'
+import { ensureSeedUser } from './ensure-user'
 
 const userTest: {
   name: string
@@ -18,33 +19,20 @@ const userTest: {
   },
 ]
 
+/**
+ * Fixture accounts for manual testing. Goes through `ensureSeedUser` for the
+ * same reason the platform seed does: the integration suite boots one Payload
+ * per vitest worker, so a bare find-then-create races itself into a unique
+ * violation on `username` and takes `onInit` down with it.
+ */
 export const seedUserTest = async (payload: Payload) => {
-  // Check if any users exist
-  const users = await payload.find({
-    collection: 'users',
-    where: {
-      username: {
-        in: userTest.map(({ username }) => username),
-      },
-    },
-    depth: 0,
-  })
-
   for (const u of userTest) {
-    const user = users.docs.find(({ username }) => username === u.username)
-    if (!user) {
-      payload.logger.info(`No user called \`${u.username}\` found, creating test user...`)
-      await payload.create({
-        collection: 'users',
-        data: {
-          email: `${u.username}@example.com`,
-          username: u.username,
-          password: 'changeme', // Ensure you change this in production
-          roles: u.roles,
-          name: u.name,
-        },
-      })
-      payload.logger.info(`User \`${u.username}\` created successfully.`)
-    }
+    await ensureSeedUser(payload, {
+      username: u.username,
+      email: `${u.username}@example.com`,
+      password: 'changeme', // Ensure you change this in production
+      roles: u.roles,
+      name: u.name,
+    })
   }
 }

@@ -67,10 +67,12 @@ export default function RootLayout({
                 create: "/invitations/create",
               },
               {
+                // No create/edit routes: uploading and deleting happen inline
+                // on the library page (and in the editor), so a separate form
+                // page would be a second way to do the same thing.
                 name: "media",
                 list: "/media",
-                edit: "/media/edit/:id",
-                create: "/media/create",
+                meta: { label: "Assets" },
               },
               {
                 name: "teams",

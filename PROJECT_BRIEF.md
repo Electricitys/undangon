@@ -234,8 +234,9 @@ Collaboration is modelled as **"everything is a team"**. A user's private space 
 flagged `isPersonal`, auto-provisioned on signup, so *all* content shares one access rule —
 **membership of the content's team** — rather than branching on per-user ownership:
 
-- Invitations and templates carry a `team` relationship. A `beforeChange` hook defaults new content
-  to the creator's personal team and rejects any attempt to plant it in a team the user isn't in.
+- Invitations, templates **and assets** carry a `team` relationship. A `beforeChange` hook defaults
+  new content to the creator's personal team and rejects any attempt to plant it in a team the user
+  isn't in.
 - Access control is membership-scoped (`utils/content-access.ts`), with a legacy fallback for
   pre-teams content and the existing `visibility: public` read exception for templates. The custom
   editor-save endpoints enforce the same rule imperatively.
@@ -243,6 +244,38 @@ flagged `isPersonal`, auto-provisioned on signup, so *all* content shares one ac
   and SSR, so lists and creates stay scoped to whatever the switcher shows.
 - Members are managed at `/teams` (add/remove by email or username, owner/member roles). Personal
   teams cannot be deleted, and are torn down with their owner.
+
+### Assets — three scopes, one library
+
+Assets follow the Canva shape: your own uploads, your team's shared files, and a platform library
+curated by admins. Crucially, **"private" and "shared" are not a stored field** — they fall out of
+*which* team an asset belongs to, so the existing team machinery does the work and there is only
+one extra axis: `scope: team | platform`.
+
+- `media.scope` is guarded by **field-level** access, so a normal user cannot promote their own
+  upload into the library by putting `scope` in the request body. Platform rows carry no `team`.
+- `media.kind` (`photo / illustration / icon / shape / sticker / background / audio`) is a closed,
+  indexed enum driving the Library tab's filters — the same reasoning as `templates.category`.
+- Read access unions the user's teams with the platform library; update/delete excludes platform
+  rows entirely, so a member cannot delete a curated asset other teams depend on.
+- **The static-file route is deliberately session-free.** Payload runs `access.read` on file
+  serving too (`uploads/endpoints/getFile` → `checkFileAccess`) and passes `isReadingStaticFile`;
+  published invitations are viewed logged-out, so gating that branch on a session 403s every image
+  on every public page. The filename is therefore the capability, and a `beforeOperation` hook
+  rewrites uploads to `<slug>-<random>.<ext>` so URLs are not guessable. Document *listing* stays
+  fully team-scoped.
+- One `AssetBrowser` component backs all three surfaces (editor sidebar, editor picker dialog,
+  `/media`). The editor no longer pre-seeds GrapesJS with the whole media library — that cost a
+  full server-side list request per editor load and was stripped again before every save.
+- **Curation lives in the same UI.** On the Library tab an admin gets the upload zone plus an
+  explicit *Publish as* kind selector (deliberately separate from the kind *filter*, so what you
+  are browsing never silently decides what you are publishing); everyone else sees the tab
+  read-only. Renaming and re-filing go through one `AssetEditDialog`, which also restores the
+  `alt` editing lost with the old `/media/edit/[id]` page.
+- Asset caches are invalidated with `resourceAll`, **not** `list`: every asset surface is a
+  `useInfiniteList`, which Refine keys under `action("infinite")`, and `invalidates: ["list"]`
+  only busts `action("list")` — there is no `"infinite"` case in `useInvalidate` at all, so
+  `"list"` silently invalidates nothing and an upload does not appear until a full reload.
 
 **Uniqueness is enforced in the database.** `teams.personalKey` (`personal:<userId>`, null for
 normal teams) has a unique index, so a second personal team is physically impossible; the
@@ -270,10 +303,12 @@ free on both client and server). The split is now behavioural, not just cosmetic
 
 | Collection | Role | Key detail |
 |---|---|---|
-| `users` | Accounts + roles | roles: `system-admin / admin / user / designer` |
+| `users` | Accounts + roles | roles: `system-admin / admin / user / designer`; `admin` + `sys-admin` are seeded on boot (find-or-create, never updated) |
 | `templates` | Designer output | belongs to a `team`; visibility: `private / public / unlisted`; `category` enum (indexed); content-field schema inside `data`; versioned |
 | `invitations` | Customer product | belongs to a `team`; snapshot-copies `template.data`; `template` back-reference; `contentValues` (customer answers); `description`; drafts + versions |
-| `media` / `tags` / `blocks` | Assets & content | uploads, tagging, reusable editor blocks |
+| `media` | Assets | belongs to a `team`; `scope: team / platform` (admin-only field); `kind` enum (indexed); randomized filenames |
+| `media-thumbnails` | Derived artefacts | machine-generated canvas thumbnails, written only by the editor-save endpoints |
+| `tags` / `blocks` | Content | global tag vocabulary, reusable editor blocks |
 | `plans` | Billing (stub) | schema only: `priceCents`, `currency` |
 | `teams` | Spaces (personal + shared) | `isPersonal`, `owner`, members[] with owner/member roles; unique `personalKey` |
 | `keys` | API keys | API-key-only auth (`disableLocalStrategy`), owned by a user |
@@ -295,9 +330,10 @@ edits still don't propagate. There is now a `template` relationship, but it is *
 | Content fields (designer form → customer form) | ✅ Built | reserved `content` data source, authoring panel, bind-to-field UI, render-time merge |
 | Invitation create & publish | ✅ Built | copy-on-use, publish/unpublish, env-consistent shared render |
 | Auth & roles | ✅ Built | cookie sessions, proactive refresh + in-place re-login, server guards, SSR-as-user; role-gated nav |
-| Media, fonts, versioning | ✅ Built | uploads, font service, drafts + versions |
+| Assets (private / team / platform) | ✅ Built | team-scoped `media` + access control, one shared library UI across editor sidebar, picker dialog and `/media` |
+| Fonts, versioning | ✅ Built | font service, drafts + versions |
 | Teams / spaces | ✅ Built | personal + shared spaces, switcher, `/teams` member management, team-scoped content & access control |
-| Automated tests | ✅ Built | 73 Payload integration tests (vitest) covering every collection + the global |
+| Automated tests | ✅ Built | 108 Payload integration tests (vitest) across 14 specs — every collection, the global, team-scoped access, and the boot seed |
 | Customer/designer differentiation | ✅ Built | role enum, server-side route guards, role-aware grouped nav, per-resource editor plugin sets, customer catalog vs. designer authoring |
 | Billing & plans | 🟡 Partial | `plans` schema + placeholder page; no logic |
 | AI template generation | 🔭 Planned | no code or AI dependencies yet |
@@ -369,6 +405,19 @@ generally: the current binding is scalar-only.
    and teams — wiring up the existing `plans` collection.
    *Needs:* billing logic on top of the gateway and plan enforcement across features. Teams now
    ship as real spaces, so a subscription/quota attaches cleanly to a `team`.
+4. **Premium vs. free platform assets.** Tier the asset library so paid plans unlock premium packs.
+   Sequenced deliberately *after* subscriptions — a premium flag means nothing without an
+   entitlement to check it against, and shipping it early would only produce assets nobody can
+   ever unlock.
+   *Needs:* subscriptions first. Then it is additive rather than a rewrite: a `tier: free |
+   premium` field on `media` (admin-writable only, mirroring `scope`), an entitlement resolved
+   from `team → plan.features`, and **license-on-use** — placing a premium asset server-side copies
+   it into the team's own media (`derivedFrom`), so published pages reference a team-owned file and
+   need no per-request gate. The file route already receives `isReadingStaticFile`, which is the
+   hook for gating premium originals.
+5. **Per-team storage quota.** Probably the better near-term lever than premium clip-art, and
+   cheaper: `media.filesize` is already stored, so a `beforeChange` that sums a team's usage
+   against `plans.features` is most of the work. Quota is also easier to sell than a stock library.
 
 ---
 
@@ -390,19 +439,29 @@ generally: the current binding is scalar-only.
   empty billing page (`apps/web/app/(auth)/(panel)/billing/page.tsx` renders a placeholder div).
   These are prerequisites for both the marketplace and subscriptions — likely the biggest build
   ahead.
-- **[Ops] Migration/push drift — now three migrations deep.** Dev syncs the schema via
-  `POSTGRES_PUSH`, so committed migrations show as *not run* while their columns already exist.
-  `payload migrate:status` currently reports `20260804_080904`,
-  `20260805_015423_personal_team_key` and `20260805_063923_template_category_invitation_content` as
-  not run; all three are in fact applied to the dev database. Running `payload migrate` against dev
-  would therefore fail on the first of them. Reconcile (baseline the migrations table) before any
-  deploy — this gets more expensive with every migration added.
+- **[Ops] Migration/push drift — now four migrations deep, and it has started to bite.** Dev syncs
+  the schema via `POSTGRES_PUSH`, so committed migrations show as *not run* while their columns
+  already exist. `payload migrate` against dev no longer just fails — it stops on an interactive
+  *"you've run Payload in dev mode … data loss will occur, proceed?"* prompt, which also means it
+  hangs in any non-interactive context (CI, scripts, an agent). `20260806_141318_media_scopes` had
+  to be applied to dev as raw SQL for this reason. Reconcile (baseline the migrations table) before
+  any deploy; this gets more expensive with every migration added.
+- **[Security] Access control is still missing on some collections.** `media` and `media-thumbnails`
+  are now scoped, and `tags` got an explicit rule, but `blocks` and `keys` still declare none — so
+  Payload's default (`Boolean(user)`) applies and any authenticated user can read and mutate every
+  row, including other users' API-key records in `keys`. `users` likewise has no `update`/`delete`
+  access. Same fix as `media`: a small `access.ts` per collection.
 - **[Editor] Field renaming is blocked, not solved.** A field's `name` is immutable after creation
   in both the Content Fields and Data Sources panels, because a rename would orphan every
   `<source>.<record>.<field>` resolver already placed on the canvas. Supporting it properly means
   rewriting binding paths across all pages — worth doing, but it is its own piece of work.
-- **[Hygiene] Dead scaffolding.** Legacy pieces (`/testing-editor`, starter `apps/docs`, the unused
-  `Tags.access.ts` / `Tags.hooks.ts`) linger. Cheap cleanup that reduces confusion.
+- **[Hygiene] Dead scaffolding.** Legacy pieces (`/testing-editor`, starter `apps/docs`) linger.
+  Cheap cleanup that reduces confusion. The asset-manager round removed its share: the unused
+  `Tags.access.ts` / `Tags.hooks.ts`, the old base64 `editor/asset-manager/` component, the empty
+  `GjsAssetManagerPlugin` shell, and the copy-pasted `/media/create` + `/media/edit` stubs (which
+  validated a `title` field `media` does not have, and linked to `/templates/editor/:id`).
+  Still outstanding: `apps/web/components/seragam/font-picker/item.tsx` hardcodes
+  `http://localhost:3003` while the `FONT_SOURCE_URL` constant sits unused.
 - **[Docs] `PROJECT_BRIEF.html` is hand-written, not generated.** It drifts from the markdown on
   every substantive edit and has to be updated by hand. Either generate it from `PROJECT_BRIEF.md`
   or drop it.
@@ -412,11 +471,13 @@ generally: the current binding is scalar-only.
 ## Key files reference
 
 - **Backend config:** `apps/api/src/payload.config.ts`
-- **Data models:** `apps/api/src/collections/` (`Users`, `Templates`, `Invitations`, `Plans`, `Teams`, `Blocks`, `Media`, `Tags`, `Keys`)
+- **Data models:** `apps/api/src/collections/` (`Users`, `Templates`, `Invitations`, `Plans`, `Teams`, `Blocks`, `Media`, `MediaThumbnails`, `Tags`, `Keys`)
 - **Access / RBAC:** `apps/api/src/collections/*/access.ts`, `apps/api/src/utils/check-rbac.ts`
 - **Editor package:** `packages/editor/src/` (core: `components/Editor/{index,provider}.tsx`; plugin contract: `types/plugin.ts`; env selector: `helper/plugins-for-env.ts`)
 - **Content fields:** contract + control registry + merge helpers `packages/editor/src/content-fields/` (+ `content-fields.test.ts`, run with `pnpm --filter @repo/editor test`); designer panel `packages/editor/src/plugins/ContentFields/`; bind UI `packages/editor/src/components/Editor/components/ContentBinding/`; customer form `apps/web/components/pages/panel/invitation-content-form.tsx`; catalog `apps/web/app/(auth)/(panel)/catalog/page.tsx`; deep dive `docs/features/content-fields.md`
 - **Data sources panel:** `packages/editor/src/plugins/DataSources/data-source-manager/` — record editor (`data-source-item-details-list.tsx`), field dialog (`data-source-item-field-dialog.tsx`), renderers `fields/` keyed by control via `fields/registry.tsx`, shared two-way binding `fields/use-record-field.ts`
+- **Assets:** collection `apps/api/src/collections/Media/{index,access,hooks,kinds}.ts`; shared UI `apps/web/components/asset-library/{asset-browser,asset-grid,asset-upload-zone,asset-edit-dialog,use-asset-library,to-gjs-asset,types}.tsx`; editor surfaces `apps/web/components/pages/editor/plugins/asset-manager/{sidebar,drawer,asset-provider}`; library page `apps/web/app/(auth)/(panel)/media/page.tsx`
+- **Seeds:** `apps/api/src/seeds/{index,first-users,user-test,ensure-user}.ts` — platform accounts (`admin`, `sys-admin`) and fixture users, all find-or-create via `ensureSeedUser`. Credentials override with `SEED_{ADMIN,SYSADMIN}_{USERNAME,EMAIL,PASSWORD}`; default-password accounts are refused outside dev/test. Seeds run from `onInit`, and the integration suite boots one Payload per vitest worker, so `ensureSeedUser` has to survive racing itself — it lets the `username` unique index arbitrate and re-reads the winner, the same shape as `ensurePersonalTeam`.
 - **Role split:** `apps/web/components/providers/server-auth.ts` (`requireRole`), `apps/web/components/constants.ts` (`DESIGNER_ROLES` / `ADMIN_ROLES` / `TEMPLATE_CATEGORY_OPTIONS`), route guards at `app/(auth)/(panel)/{templates,users}/layout.tsx` and `app/(auth)/(panel-editor)/templates/layout.tsx`, nav `components/pages/panel/nav-main.tsx`
 - **Shared headless renderer:** `packages/editor/src/render/render-project-data.ts` (`renderProjectData`)
 - **App editor:** `apps/web/components/pages/editor/{editor.tsx (UserEditor), resource-editor.tsx, editor-page.tsx, editor-config.tsx, runtime-plugins.ts}`

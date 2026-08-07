@@ -1,114 +1,34 @@
 "use client";
 
-import { Media, Template, User } from "@/components/providers/payload-types";
-import { DataTable } from "@/components/refine-ui/data-table/data-table";
-import { DataTableFilterDropdownText } from "@/components/refine-ui/data-table/data-table-filter";
-import { DataTableSorter } from "@/components/refine-ui/data-table/data-table-sorter";
-import {
-  ListView,
-  ListViewHeader,
-} from "@/components/refine-ui/views/list-view";
-import { useTable } from "@refinedev/react-table";
-import { ColumnDef } from "@tanstack/react-table";
-import Link from "next/link";
-import { useMemo } from "react";
-import dayjs from "dayjs";
-import { AspectRatio } from "@repo/ui/components/ui/aspect-ratio";
+import { toast } from "sonner";
+import { ListView, ListViewHeader } from "@/components/refine-ui/views/list-view";
+import { AssetBrowser } from "@/components/asset-library/asset-browser";
 
-export default function AssetList() {
-  const columns = useMemo<ColumnDef<Media>[]>(
-    () => [
-      {
-        id: "id",
-        accessorKey: "id",
-        maxSize: 24,
-        header: ({ column }) => (
-          <div className="flex items-center gap-1">
-            <span>ID</span>
-            <DataTableSorter column={column} />
-          </div>
-        ),
-      },
-      {
-        id: "thumbnailURL",
-        accessorKey: "thumbnailURL",
-        header: "Thumbnail",
-        maxSize: 75,
-        cell(props) {
-          const alt = props.row.original.alt;
-          const url =
-            props.row.original.thumbnailURL || props.row.original.url || "";
-          return (
-            <AspectRatio ratio={1}>
-              <img src={url} alt={alt} />
-            </AspectRatio>
-          );
-        },
-      },
-      {
-        id: "alt",
-        accessorKey: "alt",
-        header: ({ column, table }) => (
-          <div className="flex items-center gap-1">
-            <span>Alt</span>
-            <div>
-              <DataTableFilterDropdownText
-                defaultOperator="contains"
-                column={column}
-                table={table}
-                placeholder="Filter by alt"
-              />
-            </div>
-          </div>
-        ),
-      },
-      {
-        id: "url",
-        accessorKey: "url",
-        header: ({ column, table }) => (
-          <div className="flex items-center gap-1">
-            <span>Url</span>
-            <div>
-              <DataTableFilterDropdownText
-                defaultOperator="contains"
-                column={column}
-                table={table}
-                placeholder="Filter by slug"
-              />
-            </div>
-          </div>
-        ),
-        cell(props) {
-          const url = props.renderValue() as string;
-          return (
-            <Link href={`${url}`} className="hover:underline">
-              {url}
-            </Link>
-          );
-        },
-      },
-      {
-        id: "createdAt",
-        accessorKey: "createdAt",
-        header: "Created at",
-        cell(props) {
-          const media = props.row.original;
-          return dayjs(media.createdAt).format("DD-MM-YYYY HH:mm:ss");
-        },
-      },
-    ],
-    []
-  );
-
-  const table = useTable<Media>({
-    columns,
-  });
-
+/**
+ * The asset library.
+ *
+ * Same component the editor uses — the panel just gets more room, so it renders
+ * a wider grid. Assets are scoped by tab: your own uploads (personal space),
+ * the active team's shared files, and the platform library.
+ */
+export default function MediaLibraryPage() {
   return (
-    <ListView>
-      <ListViewHeader />
-      <div className="px-11 pb-20">
-        <DataTable table={table} />
+    <ListView className="min-h-0 h-full">
+      <ListViewHeader title="Assets" canCreate={false} />
+      <div className="px-11 pb-8 min-h-0 grow flex flex-col">
+        <AssetBrowser
+          columns={5}
+          variant="card"
+          selectLabel="Copy URL"
+          onSelect={(asset) => {
+            if (!asset.url) return;
+            navigator.clipboard
+              ?.writeText(new URL(asset.url, window.location.origin).toString())
+              .then(() => toast.success("Asset URL copied"))
+              .catch(() => toast.error("Could not copy the URL"));
+          }}
+          gridClassName="min-h-[24rem]"
+        />
       </div>
     </ListView>
   );

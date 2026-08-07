@@ -1,6 +1,8 @@
-import { Payload } from 'payload'
+import { Payload, PayloadRequest } from 'payload'
 import { describe, it, beforeAll, expect, afterAll } from 'vitest'
-import { Media, MediaThumbnail, User } from '@/payload-types'
+import { Media, MediaThumbnail, Team, User } from '@/payload-types'
+import { canReadMedia } from '@/collections/Media/access'
+import { ensurePersonalTeam } from '@/utils/ensure-personal-team'
 import {
   audioFile,
   createTestUser,
@@ -153,6 +155,255 @@ describe('Media Service', () => {
     await deleteDocs(payload, 'media', createdMedia)
     await deleteTagsBySlug(payload, createdTagSlugs)
     await deleteUsers(payload, [user?.id])
+  })
+})
+
+/**
+ * The three asset scopes. Private vs. shared is not a stored field — it falls
+ * out of *which* team an asset belongs to (personal vs. shared) — so these
+ * tests assert the team plumbing as much as the access rules.
+ */
+describe('Media scopes and access control', () => {
+  let owner: User
+  let teammate: User
+  let outsider: User
+  let admin: User
+  let sharedTeam: Team
+
+  let privateAsset: Media
+  let sharedAsset: Media
+  let platformAsset: Media
+
+  const createdMedia: number[] = []
+  const createdTeams: number[] = []
+
+  beforeAll(async () => {
+    payload = await initPayload()
+    owner = await createTestUser(payload, { prefix: 'mscope-owner' })
+    teammate = await createTestUser(payload, { prefix: 'mscope-mate' })
+    outsider = await createTestUser(payload, { prefix: 'mscope-out' })
+    admin = await createTestUser(payload, { prefix: 'mscope-admin', roles: ['admin'] })
+
+    sharedTeam = await payload.create({
+      collection: 'teams',
+      data: {
+        name: `Asset Team ${uid()}`,
+        owner: owner.id,
+        members: [
+          { member: owner.id, role: ['owner'] },
+          { member: teammate.id, role: ['member'] },
+        ],
+      },
+      overrideAccess: true,
+    })
+    createdTeams.push(sharedTeam.id)
+  })
+
+  it('lands an upload in the uploader personal team by default', async () => {
+    privateAsset = await payload.create({
+      collection: 'media',
+      file: await imageFile(),
+      data: { alt: `private ${uid()}` },
+      user: owner,
+    })
+    createdMedia.push(privateAsset.id)
+
+    const personalTeam = await ensurePersonalTeam(payload, owner.id)
+    expect((privateAsset.team as Team)?.id ?? privateAsset.team).toEqual(personalTeam.id)
+    expect(privateAsset.scope).toEqual('team')
+    expect(privateAsset.kind).toEqual('photo')
+  })
+
+  it('derives kind from the mime type for audio', async () => {
+    const clip = await payload.create({
+      collection: 'media',
+      file: audioFile(`scope-clip-${uid()}.wav`),
+      data: { alt: 'a clip' },
+      user: owner,
+    })
+    createdMedia.push(clip.id)
+    expect(clip.kind).toEqual('audio')
+  })
+
+  it('stores an unguessable filename', async () => {
+    const named = await payload.create({
+      collection: 'media',
+      file: await imageFile('Holiday Photo.png'),
+      data: { alt: 'holiday' },
+      user: owner,
+    })
+    createdMedia.push(named.id)
+
+    // The readable stem survives for humans; the random token is what stops the
+    // (deliberately session-free) file route from being enumerable.
+    expect(named.filename).not.toEqual('Holiday Photo.png')
+    expect(named.filename).toMatch(/^holiday-photo-[A-Za-z0-9_-]{8,}\.png$/)
+  })
+
+  it('hides a private upload from everyone else', async () => {
+    for (const user of [teammate, outsider]) {
+      const found = await payload.find({
+        collection: 'media',
+        where: { id: { equals: privateAsset.id } },
+        overrideAccess: false,
+        user,
+      })
+      expect(found.totalDocs).toEqual(0)
+    }
+  })
+
+  it('shares an upload with teammates when it lands in a shared team', async () => {
+    sharedAsset = await payload.create({
+      collection: 'media',
+      file: await imageFile(),
+      data: { alt: `shared ${uid()}`, team: sharedTeam.id },
+      user: owner,
+      overrideAccess: false,
+    })
+    createdMedia.push(sharedAsset.id)
+
+    const asTeammate = await payload.find({
+      collection: 'media',
+      where: { id: { equals: sharedAsset.id } },
+      overrideAccess: false,
+      user: teammate,
+    })
+    expect(asTeammate.totalDocs).toEqual(1)
+
+    const asOutsider = await payload.find({
+      collection: 'media',
+      where: { id: { equals: sharedAsset.id } },
+      overrideAccess: false,
+      user: outsider,
+    })
+    expect(asOutsider.totalDocs).toEqual(0)
+  })
+
+  it('rejects an upload planted in a team the user does not belong to', async () => {
+    await expect(
+      payload.create({
+        collection: 'media',
+        file: await imageFile(),
+        data: { alt: 'trespass', team: sharedTeam.id },
+        user: outsider,
+        overrideAccess: false,
+      }),
+    ).rejects.toThrow()
+  })
+
+  it('ignores scope:platform from a non-admin', async () => {
+    const sneaky = await payload.create({
+      collection: 'media',
+      file: await imageFile(),
+      data: { alt: 'not really platform', scope: 'platform' },
+      user: owner,
+      overrideAccess: false,
+    })
+    createdMedia.push(sneaky.id)
+
+    // Field-level access strips `scope` from the request rather than throwing,
+    // so the default stands and the asset stays in the user's own space.
+    expect(sneaky.scope).toEqual('team')
+    expect(sneaky.team).toBeTruthy()
+  })
+
+  it('lets an admin publish to the platform library, visible to everyone', async () => {
+    platformAsset = await payload.create({
+      collection: 'media',
+      file: await imageFile(),
+      data: { alt: `library ${uid()}`, scope: 'platform', kind: 'illustration' },
+      user: admin,
+      overrideAccess: false,
+    })
+    createdMedia.push(platformAsset.id)
+
+    expect(platformAsset.scope).toEqual('platform')
+    // Platform assets belong to no team — otherwise they would be filed under
+    // the curating admin's personal space and vanish from the library.
+    expect(platformAsset.team ?? null).toBeNull()
+
+    for (const user of [owner, teammate, outsider]) {
+      const found = await payload.find({
+        collection: 'media',
+        where: { id: { equals: platformAsset.id } },
+        overrideAccess: false,
+        user,
+      })
+      expect(found.totalDocs).toEqual(1)
+    }
+  })
+
+  it('blocks a plain user from editing or deleting a library asset', async () => {
+    await expect(
+      payload.update({
+        collection: 'media',
+        id: platformAsset.id,
+        data: { alt: 'hijacked' },
+        overrideAccess: false,
+        user: outsider,
+      }),
+    ).rejects.toThrow()
+
+    await expect(
+      payload.delete({
+        collection: 'media',
+        id: platformAsset.id,
+        overrideAccess: false,
+        user: outsider,
+      }),
+    ).rejects.toThrow()
+  })
+
+  it('lets a teammate delete a shared asset', async () => {
+    const disposable = await payload.create({
+      collection: 'media',
+      file: await imageFile(),
+      data: { alt: 'team scratch', team: sharedTeam.id },
+      user: owner,
+      overrideAccess: false,
+    })
+
+    await payload.delete({
+      collection: 'media',
+      id: disposable.id,
+      overrideAccess: false,
+      user: teammate,
+    })
+
+    const after = await payload.find({
+      collection: 'media',
+      where: { id: { equals: disposable.id } },
+      overrideAccess: true,
+    })
+    expect(after.totalDocs).toEqual(0)
+  })
+
+  it('blocks anonymous document reads', async () => {
+    await expect(
+      payload.find({
+        collection: 'media',
+        where: { id: { equals: privateAsset.id } },
+        overrideAccess: false,
+      }),
+    ).rejects.toThrow(/Forbidden|not allowed/i)
+  })
+
+  it('serves file bytes without a session', async () => {
+    // Payload runs collection read access on the static-file route too
+    // (uploads/endpoints/getFile -> checkFileAccess), passing
+    // `isReadingStaticFile`. Published invitations are viewed logged-out, so
+    // this branch must not require a user — otherwise every image on every
+    // public page 403s. Asserted directly because the Local API never sets the
+    // flag; only the REST file route does.
+    const anonymous = { req: { user: null } as unknown as PayloadRequest }
+    expect(await canReadMedia({ ...anonymous, isReadingStaticFile: true } as never)).toBe(true)
+    await expect(canReadMedia({ ...anonymous } as never)).resolves.toBe(false)
+  })
+
+  afterAll(async () => {
+    await deleteDocs(payload, 'media', createdMedia)
+    await deleteDocs(payload, 'teams', createdTeams)
+    await deleteUsers(payload, [owner?.id, teammate?.id, outsider?.id, admin?.id])
   })
 })
 

@@ -1,0 +1,178 @@
+"use client";
+
+import { useMemo } from "react";
+import {
+  useCreate,
+  useDelete,
+  useInfiniteList,
+  useInvalidate,
+  useUpdate,
+  type CrudFilter,
+} from "@refinedev/core";
+import type { Media } from "@/components/providers/payload-types";
+import { useSpace } from "@/components/providers/space-provider";
+import { useUser } from "@/components/pages/panel/auth-route";
+import { checkRBAC } from "@/components/providers/utils/check-rbac";
+import { ADMIN_ROLES } from "@/components/constants";
+import type { AssetTab, MediaKind } from "./types";
+
+export type UseAssetLibraryOptions = {
+  tab: AssetTab;
+  /** Filters the `library` tab; the other tabs are a team's own files. */
+  kind?: MediaKind | null;
+  /** Free-text match against `alt`. */
+  search?: string;
+  /** Kind stamped on assets published to the platform library. Admins only. */
+  uploadKind?: MediaKind;
+  pageSize?: number;
+};
+
+export type UseAssetLibraryResult = {
+  assets: Media[];
+  isLoading: boolean;
+  /** True for admins — the only role that may curate the platform library. */
+  isAdmin: boolean;
+  /** Whether the signed-in user may upload to / delete from the current tab. */
+  canManage: boolean;
+  upload: (file: File) => Promise<Media>;
+  update: (id: number, values: Partial<Pick<Media, "alt" | "kind">>) => Promise<void>;
+  remove: (id: number) => Promise<void>;
+  refetch: () => void;
+  pagination: {
+    fetchNextPage: () => void;
+    hasNextPage: boolean;
+    isFetchingNextPage: boolean;
+  };
+};
+
+const DEFAULT_PAGE_SIZE = 24;
+
+/**
+ * The one data source behind every asset surface — the editor sidebar, the
+ * editor picker dialog, and the `/media` library page.
+ *
+ * A tab is just a filter: `uploads` and `team` scope by `team`, `library` scopes
+ * by `scope`. The server enforces the same thing independently
+ * (`Media/access.ts`), so these filters decide which slice is *shown*, not who
+ * is allowed to see it — dropping them would reveal the union of the user's own
+ * teams, never somebody else's assets.
+ */
+export const useAssetLibrary = ({
+  tab,
+  kind,
+  search,
+  uploadKind,
+  pageSize = DEFAULT_PAGE_SIZE,
+}: UseAssetLibraryOptions): UseAssetLibraryResult => {
+  const { activeTeamId, personalTeam } = useSpace();
+  const { user } = useUser();
+  const invalidate = useInvalidate();
+
+  const isAdmin = checkRBAC(user?.roles ?? [], ADMIN_ROLES);
+  const isLibrary = tab === "library";
+
+  const { mutateAsync: createAsset } = useCreate<Media>({ resource: "media" });
+  const { mutateAsync: updateAsset } = useUpdate<Media>();
+  const { mutateAsync: deleteAsset } = useDelete<Media>();
+
+  // The team an upload lands in, and the team the `uploads`/`team` tabs read.
+  const teamId = tab === "uploads" ? (personalTeam?.id ?? null) : activeTeamId;
+
+  const filters = useMemo<CrudFilter[]>(() => {
+    const next: CrudFilter[] = [];
+
+    if (isLibrary) {
+      next.push({ field: "scope", operator: "eq", value: "platform" });
+      if (kind) next.push({ field: "kind", operator: "eq", value: kind });
+    } else {
+      next.push({ field: "scope", operator: "eq", value: "team" });
+      // Until `/teams/mine` resolves there is no team to scope by. Filtering on
+      // a null id would ask the API for "assets with no team" — the legacy
+      // bucket — so hold the query instead (see `queryOptions.enabled`).
+      if (teamId) next.push({ field: "team", operator: "eq", value: teamId });
+    }
+
+    if (search?.trim()) {
+      next.push({ field: "alt", operator: "contains", value: search.trim() });
+    }
+
+    return next;
+  }, [isLibrary, kind, teamId, search]);
+
+  const { result, query } = useInfiniteList<Media>({
+    resource: "media",
+    filters,
+    sorters: [{ field: "createdAt", order: "desc" }],
+    pagination: { mode: "server", currentPage: 1, pageSize },
+    queryOptions: {
+      enabled: isLibrary || Boolean(teamId),
+    },
+  });
+
+  const assets = useMemo(
+    () => result.data?.pages.flatMap((page) => page.data) ?? [],
+    [result.data],
+  );
+
+  // Every surface shares the `media` cache, so refresh all of them rather than
+  // only the list this hook instance happens to be driving.
+  //
+  // `resourceAll`, not `list`: Refine keys infinite queries under
+  // `action("infinite")` while `invalidates: ["list"]` only busts
+  // `action("list")` — there is no "infinite" case in `useInvalidate` at all.
+  // Since every asset surface is a `useInfiniteList`, "list" would silently
+  // invalidate nothing and an upload would not appear until a full reload.
+  // `resourceAll` targets the resource-level prefix, which covers both.
+  const invalidateAll = () => invalidate({ resource: "media", invalidates: ["resourceAll"] });
+
+  const upload = async (file: File): Promise<Media> => {
+    // Publishing to the platform library is a different write: no team (the
+    // library belongs to nobody) and an explicit kind, which is what the
+    // Library tab's filters are built on. `scope` is admin-only at the *field*
+    // level, so a non-admin sending it just has it stripped server-side.
+    const values = isLibrary
+      ? { scope: "platform", kind: uploadKind ?? "photo" }
+      : { team: teamId };
+
+    const { data } = await createAsset({
+      values: {
+        // `_file` is the data provider's convention for multipart uploads —
+        // stripped from the body and passed to the SDK (see data-provider.ts).
+        _file: file,
+        alt: file.name,
+        ...values,
+      },
+    });
+    invalidateAll();
+    return data;
+  };
+
+  const update = async (
+    id: number,
+    values: Partial<Pick<Media, "alt" | "kind">>,
+  ): Promise<void> => {
+    await updateAsset({ resource: "media", id, values });
+    invalidateAll();
+  };
+
+  const remove = async (id: number): Promise<void> => {
+    await deleteAsset({ resource: "media", id });
+    invalidateAll();
+  };
+
+  return {
+    assets,
+    isLoading: query.isLoading,
+    isAdmin,
+    canManage: !isLibrary || isAdmin,
+    upload,
+    update,
+    remove,
+    refetch: query.refetch,
+    pagination: {
+      fetchNextPage: query.fetchNextPage,
+      hasNextPage: result.hasNextPage ?? false,
+      isFetchingNextPage: query.isFetchingNextPage,
+    },
+  };
+};

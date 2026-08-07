@@ -70,6 +70,14 @@ const navGroups: Group[] = [
         can: (roles) => !checkRBAC(roles, ["system-admin"]),
       },
       {
+        // User content, not platform administration: the library shows the
+        // signed-in user's own uploads and their team's shared files.
+        title: "Assets",
+        url: "/media",
+        icon: ImageIcon,
+        can: () => true,
+      },
+      {
         title: "Teams",
         url: "/teams",
         icon: UsersRoundIcon,
@@ -91,7 +99,6 @@ const navGroups: Group[] = [
   {
     label: "Platform",
     items: [
-      { title: "Media", url: "/media", icon: ImageIcon, can: () => true },
       {
         title: "Plans and Pricing",
         url: "/pricing",
