@@ -40,6 +40,26 @@ export const templateCategoryLabel = (value?: string | null): string =>
   TEMPLATE_CATEGORY_OPTIONS.find((c) => c.value === value)?.label ?? "Other";
 
 /**
+ * Display labels for `templates.visibility`, mirroring `TEMPLATE_VISIBILITIES` in
+ * `apps/api/src/collections/Templates/visibility.ts`. The helper text matters
+ * here: "unlisted" is the one state a user cannot guess from its name.
+ */
+export const TEMPLATE_VISIBILITY_OPTIONS = [
+  { label: "Private", value: "private" },
+  { label: "Public", value: "public" },
+  { label: "Unlisted", value: "unlisted" },
+];
+
+export const TEMPLATE_VISIBILITY_HELP: Record<string, string> = {
+  private: "Only your space can see it.",
+  public: "Listed in the customer catalog and reachable by link.",
+  unlisted: "Reachable by link, but not listed in the catalog.",
+};
+
+export const templateVisibilityLabel = (value?: string | null): string =>
+  TEMPLATE_VISIBILITY_OPTIONS.find((v) => v.value === value)?.label ?? "Private";
+
+/**
  * Named role groups, so the customer/designer split is expressed once instead of
  * being re-spelled at every gate. Used by both the server guards
  * (`requireRole`) and the sidebar predicates, which must agree — a menu item

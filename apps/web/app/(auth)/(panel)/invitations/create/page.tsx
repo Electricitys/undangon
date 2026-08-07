@@ -91,8 +91,12 @@ export default function InvitationCreatePage() {
         values: {
           title: values.title,
           // Copy-on-use: the design is snapshotted, not linked, so later
-          // template edits never disturb a live invitation.
-          data: template.data,
+          // template edits never disturb a live invitation. `state` is reset
+          // because a published template's project carries
+          // `state: 'production'`, which would otherwise make the new
+          // invitation live at `/i/[slug]` before the customer had touched it.
+          // Defence in depth — `invitationStateBeforeChange` is the authority.
+          data: { ...(template.data as object), state: "draft" },
           // Provenance back-reference — not a live dependency.
           template: template.id,
           // Pre-fill the content form with the designer's placeholders, so the

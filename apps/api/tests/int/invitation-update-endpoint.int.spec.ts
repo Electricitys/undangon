@@ -8,14 +8,19 @@ import { createTestUser, deleteDocs, deleteUsers, initPayload, uid } from './hel
 let payload: Payload
 
 /**
- * The editor's save/publish path. It is a custom endpoint, so every accepted key
- * is spelled out twice — once in a zod schema and once in the `updateData`
- * spread — and Zod v4 *strips* unknown keys rather than erroring.
+ * The editor's **save** path. It is a custom endpoint, so every accepted key is
+ * spelled out twice — once in a zod schema and once in the `updateData` spread —
+ * and Zod v4 *strips* unknown keys rather than erroring. A dropped key here is
+ * silent data loss, which is what most of these tests guard.
  *
- * That combination silently ate `data.state`, which is the only thing
- * `isInvitationPublished` looks at: publishing appeared to succeed, the toast
- * said "live", and `/i/[slug]` returned 404 forever. These tests exist so a
- * dropped key fails loudly instead.
+ * `data.state` is the exception, and the history is worth knowing before
+ * "fixing" it. It was once dropped by the schema, which made publishing a no-op
+ * and left `/i/[slug]` 404ing forever; the fix was to accept it here. That
+ * created the mirror bug: the editor PATCHes the whole project with the `state`
+ * it read at load, so a plain Save could silently take a live invitation
+ * offline. `state` is now pinned by `invitationStateBeforeChange` and moved only
+ * by `PATCH /invitations/publish/:id`. The two tests below assert that in both
+ * directions — do not "restore" the old behaviour.
  */
 describe('PATCH /invitations/update-invitation/:id', () => {
   let owner: User
@@ -59,7 +64,7 @@ describe('PATCH /invitations/update-invitation/:id', () => {
     return doc
   }
 
-  it('persists data.state, so publishing actually makes the page public', async () => {
+  it('cannot publish a draft — a save is not a publish', async () => {
     const invitation = await createInvitation()
 
     const { status } = await patch(
@@ -70,8 +75,28 @@ describe('PATCH /invitations/update-invitation/:id', () => {
     expect(status).toEqual(200)
 
     const saved = await payload.findByID({ collection: 'invitations', id: invitation.id })
+    expect((saved.data as { state?: string }).state).toEqual('draft')
+    expect(isInvitationPublished(saved as unknown as Record<string, unknown>)).toBe(false)
+    // …and it still persisted the actual design.
+    expect((saved.data as { pages?: unknown[] }).pages).toHaveLength(1)
+  })
+
+  it('cannot unpublish a live invitation with a stale in-memory state', async () => {
+    const invitation = await createInvitation()
+    // Publish out of band, the way the edit page and the publish endpoint do.
+    await payload.update({
+      collection: 'invitations',
+      id: invitation.id,
+      data: { data: projectData({ state: 'production' }) },
+      context: { allowInvitationStateChange: true },
+    })
+
+    // The editor saves with the `state` it read when it loaded: 'draft'.
+    const { status } = await patch(invitation.id, { data: projectData() }, owner)
+    expect(status).toEqual(200)
+
+    const saved = await payload.findByID({ collection: 'invitations', id: invitation.id })
     expect((saved.data as { state?: string }).state).toEqual('production')
-    // The assertion that matters: the public endpoint's gate now opens.
     expect(isInvitationPublished(saved as unknown as Record<string, unknown>)).toBe(true)
   })
 

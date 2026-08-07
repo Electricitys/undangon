@@ -28,6 +28,7 @@ import {
 } from "./types";
 import { TagsInput } from "./tags-input";
 import { ImagePicker } from "./image-picker";
+import { AssetPicker } from "./asset-picker";
 import { Switch } from "@repo/ui/components/ui/switch";
 import { InputColor } from "@repo/ui/components/ui/seragam/input-color";
 import { cn } from "@repo/ui/lib/utils";
@@ -54,6 +55,7 @@ export const FormInput = <
     className,
     type,
     loading,
+    required,
     disabled: _disabled,
     ...rest
   } = props;
@@ -172,6 +174,17 @@ export const FormInput = <
       );
       break;
     }
+    case "asset": {
+      renderInput = ({ field }) => (
+        <AssetPicker
+          value={(field.value as string) || ""}
+          onChange={(v) => field.onChange(v)}
+          placeholder={rest.placeholder}
+          disabled={rest.readOnly}
+        />
+      );
+      break;
+    }
     case "image": {
       const { options } = props as ImageFormInput;
       renderInput = ({ field }) => (
@@ -215,6 +228,11 @@ export const FormInput = <
           <FormItem className={cn("w-lg", className)}>
             <FormLabel>
               {label}
+              {required && (
+                <span aria-hidden className="text-destructive">
+                  *
+                </span>
+              )}
               {helperText && <FormDescription>{helperText}</FormDescription>}
             </FormLabel>
             <FormControl>

@@ -1,15 +1,9 @@
 "use client";
 
 import { LoadingOverlay } from "@/components/refine-ui/layout/loading-overlay";
-import {
-  useForm as useFormDispatch,
-  useApiUrl,
-  useList,
-  useGo,
-} from "@refinedev/core";
-// import { useForm } from "react-hook-form";
+import { useForm as useFormDispatch, useApiUrl, useList } from "@refinedev/core";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Form, FormLabel } from "@repo/ui/components/ui/form";
+import { Form } from "@repo/ui/components/ui/form";
 import * as z from "zod";
 import { Button } from "@repo/ui/components/ui/button";
 import { useParams, useRouter } from "next/navigation";
@@ -18,19 +12,57 @@ import {
   EditViewHeader,
 } from "@/components/refine-ui/views/edit-view";
 import { AspectRatio } from "@repo/ui/components/ui/aspect-ratio";
+import { Badge } from "@repo/ui/components/ui/badge";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@repo/ui/components/ui/card";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@repo/ui/components/ui/empty";
+import { Separator } from "@repo/ui/components/ui/separator";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@repo/ui/components/ui/tabs";
 import { useForm } from "react-hook-form";
 import { useEffect, useMemo } from "react";
-import { Media, Tag, Template } from "@/components/providers/payload-types";
-import { PencilIcon } from "lucide-react";
+import {
+  Media,
+  Tag,
+  Team,
+  Template,
+  User,
+} from "@/components/providers/payload-types";
+import { CopyIcon, PencilIcon } from "lucide-react";
+import { toast } from "sonner";
+import { readContentFields } from "@repo/editor/content-fields";
 import { FormInput } from "@/components/pages/panel/form-input";
-import { TEMPLATE_CATEGORY_OPTIONS } from "@/components/constants";
+import {
+  TEMPLATE_CATEGORY_OPTIONS,
+  TEMPLATE_VISIBILITY_HELP,
+  TEMPLATE_VISIBILITY_OPTIONS,
+} from "@/components/constants";
 import { DeleteButton } from "@/components/refine-ui/buttons/delete";
+import { PublishCard } from "@/components/pages/panel/publish-card";
+import { RecordMetaCard } from "@/components/pages/panel/record-meta-card";
+import { StickySaveBar } from "@/components/pages/panel/sticky-save-bar";
+import { getTemplateStatus } from "@/components/pages/panel/record-status";
+import { useUnsavedChangesGuard } from "@/components/pages/panel/use-unsaved-changes-guard";
 import { PreviewButton } from "./preview-button";
 import { GoToButton } from "./goto-button";
 
 const templateSchema = z.object({
-  title: z.string(),
-  category: z.string(),
+  title: z.string().min(1, "Give your template a title."),
+  category: z.string().min(1, "Pick the kind of event this is for."),
+  visibility: z.enum(["private", "public", "unlisted"]),
   description: z.string().optional(),
   slug: z.string().readonly(),
   tags: z.array(z.string()),
@@ -38,11 +70,19 @@ const templateSchema = z.object({
 
 type TemplateFormData = z.infer<typeof templateSchema>;
 
+const EMPTY_FORM: TemplateFormData = {
+  title: "",
+  category: "other",
+  visibility: "private",
+  slug: "",
+  description: "",
+  tags: [],
+};
+
 export default function TemplateEditPage() {
   const router = useRouter();
   const { id } = useParams();
   const apiUrl = useApiUrl();
-  const go = useGo();
 
   const {
     onFinish,
@@ -50,6 +90,9 @@ export default function TemplateEditPage() {
     mutation: { isPending },
     query,
   } = useFormDispatch<TemplateFormData, any, any, Template>({
+    // Saving keeps you on the page: this is a workspace now, not a one-shot
+    // form, and bouncing to the list after every edit made the publish card and
+    // the content-field list unreachable without navigating back.
     redirect: false,
     resource: "templates",
     action: "edit",
@@ -58,18 +101,19 @@ export default function TemplateEditPage() {
       select: {
         title: true,
         category: true,
+        visibility: true,
         thumbnailAsset: true,
         description: true,
         slug: true,
         tags: true,
+        owner: true,
+        team: true,
+        // The designer's content-field definitions live on the reserved
+        // `content` data source's schema, inside the project JSON. Not a cheap
+        // select, but the only source of the field list.
+        data: true,
       },
       depth: 1,
-    },
-    onMutationSuccess() {
-      go({
-        to: "/templates",
-        type: "replace",
-      });
     },
   });
 
@@ -78,6 +122,7 @@ export default function TemplateEditPage() {
     result: { data: tags },
   } = useList<Tag>({
     resource: "tags",
+    pagination: { pageSize: 100 },
     meta: {
       select: {
         slug: true,
@@ -92,146 +137,315 @@ export default function TemplateEditPage() {
     value: tag.slug,
   }));
 
-  const defaultValues = query?.data?.data as unknown as Template;
+  const record = query?.data?.data as unknown as Template | undefined;
+  const status = getTemplateStatus(record);
+  const contentFields = useMemo(
+    () => readContentFields(record?.data),
+    [record?.data],
+  );
+
   const thumbnailUrl = useMemo(() => {
     const serverOrigin = new URL(apiUrl).origin;
-    if (!defaultValues || !defaultValues.thumbnailAsset) {
-      return undefined;
-    }
-    const thumbnailUrl = (
-      (defaultValues.thumbnailAsset || {}) as unknown as Media
-    ).url;
-    return `${serverOrigin}${thumbnailUrl}`;
-  }, [defaultValues]);
+    if (!record?.thumbnailAsset) return undefined;
+    return `${serverOrigin}${((record.thumbnailAsset || {}) as unknown as Media).url}`;
+  }, [record, apiUrl]);
 
   const form = useForm<TemplateFormData>({
     resolver: zodResolver(templateSchema),
-    defaultValues: {
-      title: "",
-      category: "other",
-      slug: "",
-      description: "",
-      tags: [],
-    },
+    defaultValues: EMPTY_FORM,
   });
+
+  const storedValues = useMemo<TemplateFormData>(
+    () =>
+      record
+        ? {
+            title: record.title,
+            category: record.category || "other",
+            visibility: (record.visibility ||
+              "private") as TemplateFormData["visibility"],
+            slug: record.slug || "",
+            description: record.description || "",
+            tags: record.tags || [],
+          }
+        : EMPTY_FORM,
+    [record],
+  );
+
+  useEffect(() => {
+    if (!record) return;
+    form.reset(storedValues);
+  }, [storedValues, record, form]);
+
+  useUnsavedChangesGuard(form.formState.isDirty);
 
   const handleSubmit = (values: TemplateFormData) => {
     onFinish({
       title: values.title,
       category: values.category,
+      visibility: values.visibility,
       slug: values.slug,
       description: values.description,
       tags: values.tags,
     });
+    // `onFinish` resolves after the mutation, but the query refetch that follows
+    // re-seeds the form; resetting to the submitted values now clears the dirty
+    // flag immediately so the save bar doesn't linger over a saved form.
+    form.reset(values);
   };
 
-  useEffect(() => {
-    if (!defaultValues) return;
-    form.reset({
-      title: defaultValues.title,
-      category: defaultValues.category || "other",
-      slug: defaultValues.slug || "",
-      description: defaultValues.description || "",
-      tags: defaultValues.tags || [],
-    });
-  }, [defaultValues]);
+  const copySlug = async () => {
+    try {
+      await navigator.clipboard.writeText(form.getValues("slug"));
+      toast.success("Slug copied", { richColors: true });
+    } catch {
+      toast.error("Could not copy the slug", { richColors: true });
+    }
+  };
 
   return (
     <EditView>
       <EditViewHeader
+        title={record?.title}
         actionsSlot={[
-          <GoToButton
-            key={"goto-button"}
-            redirectTo={`/t/${defaultValues?.slug}`}
-          />,
+          <GoToButton key={"goto-button"} redirectTo={`/t/${record?.slug}`} />,
           <PreviewButton
             key={"preview-button"}
-            redirectTo={`/t/${defaultValues?.slug}/preview`}
+            redirectTo={`/t/${record?.slug}/preview`}
           />,
-          <DeleteButton key={"delete-button"} redirectTo="/templates" />,
         ]}
       />
       <LoadingOverlay loading={formLoading || isPending}>
-        <Form {...form}>
-          <form
-            onSubmit={form.handleSubmit(handleSubmit)}
-            className="px-12 flex flex-row-reverse gap-5"
-          >
-            <div className="flex flex-col grow gap-5">
-              <div className="flex flex-col gap-2 w-2xs">
-                <FormLabel>Template Preview</FormLabel>
-                <AspectRatio className="bg-muted dark:bg-muted-foreground rounded-xl overflow-hidden">
+        <div className="grid grid-cols-1 gap-6 px-12 pb-12 lg:grid-cols-[minmax(0,1fr)_20rem]">
+          <Tabs defaultValue="details">
+            <TabsList>
+              <TabsTrigger value="details">Details</TabsTrigger>
+              <TabsTrigger value="content-fields">
+                Content fields
+                {contentFields.length > 0 && (
+                  <Badge variant="secondary">{contentFields.length}</Badge>
+                )}
+              </TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="details" className="pt-4">
+              <Form {...form}>
+                <form
+                  onSubmit={form.handleSubmit(handleSubmit)}
+                  className="flex flex-col gap-5"
+                >
+                  <FormInput
+                    control={form.control}
+                    type="input"
+                    name="title"
+                    label="Title"
+                    required
+                    className="w-full max-w-xl"
+                    placeholder="Enter your template title"
+                  />
+                  <FormInput
+                    control={form.control}
+                    type="select"
+                    name="category"
+                    label="Category"
+                    required
+                    className="w-full max-w-xl"
+                    options={TEMPLATE_CATEGORY_OPTIONS}
+                    helperText="Where customers will find this template in the catalog."
+                  />
+                  <FormInput
+                    control={form.control}
+                    type="select"
+                    name="visibility"
+                    label="Visibility"
+                    className="w-full max-w-xl"
+                    options={TEMPLATE_VISIBILITY_OPTIONS}
+                    helperText={
+                      TEMPLATE_VISIBILITY_HELP[form.watch("visibility")] ??
+                      "Who can reach this template."
+                    }
+                  />
+                  <div className="flex w-full max-w-xl items-end gap-2">
+                    <FormInput
+                      control={form.control}
+                      type="input"
+                      name="slug"
+                      label="Slug"
+                      className="w-full"
+                      helperText="Part of the public link. Fixed once created."
+                      readOnly
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      onClick={copySlug}
+                    >
+                      <CopyIcon />
+                    </Button>
+                  </div>
+                  <FormInput
+                    control={form.control}
+                    type="textarea"
+                    name="description"
+                    label="Description"
+                    className="w-full max-w-xl"
+                    placeholder="Enter your template description"
+                  />
+                  <FormInput
+                    control={form.control}
+                    type="tags"
+                    name="tags"
+                    label="Tags"
+                    className="w-full max-w-xl"
+                    options={tagOptions}
+                    loading={tagsLoading}
+                  />
+
+                  <StickySaveBar
+                    dirty={form.formState.isDirty}
+                    saving={isPending}
+                    onDiscard={() => form.reset(storedValues)}
+                  />
+                </form>
+              </Form>
+            </TabsContent>
+
+            <TabsContent value="content-fields" className="pt-4">
+              {/* Read-only on purpose: fields are authored in the editor's
+                  Content Fields panel, where a designer can bind them to the
+                  canvas at the same time. This is the designer's view of the
+                  form their customers will be handed. */}
+              {contentFields.length === 0 ? (
+                <Empty className="py-12">
+                  <EmptyHeader>
+                    <EmptyTitle>No content fields yet</EmptyTitle>
+                    <EmptyDescription>
+                      Declare the details a customer must supply — names, photos,
+                      the date — in the editor&apos;s Content Fields panel. They
+                      become a plain form on every invitation made from this
+                      template.
+                    </EmptyDescription>
+                  </EmptyHeader>
+                  <Button
+                    onClick={() =>
+                      router.push(`/templates/editor/${record?.slug}`)
+                    }
+                  >
+                    <PencilIcon />
+                    Open the editor
+                  </Button>
+                </Empty>
+              ) : (
+                <div className="flex max-w-2xl flex-col gap-4">
+                  <p className="text-sm text-muted-foreground">
+                    Customers filling in an invitation from this template will see
+                    these {contentFields.length} field
+                    {contentFields.length === 1 ? "" : "s"}. Edit them in the
+                    editor&apos;s Content Fields panel.
+                  </p>
+                  <Separator />
+                  {contentFields.map((field) => (
+                    <div
+                      key={field.name}
+                      className="flex items-start justify-between gap-4 rounded-lg border px-4 py-3"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium">
+                          {field.label}
+                          {field.required && (
+                            <span className="text-destructive"> *</span>
+                          )}
+                        </p>
+                        <p className="truncate font-mono text-xs text-muted-foreground">
+                          content.values.{field.name}
+                        </p>
+                        {field.helpText && (
+                          <p className="pt-1 text-xs text-muted-foreground">
+                            {field.helpText}
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex shrink-0 gap-1">
+                        {field.group && (
+                          <Badge variant="outline">{field.group}</Badge>
+                        )}
+                        <Badge variant="secondary">{field.control}</Badge>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </TabsContent>
+          </Tabs>
+
+          <aside className="flex flex-col gap-4">
+            <Card>
+              <CardHeader>
+                <CardTitle>Preview</CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-3">
+                <AspectRatio className="overflow-hidden rounded-xl border bg-muted dark:bg-muted-foreground">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    className="size-full object-contain border"
+                    className="size-full object-contain"
+                    alt={record?.title || "Template preview"}
                     style={{ backgroundImage: "var(--srg-bg-checker)" }}
                     src={
                       thumbnailUrl ||
                       "https://placehold.co/384x480?text=No+preview+yet"
                     }
                   />
-                  <Button
-                    type="button"
-                    size={"icon"}
-                    className="absolute bottom-4 right-4 dark:border-2"
-                    onClick={() => {
-                      router.push(`/templates/editor/${defaultValues.slug}`);
-                    }}
-                  >
-                    <PencilIcon />
-                  </Button>
                 </AspectRatio>
-              </div>
-              <FormInput
-                control={form.control}
-                type="input"
-                name="title"
-                label="Title"
-                placeholder="Enter your template title"
-              />
-              <FormInput
-                control={form.control}
-                type="select"
-                name="category"
-                label="Category"
-                options={TEMPLATE_CATEGORY_OPTIONS}
-                helperText="Where customers will find this template in the catalog."
-              />
-              <FormInput
-                control={form.control}
-                type="input"
-                name="slug"
-                label="Slug"
-                helperText="(readonly)"
-                readOnly
-              />
-              <FormInput
-                control={form.control}
-                type="textarea"
-                name="description"
-                label="Description"
-                placeholder="Enter your template description"
-              />
-              <FormInput
-                control={form.control}
-                type="tags"
-                name="tags"
-                label="Tags"
-                options={tagOptions}
-                loading={tagsLoading}
-              />
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={!record?.slug}
+                  onClick={() => router.push(`/templates/editor/${record?.slug}`)}
+                >
+                  <PencilIcon />
+                  Open in editor
+                </Button>
+              </CardContent>
+            </Card>
 
-              <div className="flex space-x-2 mb-12">
-                <Button type="button" variant="outline">
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={isPending}>
-                  {isPending ? "Updating..." : "Update Template"}
-                </Button>
-              </div>
-            </div>
-          </form>
-        </Form>
+            <PublishCard
+              status={status}
+              label="Template"
+              publishUrl={`/templates/publish/${id}`}
+              publicPath={`/t/${record?.slug ?? ""}`}
+              previewPath={`/t/${record?.slug ?? ""}/preview`}
+              publishWarning="Publishing lists this template in the customer catalog, where anyone can start an invitation from it. Use Unlisted instead if you only want to share a link."
+              onChanged={() => query?.refetch()}
+            >
+              {/* The select is how the third state is reached — the Publish
+                  button is binary and deliberately preserves Unlisted. */}
+              <p className="text-xs text-muted-foreground">
+                Need a link-only template? Set Visibility to{" "}
+                <span className="font-medium">Unlisted</span> on the Details tab.
+              </p>
+            </PublishCard>
+
+            <RecordMetaCard
+              owner={record?.owner as User | null}
+              team={record?.team as Team | null}
+              createdAt={record?.createdAt}
+              updatedAt={record?.updatedAt}
+            />
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-destructive">Danger zone</CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-2">
+                <p className="text-xs text-muted-foreground">
+                  Deleting a template does not affect invitations already made
+                  from it — their design was copied, not linked.
+                </p>
+                <DeleteButton redirectTo="/templates" className="w-full" />
+              </CardContent>
+            </Card>
+          </aside>
+        </div>
       </LoadingOverlay>
     </EditView>
   );

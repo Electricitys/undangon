@@ -19,6 +19,8 @@ export type GeneralFormInput<
   readOnly?: boolean;
   disabled?: boolean;
   loading?: boolean;
+  /** Renders the label's `*`. Enforcement belongs to the resolver, not here. */
+  required?: boolean;
   // defaultValue?: string;
   placeholder?: string;
   // onChange?: (value: string | number) => void;
@@ -98,6 +100,17 @@ export type SwitchFormInput<
 > = GeneralFormInput<TFieldValues, TName, TTransformedValues> & {
   type: "switch";
 };
+/**
+ * Picks an image through the full asset library (browse + upload), storing its
+ * URL. Prefer this over `image`, which can only choose from a preloaded list.
+ */
+export type AssetFormInput<
+  TFieldValues extends FieldValues = FieldValues,
+  TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>,
+  TTransformedValues = TFieldValues,
+> = GeneralFormInput<TFieldValues, TName, TTransformedValues> & {
+  type: "asset";
+};
 /** Selects an existing media URL. `options` are the user's library entries. */
 export type ImageFormInput<
   TFieldValues extends FieldValues = FieldValues,
@@ -124,4 +137,5 @@ export type FormInputProps<
   | DateFormInput<TFieldValues, TName, TTransformedValues>
   | ColorFormInput<TFieldValues, TName, TTransformedValues>
   | SwitchFormInput<TFieldValues, TName, TTransformedValues>
+  | AssetFormInput<TFieldValues, TName, TTransformedValues>
   | ImageFormInput<TFieldValues, TName, TTransformedValues>;

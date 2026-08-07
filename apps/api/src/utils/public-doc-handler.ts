@@ -1,4 +1,5 @@
 import type { PayloadHandler } from 'payload'
+import { isVisibilityPublished } from '@/collections/Templates/visibility'
 
 type PublicCollection = 'invitations' | 'templates'
 
@@ -81,4 +82,4 @@ export const isInvitationPublished = (doc: Record<string, unknown>): boolean =>
 
 /** A template is reachable publicly unless it is explicitly private. */
 export const isTemplatePublished = (doc: Record<string, unknown>): boolean =>
-  doc.visibility === 'public' || doc.visibility === 'unlisted'
+  isVisibilityPublished(doc.visibility as string | null | undefined)

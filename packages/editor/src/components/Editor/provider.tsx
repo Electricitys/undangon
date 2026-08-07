@@ -178,10 +178,19 @@ const EditorInner: FC<PropsWithChildren<EditorProps>> = (props) => {
         },
       ) => {
         const data = getData(em);
-        data.state = options.state || data.state;
+        const previous = metaRef.current.state;
+        data.state = options.state || previous;
+        // Optimistic, so the button stops inviting a second click mid-flight —
+        // but it has to be rolled back, because a top bar reading "Unpublish"
+        // over a document that is still a draft is worse than a slow button.
         setMeta((prev) => ({ ...prev, state: data.state }));
-        await propsRef.current.onPublish?.(data, em);
-        Command.stop("core:publish");
+        try {
+          await propsRef.current.onPublish?.(data, em);
+        } catch {
+          setMeta((prev) => ({ ...prev, state: previous }));
+        } finally {
+          Command.stop("core:publish");
+        }
       },
       stop: async () => {},
     });

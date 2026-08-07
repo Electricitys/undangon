@@ -14,7 +14,10 @@ const dataSchema = z.object({
   title: z.string().optional(),
   description: z.string().optional(),
   slug: z.string().optional(),
-  visibility: z.string().optional(),
+  // `visibility` is deliberately absent: this is the editor's save path, and a
+  // save must never change publish state. `PATCH /templates/publish/:id` owns
+  // it. Zod strips the key, so an older client that still sends it gets a 200
+  // and is simply ignored rather than a 400.
   category: z.string().optional(),
   coverAsset: z.string().optional(),
   thumbnailAsset: z.string().optional(),
@@ -108,7 +111,6 @@ export const TemplatesUpdateByIdHandler: PayloadHandler = async (req) => {
       ...(data.title !== undefined && { title: data.title }),
       ...(data.description !== undefined && { description: data.description }),
       ...(data.slug !== undefined && { slug: data.slug }),
-      ...(data.visibility !== undefined && { visibility: data.visibility as any }),
       ...(data.category !== undefined && { category: data.category as any }),
       ...(data.coverAsset !== undefined && { coverAsset: data.coverAsset as any }),
       ...(data.assets !== undefined && { assets: data.assets as any }),

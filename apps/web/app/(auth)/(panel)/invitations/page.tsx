@@ -35,10 +35,14 @@ export default function InvitationList() {
     queryOptions: { enabled: activeTeamId != null },
     meta: {
       select: {
-        thumnailAsset: true,
+        thumbnailAsset: true,
         title: true,
         slug: true,
         owner: true,
+        updatedAt: true,
+        // No publish badge here on purpose: an invitation's publish flag lives
+        // inside `data`, and selecting the whole project JSON for every card
+        // would cost far more than the badge is worth.
       },
     },
   });

@@ -1,56 +1,54 @@
 "use client";
 
 import { LoadingOverlay } from "@/components/refine-ui/layout/loading-overlay";
-import {
-  useUpdate,
-  useForm as useFormDispatch,
-  useApiUrl,
-  useList,
-} from "@refinedev/core";
-// import { useForm } from "react-hook-form";
+import { useForm as useFormDispatch, useApiUrl, useList } from "@refinedev/core";
 import { zodResolver } from "@hookform/resolvers/zod";
-import {
-  Form,
-  FormControl,
-  FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@repo/ui/components/ui/form";
+import { Form } from "@repo/ui/components/ui/form";
 import * as z from "zod";
-import { Input } from "@repo/ui/components/ui/input";
 import { Button } from "@repo/ui/components/ui/button";
 import { useParams, useRouter } from "next/navigation";
 import {
   EditView,
   EditViewHeader,
 } from "@/components/refine-ui/views/edit-view";
-import { Textarea } from "@repo/ui/components/ui/textarea";
 import { AspectRatio } from "@repo/ui/components/ui/aspect-ratio";
-import { useForm } from "react-hook-form";
-import { useEffect, useMemo } from "react";
 import {
-  Invitation,
-  Media,
-  Tag,
-  Template,
-} from "@/components/providers/payload-types";
-import { PencilIcon } from "lucide-react";
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@repo/ui/components/ui/card";
 import {
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
 } from "@repo/ui/components/ui/tabs";
+import { useForm } from "react-hook-form";
+import { useEffect, useMemo } from "react";
+import {
+  Invitation,
+  Media,
+  Tag,
+  Team,
+  Template,
+  User,
+} from "@/components/providers/payload-types";
+import { CopyIcon, PencilIcon } from "lucide-react";
+import { toast } from "sonner";
 import { FormInput } from "@/components/pages/panel/form-input";
 import { InvitationContentForm } from "@/components/pages/panel/invitation-content-form";
 import { DeleteButton } from "@/components/refine-ui/buttons/delete";
+import { PublishCard } from "@/components/pages/panel/publish-card";
+import { RecordMetaCard } from "@/components/pages/panel/record-meta-card";
+import { StickySaveBar } from "@/components/pages/panel/sticky-save-bar";
+import { getInvitationStatus } from "@/components/pages/panel/record-status";
+import { useUnsavedChangesGuard } from "@/components/pages/panel/use-unsaved-changes-guard";
 import { PreviewButton } from "./preview-button";
 import { GoToButton } from "./goto-button";
 
 const invitationSchema = z.object({
-  title: z.string(),
+  title: z.string().min(1, "Give your invitation a title."),
   description: z.string().optional(),
   slug: z.string().readonly(),
   tags: z.array(z.string()),
@@ -58,7 +56,14 @@ const invitationSchema = z.object({
 
 type InvitationFormData = z.infer<typeof invitationSchema>;
 
-export default function TemplateEditPage() {
+const EMPTY_FORM: InvitationFormData = {
+  title: "",
+  slug: "",
+  description: "",
+  tags: [],
+};
+
+export default function InvitationEditPage() {
   const router = useRouter();
   const { id } = useParams();
   const apiUrl = useApiUrl();
@@ -69,7 +74,9 @@ export default function TemplateEditPage() {
     mutation: { isPending },
     query,
   } = useFormDispatch<InvitationFormData>({
-    redirect: "show",
+    // Was `"show"`, which is not a registered route for this resource — the
+    // redirect silently did nothing. Staying put is what we want anyway.
+    redirect: false,
     resource: "invitations",
     action: "edit",
     id: id as string,
@@ -80,10 +87,14 @@ export default function TemplateEditPage() {
         description: true,
         slug: true,
         tags: true,
+        owner: true,
+        team: true,
+        template: true,
         // `data` carries the designer's content-field definitions (they live on
-        // the reserved `content` data source's schema), and `contentValues` the
-        // customer's answers. `data` is the project JSON, so this is not a cheap
-        // field to select — but it is the only source of the field list.
+        // the reserved `content` data source's schema) and the publish flag
+        // (`data.state`), and `contentValues` the customer's answers. `data` is
+        // the project JSON, so this is not a cheap field to select — but it is
+        // the only source of the field list.
         data: true,
         contentValues: true,
       },
@@ -92,9 +103,11 @@ export default function TemplateEditPage() {
   });
 
   const {
+    query: { isFetching: tagsLoading },
     result: { data: tags },
   } = useList<Tag>({
     resource: "tags",
+    pagination: { pageSize: 100 },
     meta: {
       select: {
         slug: true,
@@ -109,163 +122,224 @@ export default function TemplateEditPage() {
     value: tag.slug,
   }));
 
-  const defaultValues = query?.data?.data as unknown as Template;
+  const record = query?.data?.data as unknown as Invitation | undefined;
+  const status = getInvitationStatus(record);
+  const sourceTemplate = record?.template as Template | null | undefined;
+
   const thumbnailUrl = useMemo(() => {
     const serverOrigin = new URL(apiUrl).origin;
-    if (!defaultValues || !defaultValues.thumbnailAsset) {
-      return undefined;
-    }
-    const thumbnailUrl = (
-      (defaultValues.thumbnailAsset || {}) as unknown as Media
-    ).url;
-    return `${serverOrigin}${thumbnailUrl}`;
-  }, [defaultValues]);
+    if (!record?.thumbnailAsset) return undefined;
+    return `${serverOrigin}${((record.thumbnailAsset || {}) as unknown as Media).url}`;
+  }, [record, apiUrl]);
 
   const form = useForm<InvitationFormData>({
     resolver: zodResolver(invitationSchema),
-    defaultValues: {
-      title: "",
-      slug: "",
-      description: "",
-      tags: [],
-    },
+    defaultValues: EMPTY_FORM,
   });
 
+  const storedValues = useMemo<InvitationFormData>(
+    () =>
+      record
+        ? {
+            title: record.title,
+            slug: record.slug || "",
+            description: record.description || "",
+            tags: record.tags || [],
+          }
+        : EMPTY_FORM,
+    [record],
+  );
+
+  useEffect(() => {
+    if (!record) return;
+    form.reset(storedValues);
+  }, [storedValues, record, form]);
+
+  useUnsavedChangesGuard(form.formState.isDirty);
+
   const handleSubmit = (values: InvitationFormData) => {
-    const transform = {
+    onFinish({
       title: values.title,
       slug: values.slug,
       description: values.description,
       tags: values.tags,
-    };
-    onFinish(transform);
+    });
+    form.reset(values);
   };
 
-  useEffect(() => {
-    if (!defaultValues) return;
-    form.reset({
-      title: defaultValues.title,
-      slug: defaultValues.slug || "",
-      description: defaultValues.description || "",
-      tags: defaultValues.tags || [],
-    });
-  }, [defaultValues]);
+  const copySlug = async () => {
+    try {
+      await navigator.clipboard.writeText(form.getValues("slug"));
+      toast.success("Slug copied", { richColors: true });
+    } catch {
+      toast.error("Could not copy the slug", { richColors: true });
+    }
+  };
 
   return (
     <EditView>
       <EditViewHeader
+        title={record?.title}
         actionsSlot={[
-          <GoToButton
-            key={"goto-button"}
-            redirectTo={`/i/${defaultValues?.slug}`}
-          />,
+          <GoToButton key={"goto-button"} redirectTo={`/i/${record?.slug}`} />,
           <PreviewButton
             key={"preview-button"}
-            redirectTo={`/i/${defaultValues?.slug}/preview`}
+            redirectTo={`/i/${record?.slug}/preview`}
           />,
-          <DeleteButton key={"delete-button"} redirectTo="/invitations" />,
         ]}
       />
       <LoadingOverlay loading={formLoading || isPending}>
-        <Tabs defaultValue="content" className="px-12">
+        <div className="grid grid-cols-1 gap-6 px-12 pb-12 lg:grid-cols-[minmax(0,1fr)_20rem]">
           {/* Content first: filling it in is the customer's actual job, and the
               editor is the advanced path. */}
-          <TabsList>
-            <TabsTrigger value="content">Content</TabsTrigger>
-            <TabsTrigger value="details">Details</TabsTrigger>
-          </TabsList>
+          <Tabs defaultValue="content">
+            <TabsList>
+              <TabsTrigger value="content">Content</TabsTrigger>
+              <TabsTrigger value="details">Details</TabsTrigger>
+            </TabsList>
 
-          <TabsContent value="content" className="pt-4">
-            {defaultValues && (
-              <InvitationContentForm
-                invitationId={id as string}
-                data={defaultValues.data}
-                contentValues={
-                  (defaultValues as unknown as Invitation).contentValues as Record<
-                    string,
-                    unknown
-                  > | null
-                }
-                onSaved={() => query?.refetch()}
-              />
-            )}
-          </TabsContent>
+            <TabsContent value="content" className="pt-4">
+              {record && (
+                <InvitationContentForm
+                  invitationId={id as string}
+                  data={record.data}
+                  contentValues={
+                    record.contentValues as Record<string, unknown> | null
+                  }
+                  onSaved={() => query?.refetch()}
+                />
+              )}
+            </TabsContent>
 
-          <TabsContent value="details">
-        <Form {...form}>
-          <form
-            onSubmit={form.handleSubmit(handleSubmit)}
-            className="flex flex-row-reverse gap-5"
-          >
-            <div className="flex flex-col grow gap-5">
-              <div className="flex flex-col gap-2 w-2xs">
-                <FormLabel>Invitation Preview</FormLabel>
-                <AspectRatio className="bg-muted dark:bg-muted-foreground rounded-xl overflow-hidden">
+            <TabsContent value="details" className="pt-4">
+              <Form {...form}>
+                <form
+                  onSubmit={form.handleSubmit(handleSubmit)}
+                  className="flex flex-col gap-5"
+                >
+                  <FormInput
+                    control={form.control}
+                    type="input"
+                    name="title"
+                    label="Title"
+                    required
+                    className="w-full max-w-xl"
+                    placeholder="Enter your invitation title"
+                  />
+                  <div className="flex w-full max-w-xl items-end gap-2">
+                    <FormInput
+                      control={form.control}
+                      type="input"
+                      name="slug"
+                      label="Slug"
+                      className="w-full"
+                      helperText="Part of the public link. Fixed once created."
+                      readOnly
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      onClick={copySlug}
+                    >
+                      <CopyIcon />
+                    </Button>
+                  </div>
+                  <FormInput
+                    control={form.control}
+                    type="textarea"
+                    name="description"
+                    label="Description"
+                    className="w-full max-w-xl"
+                    placeholder="Enter your invitation description"
+                  />
+                  <FormInput
+                    control={form.control}
+                    type="tags"
+                    name="tags"
+                    label="Tags"
+                    className="w-full max-w-xl"
+                    options={tagOptions}
+                    loading={tagsLoading}
+                  />
+
+                  <StickySaveBar
+                    dirty={form.formState.isDirty}
+                    saving={isPending}
+                    onDiscard={() => form.reset(storedValues)}
+                  />
+                </form>
+              </Form>
+            </TabsContent>
+          </Tabs>
+
+          <aside className="flex flex-col gap-4">
+            <Card>
+              <CardHeader>
+                <CardTitle>Preview</CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-3">
+                <AspectRatio className="overflow-hidden rounded-xl border bg-muted dark:bg-muted-foreground">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    className="size-full object-contain border"
+                    className="size-full object-contain"
+                    alt={record?.title || "Invitation preview"}
                     style={{ backgroundImage: "var(--srg-bg-checker)" }}
                     src={
                       thumbnailUrl ||
                       "https://placehold.co/384x480?text=No+preview+yet"
                     }
                   />
-                  <Button
-                    type="button"
-                    size={"icon"}
-                    className="absolute bottom-4 right-4 dark:border-2"
-                    onClick={() => {
-                      router.push(`/invitations/editor/${defaultValues.slug}`);
-                    }}
-                  >
-                    <PencilIcon />
-                  </Button>
                 </AspectRatio>
-              </div>
-
-              <FormInput
-                control={form.control}
-                type="input"
-                name="title"
-                label="Title"
-                placeholder="Enter your invitation title"
-              />
-              <FormInput
-                control={form.control}
-                type="input"
-                name="slug"
-                label="Slug"
-                helperText="(readonly)"
-                readOnly
-              />
-              <FormInput
-                control={form.control}
-                type="textarea"
-                name="description"
-                label="Description"
-                placeholder="Enter your invitation description"
-              />
-              <FormInput
-                control={form.control}
-                type="tags"
-                name="tags"
-                label="Tags"
-                options={tagOptions}
-              />
-
-              <div className="flex space-x-2">
-                <Button type="button" variant="outline">
-                  Cancel
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={!record?.slug}
+                  onClick={() =>
+                    router.push(`/invitations/editor/${record?.slug}`)
+                  }
+                >
+                  <PencilIcon />
+                  Open in editor
                 </Button>
-                <Button type="submit" disabled={isPending}>
-                  {isPending ? "Updating..." : "Update Invitation"}
-                </Button>
-              </div>
-            </div>
-          </form>
-        </Form>
-          </TabsContent>
-        </Tabs>
+              </CardContent>
+            </Card>
+
+            <PublishCard
+              status={status}
+              label="Invitation"
+              publishUrl={`/invitations/publish/${id}`}
+              publicPath={`/i/${record?.slug ?? ""}`}
+              previewPath={`/i/${record?.slug ?? ""}/preview`}
+              onChanged={() => query?.refetch()}
+            />
+
+            <RecordMetaCard
+              owner={record?.owner as User | null}
+              team={record?.team as Team | null}
+              createdAt={record?.createdAt}
+              updatedAt={record?.updatedAt}
+              sourceTemplate={
+                sourceTemplate && typeof sourceTemplate === "object"
+                  ? { id: sourceTemplate.id, title: sourceTemplate.title }
+                  : null
+              }
+            />
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-destructive">Danger zone</CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-2">
+                <p className="text-xs text-muted-foreground">
+                  Deleting an invitation removes its design and its published
+                  link. This cannot be undone.
+                </p>
+                <DeleteButton redirectTo="/invitations" className="w-full" />
+              </CardContent>
+            </Card>
+          </aside>
+        </div>
       </LoadingOverlay>
     </EditView>
   );

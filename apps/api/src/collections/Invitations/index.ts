@@ -5,6 +5,8 @@ import { TagsField } from '@/fields/tags-field'
 import { attachTeamBeforeChange } from '@/utils/attach-team-hook'
 import { createPublicDocHandler, isInvitationPublished } from '@/utils/public-doc-handler'
 import { InvitationUpdateByIdHandler } from './endpoints/invitation-update'
+import { InvitationPublishHandler } from './endpoints/invitation-publish'
+import { invitationStateBeforeChange } from './hooks'
 
 export const Invitations: CollectionConfig = {
   slug: 'invitations',
@@ -22,7 +24,7 @@ export const Invitations: CollectionConfig = {
     delete: canDeletePage,
   },
   hooks: {
-    beforeChange: [attachTeamBeforeChange],
+    beforeChange: [invitationStateBeforeChange, attachTeamBeforeChange],
   },
   fields: [
     {
@@ -101,6 +103,12 @@ export const Invitations: CollectionConfig = {
     {
       path: '/update-invitation/:id',
       handler: InvitationUpdateByIdHandler,
+      method: 'patch',
+    },
+    {
+      // The only writer allowed to move `data.state` — see `hooks.ts`.
+      path: '/publish/:id',
+      handler: InvitationPublishHandler,
       method: 'patch',
     },
     {

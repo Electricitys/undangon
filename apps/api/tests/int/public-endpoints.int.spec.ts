@@ -58,6 +58,10 @@ describe('Public by-slug endpoints', () => {
         contentValues: { brideName: 'Ayu' },
       },
       user: owner,
+      // `invitationStateBeforeChange` drafts every new invitation, so a fixture
+      // that needs to be born live has to say so explicitly — the same escape
+      // hatch the publish endpoint uses.
+      context: { allowInvitationStateChange: true },
     })
     createdInvitations.push(publishedInvitation.id)
 

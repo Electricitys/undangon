@@ -1,15 +1,23 @@
 "use client";
 
-import { FC, useEffect, useMemo } from "react";
+import { FC, useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
-import { useCustomMutation, useList } from "@refinedev/core";
+import { zodResolver } from "@hookform/resolvers/zod";
+import * as z from "zod";
+import { useCustomMutation } from "@refinedev/core";
 import { toast } from "sonner";
+import { ChevronDownIcon } from "lucide-react";
 import {
   ContentFieldControl,
   ContentFieldDef,
   readContentFields,
 } from "@repo/editor/content-fields";
 import { Button } from "@repo/ui/components/ui/button";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@repo/ui/components/ui/collapsible";
 import { Form } from "@repo/ui/components/ui/form";
 import {
   Empty,
@@ -18,7 +26,7 @@ import {
   EmptyTitle,
 } from "@repo/ui/components/ui/empty";
 import { Separator } from "@repo/ui/components/ui/separator";
-import { Media } from "@/components/providers/payload-types";
+import { cn } from "@repo/ui/lib/utils";
 import { FormInput } from "@/components/pages/panel/form-input";
 import type { FormInputProps } from "@/components/pages/panel/form-input/types";
 
@@ -32,11 +40,71 @@ const CONTROL_TO_INPUT: Record<ContentFieldControl, FormInputProps["type"]> = {
   select: "select",
   boolean: "switch",
   color: "color",
-  image: "image",
+  // The full asset library rather than a preloaded dropdown, so a customer can
+  // upload the photo they actually want without leaving the form.
+  image: "asset",
   url: "input",
 };
 
 const UNGROUPED = "Details";
+
+/** A boolean is answered by existing; everything else needs a non-empty value. */
+const isFilled = (field: ContentFieldDef, value: unknown): boolean => {
+  if (field.control === "boolean") return value !== undefined && value !== null;
+  if (typeof value === "number") return !Number.isNaN(value);
+  return value !== undefined && value !== null && String(value).trim() !== "";
+};
+
+/**
+ * Turns the designer's field list into a resolver, so `required` is enforced
+ * rather than decorative.
+ *
+ * Built per field list rather than declared once: the shape is only known at
+ * runtime, and the designer's `required` flag has until now been a `*` in a
+ * label with nothing behind it — a customer could save a half-filled invitation
+ * and only discover the gap on the published page.
+ */
+const buildSchema = (fields: ContentFieldDef[]) => {
+  const shape: Record<string, z.ZodTypeAny> = {};
+
+  for (const field of fields) {
+    const requiredMessage = `${field.label} is required.`;
+
+    switch (field.control) {
+      case "boolean":
+        shape[field.name] = z.coerce.boolean();
+        break;
+      case "number": {
+        const base = z.union([z.number(), z.literal("")]);
+        shape[field.name] = field.required
+          ? base.refine((v) => typeof v === "number" && !Number.isNaN(v), {
+              message: requiredMessage,
+            })
+          : base;
+        break;
+      }
+      case "url": {
+        const base = z.string();
+        shape[field.name] = base
+          .refine((v) => !field.required || v.trim() !== "", {
+            message: requiredMessage,
+          })
+          // An empty optional link must stay valid; only validate what was typed.
+          .refine((v) => v.trim() === "" || /^https?:\/\/|^\//.test(v.trim()), {
+            message: "Enter a full link starting with http:// or https://",
+          });
+        break;
+      }
+      default:
+        shape[field.name] = field.required
+          ? z.string().trim().min(1, requiredMessage)
+          : z.string();
+    }
+  }
+
+  // Unknown keys are stripped anyway when the payload is rebuilt below.
+  return z.object(shape);
+};
 
 /**
  * The customer's side of the content-fields contract: a plain form built from
@@ -56,23 +124,7 @@ export const InvitationContentForm: FC<{
   onSaved?: () => void;
 }> = ({ invitationId, data, contentValues, onSaved }) => {
   const fields = useMemo(() => readContentFields(data), [data]);
-
-  // Images are chosen from the user's existing library; the headless renderer
-  // writes the URL straight into `img src`, so URLs are what we store.
-  const needsMedia = fields.some((f) => f.control === "image");
-  const { result: media, query: mediaQuery } = useList<Media>({
-    resource: "media",
-    pagination: { pageSize: 200 },
-    queryOptions: { enabled: needsMedia },
-  });
-
-  const imageOptions = useMemo(
-    () =>
-      (media?.data ?? [])
-        .filter((m) => !!m.url)
-        .map((m) => ({ label: m.alt || m.filename || `#${m.id}`, value: m.url! })),
-    [media],
-  );
+  const schema = useMemo(() => buildSchema(fields), [fields]);
 
   const defaultValues = useMemo(() => {
     const values: Record<string, unknown> = {};
@@ -84,12 +136,22 @@ export const InvitationContentForm: FC<{
     return values;
   }, [fields, contentValues]);
 
-  const form = useForm<Record<string, unknown>>({ defaultValues });
+  const form = useForm<Record<string, unknown>>({
+    resolver: zodResolver(schema),
+    defaultValues,
+  });
 
   // Re-seed when the record loads or the designer's field list changes.
   useEffect(() => {
     form.reset(defaultValues);
   }, [defaultValues, form]);
+
+  // Watched so the meter tracks typing, not just the last save.
+  const watched = form.watch();
+  const filledCount = fields.filter((f) => isFilled(f, watched[f.name])).length;
+  const missingRequired = fields.filter(
+    (f) => f.required && !isFilled(f, watched[f.name]),
+  ).length;
 
   const { mutateAsync, mutation } = useCustomMutation();
 
@@ -144,40 +206,44 @@ export const InvitationContentForm: FC<{
     [],
   );
 
+  const percent = Math.round((filledCount / fields.length) * 100);
+
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(handleSubmit)} className="flex flex-col gap-8">
-        {groups.map((group) => (
-          <div key={group.name} className="flex flex-col gap-4">
-            <div>
-              <h3 className="text-sm font-medium">{group.name}</h3>
-              <Separator className="mt-2" />
-            </div>
-            {group.fields.map((field) => (
-              <FormInput
-                key={field.name}
-                // `FormInput`'s props are a discriminated union on `type`, and
-                // `type` here is computed from the designer's schema at runtime.
-                // TypeScript cannot narrow a dynamic discriminant, so the union
-                // collapses to the base member and rejects `options`. The cast is
-                // the narrowing we can prove but it cannot.
-                {...({
-                  control: form.control,
-                  name: field.name,
-                  type: CONTROL_TO_INPUT[field.control],
-                  label: field.label + (field.required ? " *" : ""),
-                  helperText: field.helpText,
-                  placeholder: field.placeholder,
-                  loading: field.control === "image" && mediaQuery.isLoading,
-                  options:
-                    field.control === "image"
-                      ? imageOptions
-                      : (field.options ?? []).map((o) => ({ label: o, value: o })),
-                  className: "w-full max-w-xl",
-                } as FormInputProps<Record<string, unknown>>)}
-              />
-            ))}
+      <form
+        onSubmit={form.handleSubmit(handleSubmit)}
+        className="flex max-w-xl flex-col gap-8"
+      >
+        <div className="flex flex-col gap-2">
+          <div className="flex items-baseline justify-between gap-4">
+            <p className="text-sm font-medium">
+              {filledCount} of {fields.length} filled
+            </p>
+            {missingRequired > 0 && (
+              <p className="text-xs text-muted-foreground">
+                {missingRequired} required field
+                {missingRequired === 1 ? "" : "s"} still empty
+              </p>
+            )}
           </div>
+          <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+            <div
+              className={cn(
+                "h-full rounded-full transition-all",
+                percent === 100 ? "bg-primary" : "bg-foreground/40",
+              )}
+              style={{ width: `${percent}%` }}
+            />
+          </div>
+        </div>
+
+        {groups.map((group) => (
+          <ContentFieldGroup
+            key={group.name}
+            name={group.name}
+            fields={group.fields}
+            control={form.control}
+          />
         ))}
 
         <div>
@@ -187,5 +253,62 @@ export const InvitationContentForm: FC<{
         </div>
       </form>
     </Form>
+  );
+};
+
+const ContentFieldGroup: FC<{
+  name: string;
+  fields: ContentFieldDef[];
+  control: ReturnType<typeof useForm<Record<string, unknown>>>["control"];
+}> = ({ name, fields, control }) => {
+  const [open, setOpen] = useState(true);
+
+  return (
+    <Collapsible open={open} onOpenChange={setOpen} className="flex flex-col gap-4">
+      <div>
+        <CollapsibleTrigger asChild>
+          <button
+            type="button"
+            className="flex w-full items-center justify-between gap-2 text-left"
+          >
+            <h3 className="text-sm font-medium">{name}</h3>
+            <ChevronDownIcon
+              className={cn(
+                "size-4 text-muted-foreground transition-transform",
+                !open && "-rotate-90",
+              )}
+            />
+          </button>
+        </CollapsibleTrigger>
+        <Separator className="mt-2" />
+      </div>
+
+      <CollapsibleContent className="flex flex-col gap-4">
+        {fields.map((field) => (
+          <FormInput
+            key={field.name}
+            // `FormInput`'s props are a discriminated union on `type`, and
+            // `type` here is computed from the designer's schema at runtime.
+            // TypeScript cannot narrow a dynamic discriminant, so the union
+            // collapses to the base member and rejects `options`. The cast is
+            // the narrowing we can prove but it cannot.
+            {...({
+              control,
+              name: field.name,
+              type: CONTROL_TO_INPUT[field.control],
+              label: field.label,
+              required: field.required,
+              helperText: field.helpText,
+              placeholder: field.placeholder,
+              options: (field.options ?? []).map((o) => ({
+                label: o,
+                value: o,
+              })),
+              className: "w-full",
+            } as FormInputProps<Record<string, unknown>>)}
+          />
+        ))}
+      </CollapsibleContent>
+    </Collapsible>
   );
 };

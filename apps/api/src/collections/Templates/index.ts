@@ -3,6 +3,8 @@ import { canCreatePage, canDeletePage, canReadPage, canUpdatePage } from './acce
 import { TemplatesUpdateByIdHandler } from '@/collections/Templates/endpoints/templates-update'
 import { TemplateDataSchema } from './field-data-schema'
 import { TEMPLATE_CATEGORIES } from './categories'
+import { TEMPLATE_VISIBILITIES } from './visibility'
+import { TemplatePublishHandler } from './endpoints/template-publish'
 import { TagsField } from '@/fields/tags-field'
 import { SlugField } from '@/fields/slug-field'
 import { attachTeamBeforeChange } from '@/utils/attach-team-hook'
@@ -40,9 +42,12 @@ export const Templates: CollectionConfig = {
       unique: true,
     }),
     {
+      // The single authority on whether a template is publicly reachable — the
+      // public endpoint, the catalog and `contentRead` all read this column, and
+      // `PATCH /templates/publish/:id` is the only thing that should write it.
       name: 'visibility',
       type: 'select',
-      options: ['private', 'public', 'unlisted'],
+      options: [...TEMPLATE_VISIBILITIES],
       defaultValue: 'private',
     },
     {
@@ -107,6 +112,12 @@ export const Templates: CollectionConfig = {
     {
       path: '/update-template/:id',
       handler: TemplatesUpdateByIdHandler,
+      method: 'patch',
+    },
+    {
+      // The only writer for `visibility` — see `visibility.ts` for the rule.
+      path: '/publish/:id',
+      handler: TemplatePublishHandler,
       method: 'patch',
     },
     {

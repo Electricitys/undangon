@@ -21,6 +21,8 @@ export type EditorRecord = {
   title: string;
   slug?: string | null;
   data?: unknown;
+  /** Templates only: the authority on whether the template is published. */
+  visibility?: string | null;
   /** Invitations only: the customer's content-field answers. */
   contentValues?: unknown;
 };
@@ -28,8 +30,14 @@ export type EditorRecord = {
 type ResourceEditorConfig = {
   /** PATCH endpoint for the record. */
   updateUrl: (id: string | number) => string;
-  /** Resource-specific persisted fields (e.g. templates map state → visibility). */
-  extraValues?: (result: EditorSaveResult) => Record<string, unknown>;
+  /** Flips the publish flag server-side, without round-tripping the project. */
+  publishUrl: (id: string | number) => string;
+  /**
+   * Where the top bar's state badge comes from. Templates keep their publish
+   * flag in the `visibility` column rather than in the project JSON, so their
+   * stored `data.state` is decoration and must not be trusted.
+   */
+  initialState?: (record: EditorRecord) => ProjectData["state"];
   /** Public preview route for the record's slug. */
   previewPath: (slug: string) => string;
   /** Where the editor returns to on exit. */
@@ -46,14 +54,12 @@ type ResourceEditorConfig = {
   mergesContentValues?: boolean;
 };
 
-const VISIBILITY_MAP: Record<ProjectData["state"], string> = {
-  production: "public",
-  draft: "private",
-};
-
 const CONFIGS: Record<EditorResource, ResourceEditorConfig> = {
   invitations: {
     updateUrl: (id) => `/invitations/update-invitation/${id}`,
+    publishUrl: (id) => `/invitations/publish/${id}`,
+    // `data.state` *is* the invitation's publish flag, so the stored project is
+    // the right seed for the badge.
     previewPath: (slug) => `/i/${slug}/preview`,
     exitPath: (id) => `/invitations/edit/${id}`,
     label: "invitation",
@@ -62,9 +68,11 @@ const CONFIGS: Record<EditorResource, ResourceEditorConfig> = {
   },
   templates: {
     updateUrl: (id) => `/templates/update-template/${id}`,
-    extraValues: (result) => ({
-      visibility: VISIBILITY_MAP[result.projectData.state],
-    }),
+    publishUrl: (id) => `/templates/publish/${id}`,
+    initialState: (record) =>
+      record.visibility && record.visibility !== "private"
+        ? "production"
+        : "draft",
     previewPath: (slug) => `/t/${slug}/preview`,
     exitPath: (id) => `/templates/edit/${id}`,
     label: "template",
@@ -110,8 +118,23 @@ export const ResourceEditor: FC<ResourceEditorProps> = ({
           title: value.projectData.title,
           data,
           thumbnailAsset: value.previewImage,
-          ...config.extraValues?.(value),
         },
+      });
+    },
+    [config, record.id, mutateAsync],
+  );
+
+  /**
+   * Publish state is never a field on the save payload. Both resources keep it
+   * behind a dedicated endpoint so a plain Save — from here, or from the edit
+   * page, or from a second tab — can never take a page live or offline.
+   */
+  const publish = useCallback(
+    async (published: boolean) => {
+      await mutateAsync({
+        method: "patch",
+        url: config.publishUrl(record.id),
+        values: { published },
       });
     },
     [config, record.id, mutateAsync],
@@ -121,7 +144,12 @@ export const ResourceEditor: FC<ResourceEditorProps> = ({
     <UserEditor
       title={record.title}
       slug={record.slug as string}
-      projectData={record.data as ProjectData}
+      projectData={
+        {
+          ...(record.data as ProjectData),
+          ...(config.initialState && { state: config.initialState(record) }),
+        } as ProjectData
+      }
       plugins={config.plugins}
       contentValues={
         config.mergesContentValues
@@ -136,8 +164,26 @@ export const ResourceEditor: FC<ResourceEditorProps> = ({
         });
       }}
       onPublish={async (value) => {
-        await persist(value);
         const published = value.projectData.state === "production";
+        try {
+          // Save what is on screen first: a designer who presses Publish expects
+          // the design they are looking at to be the one that goes live. If the
+          // save fails we never flip, so a stale revision cannot be published.
+          await persist(value);
+          await publish(published);
+        } catch (err) {
+          toast.error(
+            published
+              ? `Could not publish ${config.label}`
+              : `Could not unpublish ${config.label}`,
+            {
+              richColors: true,
+              description: "Nothing was changed. Please try again.",
+            },
+          );
+          // Rethrow so the editor rolls its optimistic badge back.
+          throw err;
+        }
         toast.success(
           published
             ? `${capitalize(config.label)} published`
