@@ -1,0 +1,36 @@
+import type { MetadataRoute } from "next";
+import { SITE_URL } from "@/components/pages/legal/legal-meta";
+
+/**
+ * Published invitations at `/i/[slug]` are unlisted, not secret — the privacy
+ * policy says so plainly. Disallowing them here is the one lever we do control:
+ * it keeps well-behaved crawlers from turning "anyone with the link" into
+ * "anyone who searches for the venue name".
+ */
+export default function robots(): MetadataRoute.Robots {
+  return {
+    rules: [
+      {
+        userAgent: "*",
+        allow: "/",
+        disallow: [
+          "/i/", // published invitations — unlisted by design
+          "/t/", // template preview pages
+          "/api/",
+          "/dashboard",
+          "/invitations",
+          "/templates",
+          "/media",
+          "/teams",
+          "/settings",
+          "/account",
+          "/billing",
+          "/users",
+          "/testing-editor",
+        ],
+      },
+    ],
+    sitemap: `${SITE_URL}/sitemap.xml`,
+    host: SITE_URL,
+  };
+}

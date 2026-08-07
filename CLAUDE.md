@@ -6,7 +6,9 @@ Guidance for AI assistants working in this repository.
 
 **Read [PROJECT_BRIEF.md](./PROJECT_BRIEF.md) first.** It is the source of truth for what
 Undangon is, how it's built, what's shipped vs. planned, the data model, the roadmap, and a
-Key Files reference. A visual version exists at `PROJECT_BRIEF.html` (same content, for sharing).
+Key Files reference. `PROJECT_BRIEF.html` is a hand-designed visual copy of the same content
+for sharing — it is **not generated**, so it has to be re-synced by hand when the markdown
+changes materially.
 
 ## One-line summary
 
@@ -22,6 +24,8 @@ Refine 5**. It's a **Turborepo monorepo** (pnpm).
 - `apps/font-source` — Express font microservice.
 - `packages/editor` — shared GrapesJS editor + plugin system (core feature). Plugin contract: `packages/editor/src/types/plugin.ts`.
 - `packages/ui` — shadcn/ui + Radix component library.
+- `docs/` — deep dives. `features/` (content fields, and the AI-seeding + editor-spec **plans**),
+  `compliance/` (the ISO 27001/27701 roadmap), `auth/`, `refactors/`.
 
 ## Conventions & gotchas
 
@@ -33,9 +37,30 @@ Refine 5**. It's a **Turborepo monorepo** (pnpm).
   (with drafts + versions). Published pages render that JSON headless server-side.
 - **Customer vs. designer** is a `roles` enum on a single `users` table — not separate tables.
 - **Not yet built:** AI template generation, marketplace/revenue-share, payments/subscriptions.
-  Don't assume these exist — see the "Built vs. planned" matrix in the brief.
+  Don't assume these exist — see the "Built vs. planned" matrix in the brief. The first of these
+  has a written plan (`docs/features/ai-template-seeding.md`); a plan is not an implementation.
+
+## Legal & compliance surface
+
+`app/(public)/(legal)/` holds nine public documents written against **Indonesia's UU PDP
+No. 27/2022**, structured along GDPR lines. Three rules when touching anything near them:
+
+- **Never let a public page promise a control that does not exist.** The security, privacy and
+  DPA pages make checkable commitments (retention windows, 3×24h breach notice, DSAR response
+  times). If you ship a control, update the page; if a page claims one, it belongs in
+  `docs/compliance/iso-27001-27701-roadmap.md`. A gap stated plainly is defensible; a gap
+  papered over is a misrepresentation.
+- **`components/pages/legal/documents.ts` is the single registry.** The footer, the `/legal`
+  index and `app/sitemap.ts` all read it. Add a document there, not by hand-listing a link —
+  that is how `/temrs-of-service` shipped as a dead link.
+- **`legal-meta.ts` still has TODO placeholders** for the registered entity and contact
+  addresses. Don't invent values for them, and don't quietly drop the TODO markers.
+
+Also: `app/robots.ts` disallows `/i/` and `/t/`, and the sitemap omits them. Published
+invitations are unlisted, not secret — don't add them to either.
 
 ## Keep docs in sync
 
-When architecture, data models, or build state change materially, update `PROJECT_BRIEF.md`
-(and regenerate `PROJECT_BRIEF.html` if you want the visual copy to match).
+When architecture, data models, or build state change materially, update `PROJECT_BRIEF.md`,
+then hand-sync the matching section of `PROJECT_BRIEF.html` (cards, status chips and the phase
+timeline have no markdown equivalent — mirror the substance, not the markup).

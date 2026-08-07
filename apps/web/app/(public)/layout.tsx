@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "../globals.css";
 import { APP_DESCRIPTION, APP_NAME } from "@/components/constants";
+import { SITE_URL } from "@/components/pages/legal/legal-meta";
 
 const geistSans = localFont({
   src: "../fonts/GeistVF.woff",
@@ -13,8 +14,18 @@ const geistMono = localFont({
 });
 
 export const metadata: Metadata = {
-  title: APP_NAME || "Undangon - Digital Invitation",
-  description: APP_DESCRIPTION || "Digital Invitation",
+  /* Lets child routes use relative canonical/OG URLs and resolves social images. */
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: APP_NAME || "Undangon — Digital Invitation",
+    /* Child pages supply their own full title; this covers any that don't. */
+    template: `%s · ${APP_NAME || "Undangon"}`,
+  },
+  description:
+    APP_DESCRIPTION ||
+    "Design, personalise and publish digital invitations in your browser.",
+  applicationName: APP_NAME || "Undangon",
+  robots: { index: true, follow: true },
 };
 
 export default function RootLayout({

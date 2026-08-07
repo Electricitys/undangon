@@ -283,6 +283,35 @@ provisioning helper adds an advisory lock, in-process single-flight, and catch-c
 on top. This closed a real duplicate-team bug caused by a check-then-act race in the untransacted
 `/teams/mine` endpoint.
 
+### Public surface — marketing, legal & crawl policy
+
+Everything under `app/(public)/` is reachable logged-out: the landing page, pricing, published
+invitations and templates, and the **legal & trust documents**.
+
+- **Nine legal documents + a `/legal` index**, under `app/(public)/(legal)/`. Written against
+  **Indonesia's UU PDP No. 27/2022** as the primary law, structured along **GDPR** lines so users
+  outside Indonesia get the same disclosures: privacy policy, terms, cookie policy, acceptable use,
+  refund policy, DPA, sub-processors, security, accessibility.
+- **One registry, three consumers.** `components/pages/legal/documents.ts` is the single list;
+  the footer columns, the `/legal` index and `app/sitemap.ts` all read it. This is deliberate —
+  the previous hand-listed footer shipped `/temrs-of-service`, `/privacy-policy` and
+  `/cookie-policy` as dead links, and a generated list makes that class of typo unrepresentable.
+- **`LegalArticle` is the shared shell** — title, effective date, an auto-generated table of
+  contents from the section list, and prose styling applied through descendant variants (there is
+  no Tailwind typography plugin here), so each document writes plain JSX. Wide tables go through
+  `LegalTable`, which scrolls inside its own box rather than the page.
+- **`legal-meta.ts` holds the identity facts** every document must state consistently — entity,
+  address, contact addresses, hosting region, effective date. It ships with **TODO placeholders
+  that must be replaced before production**: a policy naming a placeholder entity is worse than
+  no policy.
+- **Claims are grounded in the code, not boilerplate.** The cookie policy lists exactly two
+  cookies because that is all the app sets and there is no analytics anywhere; the security page
+  cites the real 2-hour token expiry and `telemetry: false`, and names what is *missing* (no MFA,
+  no audit log, not certified). Keeping that true is the standing rule in the ISO roadmap.
+- **Crawl policy.** `app/robots.ts` disallows `/i/` and `/t/`, and `app/sitemap.ts` omits them.
+  Published invitations are unlisted-not-secret — indexing them would defeat the warning the
+  privacy policy gives about publishing.
+
 ---
 
 ## 6. Domain model — data & the two sides
@@ -335,8 +364,11 @@ edits still don't propagate. There is now a `template` relationship, but it is *
 | Teams / spaces | ✅ Built | personal + shared spaces, switcher, `/teams` member management, team-scoped content & access control |
 | Automated tests | ✅ Built | 108 Payload integration tests (vitest) across 14 specs — every collection, the global, team-scoped access, and the boot seed |
 | Customer/designer differentiation | ✅ Built | role enum, server-side route guards, role-aware grouped nav, per-resource editor plugin sets, customer catalog vs. designer authoring |
+| Public legal & trust surface | ✅ Built | 9 documents + `/legal` index under `app/(public)/(legal)/`, generated from one registry; UU PDP-first, GDPR-structured. Sitemap + robots exclude `/i/` |
 | Billing & plans | 🟡 Partial | `plans` schema + placeholder page; no logic |
-| AI template generation | 🔭 Planned | no code or AI dependencies yet |
+| AI template generation | 🔭 Planned | no code or AI dependencies yet — [plan](./docs/features/ai-template-seeding.md) |
+| Editor specification (machine-readable) | 🔭 Planned | knowledge exists across registries; no generated spec — [plan](./docs/features/editor-specification.md) |
+| ISO 27001 / 27701 alignment | 🔭 Planned | gap analysis written, no controls implemented — [plan](./docs/compliance/iso-27001-27701-roadmap.md) |
 | Marketplace + revenue share | 🔭 Planned | marketing copy only; no purchase model |
 | Subscriptions / payments | 🔭 Planned | no payment gateway integrated |
 
@@ -392,11 +424,27 @@ generally: the current binding is scalar-only.
 
 ### 9b. Platform roadmap
 
-1. **AI template generation.** Let customers and designers generate a starting template from a
-   prompt, producing editor-ready project JSON.
-   *Needs:* an AI provider integration, a prompt→GrapesJS-JSON pipeline that conforms to the
-   existing template schema (`apps/api/src/collections/Templates/field-data-schema.ts`), and
-   guardrails/validation.
+0. **Editor specification — a generated, machine-readable contract.** One artifact
+   (`editor-spec.json` + a Markdown rendering) stating exactly what the editor accepts:
+   component vocabulary and which plugin `environments` gate each one, traits, the style
+   vocabulary the style manager can display, the `content` binding path and the full control
+   registry, and the **font catalogue** available to the SaaS (curated by mood, from the
+   Fontsource-backed service). Generated from the same registries the editor reads, with a CI
+   check that it cannot drift.
+   *Needs:* a `pnpm gen:spec` script in `packages/editor`. **Prerequisite for (1).**
+   → [`docs/features/editor-specification.md`](./docs/features/editor-specification.md)
+1. **AI template seeding — filling the catalog before launch.** A two-sided marketplace launches
+   empty; this is the pre-production measure that gives it stock. An operator supplies **look,
+   mood and a description**; a model emits a strongly-typed *design brief* (palette, type, copy,
+   content-field definitions) and a **deterministic composer** applies that brief to a
+   hand-authored layout **skeleton** — so the model never emits GrapesJS JSON and structural
+   validity holds by construction. Output is persisted `private` and published only after a human
+   opens it in the editor. Seeded templates are labelled as platform templates, never attributed
+   to invented designers.
+   *Needs:* the editor spec (0), a skeleton library, the brief schema + composer, and an
+   admin-only endpoint. *Later:* customer-facing prompt→template generation is the same pipeline
+   with the operator step removed.
+   → [`docs/features/ai-template-seeding.md`](./docs/features/ai-template-seeding.md)
 2. **Designer marketplace.** Designers list and sell templates; customers buy and use them;
    platform takes a share.
    *Needs:* payment gateway, a purchase/entitlement model linking template ↔ buyer, payouts, and
@@ -418,6 +466,15 @@ generally: the current binding is scalar-only.
 5. **Per-team storage quota.** Probably the better near-term lever than premium clip-art, and
    cheaper: `media.filesize` is already stored, so a `beforeChange` that sums a team's usage
    against `plans.features` is most of the work. Quota is also easier to sell than a stock library.
+6. **ISO/IEC 27001 + 27701 alignment.** The public legal surface now *promises* controls —
+   retention windows, 3×24h breach notification, sub-processor notice, DSAR response times — that
+   are currently prose rather than process. The roadmap turns them into implemented controls, in
+   priority order: an **incident response plan** (largest gap, given UU PDP Art. 46), a **tested
+   backup restore**, a **records-of-processing inventory**, then MFA, an admin audit log,
+   dependency/secret scanning in CI, and **retention enforcement in code**. Certification is
+   explicitly *not* the near-term goal — alignment is.
+   *Standing rule:* never let a public page promise a control that does not exist.
+   → [`docs/compliance/iso-27001-27701-roadmap.md`](./docs/compliance/iso-27001-27701-roadmap.md)
 
 ---
 
@@ -429,6 +486,13 @@ generally: the current binding is scalar-only.
 - **[Security] Set `ALLOWED_ORIGINS` per environment.** CORS + CSRF are now an allowlist (was
   `cors: '*'`), and that list is **empty by default in production**. Deliberate, but it must be
   configured wherever cross-origin credentialed calls are expected.
+- **[Legal] Fill the `legal-meta.ts` placeholders before going live.** The nine public legal
+  documents are written and wired, but `apps/web/components/pages/legal/legal-meta.ts` still holds
+  TODOs for the registered entity name, registration number, address, and the `hello@` / `privacy@`
+  / `security@` addresses the documents tell people to write to. UU PDP Art. 21 and GDPR Art. 13(1)(a)
+  both require the controller's identity to be unambiguous, and the contact addresses have to
+  actually receive mail — a published DSAR route that bounces is worse than none. Also confirm the
+  hosting region and the unconfirmed row on `/sub-processors`.
 - **[Product] Designer identity is still thin.** The split is now enforced (route guards, nav,
   editor surfaces), but `designer` is a role flag, not an identity: no public profile, no portfolio,
   no payout details. A marketplace needs all three.
@@ -462,9 +526,12 @@ generally: the current binding is scalar-only.
   validated a `title` field `media` does not have, and linked to `/templates/editor/:id`).
   Still outstanding: `apps/web/components/seragam/font-picker/item.tsx` hardcodes
   `http://localhost:3003` while the `FONT_SOURCE_URL` constant sits unused.
-- **[Docs] `PROJECT_BRIEF.html` is hand-written, not generated.** It drifts from the markdown on
-  every substantive edit and has to be updated by hand. Either generate it from `PROJECT_BRIEF.md`
-  or drop it.
+- **[Docs] `PROJECT_BRIEF.html` is hand-written, not generated.** It is a designed document —
+  cards, status chips, a phase timeline — not a markdown render, which is exactly why it cannot be
+  regenerated mechanically and has to be re-synced by hand after every substantive edit. It was
+  last brought in step on 7 August 2026. The choice remains: build a real generator (a markdown
+  parser plus a section-to-component mapping, which the current structure would resist), accept the
+  manual sync as the cost of a nicer artifact, or drop the HTML and keep only the markdown.
 
 ---
 
@@ -489,4 +556,8 @@ generally: the current binding is scalar-only.
 - **API proxy:** `apps/web/proxy.ts`
 - **Copy-on-use flow:** `apps/web/app/(auth)/(panel)/invitations/create/page.tsx`
 - **Marketplace vision (copy only):** `apps/web/components/pages/welcome/{pricing,features,how-it-works-section}.tsx`
+- **Landing page:** `apps/web/app/(public)/welcome/page.tsx` composes `components/pages/welcome/` — `hero`, `logo-cloud`, `capabilities`, `campaign-band`, `how-it-works-section`, `audiences`, `for-designers`, `specs`, `features`, `transparency`, `trust-strip`, `testimonials`, `faq`, `cta`, `footer`. Header nav uses absolute `/welcome#…` hrefs because the header also renders on `/pricing` and the legal pages.
+- **Legal & trust surface:** routes `apps/web/app/(public)/(legal)/{privacy-policy,terms-of-service,cookie-policy,acceptable-use,refund-policy,dpa,sub-processors,security,accessibility,legal}/page.tsx`; framework `apps/web/components/pages/legal/{documents.ts,legal-article.tsx,legal-page-shell.tsx,legal-meta.ts}`. **`documents.ts` is the single registry** — the footer columns, the `/legal` index and `app/sitemap.ts` all read it, which is what prevents the class of dead link (`/temrs-of-service`) that the hand-listed footer shipped. `legal-meta.ts` holds the entity/contact facts and carries **TODO placeholders that must be filled before production**.
+- **SEO / crawl policy:** `apps/web/app/{sitemap,robots}.ts` — `/i/` and `/t/` are disallowed, because published invitations are unlisted-not-secret and indexing them would defeat the warning in the privacy policy.
+- **Compliance & AI plans (not implemented):** `docs/compliance/iso-27001-27701-roadmap.md`, `docs/features/editor-specification.md`, `docs/features/ai-template-seeding.md`
 - **Infra:** `docker-compose.yml`, `apps/web/Dockerfile`, `apps/api/Dockerfile`, `turbo.json`, `pnpm-workspace.yaml`

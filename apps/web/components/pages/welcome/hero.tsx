@@ -1,6 +1,7 @@
 import { AspectRatio } from "@repo/ui/components/ui/aspect-ratio";
 import { Button } from "@repo/ui/components/ui/button";
 import { ArrowRight, Play } from "lucide-react";
+import Link from "next/link";
 import { Suspense } from "react";
 import { HeroCarousel } from "./hero-carousel";
 
@@ -41,17 +42,38 @@ export function Hero() {
             Empowered by designers.
           </p>
 
-          {/* CTA Buttons */}
+          {/* CTA Buttons — these were unlinked <Button>s; tapping them did nothing. */}
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-            <Button size="lg" variant={"default"}>
-              Start Creating for Free
-              <ArrowRight className="w-5 h-5 ml-2" />
+            <Button size="lg" variant={"default"} asChild>
+              <Link href="/register">
+                Start Creating for Free
+                <ArrowRight className="w-5 h-5 ml-2" />
+              </Link>
             </Button>
-            <Button size="lg" variant={"outline"}>
-              Become a Designer
-              <ArrowRight className="w-5 h-5 ml-2" />
+            <Button size="lg" variant={"outline"} asChild>
+              <Link href="/welcome#designers">
+                Become a Designer
+                <ArrowRight className="w-5 h-5 ml-2" />
+              </Link>
             </Button>
           </div>
+
+          {/* Three facts that answer the first objections, before the fold. */}
+          <ul className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 mt-8 text-sm text-muted-foreground">
+            {[
+              "Free to start — no card",
+              "No app for your guests",
+              "Publish in an evening",
+            ].map((fact) => (
+              <li key={fact} className="flex items-center gap-2">
+                <span
+                  aria-hidden="true"
+                  className="w-1.5 h-1.5 rounded-full bg-primary"
+                />
+                {fact}
+              </li>
+            ))}
+          </ul>
 
           {/* Social Proof */}
           {/* <div className="flex items-center justify-center gap-6 mt-12">

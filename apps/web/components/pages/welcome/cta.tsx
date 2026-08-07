@@ -1,5 +1,6 @@
 import { Button } from "@repo/ui/components/ui/button";
-import { ArrowRightIcon, ChevronRightIcon, RibbonIcon } from "lucide-react";
+import { ChevronRightIcon, RibbonIcon } from "lucide-react";
+import Link from "next/link";
 
 export function CTA() {
   return (
@@ -15,17 +16,23 @@ export function CTA() {
         <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
           <Button
             size="lg"
+            asChild
             className="bg-primary-foreground text-primary hover:bg-primary-foreground/90 rounded-full px-8 py-6 text-base font-medium"
           >
-            Create Invitation — Free
-            <RibbonIcon className="w-5 h-5 ml-2" />
+            <Link href="/register">
+              Create Invitation — Free
+              <RibbonIcon className="w-5 h-5 ml-2" />
+            </Link>
           </Button>
           <Button
             size="lg"
+            asChild
             className="bg-primary-foreground text-primary hover:bg-primary-foreground/90 rounded-full px-8 py-6 text-base font-medium"
           >
-            Become a Designer
-            <ChevronRightIcon className="size-5 ml-2" />
+            <Link href="/welcome#designers">
+              Become a Designer
+              <ChevronRightIcon className="size-5 ml-2" />
+            </Link>
           </Button>
         </div>
         <p className="text-sm text-primary-foreground/60 mt-6">

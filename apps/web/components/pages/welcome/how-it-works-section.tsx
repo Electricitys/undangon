@@ -14,6 +14,7 @@ import {
   CarouselItem,
 } from "@repo/ui/components/ui/carousel";
 import { ArrowRight } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
   Autoplay,
@@ -28,27 +29,38 @@ const steps = [
   {
     number: "00",
     title: "Choose a Template",
-    description: "Browse free and premium invitation designs.",
+    description:
+      "Browse the catalog by occasion — wedding, engagement, birthday, aqiqah, graduation, corporate. Starting from a template copies its design into your invitation, so it's yours to change from that moment on.",
     image: "https://placehold.co/400x400?text=Template+gallery+image",
+    href: "/catalog",
+    hrefLabel: "Browse the catalog",
   },
   {
     number: "01",
     title: "Customize & Share",
     description:
-      "Edit details, preview instantly, and share your invitation link.",
+      "Fill in the content form — names, date, venue, photos — or open the editor if you want to move things around. Preview it on your phone, publish, and share the link.",
     image: "https://placehold.co/400x400?text=Editor+UI+image",
+    href: "/welcome#capabilities",
+    hrefLabel: "See what the editor does",
   },
   {
     number: "02",
     title: "Create & Publish Templates",
-    description: "Design your own templates and publish them to Undangon.",
+    description:
+      "Designers build in the same editor, declare exactly which fields the customer fills, and publish to the catalog — public, or unlisted for a private client.",
     image: "https://placehold.co/400x400?text=Designer+dashboard+image",
+    href: "/welcome#designers",
+    hrefLabel: "How designing works",
   },
   {
     number: "03",
     title: "Ecosystem",
-    description: "Users Support Designers. Designers Grow the Platform.",
+    description:
+      "Customers get designs they couldn't make alone; designers get reach they couldn't build alone. Paid templates with revenue sharing are the plan — not live yet.",
     image: "https://placehold.co/400x400?text=Ecosystem+diagram",
+    href: "/pricing",
+    hrefLabel: "Why Pro exists",
   },
 ];
 
@@ -86,16 +98,15 @@ export function HowItWorksSection() {
 
         {/* Steps */}
         <div className="space-y-20">
-          <div className={`flex items-center gap-12 lg:gap-20`}>
-            <div className="w-1/2">
+          {/* Stacked below lg — at w-1/2 on a phone the accordion wrapped to one
+              word per line and the carousel image shrank to a thumbnail. */}
+          <div className="flex flex-col lg:flex-row lg:items-center gap-10 lg:gap-20">
+            <div className="w-full lg:w-1/2">
               <h2 className="text-3xl font-bold mb-4">How Undangon works</h2>
               <Accordion
                 type="single"
                 value={current}
-                onValueChange={(a) => {
-                  console.log(a, Number(a));
-                  api?.scrollTo(Number(a));
-                }}
+                onValueChange={(a) => api?.scrollTo(Number(a))}
                 className="-mx-4"
               >
                 {steps.map((step, index) => (
@@ -126,19 +137,20 @@ export function HowItWorksSection() {
                       <p className="text-lg text-muted-foreground leading-relaxed mb-6">
                         {step.description}
                       </p>
-                      <a
-                        href="#"
+                      {/* Was href="#" on every step — a link that went nowhere. */}
+                      <Link
+                        href={step.href}
                         className="inline-flex items-center text-primary font-medium hover:gap-3 gap-2 transition-all"
                       >
-                        Learn more <ArrowRight className="w-4 h-4" />
-                      </a>
+                        {step.hrefLabel} <ArrowRight className="w-4 h-4" />
+                      </Link>
                     </AccordionContent>
                   </AccordionItem>
                 ))}
               </Accordion>
             </div>
 
-            <div className="w-1/2">
+            <div className="w-full lg:w-1/2">
               <Carousel
                 opts={{
                   align: "center",
