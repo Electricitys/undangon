@@ -10,6 +10,7 @@ import {
 } from '@/utils/public-doc-handler'
 import { InvitationUpdateByIdHandler } from './endpoints/invitation-update'
 import { InvitationPublishHandler } from './endpoints/invitation-publish'
+import { InvitationFromTemplateHandler } from './endpoints/invitation-from-template'
 import { invitationStateBeforeChange } from './hooks'
 import { enforceInvitationQuota } from '@/utils/quota-hooks'
 
@@ -117,6 +118,14 @@ export const Invitations: CollectionConfig = {
       path: '/publish/:id',
       handler: InvitationPublishHandler,
       method: 'patch',
+    },
+    {
+      // Copy-on-use, server-side. The only path that reads a template's `data`
+      // on a customer's behalf, and therefore the only place the marketplace
+      // entitlement can be enforced.
+      path: '/from-template',
+      handler: InvitationFromTemplateHandler,
+      method: 'post',
     },
     {
       // Anonymous render data for a published invitation. No list form, so it

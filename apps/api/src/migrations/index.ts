@@ -8,6 +8,8 @@ import * as migration_20260805_063923_template_category_invitation_content from 
 import * as migration_20260806_141318_media_scopes from './20260806_141318_media_scopes';
 import * as migration_20260808_111451_billing_plans_subscriptions from './20260808_111451_billing_plans_subscriptions';
 import * as migration_20260808_111541_plans_drop_drafts from './20260808_111541_plans_drop_drafts';
+import * as migration_20260808_135643_marketplace_listings from './20260808_135643_marketplace_listings';
+import * as migration_20260808_141752_ledger_refs_nullable from './20260808_141752_ledger_refs_nullable';
 
 export const migrations = [
   {
@@ -58,6 +60,16 @@ export const migrations = [
   {
     up: migration_20260808_111541_plans_drop_drafts.up,
     down: migration_20260808_111541_plans_drop_drafts.down,
-    name: '20260808_111541_plans_drop_drafts'
+    name: '20260808_111541_plans_drop_drafts',
+  },
+  {
+    up: migration_20260808_135643_marketplace_listings.up,
+    down: migration_20260808_135643_marketplace_listings.down,
+    name: '20260808_135643_marketplace_listings',
+  },
+  {
+    up: migration_20260808_141752_ledger_refs_nullable.up,
+    down: migration_20260808_141752_ledger_refs_nullable.down,
+    name: '20260808_141752_ledger_refs_nullable'
   },
 ];

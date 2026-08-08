@@ -10,6 +10,11 @@ import { SlugField } from '@/fields/slug-field'
 import { attachTeamBeforeChange } from '@/utils/attach-team-hook'
 import { createPublicDocHandler, isTemplatePublished } from '@/utils/public-doc-handler'
 import { enforceTemplateQuota } from '@/utils/quota-hooks'
+import { ListingField } from './listing-fields'
+import { canReadTemplateData } from './data-access'
+import { TemplateListingHandler } from './endpoints/template-listing'
+import { TemplatesMarketplaceHandler } from './endpoints/templates-marketplace'
+import { TemplateMarketplaceDetailHandler } from './endpoints/template-marketplace-detail'
 
 export const Templates: CollectionConfig = {
   slug: 'templates',
@@ -87,12 +92,16 @@ export const Templates: CollectionConfig = {
       type: 'json',
       defaultValue: {},
       jsonSchema: TemplateDataSchema,
+      // The project JSON *is* the product once a template is priced. See
+      // `data-access.ts` for why this is field-level and what it costs.
+      access: { read: canReadTemplateData },
     },
     {
       name: 'meta',
       type: 'json',
       defaultValue: {},
     },
+    ListingField,
     TagsField({ defaultValue: ['template'] }),
     {
       name: 'owner',
@@ -127,6 +136,26 @@ export const Templates: CollectionConfig = {
       path: '/public/:slug',
       method: 'get',
       handler: createPublicDocHandler('templates', isTemplatePublished),
+    },
+    {
+      // The only writer of `listing.status` — see `listing.ts` for the rule.
+      path: '/listing/:id',
+      method: 'patch',
+      handler: TemplateListingHandler,
+    },
+    {
+      // The public shop window. A deliberate anonymous *list* form: the rule
+      // against one exists to stop invitations being enumerated, and a shop
+      // nobody can browse is not a shop.
+      path: '/marketplace',
+      method: 'get',
+      handler: TemplatesMarketplaceHandler,
+    },
+    {
+      // Listing detail — metadata, price and designer, never the project JSON.
+      path: '/marketplace/:slug',
+      method: 'get',
+      handler: TemplateMarketplaceDetailHandler,
     },
   ],
 }

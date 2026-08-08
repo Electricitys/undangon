@@ -2,9 +2,11 @@
 
 import {
   BadgeCheckIcon,
+  CoinsIcon,
   CreditCardIcon,
   HomeIcon,
   ReceiptTextIcon,
+  StoreIcon,
   ImageIcon,
   LayoutTemplateIcon,
   PaletteIcon,
@@ -96,6 +98,12 @@ const navGroups: Group[] = [
         icon: PaletteIcon,
         can: isDesigner,
       },
+      {
+        title: "Earnings",
+        url: "/studio/earnings",
+        icon: CoinsIcon,
+        can: isDesigner,
+      },
     ],
   },
   {
@@ -136,6 +144,12 @@ const navGroups: Group[] = [
         title: "Subscriptions",
         url: "/admin/subscriptions",
         icon: BadgeCheckIcon,
+        can: (roles) => checkRBAC(roles, ADMIN_ROLES),
+      },
+      {
+        title: "Marketplace",
+        url: "/admin/marketplace",
+        icon: StoreIcon,
         can: (roles) => checkRBAC(roles, ADMIN_ROLES),
       },
     ],

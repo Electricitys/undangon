@@ -10,6 +10,7 @@ import Link from "next/link";
  * and the pricing page too, where a fragment-only link scrolls to nothing.
  */
 const NAV_LINKS = [
+  { label: "Marketplace", href: "/marketplace" },
   { label: "Features", href: "/welcome#features" },
   { label: "How it works", href: "/welcome#how-it-works" },
   { label: "For designers", href: "/welcome#designers" },

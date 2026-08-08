@@ -1,7 +1,12 @@
 "use client";
 
 import { LoadingOverlay } from "@/components/refine-ui/layout/loading-overlay";
-import { useForm as useFormDispatch, useApiUrl, useList } from "@refinedev/core";
+import {
+  useForm as useFormDispatch,
+  useApiUrl,
+  useCustom,
+  useList,
+} from "@refinedev/core";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Form } from "@repo/ui/components/ui/form";
 import * as z from "zod";
@@ -52,6 +57,11 @@ import {
 } from "@/components/constants";
 import { DeleteButton } from "@/components/refine-ui/buttons/delete";
 import { PublishCard } from "@/components/pages/panel/publish-card";
+import {
+  MarketplaceListingCard,
+  type TemplateListing,
+} from "@/components/pages/panel/marketplace-listing-card";
+import type { EntitlementsResponse } from "@/components/pages/panel/billing/types";
 import { RecordMetaCard } from "@/components/pages/panel/record-meta-card";
 import { StickySaveBar } from "@/components/pages/panel/sticky-save-bar";
 import { getTemplateStatus } from "@/components/pages/panel/record-status";
@@ -108,6 +118,7 @@ export default function TemplateEditPage() {
         tags: true,
         owner: true,
         team: true,
+        listing: true,
         // The designer's content-field definitions live on the reserved
         // `content` data source's schema, inside the project JSON. Not a cheap
         // select, but the only source of the field list.
@@ -138,6 +149,19 @@ export default function TemplateEditPage() {
   }));
 
   const record = query?.data?.data as unknown as Template | undefined;
+
+  // Whether this space is allowed to sell at all, read from the plan of the team
+  // that owns the template — not the active space, which may be a different one.
+  const ownerTeamId =
+    typeof record?.team === "object" ? record.team?.id : (record?.team ?? null);
+
+  const { result: entitlementsResult } = useCustom<EntitlementsResponse>({
+    url: `/teams/${ownerTeamId}/entitlements`,
+    method: "get",
+    queryOptions: { enabled: ownerTeamId != null },
+  });
+
+  const canSell = Boolean(entitlementsResult?.data?.entitlements?.canSellTemplates);
   const status = getTemplateStatus(record);
   const contentFields = useMemo(
     () => readContentFields(record?.data),
@@ -424,6 +448,16 @@ export default function TemplateEditPage() {
                 <span className="font-medium">Unlisted</span> on the Details tab.
               </p>
             </PublishCard>
+
+            <MarketplaceListingCard
+              templateId={id as string}
+              listing={record?.listing as TemplateListing | null}
+              isPublic={record?.visibility === "public"}
+              // Resolved from the team's plan; the endpoint is the authority, this
+              // only explains the disabled button before a round trip.
+              canSell={canSell}
+              onChanged={() => query?.refetch()}
+            />
 
             <RecordMetaCard
               owner={record?.owner as User | null}

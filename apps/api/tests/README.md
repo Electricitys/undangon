@@ -10,6 +10,7 @@ database, so every fixture is uniquely suffixed and removed in `afterAll`).
 | `users.int.spec.ts` | `users` CRUD |
 | `teams.int.spec.ts` | `teams` CRUD + personal-team provisioning (concurrency, DB uniqueness, determinism), owner-derived naming and the legacy `Personal` back-fill (which must not overwrite a name the owner chose) |
 | `templates.int.spec.ts` | `templates` CRUD, slug auto-generation |
+| `marketplace.int.spec.ts` | the marketplace end to end — **the `templates.data` field gate** (a paid or plan-gated design is withheld from a stranger, served to its owner and to an entitled team), `POST /invitations/from-template` (server-side copy, `state` forced to draft, placeholder seeding, `402` with the price, `via` recorded correctly for free/plan/purchase), the listing lifecycle (incomplete submissions rejected with *every* problem, designers cannot self-approve or set admin-only terms, exclusive needs a price, selling needs a plan that allows it), the anonymous shop endpoints (projection whitelist, listed **and** public only, filter validation, page cap, attribution opt-in), buying (price and revenue split frozen from the listing, licence issued once), and **deletability** — a used, licensed template and a team with billing history can both be removed, leaving the ledger behind |
 | `invitations.int.spec.ts` | `invitations` CRUD, tag back-fill |
 | `plans.int.spec.ts` | `plans` CRUD, typed `features` group, non-admin read scope, the `isDefault` singleton, the `GET /plans/public` whitelist |
 | `entitlements.int.spec.ts` | `resolveTeamEntitlements` — resolution order (subscription → default plan → hardcoded floor), per-team seat override, **lazy expiry** (no scheduler exists), unique one-live-subscription-per-team |
@@ -25,6 +26,13 @@ database, so every fixture is uniquely suffixed and removed in `afterAll`).
 | `invitation-update-endpoint.int.spec.ts` | `PATCH /invitations/update-invitation/:id` — the editor save path: key pass-through (`data.state`, `fontFamilies`, `contentValues`), no-wipe semantics, authorization, 400 on bad input |
 
 Shared fixtures live in `tests/int/helpers.ts` (payload init, users, upload files).
+
+> **Why deletability is a test.** Payload emits `ON DELETE SET NULL` for every relationship, so marking one
+> `required` quietly makes its parent undeletable — the database refuses to null a NOT NULL column and the delete
+> fails with a raw SQL error rather than anything a caller can act on. Six references across billing and the
+> marketplace were written that way, which meant a template nobody could remove once it had been used, and a user
+> nobody could delete once they had a single order (their personal team is cascaded with them). The fix was to make
+> ledger references nullable; the test is what stops it coming back.
 
 > **Why the quota specs assert boundaries.** Every limit test creates right up to the cap and asserts that the
 > *next* write is the one that fails. An off-by-one either gives away a free unit or blocks a paying customer, and

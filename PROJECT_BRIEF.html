@@ -627,6 +627,8 @@
           <tr><td><code>subscriptions</code></td><td>A team's current plan</td><td>admin-write only; unique <code>activeKey</code> = one live row per team; lazy expiry on <code>currentPeriodEnd</code></td></tr>
           <tr><td><code>orders</code></td><td>Manual billing ledger</td><td><code>pending → paid</code> is the <em>only</em> thing that grants an entitlement; the request endpoint computes the amount server-side; one open order per team, withdrawable by the buyer while pending</td></tr>
           <tr><td><code>licenses</code></td><td>Template entitlement</td><td>durable grants only; plan-granted access is evaluated live, never stored</td></tr>
+          <tr><td><code>templates.listing</code></td><td>Marketplace terms</td><td><code>status</code> (reviewed, admin-only field) + <code>model</code> (<code>free / included / exclusive</code>), price, platform share</td></tr>
+          <tr><td><code>teams.publicProfile</code></td><td>Designer identity</td><td>opt-in attribution; a listing is unattributed unless the space opts in</td></tr>
           <tr><td><code>template-usages</code></td><td>Attribution ledger</td><td>append-only; the join revenue sharing needs</td></tr>
           <tr><td><code>teams</code></td><td>Spaces (personal + shared)</td><td><code>isPersonal</code>, <code>owner</code>, members with owner/member roles; unique <code>personalKey</code></td></tr>
           <tr><td><code>keys</code></td><td>API keys</td><td>API-key-only auth, owned by a user</td></tr>
@@ -664,7 +666,7 @@
           <tr><td>AI template generation</td><td><span class="status s-plan">Planned</span></td><td>no code or AI dependencies yet — plan in <code>docs/features/ai-template-seeding.md</code></td></tr>
           <tr><td>Editor specification (machine-readable)</td><td><span class="status s-plan">Planned</span></td><td>knowledge exists across registries; no generated spec — plan in <code>docs/features/editor-specification.md</code></td></tr>
           <tr><td>ISO 27001 / 27701 alignment</td><td><span class="status s-plan">Planned</span></td><td>gap analysis written, no controls implemented — plan in <code>docs/compliance/iso-27001-27701-roadmap.md</code></td></tr>
-          <tr><td>Marketplace + revenue share</td><td><span class="status s-warn">Partial</span></td><td>entitlement substrate built (<code>licenses</code>, <code>template-usages</code>, revenue split); listing state, public pages and server-side copy-on-use are not</td></tr>
+          <tr><td>Designer marketplace</td><td><span class="status s-good">Built</span></td><td>listing lifecycle with admin review; three sale models behind <b>one</b> entitlement check; <code>templates.data</code> gated by field access; <b>copy-on-use moved server-side</b>; public indexable <code>/marketplace</code>; purchase → licence; earnings report. Payouts remain a manual reconciliation</td></tr>
           <tr><td>Payment gateway</td><td><span class="status s-plan">Planned</span></td><td>deliberately absent — upgrades are requested in-app, transferred by bank, confirmed by an operator</td></tr>
         </tbody>
       </table>
@@ -682,7 +684,7 @@
       <div class="card">
         <span class="tag">Stream A</span>
         <h3>Designer marketplace</h3>
-        <p>Designers sell premium templates in-app; the platform takes a cut via revenue sharing. The substrate is built — <code>licenses</code>, a <code>template-usages</code> attribution ledger and a revenue split on <code>orders</code> — but there is no listing state on templates, no public marketplace page, and no payouts.</p>
+        <p>Live. A designer sets terms and submits; an operator approves; it appears on the public <code>/marketplace</code>. <b>Three sale models, one entitlement check</b> — free, included with a plan (earning a usage royalty), or bought once at the designer's price with the platform taking 30% by default. What remains is the money leaving: payouts are a manual reconciliation, and plan-included uses are counted but not yet priced.</p>
       </div>
       <div class="card">
         <span class="tag">Stream B</span>
@@ -773,9 +775,9 @@
       <div class="phase future">
         <div class="num">2</div>
         <div class="phase-body">
-          <h3>Designer marketplace</h3>
-          <p>Designers list and sell templates; customers buy and use them; platform takes a share.</p>
-          <p class="need"><b>Needs:</b> a <code>listing</code> group on <code>templates</code> (<code>status</code> + <code>model: free | included | exclusive</code>, status admin-writable only), public marketplace pages, payouts, and a designer identity on <code>teams</code>. <b>The blocking prerequisite is architectural:</b> copy-on-use is still client-side, and any signed-in user can read the full project JSON of a public template — so the copy has to move into a server endpoint that checks the entitlement first.</p>
+          <h3>Designer marketplace <span class="status s-good">Built</span></h3>
+          <p>Listing lifecycle with admin review, three sale models behind one entitlement check, an indexable public shop, purchase → licence, and a designer earnings report. The blocking prerequisite — client-side copy-on-use — was resolved by moving the copy into <code>POST /invitations/from-template</code>, so the only way to obtain a design is to be entitled to it.</p>
+          <p class="need"><b>Still missing, and deliberately named:</b> <b>payouts</b> (the earnings page is a report, not a wallet), <b>per-use royalty pricing</b> for included templates (uses are counted, not valued), and a <b>public designer profile</b> — the identity exists on <code>teams</code> but there is no page for it, so attribution is a name rather than a link.</p>
         </div>
       </div>
       <div class="phase">
@@ -881,6 +883,20 @@
         <div>
           <span class="rk-t">Monetization is plumbed, but the money moves by hand</span>
           <p>Plans, entitlements, quotas, orders and the operator screens all ship. What remains is operational: someone has to watch <code>/admin/orders</code>, and there is <b>no notification when an order arrives</b> — a request sits unseen until an operator looks. Note also that <code>priceCents</code> is in minor units while IDR has no circulating subunit, so Rp 49.000 is stored as <code>4_900_000</code>; mis-reading that is a 100× pricing error.</p>
+        </div>
+      </div>
+      <div class="risk">
+        <span class="sev med">Marketplace</span>
+        <div>
+          <span class="rk-t">A priced template&rsquo;s design is still lift-able from one endpoint</span>
+          <p>Two doors are shut — <code>templates.data</code> is gated by field access, and use goes through <code>POST /invitations/from-template</code>. But <code>GET /templates/public/:slug</code> is anonymous and returns <code>data</code>, because the public render needs it. The JSON never reaches a browser, yet the endpoint is reachable, so a determined caller can extract a paid design. Previewing a digital good is inherently copyable and gating it would break the shop window; accepted rather than fixed.</p>
+        </div>
+      </div>
+      <div class="risk">
+        <span class="sev high">Marketplace</span>
+        <div>
+          <span class="rk-t"><code>ON DELETE SET NULL</code> + <code>required</code> is a trap this codebase fell into</span>
+          <p>Payload emits <code>SET NULL</code> for every relationship, so a <em>required</em> one makes its parent undeletable — Postgres refuses to null a NOT NULL column and the delete fails with a raw SQL error. Six references were written that way, which meant a template nobody could remove once used and a <b>user nobody could delete once they had one order</b>. Fixed and pinned by a test; check it on any new required relationship.</p>
         </div>
       </div>
       <div class="risk">

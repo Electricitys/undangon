@@ -114,6 +114,41 @@ export const Teams: CollectionConfig = {
       admin: { readOnly: true },
     },
     {
+      /**
+       * Who a marketplace listing is *by*.
+       *
+       * Attached to the team rather than the user because templates belong to
+       * teams — attribution has to follow ownership, or a studio's listings would
+       * be credited to whichever member happened to click save. A personal team
+       * is a team of one, so a solo designer gets this for free.
+       *
+       * Only `displayName` is surfaced publicly today; the rest is groundwork for
+       * a designer profile page, and none of it is exposed unless
+       * `isPublicDesigner` is set.
+       */
+      name: 'publicProfile',
+      type: 'group',
+      admin: { description: 'Shown on marketplace listings by this space.' },
+      fields: [
+        {
+          name: 'isPublicDesigner',
+          type: 'checkbox',
+          defaultValue: false,
+          admin: {
+            description:
+              'Attribute listings to this space publicly. Off means listings show as platform templates.',
+          },
+        },
+        {
+          name: 'displayName',
+          type: 'text',
+          admin: { description: "Falls back to the space name when empty." },
+        },
+        { name: 'bio', type: 'textarea' },
+        { name: 'avatarAsset', type: 'upload', relationTo: 'media' },
+      ],
+    },
+    {
       name: 'members',
       type: 'array',
       fields: [

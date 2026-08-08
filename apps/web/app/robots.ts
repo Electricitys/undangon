@@ -20,6 +20,7 @@ export default function robots(): MetadataRoute.Robots {
           "/dashboard",
           "/invitations",
           "/templates",
+          "/catalog", // the signed-in browse surface; /marketplace is the public one
           "/media",
           "/teams",
           "/settings",

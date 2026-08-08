@@ -126,7 +126,16 @@ export default function TermsOfServicePage() {
                 Starting from a template gives you a licence to use that design{" "}
                 <strong>in your own invitations</strong>. It does not let you
                 republish the design as your own template, resell it, or
-                redistribute it outside Undangon.
+                redistribute it outside Undangon. This is true whether the
+                template was free, unlocked by your plan, or bought outright —
+                buying one licenses it to your space, it does not assign the
+                design to you, and the designer keeps the rights in it.
+              </p>
+              <p>
+                A licence lasts as long as your account does and does not expire
+                with a plan: an invitation you published using a template stays
+                published, and a template you bought stays usable even after the
+                plan you bought it under has lapsed.
               </p>
               <p>
                 Designers who publish templates confirm they hold the rights in
@@ -182,14 +191,17 @@ export default function TermsOfServicePage() {
                 take a payment you have not initiated.
               </p>
               <p>
-                Paid <strong>templates from designers</strong> are{" "}
-                <strong>not yet live</strong>. When they are, they will be sold
-                on the same terms and the{" "}
+                <strong>Templates from designers</strong> are sold on the same
+                terms: you request the purchase, transfer the amount, and the
+                template unlocks once we confirm the payment. Some templates are
+                instead included with a paid plan, which is stated on the listing
+                before you buy anything. The{" "}
                 <Link href="/refund-policy">
                   Refund &amp; Cancellation Policy
                 </Link>{" "}
-                will apply to them too.
+                applies to both.
               </p>
+
               <p>
                 Prices are shown in Indonesian rupiah. Where Indonesian VAT
                 (PPN) applies it is stated with the price. You are responsible

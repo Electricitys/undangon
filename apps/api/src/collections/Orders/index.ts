@@ -95,10 +95,16 @@ export const Orders: CollectionConfig = {
       ],
     },
     {
+      // Deliberately **not** `required`. Payload emits `ON DELETE SET NULL` for every
+      // relationship, so a required one makes the parent undeletable: the database
+      // refuses to null a NOT NULL column and the delete fails with an opaque SQL
+      // error. That is the wrong trade for a record of something that happened — a
+      // ledger has to outlive what it points at, and the alternative is that a team
+      // with one order can never be removed (which includes a user's personal team,
+      // and therefore the user).
       name: 'team',
       type: 'relationship',
       relationTo: 'teams',
-      required: true,
       index: true,
       admin: { description: 'The buyer.' },
     },

@@ -288,6 +288,21 @@ export interface Team {
   isPersonal?: boolean | null;
   personalKey?: string | null;
   owner?: (number | null) | User;
+  /**
+   * Shown on marketplace listings by this space.
+   */
+  publicProfile?: {
+    /**
+     * Attribute listings to this space publicly. Off means listings show as platform templates.
+     */
+    isPublicDesigner?: boolean | null;
+    /**
+     * Falls back to the space name when empty.
+     */
+    displayName?: string | null;
+    bio?: string | null;
+    avatarAsset?: (number | null) | Media;
+  };
   members?:
     | {
         role?: ('owner' | 'member')[] | null;
@@ -413,6 +428,34 @@ export interface Template {
     | number
     | boolean
     | null;
+  /**
+   * Marketplace terms. Reviewed by an operator — `PATCH /templates/listing/:id` is the only writer of `status`.
+   */
+  listing?: {
+    /**
+     * Designers submit; operators approve. Not directly editable.
+     */
+    status?: ('none' | 'pending' | 'listed' | 'rejected' | 'delisted') | null;
+    /**
+     * free = anyone · included = unlocked by a paid plan · exclusive = bought per template
+     */
+    model?: ('free' | 'included' | 'exclusive') | null;
+    /**
+     * Minor units, `exclusive` only. Rp 25.000 is 2500000.
+     */
+    priceCents?: number | null;
+    currency?: string | null;
+    /**
+     * The *platform's* cut, in percent. Admin-only: it is the deal, not a designer preference.
+     */
+    revenueSharePercent?: number | null;
+    submittedAt?: string | null;
+    listedAt?: string | null;
+    /**
+     * Shown to the designer when a submission is rejected or delisted. Say what to fix.
+     */
+    reviewNote?: string | null;
+  };
   tags?: string[];
   owner?: (number | null) | User;
   team?: (number | null) | Team;
@@ -586,8 +629,8 @@ export interface Plan {
  */
 export interface Subscription {
   id: number;
-  team: number | Team;
-  plan: number | Plan;
+  team?: (number | null) | Team;
+  plan?: (number | null) | Plan;
   status: 'trialing' | 'active' | 'past_due' | 'canceled' | 'expired';
   activeKey?: string | null;
   /**
@@ -630,7 +673,7 @@ export interface Order {
   /**
    * The buyer.
    */
-  team: number | Team;
+  team?: (number | null) | Team;
   requestedBy?: (number | null) | User;
   plan?: (number | null) | Plan;
   template?: (number | null) | Template;
@@ -658,8 +701,8 @@ export interface Order {
  */
 export interface License {
   id: number;
-  team: number | Team;
-  template: number | Template;
+  team?: (number | null) | Team;
+  template?: (number | null) | Template;
   licenseKey?: string | null;
   kind: 'purchase' | 'grant';
   status: 'active' | 'revoked';
@@ -681,7 +724,7 @@ export interface License {
  */
 export interface TemplateUsage {
   id: number;
-  template: number | Template;
+  template?: (number | null) | Template;
   /**
    * The template's owning team at the time of use.
    */
@@ -690,7 +733,7 @@ export interface TemplateUsage {
   /**
    * The team that used it.
    */
-  team: number | Team;
+  team?: (number | null) | Team;
   via: 'free' | 'plan' | 'purchase';
   /**
    * The user's plan at the time — frozen, because plans get renamed.
@@ -980,6 +1023,14 @@ export interface TeamsSelect<T extends boolean = true> {
   isPersonal?: T;
   personalKey?: T;
   owner?: T;
+  publicProfile?:
+    | T
+    | {
+        isPublicDesigner?: T;
+        displayName?: T;
+        bio?: T;
+        avatarAsset?: T;
+      };
   members?:
     | T
     | {
@@ -1015,6 +1066,18 @@ export interface TemplatesSelect<T extends boolean = true> {
   assets?: T;
   data?: T;
   meta?: T;
+  listing?:
+    | T
+    | {
+        status?: T;
+        model?: T;
+        priceCents?: T;
+        currency?: T;
+        revenueSharePercent?: T;
+        submittedAt?: T;
+        listedAt?: T;
+        reviewNote?: T;
+      };
   tags?: T;
   owner?: T;
   team?: T;

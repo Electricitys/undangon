@@ -94,6 +94,10 @@ export default function RootLayout({
                 list: "/admin/subscriptions",
                 meta: { label: "Subscriptions" },
               },
+              // Marketplace. `template-usages` is append-only and has no route of
+              // its own — it is read by the studio earnings report.
+              { name: "licenses", meta: { label: "Licenses" } },
+              { name: "template-usages", meta: { label: "Template usage" } },
             ]}
           >
             {children}

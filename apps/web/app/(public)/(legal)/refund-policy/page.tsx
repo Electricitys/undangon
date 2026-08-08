@@ -23,12 +23,10 @@ export default function RefundPolicyPage() {
             nothing renews on its own.
           </p>
           <p>
-            This policy covers two things. <strong>Paid plans</strong> are
-            available now. <strong>One-off template purchases</strong> from
-            designers are <strong>not yet live</strong> — that section is
-            published in advance so the terms are known before the first sale,
-            and it takes effect for a given purchase at the moment that purchase
-            is made.
+            It covers two things, both available now: a <strong>paid plan</strong>,
+            and a <strong>one-off template purchase</strong> from a designer. They
+            are treated differently, because one is a service you keep using and
+            the other is a design you receive as soon as the payment clears.
           </p>
         </>
       }
@@ -112,22 +110,15 @@ export default function RefundPolicyPage() {
         },
         {
           id: "templates",
-          heading: "Template purchases (not yet available)",
+          heading: "Template purchases",
           body: (
             <>
               <p>
-                <em>
-                  Designers cannot yet sell templates, so nothing in this section
-                  applies to anyone today. It is published in advance.
-                </em>
-              </p>
-              <p>
-                A paid template is delivered instantly: the design is copied
-                into your invitation the moment you buy it, and it is yours to
-                edit from then on. Because delivery is immediate and complete,
-                template purchases are{" "}
-                <strong>not generally refundable</strong> once the copy has been
-                made.
+                A paid template unlocks as soon as we confirm your transfer.
+                From then on you can copy it into an invitation, where it becomes
+                yours to edit. Because the design is delivered complete, template
+                purchases are <strong>not generally refundable</strong> once you
+                have copied one into an invitation.
               </p>
               <p>We refund a template purchase when:</p>
               <ul>
@@ -163,13 +154,14 @@ export default function RefundPolicyPage() {
         },
         {
           id: "designers",
-          heading: "How refunds affect designers (not yet available)",
+          heading: "How refunds affect designers",
           body: (
             <>
               <p>
                 <em>
-                  There are no designer payouts yet, so this section describes an
-                  intended process rather than a current one.
+                  Payouts are arranged by hand rather than transferred
+                  automatically. A designer&apos;s earnings page shows each sale
+                  and the share owed on it.
                 </em>
               </p>
               <p>

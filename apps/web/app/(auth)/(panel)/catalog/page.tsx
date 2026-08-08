@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useList } from "@refinedev/core";
 import { useDocumentTitle } from "@refinedev/nextjs-router/pages";
@@ -25,6 +25,12 @@ import {
   templateCategoryLabel,
 } from "@/components/constants";
 import { useOrigin } from "@/components/hooks/use-hostname";
+import { useSearchParams } from "next/navigation";
+import { formatPrice } from "@/components/constants";
+import {
+  UseTemplateDialog,
+  type UsableTemplate,
+} from "@/components/pages/panel/use-template-dialog";
 
 const ALL = "all";
 
@@ -45,6 +51,11 @@ export default function TemplateCatalogPage() {
 
   const [category, setCategory] = useState<string>(ALL);
   const origin = useOrigin();
+  const searchParams = useSearchParams();
+  const [using, setUsing] = useState<UsableTemplate | null>(null);
+
+  /** Deep link from a public marketplace listing: `/catalog?template=<id>`. */
+  const presetTemplate = searchParams.get("template");
 
   const {
     result,
@@ -65,12 +76,23 @@ export default function TemplateCatalogPage() {
         category: true,
         slug: true,
         thumbnailAsset: true,
+        listing: true,
       },
       depth: 1,
     },
   });
 
   const templates = result?.data ?? [];
+
+  // Open the dialog for the template a marketplace link named, once the list has
+  // loaded. Not derived state: the dialog is dismissible, and re-deriving would
+  // reopen it every render.
+  useEffect(() => {
+    if (!presetTemplate || using) return;
+    const match = templates.find((t) => `${t.id}` === presetTemplate);
+    if (match) setUsing(match as UsableTemplate);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [presetTemplate, templates.length]);
 
   const tabs = useMemo(
     () => [{ label: "All", value: ALL }, ...TEMPLATE_CATEGORY_OPTIONS],
@@ -137,9 +159,22 @@ export default function TemplateCatalogPage() {
 
               <div className="pt-2 grow">
                 <p className="text-sm font-medium">{template.title}</p>
-                <Badge variant="secondary" className="mt-1">
-                  {templateCategoryLabel(template.category)}
-                </Badge>
+                <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                  <Badge variant="secondary">
+                    {templateCategoryLabel(template.category)}
+                  </Badge>
+                  {/* What it costs, in the same words the public marketplace uses. */}
+                  {template.listing?.model === "exclusive" ? (
+                    <Badge>
+                      {formatPrice(
+                        template.listing.priceCents,
+                        template.listing.currency ?? "IDR",
+                      )}
+                    </Badge>
+                  ) : template.listing?.model === "included" ? (
+                    <Badge variant="outline">With a plan</Badge>
+                  ) : null}
+                </div>
                 {template.description && (
                   <p className="text-muted-foreground mt-1 line-clamp-2 text-xs">
                     {template.description}
@@ -148,11 +183,13 @@ export default function TemplateCatalogPage() {
               </div>
 
               <div className="flex gap-2 pt-2">
-                <Button asChild size="sm" className="grow">
-                  <Link href={`/invitations/create?template=${template.id}`}>
-                    <PlusIcon />
-                    Use
-                  </Link>
+                <Button
+                  size="sm"
+                  className="grow"
+                  onClick={() => setUsing(template as UsableTemplate)}
+                >
+                  <PlusIcon />
+                  Use
                 </Button>
                 <Button asChild size="sm" variant="outline">
                   <Link href={`/t/${template.slug}`} target="_blank">
@@ -164,6 +201,12 @@ export default function TemplateCatalogPage() {
           );
         })}
       </div>
+
+      <UseTemplateDialog
+        template={using}
+        open={Boolean(using)}
+        onOpenChange={(open) => !open && setUsing(null)}
+      />
     </ListView>
   );
 }

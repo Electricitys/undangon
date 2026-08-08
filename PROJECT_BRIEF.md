@@ -55,7 +55,9 @@ connects them.
 1. **Start — browse and pick.** A customer browses `/catalog` by event **category** (wedding,
    birthday, thanksgiving…) and starts an invitation from a public template. The template's design
    is **snapshot-copied** into their invitation — an independent copy, not a live link — along with
-   the designer's **content fields** and their placeholder values.
+   the designer's **content fields** and their placeholder values. That copy happens **server-side**
+   (`POST /invitations/from-template`), which is what lets a template be priced: the entitlement is
+   resolved before the design is ever read. A public `/marketplace` sells the paid ones.
 2. **Fill in — the content form.** The customer's main surface is the *Content* tab on their
    invitation: a plain form of exactly the fields the designer declared (names, photos, date,
    venue). No drag-and-drop required. The editor remains available as the advanced path.
@@ -349,6 +351,8 @@ free on both client and server). The split is now behavioural, not just cosmetic
 | `subscriptions` | A team's current plan | admin-write only; unique `activeKey` = one live row per team; lazy expiry on `currentPeriodEnd` |
 | `orders` | Manual billing ledger | `pending → paid` is the **only** thing that grants an entitlement; `POST /orders/request` computes the amount server-side; one open order per team; `PATCH /orders/cancel/:id` lets the buyer withdraw a still-pending one |
 | `licenses` | Template entitlement | durable grants only (purchase / gift); plan-granted access is evaluated live, never stored |
+| `templates.listing` | Marketplace terms | `status` (`none → pending → listed / rejected / delisted`, admin-only field) + `model` (`free / included / exclusive`), price, platform share; `PATCH /templates/listing/:id` is the only writer |
+| `teams.publicProfile` | Designer identity | opt-in `isPublicDesigner` + display name; a listing is unattributed unless the space opts in |
 | `template-usages` | Attribution ledger | append-only; who used whose template, and under which entitlement — the join revenue sharing needs |
 | `teams` | Spaces (personal + shared) | `isPersonal`, `owner`, members[] with owner/member roles; unique `personalKey` |
 | `keys` | API keys | API-key-only auth (`disableLocalStrategy`), owned by a user |
@@ -380,7 +384,7 @@ edits still don't propagate. There is now a `template` relationship, but it is *
 | AI template generation | 🔭 Planned | no code or AI dependencies yet — [plan](./docs/features/ai-template-seeding.md) |
 | Editor specification (machine-readable) | 🔭 Planned | knowledge exists across registries; no generated spec — [plan](./docs/features/editor-specification.md) |
 | ISO 27001 / 27701 alignment | 🔭 Planned | gap analysis written, no controls implemented — [plan](./docs/compliance/iso-27001-27701-roadmap.md) |
-| Marketplace + revenue share | 🟡 Partial | the entitlement substrate is built (`licenses`, `template-usages`, revenue split); template listing, the public marketplace pages and the server-side copy-on-use are not |
+| Designer marketplace | ✅ Built | listing lifecycle with admin review; three sale models behind **one** entitlement check; `templates.data` gated by field access; **copy-on-use moved server-side**; public indexable `/marketplace`; purchase → licence; designer earnings report. Payouts are still a manual reconciliation, and royalties for plan-included uses are counted but not priced |
 | Payment gateway | 🔭 Planned | deliberately absent — upgrades are requested in-app, transferred by bank and confirmed by an operator |
 
 ---
@@ -395,10 +399,14 @@ Stream A has its foundations in place but no shop front.
   and template counts, asset storage, seats per shared space, and the Undangon badge on published
   pages all resolve from the team's plan. Payment is **manual by design** — no gateway, no card on
   file, nothing that renews on its own.
-- **Stream A — Designer marketplace.** Designers sell premium templates in-app; the platform takes a
-  cut via revenue sharing. The substrate is built — `licenses` (a durable entitlement), a
-  `template-usages` attribution ledger, and a revenue split on `orders` — but there is no listing
-  state on `templates`, no public marketplace page, and no payouts.
+- **Stream A — Designer marketplace.** Live. A designer sets terms on a template and submits it; an
+  operator approves it; it appears on the public `/marketplace`. **Three sale models, one
+  entitlement check** — `free` (anyone), `included` (any plan with `marketplaceAccess`, earning the
+  designer a usage royalty) and `exclusive` (bought once at the designer's price, platform taking
+  30% by default). `resolveTemplateAccess` answers all three, so no caller branches on which
+  applied, and `template-usages` records *which* one did — the basis of a royalty split.
+  What remains is the money leaving: payouts are a manual reconciliation against the earnings
+  report, and plan-included uses are counted but not yet priced per use.
 
 ### Manual billing — how a payment actually happens
 
@@ -422,6 +430,11 @@ omission: it lets plans be sold and enforced before any PCI surface exists.
    (or, later, issues a template licence). Nothing else grants an entitlement, so "who is entitled
    to what, and why" is answerable from one place.
 4. Terms lapse rather than renew. Nobody can be charged without starting a new order.
+
+A **template purchase** is the same four steps with a different subject: the price comes from
+`templates.listing`, the revenue split is frozen onto the order at request time (so changing the
+platform's share never re-prices a sale already made), and the `→ paid` hook issues a `licenses`
+row instead of extending a subscription.
 
 ---
 
@@ -480,18 +493,16 @@ generally: the current binding is scalar-only.
    admin-only endpoint. *Later:* customer-facing prompt→template generation is the same pipeline
    with the operator step removed.
    → [`docs/features/ai-template-seeding.md`](./docs/features/ai-template-seeding.md)
-2. **Designer marketplace.** Designers list and sell templates; customers buy and use them;
-   platform takes a share. The entitlement half is built (`licenses`, `template-usages`,
-   `splitRevenue`, and `plan.features.marketplaceAccess` / `canSellTemplates`).
-   *Still needed:* a `listing` group on `templates` (`status` + `model: free | included | exclusive`,
-   with `status` admin-writable only, mirroring `media.scope`), public marketplace pages, payouts,
-   and a designer identity on `teams` (a role flag is not a shop front).
-   **The blocking prerequisite is architectural, not cosmetic:** copy-on-use is still *client-side*
-   (`invitations/create/page.tsx` copies `template.data` in the browser, and
-   `contentRead({ allowPublic: true })` hands any signed-in user the full project JSON of any public
-   template). A paid template cannot survive that, so the copy has to move into a server endpoint
-   (`POST /invitations/from-template`) that checks the entitlement, copies with `overrideAccess`, and
-   appends the usage row — with `templates.data` gated by field-level read access behind it.
+2. ~~**Designer marketplace.**~~ **Done.** Listing lifecycle with admin review, three sale models
+   behind one entitlement check, an indexable public shop, purchase → licence, and a designer
+   earnings report. The blocking prerequisite — client-side copy-on-use — was resolved by moving the
+   copy into `POST /invitations/from-template`, so the only way to obtain a template's design is to
+   be entitled to it.
+   *Still missing, and deliberately named:* **payouts** (the earnings page is a report, not a
+   wallet), **per-use royalty pricing** for `included` templates (uses are counted, not valued), and
+   a **public designer profile** — `teams.publicProfile` holds the identity but there is no page at
+   `/designers/[slug]` yet, so attribution is a name rather than a link.
+
 3. ~~**Subscriptions for customers & teams.**~~ **Done, manually operated.** Plans, entitlements
    and the four enforced limits ship; a payment gateway is the only piece deliberately left out.
    *What a gateway would change:* `POST /orders/request` and the `→ paid` transition are already the
@@ -538,12 +549,34 @@ generally: the current binding is scalar-only.
   both require the controller's identity to be unambiguous, and the contact addresses have to
   actually receive mail — a published DSAR route that bounces is worse than none. Also confirm the
   hosting region and the unconfirmed row on `/sub-processors`.
+- **[Marketplace] A priced template's design is still lift-able from one endpoint.** Two doors are
+  shut: `templates.data` is gated by field-level access, and use goes through
+  `POST /invitations/from-template`. But `GET /templates/public/:slug` is anonymous and returns
+  `data`, because the public render at `/t/[slug]` needs it — the web app calls it server-side and
+  emits HTML, so the JSON never reaches a browser, yet the endpoint itself is reachable. A determined
+  caller can therefore extract a paid design. Previewing a digital good is inherently copyable (a
+  screenshot is the floor) and gating it would break the shop window that sells the thing, so this is
+  accepted rather than fixed. If it ever matters commercially, the move is a signed, short-lived
+  preview token rather than closing the render path.
+- **[Marketplace] `ON DELETE SET NULL` + `required` is a trap this codebase already fell into.**
+  Payload emits `SET NULL` for every relationship, so a *required* one makes its parent
+  undeletable — Postgres refuses to null a NOT NULL column and the delete fails with a raw SQL
+  error. Six references across billing and the marketplace were written that way, which meant a
+  template nobody could remove once used and a **user nobody could delete once they had one order**
+  (their personal team is cascaded with them). Fixed by making ledger references nullable
+  (`20260808_141752_ledger_refs_nullable`) and pinned by a deletability test. Check this on any new
+  required relationship.
 - **[Product] Designer identity is still thin.** The split is now enforced (route guards, nav,
   editor surfaces), but `designer` is a role flag, not an identity: no public profile, no portfolio,
   no payout details. A marketplace needs all three.
 - **[Editor] Content fields are scalar-only.** Repeatable fields (galleries, gift accounts, an
   agenda) need a GrapesJS data-collection repeater. This blocks two roadmap items (§9a.2 and photo
   galleries), and is the most-requested shape.
+- **[Marketplace] Payouts are the last manual step, and the least visible.** `/studio/earnings` is a
+  report: it states what was sold and what is owed, and says plainly that there is no balance to
+  withdraw. Nothing computes a royalty for a plan-included use — those are counted only. Before
+  onboarding designers who expect income, decide the royalty basis and who runs the payout, or the
+  honest report becomes an unkept promise.
 - **[Foundations] Monetization is plumbed, but the money moves by hand.** Plans, entitlements,
   quotas, orders and the operator screens all ship. What remains is genuinely operational: someone
   has to watch `/admin/orders`, and there is **no notification when an order arrives** — a request
@@ -625,6 +658,7 @@ generally: the current binding is scalar-only.
 - **Assets:** collection `apps/api/src/collections/Media/{index,access,hooks,kinds}.ts`; shared UI `apps/web/components/asset-library/{asset-browser,asset-grid,asset-upload-zone,asset-edit-dialog,use-asset-library,to-gjs-asset,types}.tsx`; editor surfaces `apps/web/components/pages/editor/plugins/asset-manager/{sidebar,drawer,asset-provider}`; library page `apps/web/app/(auth)/(panel)/media/page.tsx`
 - **Seeds:** `apps/api/src/seeds/{index,first-users,user-test,ensure-user}.ts` — platform accounts (`admin`, `sys-admin`) and fixture users, all find-or-create via `ensureSeedUser`. Credentials override with `SEED_{ADMIN,SYSADMIN}_{USERNAME,EMAIL,PASSWORD}`; default-password accounts are refused outside dev/test. Seeds run from `onInit`, and the integration suite boots one Payload per vitest worker, so `ensureSeedUser` has to survive racing itself — it lets the `username` unique index arbitrate and re-reads the winner, the same shape as `ensurePersonalTeam`.
 - **Role split:** `apps/web/components/providers/server-auth.ts` (`requireRole`), `apps/web/components/constants.ts` (`DESIGNER_ROLES` / `ADMIN_ROLES` / `TEMPLATE_CATEGORY_OPTIONS`), route guards at `app/(auth)/(panel)/{templates,users}/layout.tsx` and `app/(auth)/(panel-editor)/templates/layout.tsx`, nav `components/pages/panel/nav-main.tsx`
+- **Marketplace:** listing rules `apps/api/src/collections/Templates/listing.ts` (status/model enums, transition graph, submission validation); fields + admin-only access `Templates/listing-fields.ts`; **the data gate** `Templates/data-access.ts`; **the one entitlement question** `apps/api/src/utils/template-access.ts` (`resolveTemplateAccess`, `licensedTemplateIds`); endpoints `Templates/endpoints/{template-listing,templates-marketplace,template-marketplace-detail,marketplace-projection}.ts` and **`Invitations/endpoints/invitation-from-template.ts`** (server-side copy-on-use — the change that makes any of it sellable); web: `app/(public)/marketplace/{page,[slug]/page}.tsx`, `components/pages/marketplace/listing-card.tsx`, `components/pages/public/marketplace-data.ts`, `components/pages/panel/{use-template-dialog,marketplace-listing-card}.tsx`, `app/(auth)/(panel)/studio/earnings/page.tsx`, `app/(auth)/(panel)/admin/marketplace/page.tsx`
 - **Billing & entitlements:** resolver `apps/api/src/utils/entitlements.ts` (`resolveTeamEntitlements`, `quotaError`) — **the only place anything asks what a team may do**; limits `apps/api/src/utils/quota-hooks.ts` (registered *after* `attachTeamBeforeChange`, which is what resolves `data.team`); plan shape `apps/api/src/collections/Plans/features.ts` (`PlanEntitlements`, `FREE_FALLBACK`, `INTERVAL_MONTHS`); provisioning `apps/api/src/collections/Orders/provisioning.ts`; endpoints `Orders/endpoints/order-request.ts`, `Plans/endpoints/plans-public.ts`, `Teams/endpoints/team-entitlements.ts`; seed `apps/api/src/seeds/plans.ts`; web `app/(auth)/(panel)/billing/page.tsx`, `components/pages/panel/billing/`, `app/(auth)/(panel)/admin/{orders,subscriptions}/`, `components/pages/public/public-plans.ts`, `components/pages/public/watermark.tsx`
 - **Shared headless renderer:** `packages/editor/src/render/render-project-data.ts` (`renderProjectData`)
 - **App editor:** `apps/web/components/pages/editor/{editor.tsx (UserEditor), resource-editor.tsx, editor-page.tsx, editor-config.tsx, runtime-plugins.ts}`

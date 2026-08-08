@@ -1,0 +1,293 @@
+"use client";
+
+import { FC, useEffect, useState } from "react";
+import { useCustomMutation } from "@refinedev/core";
+import { toast } from "sonner";
+import dayjs from "dayjs";
+import { AlertTriangleIcon, StoreIcon } from "lucide-react";
+import { Badge } from "@repo/ui/components/ui/badge";
+import { Button } from "@repo/ui/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@repo/ui/components/ui/card";
+import { Input } from "@repo/ui/components/ui/input";
+import { Label } from "@repo/ui/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@repo/ui/components/ui/select";
+import { Separator } from "@repo/ui/components/ui/separator";
+import { formatPrice } from "@/components/constants";
+
+/** Mirrors `templates.listing`. */
+export type TemplateListing = {
+  status?: string | null;
+  model?: string | null;
+  priceCents?: number | null;
+  currency?: string | null;
+  revenueSharePercent?: number | null;
+  submittedAt?: string | null;
+  listedAt?: string | null;
+  reviewNote?: string | null;
+};
+
+const STATUS_COPY: Record<string, { label: string; help: string }> = {
+  none: {
+    label: "Not listed",
+    help: "Only people you share it with can use this template.",
+  },
+  pending: {
+    label: "In review",
+    help: "We are checking it over. This usually takes a day.",
+  },
+  listed: { label: "Live", help: "Listed in the public marketplace." },
+  rejected: {
+    label: "Changes needed",
+    help: "Have a look at the note below, then submit again.",
+  },
+  delisted: {
+    label: "Taken down",
+    help: "We removed this listing. The note below says why.",
+  },
+};
+
+const MODEL_COPY: Record<string, string> = {
+  free: "Anyone with an account can use it. No earnings.",
+  included: "Unlocked by any paid plan. You earn a royalty each time it is used.",
+  exclusive: "Bought once, at your price. You keep the majority of each sale.",
+};
+
+/**
+ * Sell this template — the designer's side of the marketplace.
+ *
+ * Lives beside `PublishCard` rather than inside it because publishing and listing
+ * are genuinely different decisions with different owners: publishing is the
+ * designer's alone and takes effect immediately, listing is reviewed. Keeping them
+ * as two cards is what makes "public but not for sale" — the ordinary state of the
+ * free catalog — an obvious thing rather than a confusing one.
+ *
+ * Everything goes through `PATCH /templates/listing/:id`, which is why the terms
+ * and the submit live together: a designer sets a price and submits in one request,
+ * and the server validates the pair.
+ */
+export const MarketplaceListingCard: FC<{
+  templateId: number | string;
+  listing?: TemplateListing | null;
+  /** Blocks submission with the real reason, before a round trip. */
+  isPublic: boolean;
+  canSell: boolean;
+  onChanged?: () => void;
+}> = ({ templateId, listing, isPublic, canSell, onChanged }) => {
+  const status = listing?.status ?? "none";
+  const copy = STATUS_COPY[status] ?? STATUS_COPY.none!;
+
+  const [model, setModel] = useState(listing?.model ?? "free");
+  const [price, setPrice] = useState(
+    listing?.priceCents ? String(Math.round(listing.priceCents / 100)) : "",
+  );
+
+  // Re-sync when the record refetches after a save, or the form would keep showing
+  // what was typed before the server had its say.
+  useEffect(() => {
+    setModel(listing?.model ?? "free");
+    setPrice(listing?.priceCents ? String(Math.round(listing.priceCents / 100)) : "");
+  }, [listing?.model, listing?.priceCents]);
+
+  const { mutateAsync: patch, mutation } = useCustomMutation();
+
+  const send = async (values: Record<string, unknown>, success: string) => {
+    try {
+      await patch({
+        method: "patch",
+        url: `/templates/listing/${templateId}`,
+        values,
+        successNotification: false,
+        errorNotification: false,
+      });
+      toast.success(success);
+      onChanged?.();
+    } catch (err) {
+      // The endpoint returns every problem with a submission, not just the first,
+      // so a designer can fix them in one pass.
+      const problems = (err as { errors?: { problems?: string[] }[] })?.errors?.[0]
+        ?.problems;
+      if (problems?.length) {
+        toast.error("Not ready to list yet", { description: problems.join(" · ") });
+        return;
+      }
+      toast.error(err instanceof Error ? err.message : "Could not update the listing.");
+    }
+  };
+
+  const terms = {
+    model,
+    // Stored in minor units platform-wide; the input is in whole rupiah because
+    // nobody types 2500000 for Rp 25.000.
+    ...(model === "exclusive" ? { priceCents: (Number(price) || 0) * 100 } : {}),
+  };
+
+  const editable = status === "none" || status === "rejected" || status === "delisted";
+  const sellerShare = 100 - (listing?.revenueSharePercent ?? 30);
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <CardTitle className="flex items-center gap-2">
+              <StoreIcon className="text-muted-foreground size-4" />
+              Marketplace
+            </CardTitle>
+            <CardDescription>{copy.help}</CardDescription>
+          </div>
+          <Badge
+            variant={
+              status === "listed"
+                ? "default"
+                : status === "pending"
+                  ? "secondary"
+                  : "outline"
+            }
+          >
+            {copy.label}
+          </Badge>
+        </div>
+      </CardHeader>
+
+      <CardContent className="space-y-4">
+        {!canSell && (
+          <p className="flex items-start gap-2 text-sm text-amber-600 dark:text-amber-500">
+            <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" />
+            Selling templates needs a plan that allows it — see Billing.
+          </p>
+        )}
+
+        {listing?.reviewNote && (
+          <div className="bg-muted/50 rounded-md border p-3">
+            <p className="text-xs font-medium">Note from review</p>
+            <p className="text-muted-foreground mt-1 text-sm">{listing.reviewNote}</p>
+          </div>
+        )}
+
+        {editable ? (
+          <>
+            <div className="space-y-1.5">
+              <Label>How it is sold</Label>
+              <Select value={model} onValueChange={setModel}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="free">Free</SelectItem>
+                  <SelectItem value="included">Included with a plan</SelectItem>
+                  <SelectItem value="exclusive">Buy once</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-muted-foreground text-xs">{MODEL_COPY[model]}</p>
+            </div>
+
+            {model === "exclusive" && (
+              <div className="space-y-1.5">
+                <Label htmlFor="listingPrice">Price (IDR)</Label>
+                <Input
+                  id="listingPrice"
+                  inputMode="numeric"
+                  value={price}
+                  onChange={(e) => setPrice(e.target.value.replace(/\D/g, ""))}
+                  placeholder="25000"
+                />
+                <p className="text-muted-foreground text-xs">
+                  You keep {sellerShare}% —{" "}
+                  {formatPrice(((Number(price) || 0) * 100 * sellerShare) / 100)} of
+                  every sale.
+                </p>
+              </div>
+            )}
+
+            <Separator />
+
+            <div className="flex flex-wrap gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={mutation.isPending}
+                onClick={() => send(terms, "Terms saved.")}
+              >
+                Save terms
+              </Button>
+              <Button
+                size="sm"
+                disabled={mutation.isPending || !isPublic || !canSell}
+                onClick={() => send({ ...terms, status: "pending" }, "Submitted for review.")}
+              >
+                Submit for review
+              </Button>
+            </div>
+
+            {!isPublic && (
+              <p className="text-muted-foreground text-xs">
+                Publish the template first — a listing only shows while it is public.
+              </p>
+            )}
+          </>
+        ) : (
+          <>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+              <dt className="text-muted-foreground">Sold as</dt>
+              <dd>
+                {model === "exclusive"
+                  ? formatPrice(listing?.priceCents, listing?.currency ?? "IDR")
+                  : model === "included"
+                    ? "Included with a plan"
+                    : "Free"}
+              </dd>
+              {model === "exclusive" && (
+                <>
+                  <dt className="text-muted-foreground">Your share</dt>
+                  <dd>{sellerShare}%</dd>
+                </>
+              )}
+              {listing?.listedAt && (
+                <>
+                  <dt className="text-muted-foreground">Live since</dt>
+                  <dd>{dayjs(listing.listedAt).format("D MMM YYYY")}</dd>
+                </>
+              )}
+              {status === "pending" && listing?.submittedAt && (
+                <>
+                  <dt className="text-muted-foreground">Submitted</dt>
+                  <dd>{dayjs(listing.submittedAt).format("D MMM YYYY")}</dd>
+                </>
+              )}
+            </dl>
+
+            <Separator />
+
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={mutation.isPending}
+              onClick={() =>
+                send(
+                  { status: "none" },
+                  status === "pending"
+                    ? "Submission withdrawn."
+                    : "Taken off the marketplace.",
+                )
+              }
+            >
+              {status === "pending" ? "Withdraw submission" : "Take off marketplace"}
+            </Button>
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+};

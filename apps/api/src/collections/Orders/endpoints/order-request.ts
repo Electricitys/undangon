@@ -8,6 +8,7 @@ import { getUserTeamIds } from '@/utils/content-access'
 import { splitRevenue } from '../statuses'
 import { badRequest, forbidden, notFound } from '@/utils/endpoint-responses'
 import { findOpenOrder, ORDER_ALREADY_OPEN, orderSummary } from '../open-order'
+import { isListed, isPriced } from '@/collections/Templates/listing'
 
 const bodySchema = z.object({
   type: z.enum(['subscription', 'template_purchase']),
@@ -87,15 +88,30 @@ export const OrderRequestHandler: PayloadHandler = async (req) => {
         req,
       })) as Template
 
+      // Only a listed, priced template can be bought. Anything else would produce
+      // an order for something the buyer either already has for free or cannot
+      // legitimately obtain — and a zero-amount order an operator has to guess at.
+      if (!isListed(template.listing?.status)) {
+        return badRequest('That template is not for sale.')
+      }
+      if (!isPriced(template.listing?.model)) {
+        return badRequest(
+          'That template does not need buying — it is free, or included with a plan.',
+        )
+      }
+
+      const price = template.listing?.priceCents ?? 0
+      if (price <= 0) return badRequest('That template has no price set.')
+
       templateId = template.id
       sellerTeam = relId(template.team)
-      // Templates carry no price until the marketplace ships (`template.listing`
-      // does not exist yet), so this is deliberately zero and the split of zero
-      // is zero. An operator can still record such an order by hand and set the
-      // amount; the split is recomputed on the row, not here. Kept as a branch
-      // rather than a rejection so the shape is exercised end to end.
-      amountCents = 0
-      const split = splitRevenue(amountCents)
+      amountCents = price
+      currency = template.listing?.currency ?? 'IDR'
+
+      // The split is frozen onto the order at request time, from the share agreed
+      // on the listing. Recomputing it at payout would silently re-price sales
+      // already made whenever the platform's cut changed.
+      const split = splitRevenue(amountCents, template.listing?.revenueSharePercent ?? undefined)
       platformFeeCents = split.platformFeeCents
       sellerNetCents = split.sellerNetCents
     }

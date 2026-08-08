@@ -28,7 +28,7 @@ const FOOTER_LISTS: { label: string; items: FooterLink[] }[] = [
     items: [
       { label: "Features", href: "/welcome#features" },
       { label: "How it works", href: "/welcome#how-it-works" },
-      { label: "Template catalog", href: "/catalog" },
+      { label: "Marketplace", href: "/marketplace" },
       { label: "For designers", href: "/welcome#designers" },
       { label: "Pricing", href: "/pricing" },
     ],
