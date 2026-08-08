@@ -60,6 +60,7 @@ describe('publish endpoints', () => {
       collection: 'invitations',
       data: { title: `Invitation ${uid()}`, data: { ...project } },
       user: owner,
+      context: { skipQuotaEnforcement: true },
     })
     createdInvitations.push(doc.id)
     return doc
@@ -70,6 +71,7 @@ describe('publish endpoints', () => {
       collection: 'templates',
       data: { title: `Template ${uid()}`, visibility, data: { ...project } },
       user: owner,
+      context: { skipQuotaEnforcement: true },
     })
     createdTemplates.push(doc.id)
     return doc
@@ -90,6 +92,7 @@ describe('publish endpoints', () => {
         collection: 'invitations',
         data: { title: `Copied ${uid()}`, data: { ...project, state: 'production' } },
         user: owner,
+        context: { skipQuotaEnforcement: true },
       })
       createdInvitations.push(doc.id)
 

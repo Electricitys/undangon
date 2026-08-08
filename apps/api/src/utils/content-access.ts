@@ -71,6 +71,42 @@ export const contentCreate: Access = ({ req }) =>
   Boolean(authNormalize(req.user)?.user)
 
 /**
+ * Admin-only, as an `Access` function.
+ *
+ * `isAdmin(authNormalize(req.user)?.user?.roles)` was spelled out in ten places
+ * once the billing collections landed. It always has to go through
+ * `authNormalize`, because `req.user` may be an API-key document whose `owner` is
+ * the real user — which is exactly the kind of detail that gets dropped on the
+ * tenth copy.
+ */
+export const adminOnly: Access = ({ req }) =>
+  isAdmin(authNormalize(req.user)?.user?.roles)
+
+/**
+ * Read access for rows that belong to a team: members see their team's rows,
+ * admins see everything.
+ *
+ * `fields` names the relationship(s) that count as "belongs to me" — usually
+ * just `team`, but an order is visible to its seller too, and a template usage
+ * to the designer whose template was used. Unlike `contentRead` there is no
+ * legacy no-team fallback and no public exception: every one of these rows was
+ * created after teams existed, and none of them is ever public.
+ */
+export const teamScopedRead =
+  (fields: readonly string[] = ['team']): Access =>
+  async ({ req }) => {
+    const user = authNormalize(req.user)?.user
+    if (!user) return false
+    if (isAdmin(user.roles)) return true
+
+    const teamIds = await getUserTeamIds(req, user.id)
+    if (!teamIds.length) return false
+
+    const or: Where[] = fields.map((field) => ({ [field]: { in: teamIds } }))
+    return or.length === 1 ? or[0]! : { or }
+  }
+
+/**
  * Imperative membership check for custom endpoint handlers (which run with
  * overrideAccess and must enforce authorization themselves).
  */

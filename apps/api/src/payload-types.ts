@@ -73,11 +73,15 @@ export interface Config {
     'media-thumbnails': MediaThumbnail;
     keys: Key;
     teams: Team;
-    plans: Plan;
     tags: Tag;
     templates: Template;
     invitations: Invitation;
     blocks: Block;
+    plans: Plan;
+    subscriptions: Subscription;
+    orders: Order;
+    licenses: License;
+    'template-usages': TemplateUsage;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -94,11 +98,15 @@ export interface Config {
     'media-thumbnails': MediaThumbnailsSelect<false> | MediaThumbnailsSelect<true>;
     keys: KeysSelect<false> | KeysSelect<true>;
     teams: TeamsSelect<false> | TeamsSelect<true>;
-    plans: PlansSelect<false> | PlansSelect<true>;
     tags: TagsSelect<false> | TagsSelect<true>;
     templates: TemplatesSelect<false> | TemplatesSelect<true>;
     invitations: InvitationsSelect<false> | InvitationsSelect<true>;
     blocks: BlocksSelect<false> | BlocksSelect<true>;
+    plans: PlansSelect<false> | PlansSelect<true>;
+    subscriptions: SubscriptionsSelect<false> | SubscriptionsSelect<true>;
+    orders: OrdersSelect<false> | OrdersSelect<true>;
+    licenses: LicensesSelect<false> | LicensesSelect<true>;
+    'template-usages': TemplateUsagesSelect<false> | TemplateUsagesSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -349,29 +357,6 @@ export interface MediaThumbnail {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "plans".
- */
-export interface Plan {
-  id: number;
-  name: string;
-  slug: string;
-  features:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  priceCents?: number | null;
-  currency?: string | null;
-  updatedAt: string;
-  createdAt: string;
-  _status?: ('draft' | 'published') | null;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "tags".
  */
 export interface Tag {
@@ -516,6 +501,205 @@ export interface Block {
   createdAt: string;
 }
 /**
+ * The price list. `features` is enforced in code; `marketingFeatures` is copy only.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "plans".
+ */
+export interface Plan {
+  id: number;
+  name: string;
+  /**
+   * Stable identifier. Referenced by seeds — do not rename casually.
+   */
+  slug: string;
+  /**
+   * One line under the plan name on the pricing page.
+   */
+  tagline?: string | null;
+  description?: string | null;
+  audience?: ('customer' | 'team' | 'designer') | null;
+  interval?: ('free' | 'one_time' | 'monthly' | 'yearly') | null;
+  /**
+   * Minor units. IDR has no subunit in practice — 49000 rupiah = 4900000.
+   */
+  priceCents?: number | null;
+  currency?: string | null;
+  /**
+   * What this plan permits. Leave a number empty for unlimited. The limits and the watermark are enforced in code; the two marketplace flags are read but not yet gated.
+   */
+  features?: {
+    maxInvitations?: number | null;
+    maxTemplates?: number | null;
+    storageMb?: number | null;
+    /**
+     * Members allowed in a shared team on this plan. Personal spaces are always one seat.
+     */
+    seats?: number | null;
+    /**
+     * Published invitations render without the Undangon badge.
+     */
+    removeWatermark?: boolean | null;
+    /**
+     * Unlocks marketplace templates listed as “included”.
+     */
+    marketplaceAccess?: boolean | null;
+    /**
+     * Lets this team list templates for sale in the marketplace.
+     */
+    canSellTemplates?: boolean | null;
+  };
+  /**
+   * Displayed on the pricing page. NOT enforced — never list a capability here that no code checks.
+   */
+  marketingFeatures?:
+    | {
+        label: string;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Available to subscribe to.
+   */
+  isActive?: boolean | null;
+  /**
+   * Advertised on /pricing.
+   */
+  isPublic?: boolean | null;
+  /**
+   * The plan a team gets with no subscription. Only one may hold this.
+   */
+  isDefault?: boolean | null;
+  sortOrder?: number | null;
+  /**
+   * e.g. “Most Popular”. Purely decorative.
+   */
+  badge?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Granted by admins, or provisioned when an order is marked paid.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "subscriptions".
+ */
+export interface Subscription {
+  id: number;
+  team: number | Team;
+  plan: number | Plan;
+  status: 'trialing' | 'active' | 'past_due' | 'canceled' | 'expired';
+  activeKey?: string | null;
+  /**
+   * Overrides the plan's seat count for this team. Leave empty to inherit.
+   */
+  seats?: number | null;
+  startsAt?: string | null;
+  /**
+   * Empty means perpetual. A past date is treated as expired on read.
+   */
+  currentPeriodEnd?: string | null;
+  canceledAt?: string | null;
+  source?: ('manual' | 'comp' | 'migration') | null;
+  /**
+   * The paid order that provisioned this, if any.
+   */
+  order?: (number | null) | Order;
+  /**
+   * Operator record — how this was paid for, or why it was comped.
+   */
+  note?: string | null;
+  grantedBy?: (number | null) | User;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Manual billing ledger. Marking an order paid provisions entitlements.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "orders".
+ */
+export interface Order {
+  id: number;
+  /**
+   * Quoted by the customer on their transfer.
+   */
+  orderNumber?: string | null;
+  type: 'subscription' | 'template_purchase';
+  status: 'pending' | 'paid' | 'canceled' | 'refunded';
+  /**
+   * The buyer.
+   */
+  team: number | Team;
+  requestedBy?: (number | null) | User;
+  plan?: (number | null) | Plan;
+  template?: (number | null) | Template;
+  /**
+   * The designer's team, on a marketplace purchase.
+   */
+  sellerTeam?: (number | null) | Team;
+  amountCents?: number | null;
+  currency?: string | null;
+  /**
+   * Bank reference the operator matched.
+   */
+  paymentRef?: string | null;
+  platformFeeCents?: number | null;
+  sellerNetCents?: number | null;
+  paidAt?: string | null;
+  recordedBy?: (number | null) | User;
+  note?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "licenses".
+ */
+export interface License {
+  id: number;
+  team: number | Team;
+  template: number | Template;
+  licenseKey?: string | null;
+  kind: 'purchase' | 'grant';
+  status: 'active' | 'revoked';
+  order?: (number | null) | Order;
+  /**
+   * Empty means perpetual — the normal case for a purchase.
+   */
+  expiresAt?: string | null;
+  grantedBy?: (number | null) | User;
+  note?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Attribution ledger for marketplace revenue sharing. Append-only.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "template-usages".
+ */
+export interface TemplateUsage {
+  id: number;
+  template: number | Template;
+  /**
+   * The template's owning team at the time of use.
+   */
+  designerTeam?: (number | null) | Team;
+  invitation?: (number | null) | Invitation;
+  /**
+   * The team that used it.
+   */
+  team: number | Team;
+  via: 'free' | 'plan' | 'purchase';
+  /**
+   * The user's plan at the time — frozen, because plans get renamed.
+   */
+  planSlug?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
@@ -560,10 +744,6 @@ export interface PayloadLockedDocument {
         value: number | Team;
       } | null)
     | ({
-        relationTo: 'plans';
-        value: number | Plan;
-      } | null)
-    | ({
         relationTo: 'tags';
         value: number | Tag;
       } | null)
@@ -578,6 +758,26 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'blocks';
         value: number | Block;
+      } | null)
+    | ({
+        relationTo: 'plans';
+        value: number | Plan;
+      } | null)
+    | ({
+        relationTo: 'subscriptions';
+        value: number | Subscription;
+      } | null)
+    | ({
+        relationTo: 'orders';
+        value: number | Order;
+      } | null)
+    | ({
+        relationTo: 'licenses';
+        value: number | License;
+      } | null)
+    | ({
+        relationTo: 'template-usages';
+        value: number | TemplateUsage;
       } | null);
   globalSlug?: string | null;
   user:
@@ -792,20 +992,6 @@ export interface TeamsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "plans_select".
- */
-export interface PlansSelect<T extends boolean = true> {
-  name?: T;
-  slug?: T;
-  features?: T;
-  priceCents?: T;
-  currency?: T;
-  updatedAt?: T;
-  createdAt?: T;
-  _status?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "tags_select".
  */
 export interface TagsSelect<T extends boolean = true> {
@@ -871,6 +1057,119 @@ export interface BlocksSelect<T extends boolean = true> {
   meta?: T;
   tags?: T;
   owner?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "plans_select".
+ */
+export interface PlansSelect<T extends boolean = true> {
+  name?: T;
+  slug?: T;
+  tagline?: T;
+  description?: T;
+  audience?: T;
+  interval?: T;
+  priceCents?: T;
+  currency?: T;
+  features?:
+    | T
+    | {
+        maxInvitations?: T;
+        maxTemplates?: T;
+        storageMb?: T;
+        seats?: T;
+        removeWatermark?: T;
+        marketplaceAccess?: T;
+        canSellTemplates?: T;
+      };
+  marketingFeatures?:
+    | T
+    | {
+        label?: T;
+        id?: T;
+      };
+  isActive?: T;
+  isPublic?: T;
+  isDefault?: T;
+  sortOrder?: T;
+  badge?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "subscriptions_select".
+ */
+export interface SubscriptionsSelect<T extends boolean = true> {
+  team?: T;
+  plan?: T;
+  status?: T;
+  activeKey?: T;
+  seats?: T;
+  startsAt?: T;
+  currentPeriodEnd?: T;
+  canceledAt?: T;
+  source?: T;
+  order?: T;
+  note?: T;
+  grantedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "orders_select".
+ */
+export interface OrdersSelect<T extends boolean = true> {
+  orderNumber?: T;
+  type?: T;
+  status?: T;
+  team?: T;
+  requestedBy?: T;
+  plan?: T;
+  template?: T;
+  sellerTeam?: T;
+  amountCents?: T;
+  currency?: T;
+  paymentRef?: T;
+  platformFeeCents?: T;
+  sellerNetCents?: T;
+  paidAt?: T;
+  recordedBy?: T;
+  note?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "licenses_select".
+ */
+export interface LicensesSelect<T extends boolean = true> {
+  team?: T;
+  template?: T;
+  licenseKey?: T;
+  kind?: T;
+  status?: T;
+  order?: T;
+  expiresAt?: T;
+  grantedBy?: T;
+  note?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "template-usages_select".
+ */
+export interface TemplateUsagesSelect<T extends boolean = true> {
+  template?: T;
+  designerTeam?: T;
+  invitation?: T;
+  team?: T;
+  via?: T;
+  planSlug?: T;
   updatedAt?: T;
   createdAt?: T;
 }

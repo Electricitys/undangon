@@ -138,6 +138,30 @@ export const serverDataProvider = (
         total: res.totalDocs,
       };
     },
+    /**
+     * Custom collection endpoints, called from SSR **as the user**.
+     *
+     * The client provider has always had this; the server one did not, so a
+     * server component that needed `GET /teams/:id/entitlements` had no way to
+     * ask for it without minting a service-key client — which is exactly the
+     * admin-privileged credential the public pages were moved off.
+     */
+    custom: async (params) => {
+      const res = await client.request({
+        // Refine names methods in lowercase, the SDK wants them uppercase —
+        // no lookup table needed, the two differ only in case.
+        method: params.method.toUpperCase() as "GET" | "DELETE" | "POST" | "PUT" | "PATCH",
+        path: params.url,
+        args: {
+          sort: convertRefineSortToPayload(params.sorters),
+          where: convertRefineFilterToPayload(params.filters),
+        },
+        json: params.payload,
+        init: clientConfig,
+      });
+
+      return { data: await res.json() };
+    },
     getApiUrl: () => client.baseURL,
   };
 };

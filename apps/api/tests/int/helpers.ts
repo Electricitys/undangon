@@ -54,6 +54,11 @@ export type CleanableCollection =
   | 'blocks'
   | 'keys'
   | 'teams'
+  | 'plans'
+  | 'subscriptions'
+  | 'orders'
+  | 'licenses'
+  | 'template-usages'
 
 export const deleteDocs = async (
   payload: Payload,
@@ -105,6 +110,27 @@ export const imageFile = async (
     create: { width, height, channels: 3, background: { r: 200, g: 120, b: 60 } },
   })
     .png()
+    .toBuffer()
+  return toFile(data, 'image/png', name)
+}
+
+/**
+ * A deliberately *large* PNG — random RGB noise, which PNG cannot compress, so
+ * the result is roughly `width * height * 3` bytes on disk.
+ *
+ * `imageFile` produces a flat colour that compresses to a few kilobytes, which
+ * makes it useless for testing a storage quota: a 1 MB allowance would swallow
+ * hundreds of them.
+ */
+export const bulkyImageFile = async (
+  name = `noise-${uid()}.png`,
+  { width = 1200, height = 900 }: { width?: number; height?: number } = {},
+): Promise<UploadFile> => {
+  const pixels = Buffer.allocUnsafe(width * height * 3)
+  for (let i = 0; i < pixels.length; i += 1) pixels[i] = Math.floor(Math.random() * 256)
+
+  const data = await sharp(pixels, { raw: { width, height, channels: 3 } })
+    .png({ compressionLevel: 0 })
     .toBuffer()
   return toFile(data, 'image/png', name)
 }

@@ -26,6 +26,7 @@ export default function robots(): MetadataRoute.Robots {
           "/account",
           "/billing",
           "/users",
+          "/admin", // operator surfaces: order queue, subscription grants
           "/testing-editor",
         ],
       },

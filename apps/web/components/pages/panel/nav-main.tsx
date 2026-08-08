@@ -1,8 +1,10 @@
 "use client";
 
 import {
+  BadgeCheckIcon,
   CreditCardIcon,
   HomeIcon,
+  ReceiptTextIcon,
   ImageIcon,
   LayoutTemplateIcon,
   PaletteIcon,
@@ -100,11 +102,24 @@ const navGroups: Group[] = [
     label: "Platform",
     items: [
       {
-        title: "Plans and Pricing",
-        url: "/pricing",
+        // The team's own plan and usage, not the public price list — a
+        // signed-in user asking "what am I on?" should not be sent to marketing.
+        title: "Billing",
+        url: "/billing",
         icon: CreditCardIcon,
         can: () => true,
       },
+      {
+        title: "Settings",
+        url: "/settings",
+        icon: Settings2Icon,
+        can: () => true,
+      },
+    ],
+  },
+  {
+    label: "Administration",
+    items: [
       {
         title: "Users",
         url: "/users",
@@ -112,10 +127,16 @@ const navGroups: Group[] = [
         can: (roles) => checkRBAC(roles, ADMIN_ROLES),
       },
       {
-        title: "Settings",
-        url: "/settings",
-        icon: Settings2Icon,
-        can: () => true,
+        title: "Orders",
+        url: "/admin/orders",
+        icon: ReceiptTextIcon,
+        can: (roles) => checkRBAC(roles, ADMIN_ROLES),
+      },
+      {
+        title: "Subscriptions",
+        url: "/admin/subscriptions",
+        icon: BadgeCheckIcon,
+        can: (roles) => checkRBAC(roles, ADMIN_ROLES),
       },
     ],
   },

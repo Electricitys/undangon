@@ -3,6 +3,7 @@ import { TagsField } from '@/fields/tags-field'
 import { canCreateMedia, canManageMedia, canReadMedia, isAdminField } from './access'
 import { attachMediaTeam, deriveAudioKind, randomizeUploadFilename } from './hooks'
 import { MEDIA_KINDS, MEDIA_SCOPES } from './kinds'
+import { enforceStorageQuota } from '@/utils/quota-hooks'
 
 export const Media: CollectionConfig = {
   slug: 'media',
@@ -39,7 +40,8 @@ export const Media: CollectionConfig = {
   },
   hooks: {
     beforeOperation: [randomizeUploadFilename],
-    beforeChange: [attachMediaTeam, deriveAudioKind],
+    // Quota last: `attachMediaTeam` decides which team (if any) is billed.
+    beforeChange: [attachMediaTeam, deriveAudioKind, enforceStorageQuota],
   },
   fields: [
     {

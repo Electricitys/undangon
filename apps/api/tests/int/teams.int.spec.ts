@@ -145,6 +145,46 @@ describe('Personal team provisioning', () => {
     expect(teams.totalDocs).toEqual(1)
   })
 
+  it('names the personal team after its owner', async () => {
+    const teams = await findPersonalTeams()
+    // The switcher and `/teams` list personal spaces beside shared ones, so a
+    // column of identical "Personal" rows is useless. `name` is unset on this
+    // fixture, so the username is the fallback.
+    expect(teams.docs[0]?.name).toEqual(`${user.username}'s Space`)
+  })
+
+  it('renames a legacy `Personal` team on the next resolve', async () => {
+    const before = await findPersonalTeams()
+    const id = before.docs[0]!.id
+
+    // Simulate a row provisioned before personal teams were named — the back-fill
+    // lives in `ensurePersonalTeam` rather than a migration precisely so accounts
+    // like this heal themselves on the next `/teams/mine`.
+    await payload.update({
+      collection: 'teams',
+      id,
+      data: { name: 'Personal' },
+      overrideAccess: true,
+    })
+
+    const resolved = await ensurePersonalTeam(payload, user.id)
+    expect(resolved.name).toEqual(`${user.username}'s Space`)
+  })
+
+  it('leaves a name the owner chose alone', async () => {
+    const before = await findPersonalTeams()
+    await payload.update({
+      collection: 'teams',
+      id: before.docs[0]!.id,
+      data: { name: 'My Wedding Stuff' },
+      overrideAccess: true,
+    })
+
+    // Only the exact legacy string is back-filled; anything else is a decision.
+    const resolved = await ensurePersonalTeam(payload, user.id)
+    expect(resolved.name).toEqual('My Wedding Stuff')
+  })
+
   it('rejects a second personal team at the database level', async () => {
     await expect(
       payload.create({

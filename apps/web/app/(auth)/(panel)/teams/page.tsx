@@ -47,9 +47,9 @@ export default function TeamsPage() {
                     <Icon className="size-4" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <CardTitle className="truncate">
-                      {team.isPersonal ? "Personal" : team.name}
-                    </CardTitle>
+                    {/* The stored name, personal or not — the badge beside it
+                        already says which kind of space this is. */}
+                    <CardTitle className="truncate">{team.name}</CardTitle>
                     <CardDescription>
                       {memberCount} member{memberCount === 1 ? "" : "s"}
                     </CardDescription>

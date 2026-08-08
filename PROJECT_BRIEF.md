@@ -4,6 +4,7 @@
 > and designers can publish templates for everyone.
 
 **Stage:** Working MVP · **Type:** Web SaaS · **Model:** Two-sided (customer + designer) ecosystem
+
 **Reflects:** the `overhaul` branch at review time. "Planned" means no supporting code was found — not that it is off the roadmap.
 
 > This document is a reference for AI assistants and contributors. It maps both what is
@@ -234,6 +235,12 @@ Collaboration is modelled as **"everything is a team"**. A user's private space 
 flagged `isPersonal`, auto-provisioned on signup, so *all* content shares one access rule —
 **membership of the content's team** — rather than branching on per-user ownership:
 
+- A personal team is **named after its owner** (`ensurePersonalTeam`), not "Personal": the switcher
+  and `/teams` list personal spaces beside shared ones, so a column of identical rows was useless.
+  The category still reads from the badge and the switcher's subtitle. Rows created before this
+  self-heal on the next `/teams/mine` — a back-fill in code rather than a migration, because the
+  name derives from the *user's* row and only the exact legacy string `'Personal'` is touched, so a
+  name someone chose is never overwritten.
 - Invitations, templates **and assets** carry a `team` relationship. A `beforeChange` hook defaults
   new content to the creator's personal team and rejects any attempt to plant it in a team the user
   isn't in.
@@ -338,7 +345,11 @@ free on both client and server). The split is now behavioural, not just cosmetic
 | `media` | Assets | belongs to a `team`; `scope: team / platform` (admin-only field); `kind` enum (indexed); randomized filenames |
 | `media-thumbnails` | Derived artefacts | machine-generated canvas thumbnails, written only by the editor-save endpoints |
 | `tags` / `blocks` | Content | global tag vocabulary, reusable editor blocks |
-| `plans` | Billing (stub) | schema only: `priceCents`, `currency` |
+| `plans` | Price list | typed `features` group (the **enforced** limits) + `marketingFeatures` (copy only); `interval`, `isActive` / `isPublic` / `isDefault`; anonymous `GET /plans/public` |
+| `subscriptions` | A team's current plan | admin-write only; unique `activeKey` = one live row per team; lazy expiry on `currentPeriodEnd` |
+| `orders` | Manual billing ledger | `pending → paid` is the **only** thing that grants an entitlement; `POST /orders/request` computes the amount server-side; one open order per team; `PATCH /orders/cancel/:id` lets the buyer withdraw a still-pending one |
+| `licenses` | Template entitlement | durable grants only (purchase / gift); plan-granted access is evaluated live, never stored |
+| `template-usages` | Attribution ledger | append-only; who used whose template, and under which entitlement — the join revenue sharing needs |
 | `teams` | Spaces (personal + shared) | `isPersonal`, `owner`, members[] with owner/member roles; unique `personalKey` |
 | `keys` | API keys | API-key-only auth (`disableLocalStrategy`), owned by a user |
 
@@ -365,28 +376,52 @@ edits still don't propagate. There is now a `template` relationship, but it is *
 | Automated tests | ✅ Built | 108 Payload integration tests (vitest) across 14 specs — every collection, the global, team-scoped access, and the boot seed |
 | Customer/designer differentiation | ✅ Built | role enum, server-side route guards, role-aware grouped nav, per-resource editor plugin sets, customer catalog vs. designer authoring |
 | Public legal & trust surface | ✅ Built | 9 documents + `/legal` index under `app/(public)/(legal)/`, generated from one registry; UU PDP-first, GDPR-structured. Sitemap + robots exclude `/i/` |
-| Billing & plans | 🟡 Partial | `plans` schema + placeholder page; no logic |
+| Billing & plans (manually operated) | ✅ Built | typed plans + `subscriptions`/`orders`; team-scoped entitlement resolver; **four enforced limits** (invitations, templates, storage, seats); free-plan watermark on published pages; real `/billing`; data-driven `/pricing`; admin order queue + grant screens |
 | AI template generation | 🔭 Planned | no code or AI dependencies yet — [plan](./docs/features/ai-template-seeding.md) |
 | Editor specification (machine-readable) | 🔭 Planned | knowledge exists across registries; no generated spec — [plan](./docs/features/editor-specification.md) |
 | ISO 27001 / 27701 alignment | 🔭 Planned | gap analysis written, no controls implemented — [plan](./docs/compliance/iso-27001-27701-roadmap.md) |
-| Marketplace + revenue share | 🔭 Planned | marketing copy only; no purchase model |
-| Subscriptions / payments | 🔭 Planned | no payment gateway integrated |
+| Marketplace + revenue share | 🟡 Partial | the entitlement substrate is built (`licenses`, `template-usages`, revenue split); template listing, the public marketplace pages and the server-side copy-on-use are not |
+| Payment gateway | 🔭 Planned | deliberately absent — upgrades are requested in-app, transferred by bank and confirmed by an operator |
 
 ---
 
 ## 8. Business model — how it will make money
 
-Two revenue streams are envisioned, both currently **planned rather than built**. Pricing tiers
-already appear in the marketing site (Free · one-time · monthly), including a designer tier
-promising template sales and revenue sharing
-(`apps/web/components/pages/welcome/pricing.tsx`).
+Two revenue streams. **Stream B now works end to end**, minus the money movement itself;
+Stream A has its foundations in place but no shop front.
 
-- **Stream A — Designer marketplace.** Designers sell premium templates in-app; the platform
-  takes a cut via revenue sharing. Requires a purchase/entitlement model and payouts — neither
-  exists yet.
-- **Stream B — Customer subscriptions.** Recurring plans for customers, event organizers, and
-  teams (more invitations, premium features, white-label). Requires a payment gateway and
-  plan-enforcement — not yet integrated.
+- **Stream B — Customer plans.** Three tiers (Free · Personal one-off · Studio monthly) live in the
+  `plans` collection and drive both `/pricing` and `/billing`. **Enforcement is real**: invitation
+  and template counts, asset storage, seats per shared space, and the Undangon badge on published
+  pages all resolve from the team's plan. Payment is **manual by design** — no gateway, no card on
+  file, nothing that renews on its own.
+- **Stream A — Designer marketplace.** Designers sell premium templates in-app; the platform takes a
+  cut via revenue sharing. The substrate is built — `licenses` (a durable entitlement), a
+  `template-usages` attribution ledger, and a revenue split on `orders` — but there is no listing
+  state on `templates`, no public marketplace page, and no payouts.
+
+### Manual billing — how a payment actually happens
+
+There is no payment gateway and no automated checkout, and this is a deliberate stage, not an
+omission: it lets plans be sold and enforced before any PCI surface exists.
+
+1. A customer opens the **full-screen upgrade flow** (`/billing/upgrade`, its own `(focus)` route
+   group with no sidebar — committing to a payment while the rest of the app is one click away is
+   how people end up with a half-finished order). Three steps: choose a plan, review what changes,
+   confirm. `POST /orders/request` reads the price off the plan — never off the request body — and
+   writes a `pending` order with a quotable `orderNumber`.
+   **A space may hold one open order at a time.** The flow checks for one *before* offering the
+   picker and replaces step one with a reminder carrying two exits — wait, or withdraw
+   (`PATCH /orders/cancel/:id`, the only write a non-admin may make to `orders`, and only while the
+   order is still `pending`). The API returns `409` as a backstop for the stale-tab case; the point
+   of the up-front check is that nobody meets it. Two open orders would mean two order numbers
+   against one bank transfer and an operator with no way to tell which the money was for.
+2. They transfer the amount out of band, quoting that number.
+3. An operator marks the order **paid** in `/admin/orders`. The `afterChange` hook on `orders` is
+   **the single provisioning path** in the codebase: it creates or extends the team's subscription
+   (or, later, issues a template licence). Nothing else grants an entitlement, so "who is entitled
+   to what, and why" is answerable from one place.
+4. Terms lapse rather than renew. Nobody can be charged without starting a new order.
 
 ---
 
@@ -446,13 +481,23 @@ generally: the current binding is scalar-only.
    with the operator step removed.
    → [`docs/features/ai-template-seeding.md`](./docs/features/ai-template-seeding.md)
 2. **Designer marketplace.** Designers list and sell templates; customers buy and use them;
-   platform takes a share.
-   *Needs:* payment gateway, a purchase/entitlement model linking template ↔ buyer, payouts, and
-   stronger designer identity (currently just a role flag).
-3. **Subscriptions for customers & teams.** Recurring plans for individuals, event organizers,
-   and teams — wiring up the existing `plans` collection.
-   *Needs:* billing logic on top of the gateway and plan enforcement across features. Teams now
-   ship as real spaces, so a subscription/quota attaches cleanly to a `team`.
+   platform takes a share. The entitlement half is built (`licenses`, `template-usages`,
+   `splitRevenue`, and `plan.features.marketplaceAccess` / `canSellTemplates`).
+   *Still needed:* a `listing` group on `templates` (`status` + `model: free | included | exclusive`,
+   with `status` admin-writable only, mirroring `media.scope`), public marketplace pages, payouts,
+   and a designer identity on `teams` (a role flag is not a shop front).
+   **The blocking prerequisite is architectural, not cosmetic:** copy-on-use is still *client-side*
+   (`invitations/create/page.tsx` copies `template.data` in the browser, and
+   `contentRead({ allowPublic: true })` hands any signed-in user the full project JSON of any public
+   template). A paid template cannot survive that, so the copy has to move into a server endpoint
+   (`POST /invitations/from-template`) that checks the entitlement, copies with `overrideAccess`, and
+   appends the usage row — with `templates.data` gated by field-level read access behind it.
+3. ~~**Subscriptions for customers & teams.**~~ **Done, manually operated.** Plans, entitlements
+   and the four enforced limits ship; a payment gateway is the only piece deliberately left out.
+   *What a gateway would change:* `POST /orders/request` and the `→ paid` transition are already the
+   two seams, so integrating one means calling the second from a webhook instead of an admin button.
+   Recurring billing would additionally need renewal notices and dunning — neither exists, because
+   nothing currently renews.
 4. **Premium vs. free platform assets.** Tier the asset library so paid plans unlock premium packs.
    Sequenced deliberately *after* subscriptions — a premium flag means nothing without an
    entitlement to check it against, and shipping it early would only produce assets nobody can
@@ -499,19 +544,53 @@ generally: the current binding is scalar-only.
 - **[Editor] Content fields are scalar-only.** Repeatable fields (galleries, gift accounts, an
   agenda) need a GrapesJS data-collection repeater. This blocks two roadmap items (§9a.2 and photo
   galleries), and is the most-requested shape.
-- **[Foundations] Monetization has no plumbing.** No payment gateway, no entitlement model,
-  empty billing page (`apps/web/app/(auth)/(panel)/billing/page.tsx` renders a placeholder div).
-  These are prerequisites for both the marketplace and subscriptions — likely the biggest build
-  ahead.
-- **[Ops] Migration/push drift — now four migrations deep, and it has started to bite.** Dev syncs
+- **[Foundations] Monetization is plumbed, but the money moves by hand.** Plans, entitlements,
+  quotas, orders and the operator screens all ship. What remains is genuinely operational: someone
+  has to watch `/admin/orders`, and there is **no notification when an order arrives** — a request
+  sits unseen until an operator looks. Before this is load-bearing, add an alert on order creation
+  and decide who owns the queue. Note also that `plans.priceCents` is in minor units platform-wide
+  while IDR has no circulating subunit, so Rp 49.000 is stored as `4_900_000` — mis-reading that is
+  a 100× pricing error.
+- **[Billing] The watermark is derived twice, at two altitudes.** Production gets
+  `watermark` computed by the API (`resolveWatermark`, wired through a fourth parameter on
+  `createPublicDocHandler`); preview gets it from a second HTTP call to
+  `GET /teams/:id/entitlements` — an endpoint that answers one boolean by also counting
+  invitations, templates, storage and seats. It works and both paths are tested to agree, but the
+  deeper fix is one mechanism: make `watermark` a `virtual: true` field with an `afterRead` hook on
+  `invitations`. Preview's existing document read would then return it for free, the public handler
+  could drop the `augment` parameter, and preview/production divergence would become structurally
+  impossible rather than maintained by hand in two files. Gate the hook so list views do not resolve
+  per row — that is the case the per-request entitlement memo exists for.
+- **[Billing] Expiry is evaluated lazily, not swept.** There is no jobs/queue infrastructure, so
+  `resolveTeamEntitlements` treats a past `currentPeriodEnd` as expired *on read* and best-effort
+  flips the row. That is correct for every entitlement check, but it means a lapsed subscription can
+  sit showing `active` in the admin list until something reads it, and **nobody is emailed before a
+  term ends**. A scheduler would fix both without changing any caller. Relatedly, `/i/[slug]` sets
+  `revalidate = 120`, so the free-plan watermark can linger for up to two minutes after an upgrade —
+  harmless, but it is the kind of thing that arrives as "I paid and the badge is still there".
+  Finally, `resolveWatermark` runs on every anonymous published-invitation view and costs two extra
+  queries for a free team (the subscription miss, then the default-plan lookup). The `isDefault` row
+  changes approximately never, so a short TTL cache invalidated by the `Plans` `afterChange` hook
+  would remove one of them — deliberately not done yet, because cache invalidation is a worse bug
+  than a cheap query.
+- **[Ops] Migration/push drift — now ten migrations deep, and it has started to bite.** Dev syncs
   the schema via `POSTGRES_PUSH`, so committed migrations show as *not run* while their columns
   already exist. `payload migrate` against dev no longer just fails — it stops on an interactive
   *"you've run Payload in dev mode … data loss will occur, proceed?"* prompt, which also means it
   hangs in any non-interactive context (CI, scripts, an agent). `20260806_141318_media_scopes` had
   to be applied to dev as raw SQL for this reason. Reconcile (baseline the migrations table) before
   any deploy; this gets more expensive with every migration added.
+  **Two workarounds, both learned the hard way in the billing round:** `payload migrate` and
+  `migrate:create` take `--force-accept-warning` for the dev-mode prompt, but drizzle's own
+  *"created or renamed?"* prompts read raw keypresses, so a plain pipe hangs — feed them through a
+  pty with a slow drip (`for i in $(seq 1 200); do printf '\r'; sleep 0.15; done | script -qec "…"
+  /dev/null`), which accepts the default (*create*, never *rename*) for each. And **generate one
+  concern per migration**: dropping something while adding something else is exactly what triggers
+  those prompts, which is why the billing change is two migrations
+  (`…_billing_plans_subscriptions`, then `…_plans_drop_drafts`) rather than one.
 - **[Security] Access control is still missing on some collections.** `media` and `media-thumbnails`
-  are now scoped, and `tags` got an explicit rule, but `blocks` and `keys` still declare none — so
+  are now scoped, `tags` got an explicit rule, and the five billing collections declare a full CRUD set
+  (`plans` previously had `read` only, and its check omitted `system-admin`) — but `blocks` and `keys` still declare none — so
   Payload's default (`Boolean(user)`) applies and any authenticated user can read and mutate every
   row, including other users' API-key records in `keys`. `users` likewise has no `update`/`delete`
   access. Same fix as `media`: a small `access.ts` per collection.
@@ -538,7 +617,7 @@ generally: the current binding is scalar-only.
 ## Key files reference
 
 - **Backend config:** `apps/api/src/payload.config.ts`
-- **Data models:** `apps/api/src/collections/` (`Users`, `Templates`, `Invitations`, `Plans`, `Teams`, `Blocks`, `Media`, `MediaThumbnails`, `Tags`, `Keys`)
+- **Data models:** `apps/api/src/collections/` (`Users`, `Templates`, `Invitations`, `Teams`, `Blocks`, `Media`, `MediaThumbnails`, `Tags`, `Keys`, plus billing: `Plans`, `Subscriptions`, `Orders`, `Licenses`, `TemplateUsages`)
 - **Access / RBAC:** `apps/api/src/collections/*/access.ts`, `apps/api/src/utils/check-rbac.ts`
 - **Editor package:** `packages/editor/src/` (core: `components/Editor/{index,provider}.tsx`; plugin contract: `types/plugin.ts`; env selector: `helper/plugins-for-env.ts`)
 - **Content fields:** contract + control registry + merge helpers `packages/editor/src/content-fields/` (+ `content-fields.test.ts`, run with `pnpm --filter @repo/editor test`); designer panel `packages/editor/src/plugins/ContentFields/`; bind UI `packages/editor/src/components/Editor/components/ContentBinding/`; customer form `apps/web/components/pages/panel/invitation-content-form.tsx`; catalog `apps/web/app/(auth)/(panel)/catalog/page.tsx`; deep dive `docs/features/content-fields.md`
@@ -546,6 +625,7 @@ generally: the current binding is scalar-only.
 - **Assets:** collection `apps/api/src/collections/Media/{index,access,hooks,kinds}.ts`; shared UI `apps/web/components/asset-library/{asset-browser,asset-grid,asset-upload-zone,asset-edit-dialog,use-asset-library,to-gjs-asset,types}.tsx`; editor surfaces `apps/web/components/pages/editor/plugins/asset-manager/{sidebar,drawer,asset-provider}`; library page `apps/web/app/(auth)/(panel)/media/page.tsx`
 - **Seeds:** `apps/api/src/seeds/{index,first-users,user-test,ensure-user}.ts` — platform accounts (`admin`, `sys-admin`) and fixture users, all find-or-create via `ensureSeedUser`. Credentials override with `SEED_{ADMIN,SYSADMIN}_{USERNAME,EMAIL,PASSWORD}`; default-password accounts are refused outside dev/test. Seeds run from `onInit`, and the integration suite boots one Payload per vitest worker, so `ensureSeedUser` has to survive racing itself — it lets the `username` unique index arbitrate and re-reads the winner, the same shape as `ensurePersonalTeam`.
 - **Role split:** `apps/web/components/providers/server-auth.ts` (`requireRole`), `apps/web/components/constants.ts` (`DESIGNER_ROLES` / `ADMIN_ROLES` / `TEMPLATE_CATEGORY_OPTIONS`), route guards at `app/(auth)/(panel)/{templates,users}/layout.tsx` and `app/(auth)/(panel-editor)/templates/layout.tsx`, nav `components/pages/panel/nav-main.tsx`
+- **Billing & entitlements:** resolver `apps/api/src/utils/entitlements.ts` (`resolveTeamEntitlements`, `quotaError`) — **the only place anything asks what a team may do**; limits `apps/api/src/utils/quota-hooks.ts` (registered *after* `attachTeamBeforeChange`, which is what resolves `data.team`); plan shape `apps/api/src/collections/Plans/features.ts` (`PlanEntitlements`, `FREE_FALLBACK`, `INTERVAL_MONTHS`); provisioning `apps/api/src/collections/Orders/provisioning.ts`; endpoints `Orders/endpoints/order-request.ts`, `Plans/endpoints/plans-public.ts`, `Teams/endpoints/team-entitlements.ts`; seed `apps/api/src/seeds/plans.ts`; web `app/(auth)/(panel)/billing/page.tsx`, `components/pages/panel/billing/`, `app/(auth)/(panel)/admin/{orders,subscriptions}/`, `components/pages/public/public-plans.ts`, `components/pages/public/watermark.tsx`
 - **Shared headless renderer:** `packages/editor/src/render/render-project-data.ts` (`renderProjectData`)
 - **App editor:** `apps/web/components/pages/editor/{editor.tsx (UserEditor), resource-editor.tsx, editor-page.tsx, editor-config.tsx, runtime-plugins.ts}`
 - **Public render helper:** `apps/web/components/pages/public/render-public-project.tsx` (behind `app/(public)/{i,t}/[slug]/{page,preview/page}.tsx`)

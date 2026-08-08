@@ -21,7 +21,15 @@ import { Team } from "@/components/providers/payload-types";
 import { useSpace } from "@/components/providers/space-provider";
 import { CreateTeamDialog } from "@/components/pages/panel/create-team-dialog";
 
-const teamLabel = (team: Team) => (team.isPersonal ? "Personal" : team.name);
+/**
+ * The stored name, for every kind of space.
+ *
+ * This used to substitute the literal "Personal" for a personal team, which made
+ * the name column useless — and meant naming personal spaces after their owner
+ * (`ensurePersonalTeam`) would not have shown up anywhere. The category still
+ * reads clearly from the subtitle and the icon.
+ */
+const teamLabel = (team: Team) => team.name;
 const teamSubtitle = (team: Team) =>
   team.isPersonal ? "Personal space" : "Team";
 

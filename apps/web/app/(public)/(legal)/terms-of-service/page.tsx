@@ -158,19 +158,42 @@ export default function TermsOfServicePage() {
           body: (
             <>
               <p>
-                A free plan is available. Paid plans and paid templates are{" "}
-                <strong>not yet live</strong>; when they are, prices, billing
-                periods and what each plan includes will be shown at the point
-                of purchase and in the pricing page, and the{" "}
+                A free plan is available, and paid plans are listed on the{" "}
+                <Link href="/pricing">pricing page</Link> with the limits and
+                features each one includes. What a plan permits is enforced by
+                the service itself — invitation and template counts, asset
+                storage, members per shared space, and whether published pages
+                carry the Undangon badge.
+              </p>
+              <p>
+                <strong>
+                  There is no automated checkout and no card on file.
+                </strong>{" "}
+                You request an upgrade from your billing page, we give you an
+                order number, you transfer the amount by bank, and we activate
+                the plan once we have confirmed the payment. Because of this,
+                activation is not instant — it depends on a person seeing your
+                transfer.
+              </p>
+              <p>
+                <strong>Nothing renews automatically.</strong> A paid period has
+                a stated end date; when it passes, the space returns to the free
+                plan unless you request and pay for another period. We never
+                take a payment you have not initiated.
+              </p>
+              <p>
+                Paid <strong>templates from designers</strong> are{" "}
+                <strong>not yet live</strong>. When they are, they will be sold
+                on the same terms and the{" "}
                 <Link href="/refund-policy">
                   Refund &amp; Cancellation Policy
                 </Link>{" "}
-                will apply.
+                will apply to them too.
               </p>
               <p>
-                Prices are stated inclusive or exclusive of Indonesian VAT (PPN)
-                as indicated at checkout. You are responsible for any other tax
-                that applies to you.
+                Prices are shown in Indonesian rupiah. Where Indonesian VAT
+                (PPN) applies it is stated with the price. You are responsible
+                for any other tax that applies to you.
               </p>
             </>
           ),

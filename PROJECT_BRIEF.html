@@ -320,7 +320,7 @@
     <div class="col">
       <h2>What Undangon is today</h2>
       <p class="lead">Undangon is a web app for building and publishing <strong>digital invitations</strong>. The heart of the product is a drag-and-drop <strong>visual editor</strong>: a customer picks a template, edits it freely in the browser, and publishes it to a public link. Designers can create templates and make them public for customers to reuse.</p>
-      <p>The invitation editor, template library, publishing flow, the customer/designer split, the content-field system that lets a customer personalise an invitation by filling a form, the three-scope asset library, and the public <strong>legal &amp; trust surface</strong> are <strong>built and working</strong>. The larger vision — RSVP and guest management, AI template seeding, a paid template marketplace with revenue sharing, and subscriptions — is <strong>designed but not yet built</strong>. This brief maps both, and is honest about the line between them.</p>
+      <p>The invitation editor, template library, publishing flow, the customer/designer split, the content-field system that lets a customer personalise an invitation by filling a form, the three-scope asset library, and the public <strong>legal &amp; trust surface</strong> are <strong>built and working</strong>. <strong>Paid plans now work end to end</strong> — priced, enforced and sold, with the payment itself confirmed by an operator rather than a gateway. The larger vision — RSVP and guest management, AI template seeding, and a paid template marketplace with revenue sharing — is <strong>designed but not yet built</strong>. This brief maps both, and is honest about the line between them.</p>
     </div>
     <div class="facts">
       <div class="fact"><div class="k">Core feature</div><div class="v">Visual editor<small>GrapesJS + plugin system</small></div></div>
@@ -346,7 +346,7 @@
       <div class="card">
         <span class="tag">Supply side</span>
         <h3>Designers</h3>
-        <p>Creators who build reusable templates in the same editor and publish them <em>public</em>. In the target model they earn by selling templates in an in-app marketplace with revenue sharing.</p>
+        <p>Creators who build reusable templates in the same editor and publish them <em>public</em>. In the target model they earn by selling templates in an in-app marketplace with revenue sharing — the entitlement and attribution machinery for that now exists; the shop front does not.</p>
         <p class="persona">Their taste is the product's supply.</p>
       </div>
     </div>
@@ -578,7 +578,7 @@
           <li><b>Terms of Service</b> — your content stays yours; the licence ends when you delete it</li>
           <li><b>Cookie Policy</b> — exactly two cookies, both strictly necessary, so no consent banner</li>
           <li><b>Acceptable Use</b> — a proportionate four-step enforcement ladder</li>
-          <li><b>Refund &amp; Cancellation</b> — published ahead of the first payment ever taken</li>
+          <li><b>Refund &amp; Cancellation</b> — rewritten for manual bank transfer: nothing renews, so there is nothing to cancel</li>
           <li><b>DPA</b> — the controller/processor split, required by UU PDP Art. 51 and GDPR Art. 28</li>
         </ul>
       </div>
@@ -623,7 +623,11 @@
           <tr><td><code>media</code></td><td>Assets</td><td>belongs to a <code>team</code>; <code>scope: team / platform</code> (admin-only field); <code>kind</code> enum (indexed); randomized filenames</td></tr>
           <tr><td><code>media-thumbnails</code></td><td>Derived artefacts</td><td>machine-generated canvas thumbnails, written only by the editor-save endpoints</td></tr>
           <tr><td><code>tags</code> / <code>blocks</code></td><td>Content</td><td>global tag vocabulary, reusable editor blocks</td></tr>
-          <tr><td><code>plans</code></td><td>Billing (stub)</td><td>schema only: <code>priceCents</code>, <code>currency</code></td></tr>
+          <tr><td><code>plans</code></td><td>Price list</td><td>typed <code>features</code> group (the <em>enforced</em> limits) + <code>marketingFeatures</code> (copy only); <code>interval</code>, <code>isActive</code>/<code>isPublic</code>/<code>isDefault</code>; anonymous <code>GET /plans/public</code></td></tr>
+          <tr><td><code>subscriptions</code></td><td>A team's current plan</td><td>admin-write only; unique <code>activeKey</code> = one live row per team; lazy expiry on <code>currentPeriodEnd</code></td></tr>
+          <tr><td><code>orders</code></td><td>Manual billing ledger</td><td><code>pending → paid</code> is the <em>only</em> thing that grants an entitlement; the request endpoint computes the amount server-side; one open order per team, withdrawable by the buyer while pending</td></tr>
+          <tr><td><code>licenses</code></td><td>Template entitlement</td><td>durable grants only; plan-granted access is evaluated live, never stored</td></tr>
+          <tr><td><code>template-usages</code></td><td>Attribution ledger</td><td>append-only; the join revenue sharing needs</td></tr>
           <tr><td><code>teams</code></td><td>Spaces (personal + shared)</td><td><code>isPersonal</code>, <code>owner</code>, members with owner/member roles; unique <code>personalKey</code></td></tr>
           <tr><td><code>keys</code></td><td>API keys</td><td>API-key-only auth, owned by a user</td></tr>
         </tbody>
@@ -656,12 +660,12 @@
           <tr><td>Automated tests</td><td><span class="status s-good">Built</span></td><td>108 Payload integration tests (vitest) across 14 specs — every collection, the global, team-scoped access, and the boot seed</td></tr>
           <tr><td>Customer/designer differentiation</td><td><span class="status s-good">Built</span></td><td>role enum, server-side route guards, role-aware grouped nav, per-resource editor plugin sets, customer catalog vs. designer authoring</td></tr>
           <tr><td>Public legal &amp; trust surface</td><td><span class="status s-good">Built</span></td><td>9 documents + <code>/legal</code> index under <code>app/(public)/(legal)/</code>, generated from one registry; UU PDP-first, GDPR-structured. Sitemap + robots exclude <code>/i/</code></td></tr>
-          <tr><td>Billing &amp; plans</td><td><span class="status s-warn">Partial</span></td><td><code>plans</code> schema + placeholder page; no logic</td></tr>
+          <tr><td>Billing &amp; plans (manually operated)</td><td><span class="status s-good">Built</span></td><td>typed plans + <code>subscriptions</code>/<code>orders</code>; team-scoped entitlement resolver; <b>four enforced limits</b>; free-plan watermark; real <code>/billing</code>; data-driven <code>/pricing</code>; admin order queue + grant screens</td></tr>
           <tr><td>AI template generation</td><td><span class="status s-plan">Planned</span></td><td>no code or AI dependencies yet — plan in <code>docs/features/ai-template-seeding.md</code></td></tr>
           <tr><td>Editor specification (machine-readable)</td><td><span class="status s-plan">Planned</span></td><td>knowledge exists across registries; no generated spec — plan in <code>docs/features/editor-specification.md</code></td></tr>
           <tr><td>ISO 27001 / 27701 alignment</td><td><span class="status s-plan">Planned</span></td><td>gap analysis written, no controls implemented — plan in <code>docs/compliance/iso-27001-27701-roadmap.md</code></td></tr>
-          <tr><td>Marketplace + revenue share</td><td><span class="status s-plan">Planned</span></td><td>marketing copy only; no purchase model</td></tr>
-          <tr><td>Subscriptions / payments</td><td><span class="status s-plan">Planned</span></td><td>no payment gateway integrated</td></tr>
+          <tr><td>Marketplace + revenue share</td><td><span class="status s-warn">Partial</span></td><td>entitlement substrate built (<code>licenses</code>, <code>template-usages</code>, revenue split); listing state, public pages and server-side copy-on-use are not</td></tr>
+          <tr><td>Payment gateway</td><td><span class="status s-plan">Planned</span></td><td>deliberately absent — upgrades are requested in-app, transferred by bank, confirmed by an operator</td></tr>
         </tbody>
       </table>
     </div>
@@ -672,19 +676,31 @@
     <p class="eyebrow">Monetization · roadmap</p>
     <div class="col">
       <h2>How it will make money</h2>
-      <p>Two revenue streams are envisioned, both currently <strong>planned rather than built</strong>. Pricing tiers already appear in the marketing site (Free · one-time · monthly), including a designer tier promising template sales and revenue sharing.</p>
+      <p>Two revenue streams. <strong>Stream B now works end to end</strong>, minus the money movement itself; Stream A has its foundations in place but no shop front.</p>
     </div>
     <div class="cards two">
       <div class="card">
         <span class="tag">Stream A</span>
         <h3>Designer marketplace</h3>
-        <p>Designers sell premium templates in-app; the platform takes a cut via revenue sharing. Requires a purchase/entitlement model and payouts — neither exists yet.</p>
+        <p>Designers sell premium templates in-app; the platform takes a cut via revenue sharing. The substrate is built — <code>licenses</code>, a <code>template-usages</code> attribution ledger and a revenue split on <code>orders</code> — but there is no listing state on templates, no public marketplace page, and no payouts.</p>
       </div>
       <div class="card">
         <span class="tag">Stream B</span>
-        <h3>Customer subscriptions</h3>
-        <p>Recurring plans for customers, event organizers, and teams (more invitations, premium features, white-label). Requires a payment gateway and plan-enforcement — not yet integrated.</p>
+        <h3>Customer plans</h3>
+        <p>Three tiers (Free · Personal one-off · Studio monthly) live in the <code>plans</code> collection and drive both <code>/pricing</code> and <code>/billing</code>. <b>Enforcement is real</b>: invitation and template counts, asset storage, seats, and the Undangon badge all resolve from the team's plan. Payment is <b>manual by design</b> — no gateway, no card on file, nothing that renews on its own.</p>
       </div>
+    </div>
+
+    <div class="col">
+      <h3>Manual billing — how a payment actually happens</h3>
+      <p>No payment gateway and no automated checkout, and this is a deliberate stage rather than an omission: it lets plans be sold and enforced before any PCI surface exists.</p>
+      <ol>
+        <li>A customer opens the <b>full-screen upgrade flow</b> (<code>/billing/upgrade</code>, its own route group with no sidebar). Three steps: choose a plan, review what changes, confirm. <code>POST /orders/request</code> reads the price off the plan — never off the request body — and writes a <code>pending</code> order with a quotable <code>orderNumber</code>.</li>
+        <li><b>One open order per space.</b> The flow checks for one before offering the picker and replaces step one with a reminder carrying two exits — wait, or withdraw. The API returns <code>409</code> as a backstop only; two open orders would mean two order numbers against one bank transfer.</li>
+        <li>They transfer the amount out of band, quoting that number.</li>
+        <li>An operator marks the order <b>paid</b> in <code>/admin/orders</code>. The <code>afterChange</code> hook on <code>orders</code> is <b>the single provisioning path</b> in the codebase — nothing else grants an entitlement, so &ldquo;who is entitled to what, and why&rdquo; is answerable from one place.</li>
+        <li>Terms lapse rather than renew. Nobody can be charged without starting a new order.</li>
+      </ol>
     </div>
   </section>
 
@@ -759,15 +775,15 @@
         <div class="phase-body">
           <h3>Designer marketplace</h3>
           <p>Designers list and sell templates; customers buy and use them; platform takes a share.</p>
-          <p class="need"><b>Needs:</b> payment gateway, a purchase/entitlement model linking template ↔ buyer, payouts, and stronger designer identity (currently just a role flag).</p>
+          <p class="need"><b>Needs:</b> a <code>listing</code> group on <code>templates</code> (<code>status</code> + <code>model: free | included | exclusive</code>, status admin-writable only), public marketplace pages, payouts, and a designer identity on <code>teams</code>. <b>The blocking prerequisite is architectural:</b> copy-on-use is still client-side, and any signed-in user can read the full project JSON of a public template — so the copy has to move into a server endpoint that checks the entitlement first.</p>
         </div>
       </div>
-      <div class="phase future">
+      <div class="phase">
         <div class="num">3</div>
         <div class="phase-body">
-          <h3>Subscriptions for customers &amp; teams</h3>
-          <p>Recurring plans for individuals, event organizers, and teams — wiring up the existing <code>plans</code> collection.</p>
-          <p class="need"><b>Needs:</b> billing logic on top of the gateway and plan enforcement across features. Teams now ship as real spaces, so a subscription/quota attaches cleanly to a team.</p>
+          <h3>Subscriptions for customers &amp; teams <span class="status s-good">Built</span></h3>
+          <p>Plans, entitlements and the four enforced limits ship; a payment gateway is the only piece deliberately left out.</p>
+          <p class="need"><b>What a gateway would change:</b> <code>POST /orders/request</code> and the <code>→ paid</code> transition are already the two seams, so integrating one means calling the second from a webhook instead of an admin button. Recurring billing would additionally need renewal notices and dunning — neither exists, because nothing currently renews.</p>
         </div>
       </div>
       <div class="phase future">
@@ -863,8 +879,15 @@
       <div class="risk">
         <span class="sev med">Foundations</span>
         <div>
-          <span class="rk-t">Monetization has no plumbing</span>
-          <p>No payment gateway, no entitlement model, empty billing page. These are prerequisites for both the marketplace and subscriptions — likely the biggest build ahead.</p>
+          <span class="rk-t">Monetization is plumbed, but the money moves by hand</span>
+          <p>Plans, entitlements, quotas, orders and the operator screens all ship. What remains is operational: someone has to watch <code>/admin/orders</code>, and there is <b>no notification when an order arrives</b> — a request sits unseen until an operator looks. Note also that <code>priceCents</code> is in minor units while IDR has no circulating subunit, so Rp 49.000 is stored as <code>4_900_000</code>; mis-reading that is a 100× pricing error.</p>
+        </div>
+      </div>
+      <div class="risk">
+        <span class="sev med">Billing</span>
+        <div>
+          <span class="rk-t">Expiry is evaluated lazily, not swept</span>
+          <p>There is no jobs/queue infrastructure, so a past <code>currentPeriodEnd</code> is treated as expired <em>on read</em>. That is correct for every entitlement check, but a lapsed subscription can sit showing <code>active</code> in the admin list until something reads it, and <b>nobody is emailed before a term ends</b>. Relatedly, <code>/i/[slug]</code> sets <code>revalidate = 120</code>, so the free-plan badge can linger for up to two minutes after an upgrade — harmless, but it arrives as &ldquo;I paid and the badge is still there&rdquo;.</p>
         </div>
       </div>
       <div class="risk">

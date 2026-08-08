@@ -8,6 +8,50 @@ export const personalTeamKey = (userId: number): string =>
   `${PERSONAL_TEAM_KEY_PREFIX}${userId}`
 
 /**
+ * The name every personal team used to have. Rows still carrying it were
+ * auto-provisioned and never renamed by their owner, which is what makes the
+ * back-fill below safe: anything else is a name someone chose.
+ */
+const LEGACY_PERSONAL_TEAM_NAME = 'Personal'
+
+/**
+ * What a user's private space is called.
+ *
+ * Every space is a real team, so the switcher and `/teams` list personal spaces
+ * beside shared ones — and a column of identical "Personal" entries is useless
+ * the moment a user belongs to more than one account, or an operator is looking
+ * at someone else's. The word "Personal" still appears, as a badge and as the
+ * switcher's subtitle, so the name itself carries the identity instead of
+ * repeating the category.
+ *
+ * Falls back through name → username → id, because `name` is optional on
+ * `users` while `username` is required and unique.
+ */
+export const personalTeamName = (user: {
+  name?: string | null
+  username?: string | null
+  id: number
+}): string => {
+  const label = user.name?.trim() || user.username?.trim() || `User ${user.id}`
+  return `${label}'s Space`
+}
+
+const nameForUser = async (
+  payload: Payload,
+  userId: number,
+  req?: PayloadRequest,
+): Promise<string> => {
+  const user = await payload
+    .findByID({ collection: 'users', id: userId, depth: 0, overrideAccess: true, req })
+    .catch(() => null)
+  return personalTeamName({
+    name: user?.name,
+    username: user?.username,
+    id: userId,
+  })
+}
+
+/**
  * Concurrent callers within this process share one execution. Cross-process
  * safety comes from the advisory lock + the unique constraint.
  *
@@ -91,6 +135,46 @@ const backfillOrphanContent = async (
   }
 }
 
+/**
+ * Renames a personal team that still carries the old generic `'Personal'`.
+ *
+ * Done here rather than in a migration for two reasons: the new name is derived
+ * from the *user's* row, so a SQL migration would need a join and would freeze
+ * whatever the name was at deploy time; and this function already runs on the
+ * path every session hits (`/teams/mine`), so the back-fill costs nothing extra
+ * and self-heals accounts created before the change.
+ *
+ * Only the exact legacy string is touched — anything else is a name the owner
+ * chose, and renaming someone's space out from under them would be worse than
+ * leaving it generic.
+ */
+const backfillPersonalTeamName = async (
+  payload: Payload,
+  team: Team,
+  userId: number,
+  req?: PayloadRequest,
+): Promise<Team> => {
+  if (team.name !== LEGACY_PERSONAL_TEAM_NAME) return team
+
+  try {
+    return (await payload.update({
+      collection: 'teams',
+      id: team.id,
+      data: { name: await nameForUser(payload, userId, req) },
+      overrideAccess: true,
+      req,
+    })) as Team
+  } catch (err) {
+    // The team is what matters; a cosmetic rename must never fail the request.
+    payload.logger.error(
+      `ensurePersonalTeam: could not rename personal team ${team.id}: ${
+        err instanceof Error ? err.message : String(err)
+      }`,
+    )
+    return team
+  }
+}
+
 const createPersonalTeam = async (
   payload: Payload,
   userId: number,
@@ -101,7 +185,7 @@ const createPersonalTeam = async (
     return (await payload.create({
       collection: 'teams',
       data: {
-        name: `Personal`,
+        name: await nameForUser(payload, userId, req),
         isPersonal: true,
         owner: userId,
         members: [{ member: userId, role: ['owner'] }],
@@ -147,7 +231,7 @@ export const ensurePersonalTeam = async (
 
     if (existing.team) {
       await backfillOrphanContent(payload, userId, existing.team.id, req)
-      return existing.team
+      return backfillPersonalTeamName(payload, existing.team, userId, req)
     }
 
     // Serialize the create path so concurrent callers queue instead of racing.

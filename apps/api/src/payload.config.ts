@@ -10,6 +10,10 @@ import { Users } from './collections/Users'
 import { Media } from './collections/Media'
 import { Teams } from './collections/Teams'
 import { Plans } from './collections/Plans'
+import { Subscriptions } from './collections/Subscriptions'
+import { Orders } from './collections/Orders'
+import { Licenses } from './collections/Licenses'
+import { TemplateUsages } from './collections/TemplateUsages'
 import { Tags } from './collections/Tags'
 import { Templates } from './collections/Templates'
 import { Invitations } from './collections/Invitations'
@@ -76,7 +80,25 @@ export default buildConfig({
     },
   },
   globals: [SettingsGlobal],
-  collections: [Users, Media, MediaThumbnails, Keys, Teams, Plans, Tags, Templates, Invitations, Blocks],
+  collections: [
+    Users,
+    Media,
+    MediaThumbnails,
+    Keys,
+    Teams,
+    Tags,
+    Templates,
+    Invitations,
+    Blocks,
+    // Billing. `plans` is the price list; `subscriptions` and `licenses` are the
+    // two durable entitlements; `orders` is the ledger and the only thing that
+    // grants either; `template-usages` is the attribution trail for revenue share.
+    Plans,
+    Subscriptions,
+    Orders,
+    Licenses,
+    TemplateUsages,
+  ],
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || '',
   typescript: {

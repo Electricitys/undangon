@@ -126,7 +126,7 @@ export function FAQ() {
               <div
                 className={`overflow-hidden transition-all duration-200 ${
                   /* Generous ceiling — the longer answers clip at max-h-96 on a phone. */
-                  openIndex === index ? "max-h-[36rem]" : "max-h-0"
+                  openIndex === index ? "max-h-144" : "max-h-0"
                 }`}
               >
                 <div className="px-6 pb-6">

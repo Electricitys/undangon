@@ -79,6 +79,21 @@ export default function RootLayout({
                 list: "/teams",
                 edit: "/teams/edit/:id",
               },
+              // Billing. `plans` has no route of its own: the price list is
+              // structural and rare, so operators edit it in Payload admin
+              // rather than through a CRUD page nobody would maintain. It is
+              // registered so `useList({ resource: "plans" })` resolves.
+              { name: "plans", meta: { label: "Plans" } },
+              {
+                name: "orders",
+                list: "/admin/orders",
+                meta: { label: "Orders" },
+              },
+              {
+                name: "subscriptions",
+                list: "/admin/subscriptions",
+                meta: { label: "Subscriptions" },
+              },
             ]}
           >
             {children}

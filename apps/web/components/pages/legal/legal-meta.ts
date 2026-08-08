@@ -40,7 +40,7 @@ export const HOSTING_REGION = "Singapore (ap-southeast)";
  * substance changes — every document renders it, and the notification duty in
  * the change-of-terms clauses is measured from it.
  */
-export const LEGAL_EFFECTIVE_DATE = "7 August 2026";
+export const LEGAL_EFFECTIVE_DATE = "8 August 2026";
 
 /** Canonical public origin, used for canonical URLs and the sitemap. */
 export const SITE_URL =

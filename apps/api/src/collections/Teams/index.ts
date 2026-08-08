@@ -4,6 +4,8 @@ import { authNormalize } from '@/utils/user-normalize'
 import { relId } from '@/utils/rel-id'
 import { personalTeamKey } from '@/utils/ensure-personal-team'
 import { TeamsMineHandler } from './endpoints/teams-mine'
+import { enforceSeatQuota } from '@/utils/quota-hooks'
+import { TeamEntitlementsHandler } from './endpoints/team-entitlements'
 
 export const Teams: CollectionConfig = {
   slug: 'teams',
@@ -41,6 +43,8 @@ export const Teams: CollectionConfig = {
 
         return data
       },
+      // Seats, after the hook above has normalized `members`.
+      enforceSeatQuota,
     ],
     // A user's canonical personal team is their private space and cannot be
     // deleted. Duplicates created by the old race ARE deletable, so they can be
@@ -142,6 +146,12 @@ export const Teams: CollectionConfig = {
       path: '/mine',
       method: 'get',
       handler: TeamsMineHandler,
+    },
+    {
+      // Plan + live usage for the billing page, in one round trip.
+      path: '/:id/entitlements',
+      method: 'get',
+      handler: TeamEntitlementsHandler,
     },
   ],
 }

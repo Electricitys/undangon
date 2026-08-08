@@ -15,59 +15,80 @@ export default function RefundPolicyPage() {
         <>
           <p>
             <strong>
-              Undangon does not currently charge for anything.
+              Undangon has no automated checkout and stores no card details.
             </strong>{" "}
-            The free plan is the whole product today. This policy is published
-            in advance so that the terms are known before the first payment is
-            ever taken, and it takes effect for a given purchase at the moment
-            that purchase is made.
+            Paid plans are bought by bank transfer: you request an upgrade in the
+            app, we give you an order number, and we activate the plan once we
+            have confirmed your payment. Every charge is one you initiated, and
+            nothing renews on its own.
           </p>
           <p>
-            It covers two different things that will be sold: a{" "}
-            <strong>subscription</strong> to a paid plan, and a{" "}
-            <strong>one-off template purchase</strong> from a designer. They are
-            treated differently, because one is a service you keep using and the
-            other is a file you receive immediately.
+            This policy covers two things. <strong>Paid plans</strong> are
+            available now. <strong>One-off template purchases</strong> from
+            designers are <strong>not yet live</strong> — that section is
+            published in advance so the terms are known before the first sale,
+            and it takes effect for a given purchase at the moment that purchase
+            is made.
           </p>
         </>
       }
       sections={[
         {
           id: "subscriptions",
-          heading: "Subscriptions",
+          heading: "Paid plans",
           body: (
             <>
-              <h3>Billing</h3>
+              <h3>How a plan is paid for</h3>
               <p>
-                Subscriptions are charged in advance for the period you choose,
-                and renew automatically at the end of it until cancelled. We
-                will email you before a renewal charge on any yearly plan.
+                A plan is paid for in advance, once, for a stated period. You
+                request the upgrade from your billing page, transfer the amount
+                quoting the order number we give you, and the plan is activated
+                after we confirm the transfer — usually within one business day.
+                The order and its status stay visible on your billing page
+                throughout.
               </p>
 
-              <h3>Cancelling</h3>
+              <h3>Ending a plan</h3>
               <p>
-                Cancel at any time from billing settings. Cancellation stops the
-                next renewal; it does not end the period you have already paid
-                for. You keep paid features until that period ends, then the
-                account moves to the free plan.
+                <strong>
+                  There is nothing to cancel, because nothing renews.
+                </strong>{" "}
+                A paid period ends on the date shown on your billing page, and
+                the space returns to the free plan unless you buy another period.
+                We hold no payment method and cannot charge you again without you
+                starting a new order.
               </p>
               <p>
-                <strong>Your invitations do not disappear.</strong> Pages
-                published while you were on a paid plan stay published. Features
-                exclusive to the paid plan stop being editable.
+                An order you have <strong>not yet paid</strong> can be withdrawn
+                yourself, from the upgrade screen or your billing page — nothing
+                to email us about. Once we have confirmed a payment it becomes a
+                refund question instead, and the windows below apply.
+              </p>
+              <p>
+                If you want to stop a paid period <em>early</em>, email us — see
+                below.
+              </p>
+              <p>
+                <strong>Your invitations do not disappear</strong> when a plan
+                ends. Pages published while you were on a paid plan stay
+                published. What changes is what the free plan permits: the
+                Undangon badge returns to published pages, and you cannot create
+                new invitations, templates, members or uploads beyond the free
+                limits until you are back under them. Nothing already created is
+                deleted.
               </p>
 
               <h3>Refunds</h3>
               <ul>
                 <li>
                   <strong>14-day first purchase.</strong> A full refund on your
-                  first subscription payment if you ask within 14 days, for any
+                  first payment for a plan if you ask within 14 days, for any
                   reason.
                 </li>
                 <li>
-                  <strong>Renewals.</strong> A full refund within 7 days of a
-                  renewal charge if you had not used the paid features in the
-                  new period.
+                  <strong>Later periods.</strong> A full refund within 7 days of
+                  paying for a new period if you had not used the paid features
+                  in it.
                 </li>
                 <li>
                   <strong>Mid-term.</strong> Outside those windows, we do not
@@ -80,15 +101,26 @@ export default function RefundPolicyPage() {
                   defect stopped you using what you paid for, a pro-rata refund
                   or credit is available regardless of the windows above.
                 </li>
+                <li>
+                  <strong>Payment we could not match.</strong> If you transferred
+                  money and we never activated a plan, that is a full refund with
+                  no time limit — tell us and we will trace it.
+                </li>
               </ul>
             </>
           ),
         },
         {
           id: "templates",
-          heading: "Template purchases",
+          heading: "Template purchases (not yet available)",
           body: (
             <>
+              <p>
+                <em>
+                  Designers cannot yet sell templates, so nothing in this section
+                  applies to anyone today. It is published in advance.
+                </em>
+              </p>
               <p>
                 A paid template is delivered instantly: the design is copied
                 into your invitation the moment you buy it, and it is yours to
@@ -131,9 +163,15 @@ export default function RefundPolicyPage() {
         },
         {
           id: "designers",
-          heading: "How refunds affect designers",
+          heading: "How refunds affect designers (not yet available)",
           body: (
             <>
+              <p>
+                <em>
+                  There are no designer payouts yet, so this section describes an
+                  intended process rather than a current one.
+                </em>
+              </p>
               <p>
                 When a template purchase is refunded, the designer&apos;s share
                 of that sale is reversed from their next payout. Designers can
@@ -161,9 +199,10 @@ export default function RefundPolicyPage() {
               <ul>
                 <li>We respond within 3 business days.</li>
                 <li>
-                  Approved refunds are issued to the original payment method
-                  within 14 days. How quickly it appears then depends on your
-                  bank or card issuer, not on us.
+                  Approved refunds are transferred back to the account the
+                  payment came from, within 14 days. We may ask you to confirm
+                  those account details — we do not store them. How quickly it
+                  then appears depends on your bank, not on us.
                 </li>
                 <li>
                   Refunds are made in the currency of the original charge. We do

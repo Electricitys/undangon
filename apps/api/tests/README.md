@@ -8,20 +8,39 @@ database, so every fixture is uniquely suffixed and removed in `afterAll`).
 | Spec | Covers |
 |---|---|
 | `users.int.spec.ts` | `users` CRUD |
-| `teams.int.spec.ts` | `teams` CRUD + personal-team provisioning (concurrency, DB uniqueness, determinism) |
+| `teams.int.spec.ts` | `teams` CRUD + personal-team provisioning (concurrency, DB uniqueness, determinism), owner-derived naming and the legacy `Personal` back-fill (which must not overwrite a name the owner chose) |
 | `templates.int.spec.ts` | `templates` CRUD, slug auto-generation |
 | `invitations.int.spec.ts` | `invitations` CRUD, tag back-fill |
-| `plans.int.spec.ts` | `plans` CRUD |
+| `plans.int.spec.ts` | `plans` CRUD, typed `features` group, non-admin read scope, the `isDefault` singleton, the `GET /plans/public` whitelist |
+| `entitlements.int.spec.ts` | `resolveTeamEntitlements` — resolution order (subscription → default plan → hardcoded floor), per-team seat override, **lazy expiry** (no scheduler exists), unique one-live-subscription-per-team |
+| `orders.int.spec.ts` | `POST /orders/request` (server-computed amount, no client price trust, **one open order per team** — including across different plans — team-membership check, 404 still wins over the conflict), `PATCH /orders/cancel/:id` (requester withdraws and can reorder; outsider gets 404; anonymous 403; a *paid* order is a refund, not a withdrawal), admin-only writes, buyer-side read scope, `→ paid` provisioning (exactly once, idempotent on re-save, renewal extends rather than inserts), revenue split arithmetic |
+| `quotas.int.spec.ts` | the four plan limits at the boundary — invitations, templates, media storage, team seats — plus the admin exemption and the `skipQuotaEnforcement` context flag |
 | `media.int.spec.ts` | `media` + `media-thumbnails` uploads, image sizes, mime restrictions |
 | `tags.int.spec.ts` | `tags` CRUD, unique slug, `GET /tags/sync-distinct-tags` |
 | `blocks.int.spec.ts` | `blocks` CRUD, JSON-schema validation, versions |
 | `keys.int.spec.ts` | `keys` API-key collection, `authNormalize` |
 | `settings-global.int.spec.ts` | `settings-global` read/update |
 | `access-control.int.spec.ts` | team-scoped authorization across templates/invitations |
-| `public-endpoints.int.spec.ts` | anonymous `GET /{invitations,templates}/public/:slug` — credential-free, published-only, response whitelist (incl. `contentValues`), no existence oracle |
+| `public-endpoints.int.spec.ts` | anonymous `GET /{invitations,templates}/public/:slug` — credential-free, published-only, response whitelist (incl. `contentValues` and the derived `watermark`), plan-driven watermark, no existence oracle |
 | `invitation-update-endpoint.int.spec.ts` | `PATCH /invitations/update-invitation/:id` — the editor save path: key pass-through (`data.state`, `fontFamilies`, `contentValues`), no-wipe semantics, authorization, 400 on bad input |
 
 Shared fixtures live in `tests/int/helpers.ts` (payload init, users, upload files).
+
+> **Why the quota specs assert boundaries.** Every limit test creates right up to the cap and asserts that the
+> *next* write is the one that fails. An off-by-one either gives away a free unit or blocks a paying customer, and
+> neither is visible from a test that only checks "creating too many throws".
+
+> **Why the 409 detail is asserted inside `errors[0]`.** `@payloadcms/sdk` rejects a non-2xx with a
+> `PayloadSDKError` carrying only `message`, `status` and `errors` — every other top-level key of the response
+> body is discarded, and the `response` it attaches has already had its stream read. A conflict payload placed
+> *beside* `errors` therefore reaches the browser as nothing at all, and the upgrade flow's "you already have an
+> order" screen would silently degrade to a generic toast. The assertion in `orders.int.spec.ts` pins that
+> contract.
+
+> **Watch out for shared global state.** The suite runs one Payload per vitest worker against the **dev database**,
+> so a spec that mutates a singleton is visible to every other spec running at that moment. `plans.isDefault` is the
+> live example: testing that it *is* a singleton necessarily moves it, so `entitlements.int.spec.ts` asserts against
+> whichever row currently holds the flag rather than against `free` by name.
 
 > **Why the update-endpoint spec matters.** The custom save endpoints validate with zod, and zod v4
 > *strips* unknown keys instead of erroring. Every accepted key has to be spelled out twice — once in

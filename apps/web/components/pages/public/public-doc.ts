@@ -11,6 +11,12 @@ export type PublicDoc = {
   data?: unknown;
   /** Invitations only: the customer's content-field answers. */
   contentValues?: unknown;
+  /**
+   * Invitations only, and **derived rather than stored**: whether the owning
+   * team's plan still includes the Undangon badge. Resolved server-side by
+   * `resolveWatermark` so the renderer never has to know what a plan is.
+   */
+  watermark?: boolean;
   updatedAt?: string;
 };
 

@@ -5,8 +5,10 @@ import {
   createPublicDocHandler,
   isInvitationPublished,
   isTemplatePublished,
+  resolveWatermark,
 } from '@/utils/public-doc-handler'
 import { createTestUser, deleteDocs, deleteUsers, initPayload, uid } from './helpers'
+import { ensurePersonalTeam } from '@/utils/ensure-personal-team'
 
 let payload: Payload
 
@@ -41,9 +43,17 @@ describe('Public by-slug endpoints', () => {
   // only: the published page renders the customer's answers, and omitting it
   // would make production show the designer's placeholders while preview showed
   // the real values.
-  const invitationHandler = createPublicDocHandler('invitations', isInvitationPublished, [
-    'contentValues',
-  ])
+  //
+  // `watermark` is the same trap one level along: it is *derived* from the
+  // owning team's plan rather than stored, and the preview route resolves it
+  // separately, so a divergence here means a customer proofreads a clean page
+  // and publishes a badged one.
+  const invitationHandler = createPublicDocHandler(
+    'invitations',
+    isInvitationPublished,
+    ['contentValues'],
+    resolveWatermark,
+  )
   const templateHandler = createPublicDocHandler('templates', isTemplatePublished)
 
   beforeAll(async () => {
@@ -100,7 +110,16 @@ describe('Public by-slug endpoints', () => {
   it('never leaks owner, team or internal wiring', async () => {
     const { body } = await callAnonymously(invitationHandler, publishedInvitation.slug)
     expect(Object.keys(body).sort()).toEqual(
-      ['contentValues', 'data', 'description', 'id', 'slug', 'title', 'updatedAt'].sort(),
+      [
+        'contentValues',
+        'data',
+        'description',
+        'id',
+        'slug',
+        'title',
+        'updatedAt',
+        'watermark',
+      ].sort(),
     )
     expect(body.owner).toBeUndefined()
     expect(body.team).toBeUndefined()
@@ -117,6 +136,52 @@ describe('Public by-slug endpoints', () => {
     expect(Object.keys(body).sort()).toEqual(
       ['data', 'description', 'id', 'slug', 'title', 'updatedAt'].sort(),
     )
+  })
+
+  it('badges a page whose plan keeps the badge, and stops once a plan removes it', async () => {
+    // Both cases go through an explicit subscription rather than leaning on the
+    // seeded free tier. `plans.isDefault` is a global singleton and the suite runs
+    // one Payload per vitest worker against the shared dev database, so the
+    // ambient default plan can be another spec's fixture for a few milliseconds —
+    // which is exactly how this test failed once it started asserting `true`.
+    const team = await ensurePersonalTeam(payload, owner.id)
+
+    const badged = await payload.create({
+      collection: 'plans',
+      data: {
+        slug: `pub-wm-${uid()}`,
+        name: 'Badged',
+        features: { removeWatermark: false },
+      },
+    })
+    let subscription = await payload.create({
+      collection: 'subscriptions',
+      data: { team: team.id, plan: badged.id, status: 'active' },
+    })
+
+    const withBadge = await callAnonymously(invitationHandler, publishedInvitation.slug)
+    expect(withBadge.body.watermark).toBe(true)
+
+    const unbadged = await payload.create({
+      collection: 'plans',
+      data: {
+        slug: `pub-nowm-${uid()}`,
+        name: 'No Watermark',
+        features: { removeWatermark: true },
+      },
+    })
+    // One live subscription per team, so this moves rather than adds.
+    subscription = await payload.update({
+      collection: 'subscriptions',
+      id: subscription.id,
+      data: { plan: unbadged.id },
+    })
+
+    const withoutBadge = await callAnonymously(invitationHandler, publishedInvitation.slug)
+    expect(withoutBadge.body.watermark).toBe(false)
+
+    await deleteDocs(payload, 'subscriptions', [subscription.id])
+    await deleteDocs(payload, 'plans', [badged.id, unbadged.id])
   })
 
   it('404s an unpublished invitation', async () => {

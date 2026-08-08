@@ -1,0 +1,221 @@
+import type { Payload } from 'payload'
+import { describe, it, beforeAll, afterAll, expect } from 'vitest'
+import type { Plan, Team, User } from '@/payload-types'
+import {
+  bulkyImageFile,
+  createTestUser,
+  deleteDocs,
+  deleteUsers,
+  imageFile,
+  initPayload,
+  uid,
+} from './helpers'
+import { ensurePersonalTeam } from '@/utils/ensure-personal-team'
+
+let payload: Payload
+
+/**
+ * Plan limits, at the boundary.
+ *
+ * Each case creates right up to the cap and asserts the next write is the one
+ * that fails — an off-by-one here either gives away a free unit or blocks a
+ * paying customer, and both are invisible without an explicit boundary test.
+ */
+describe('Plan quotas', () => {
+  let user: User
+  let team: Team
+  let tinyPlan: Plan
+  let subscriptionId: number | undefined
+  const invitationIds: number[] = []
+  const templateIds: number[] = []
+  const mediaIds: number[] = []
+
+  beforeAll(async () => {
+    payload = await initPayload()
+    user = await createTestUser(payload, { prefix: 'quota-user', roles: ['user', 'designer'] })
+    team = await ensurePersonalTeam(payload, user.id)
+
+    // Deliberately tiny, so the boundary is one or two rows away rather than
+    // whatever the seeded free tier happens to be this month.
+    tinyPlan = await payload.create({
+      collection: 'plans',
+      data: {
+        slug: `quota-plan-${uid()}`,
+        name: 'Quota Test',
+        features: {
+          maxInvitations: 1,
+          maxTemplates: 1,
+          // Small enough that the 1200x900 PNG fixture blows through it, but
+          // non-zero so the first upload is genuinely allowed.
+          storageMb: 1,
+          seats: 1,
+          removeWatermark: false,
+        },
+      },
+    })
+
+    const subscription = await payload.create({
+      collection: 'subscriptions',
+      data: { team: team.id, plan: tinyPlan.id, status: 'active' },
+    })
+    subscriptionId = subscription.id
+  })
+
+  afterAll(async () => {
+    await deleteDocs(payload, 'media', mediaIds)
+    await deleteDocs(payload, 'invitations', invitationIds)
+    await deleteDocs(payload, 'templates', templateIds)
+    await deleteDocs(payload, 'subscriptions', [subscriptionId])
+    await deleteDocs(payload, 'plans', [tinyPlan?.id])
+    await deleteUsers(payload, [user?.id])
+  })
+
+  it('allows invitations up to the cap and refuses the next one', async () => {
+    const first = await payload.create({
+      collection: 'invitations',
+      data: { title: `Quota invite ${uid()}` },
+      user,
+    })
+    invitationIds.push(first.id)
+
+    await expect(
+      payload.create({
+        collection: 'invitations',
+        data: { title: `Quota invite ${uid()}` },
+        user,
+      }),
+    ).rejects.toThrow(/allows 1 invitations/)
+  })
+
+  it('allows templates up to the cap and refuses the next one', async () => {
+    const first = await payload.create({
+      collection: 'templates',
+      data: { title: `Quota template ${uid()}` },
+      user,
+    })
+    templateIds.push(first.id)
+
+    await expect(
+      payload.create({
+        collection: 'templates',
+        data: { title: `Quota template ${uid()}` },
+        user,
+      }),
+    ).rejects.toThrow(/allows 1 templates/)
+  })
+
+  it('rejects with a 403 and a readable message, not an opaque 500', async () => {
+    // Payload replaces the message of an unrecognized hook throw with a generic
+    // `500 Something went wrong`. Hitting a plan limit is an ordinary outcome and
+    // the user has to be told which limit — so the hooks throw `APIError`.
+    // Without this case, the regression is invisible from the local API, which
+    // surfaces the message either way.
+    const err = await payload
+      .create({
+        collection: 'invitations',
+        data: { title: `Quota status ${uid()}` },
+        user,
+      })
+      .then(() => null)
+      .catch((e: unknown) => e as { status?: number; message?: string })
+
+    expect(err?.status).toEqual(403)
+    expect(err?.message).toMatch(/Upgrade your plan/)
+  })
+
+  it('still allows updates once at the cap — a limit caps growth, not editing', async () => {
+    const updated = await payload.update({
+      collection: 'invitations',
+      id: invitationIds[0]!,
+      data: { description: 'edited while at the cap' },
+      user,
+    })
+    expect(updated.description).toEqual('edited while at the cap')
+  })
+
+  it('refuses an upload that would exceed the storage quota', async () => {
+    // A flat-colour PNG compresses to a few KB, so it fits inside the 1 MB
+    // allowance and proves uploading still works at all.
+    const first = await payload.create({
+      collection: 'media',
+      data: { alt: 'quota one' },
+      file: await imageFile(),
+      user,
+    })
+    mediaIds.push(first.id)
+
+    // Noise does not compress: ~3 MB, so this is the write that must be refused.
+    await expect(
+      payload.create({
+        collection: 'media',
+        data: { alt: 'quota two' },
+        file: await bulkyImageFile(),
+        user,
+      }),
+    ).rejects.toThrow(/storage/i)
+  })
+
+  it('refuses a second seat on a shared team, and exempts personal spaces', async () => {
+    const colleague = await createTestUser(payload, { prefix: 'quota-mate' })
+    const shared = await payload.create({
+      collection: 'teams',
+      data: { name: `Quota team ${uid()}`, owner: user.id },
+      user,
+    })
+
+    // Move the subscription onto the shared team — seats only mean something
+    // there, and a team may hold only one live subscription.
+    await payload.update({
+      collection: 'subscriptions',
+      id: subscriptionId!,
+      data: { team: shared.id },
+    })
+
+    await expect(
+      payload.update({
+        collection: 'teams',
+        id: shared.id,
+        data: {
+          members: [
+            { member: user.id, role: ['owner'] },
+            { member: colleague.id, role: ['member'] },
+          ],
+        },
+        user,
+      }),
+    ).rejects.toThrow(/seat/)
+
+    await deleteDocs(payload, 'teams', [shared.id])
+    await deleteUsers(payload, [colleague.id])
+
+    // Restore, so the cleanup in `afterAll` still finds it attached somewhere valid.
+    await payload.update({
+      collection: 'subscriptions',
+      id: subscriptionId!,
+      data: { team: team.id },
+    })
+  })
+
+  it('exempts admins, so an operator is never blocked by a customer plan', async () => {
+    const admin = await createTestUser(payload, { roles: ['admin'], prefix: 'quota-admin' })
+    const doc = await payload.create({
+      collection: 'invitations',
+      data: { title: `Admin invite ${uid()}`, team: team.id },
+      user: admin,
+    })
+    invitationIds.push(doc.id)
+    expect(doc.id).toBeTruthy()
+    await deleteUsers(payload, [admin.id])
+  })
+
+  it('honours the server-only `skipQuotaEnforcement` context flag', async () => {
+    const doc = await payload.create({
+      collection: 'invitations',
+      data: { title: `Bypass invite ${uid()}` },
+      user,
+      context: { skipQuotaEnforcement: true },
+    })
+    invitationIds.push(doc.id)
+    expect(doc.id).toBeTruthy()
+  })
+})

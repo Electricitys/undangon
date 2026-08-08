@@ -9,6 +9,7 @@ import { TagsField } from '@/fields/tags-field'
 import { SlugField } from '@/fields/slug-field'
 import { attachTeamBeforeChange } from '@/utils/attach-team-hook'
 import { createPublicDocHandler, isTemplatePublished } from '@/utils/public-doc-handler'
+import { enforceTemplateQuota } from '@/utils/quota-hooks'
 
 export const Templates: CollectionConfig = {
   slug: 'templates',
@@ -25,7 +26,8 @@ export const Templates: CollectionConfig = {
     read: canReadPage,
   },
   hooks: {
-    beforeChange: [attachTeamBeforeChange],
+    // Quota after team resolution — see the note in `utils/quota-hooks.ts`.
+    beforeChange: [attachTeamBeforeChange, enforceTemplateQuota],
   },
   fields: [
     {

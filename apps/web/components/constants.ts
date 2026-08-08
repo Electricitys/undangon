@@ -5,6 +5,20 @@ export const PAYLOAD_TOKEN_KEY =
 export const ACTIVE_SPACE_KEY = "undangon-space";
 
 export const SERVER_URL = process.env.NEXT_PUBLIC_SERVER_URL as string;
+
+/**
+ * Origin of the Payload admin UI, for the handful of operator surfaces the panel
+ * deliberately does not reimplement (plan CRUD).
+ *
+ * Deliberately its own variable, and **optional**: `SERVER_URL` is the *proxied*
+ * `/api` path the browser calls (`http://localhost:3000/api`), so deriving an
+ * admin URL from it produces `…/api/admin/...` — a dead link. Callers must
+ * render nothing when this is unset rather than guess; a broken operator link is
+ * the same class of defect as the hand-listed footer that shipped
+ * `/temrs-of-service`.
+ */
+export const PAYLOAD_ADMIN_URL = process.env
+  .NEXT_PUBLIC_PAYLOAD_ADMIN_URL as string | undefined;
 export const FONT_SOURCE_URL = process.env
   .NEXT_PUBLIC_FONT_SOURCE_URL as string;
 export const APP_NAME =
@@ -58,6 +72,79 @@ export const TEMPLATE_VISIBILITY_HELP: Record<string, string> = {
 
 export const templateVisibilityLabel = (value?: string | null): string =>
   TEMPLATE_VISIBILITY_OPTIONS.find((v) => v.value === value)?.label ?? "Private";
+
+/**
+ * Display labels for `plans.interval`, mirroring `PLAN_INTERVALS` in
+ * `apps/api/src/collections/Plans/features.ts` — the same hand-mirroring
+ * `ROLE_OPTIONS` and `TEMPLATE_CATEGORY_OPTIONS` do.
+ */
+export const PLAN_INTERVAL_LABELS: Record<string, string> = {
+  free: "forever",
+  one_time: "one-time payment",
+  monthly: "per month",
+  yearly: "per year",
+};
+
+export const planIntervalLabel = (value?: string | null): string =>
+  PLAN_INTERVAL_LABELS[value ?? "free"] ?? "";
+
+/** Display labels for `subscriptions.status`. */
+export const SUBSCRIPTION_STATUS_LABELS: Record<string, string> = {
+  trialing: "Trial",
+  active: "Active",
+  past_due: "Payment pending",
+  canceled: "Canceled",
+  expired: "Expired",
+};
+
+/**
+ * Statuses that actually grant a plan's entitlements — mirrors
+ * `LIVE_SUBSCRIPTION_STATUSES` in
+ * `apps/api/src/collections/Subscriptions/statuses.ts`. `past_due` is
+ * deliberately excluded there, so it must be excluded here too or the panel would
+ * show a plan the server does not honour.
+ */
+export const isLiveSubscriptionStatus = (status?: string | null): boolean =>
+  status === "active" || status === "trialing";
+
+/** Display labels for `orders.status`. */
+export const ORDER_STATUS_LABELS: Record<string, string> = {
+  pending: "Awaiting payment",
+  paid: "Paid",
+  canceled: "Canceled",
+  refunded: "Refunded",
+};
+
+/**
+ * Badge styling for an order status. Shared because `/billing` and
+ * `/admin/orders` show the same ledger to two audiences and must colour it the
+ * same way.
+ */
+export const orderStatusVariant = (
+  status?: string | null,
+): "default" | "secondary" | "outline" =>
+  status === "paid" ? "default" : status === "pending" ? "secondary" : "outline";
+
+/**
+ * Money for display. Prices are stored in minor units platform-wide
+ * (`priceCents`), but IDR has no circulating subunit — so rendering
+ * `amount / 100` as rupiah is correct and rendering it as cents is not.
+ */
+export const formatPrice = (
+  cents?: number | null,
+  currency = "IDR",
+): string => {
+  const major = (cents ?? 0) / 100;
+  try {
+    return new Intl.NumberFormat("id-ID", {
+      style: "currency",
+      currency,
+      maximumFractionDigits: 0,
+    }).format(major);
+  } catch {
+    return `${currency} ${major.toLocaleString("id-ID")}`;
+  }
+};
 
 /**
  * Named role groups, so the customer/designer split is expressed once instead of

@@ -3,10 +3,15 @@ import { canCreatePage, canDeletePage, canReadPage, canUpdatePage } from './acce
 import { SlugField } from '@/fields/slug-field'
 import { TagsField } from '@/fields/tags-field'
 import { attachTeamBeforeChange } from '@/utils/attach-team-hook'
-import { createPublicDocHandler, isInvitationPublished } from '@/utils/public-doc-handler'
+import {
+  createPublicDocHandler,
+  isInvitationPublished,
+  resolveWatermark,
+} from '@/utils/public-doc-handler'
 import { InvitationUpdateByIdHandler } from './endpoints/invitation-update'
 import { InvitationPublishHandler } from './endpoints/invitation-publish'
 import { invitationStateBeforeChange } from './hooks'
+import { enforceInvitationQuota } from '@/utils/quota-hooks'
 
 export const Invitations: CollectionConfig = {
   slug: 'invitations',
@@ -24,7 +29,9 @@ export const Invitations: CollectionConfig = {
     delete: canDeletePage,
   },
   hooks: {
-    beforeChange: [invitationStateBeforeChange, attachTeamBeforeChange],
+    // `enforceInvitationQuota` must come after `attachTeamBeforeChange`: the
+    // quota is per team, and that hook is what resolves `data.team`.
+    beforeChange: [invitationStateBeforeChange, attachTeamBeforeChange, enforceInvitationQuota],
   },
   fields: [
     {
@@ -121,7 +128,17 @@ export const Invitations: CollectionConfig = {
       // placeholders while preview (which reads the full doc as the owner)
       // rendered the real values — the exact preview/production divergence the
       // shared renderer exists to prevent.
-      handler: createPublicDocHandler('invitations', isInvitationPublished, ['contentValues']),
+      // `watermark` is derived, not a column: it comes from the owning team's
+      // plan. The preview route resolves the same flag through
+      // `GET /teams/:id/entitlements`, because a badge that appears only in
+      // production is the same preview/production divergence `contentValues`
+      // once caused.
+      handler: createPublicDocHandler(
+        'invitations',
+        isInvitationPublished,
+        ['contentValues'],
+        resolveWatermark,
+      ),
     },
   ],
 }

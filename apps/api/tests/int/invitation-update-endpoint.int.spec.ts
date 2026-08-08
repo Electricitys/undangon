@@ -59,6 +59,9 @@ describe('PATCH /invitations/update-invitation/:id', () => {
       collection: 'invitations',
       data: { title: `Invitation ${uid()}` },
       user: owner,
+      // This spec exercises the save path, not billing: it stands up more
+      // invitations than the free plan allows on purpose.
+      context: { skipQuotaEnforcement: true },
     })
     created.push(doc.id)
     return doc

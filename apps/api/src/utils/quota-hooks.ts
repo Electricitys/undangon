@@ -1,0 +1,201 @@
+import type { CollectionBeforeChangeHook, Payload, PayloadRequest } from 'payload'
+import { relId } from './rel-id'
+import { isAdmin } from './content-access'
+import { authNormalize } from './user-normalize'
+import {
+  assertWithinLimit,
+  bytesToMb,
+  MB,
+  quotaError,
+  resolveTeamEntitlements,
+} from './entitlements'
+
+/**
+ * Plan limits, enforced where the row is written.
+ *
+ * These run as `beforeChange` hooks rather than in the panel because the panel
+ * is not the only writer: the editor save endpoints, the Payload admin UI, the
+ * REST API and a future marketplace all create content. A check in the UI is a
+ * hint; a check here is the rule.
+ *
+ * **Ordering matters.** Every hook below reads `data.team`, which
+ * `attachTeamBeforeChange` is what resolves (defaulting to the creator's
+ * personal team). Register these *after* it, or a create with no explicit team
+ * measures the wrong space — or no space at all.
+ *
+ * Admins are exempt throughout: an operator fixing a customer's account must not
+ * be blocked by that customer's plan.
+ *
+ * **Nothing is counted until it has to be.** Every hook resolves entitlements
+ * first and returns early on an unlimited limit, because the plans with no limit
+ * are exactly the plans with the most rows — so a naive "count, then compare"
+ * makes the largest customers pay the most for a guaranteed no-op.
+ *
+ * A server-side caller can opt out with `context.skipQuotaEnforcement`, the same
+ * escape hatch `allowPersonalTeamDelete` and `allowInvitationStateChange` use.
+ * `context` cannot be set over HTTP, so this is not a bypass a client can reach;
+ * its callers today are integration fixtures that need to stand up more content
+ * than a free plan allows in order to test something else entirely. Note that it
+ * is deliberately *not* keyed on `overrideAccess` — every custom endpoint in this
+ * codebase runs with `overrideAccess: true` and authorizes imperatively, so tying
+ * the quota to it would make it bypassable from any of them.
+ */
+
+const skipsQuota = (context: unknown): boolean =>
+  Boolean((context as { skipQuotaEnforcement?: boolean } | undefined)?.skipQuotaEnforcement)
+
+/** Cheap `SELECT COUNT(*)` — never hydrates the rows. */
+const countForTeam = async (
+  payload: Payload,
+  collection: 'invitations' | 'templates',
+  teamId: number,
+  req: PayloadRequest,
+): Promise<number> => {
+  const { totalDocs } = await payload.count({
+    collection,
+    where: { team: { equals: teamId } },
+    req,
+  })
+  return totalDocs
+}
+
+const upgradeHint = 'Upgrade your plan from Billing to raise this limit.'
+
+const makeCountQuotaHook = (
+  collection: 'invitations' | 'templates',
+  key: 'maxInvitations' | 'maxTemplates',
+  noun: string,
+): CollectionBeforeChangeHook => {
+  return async ({ data, req, operation, context }) => {
+    // Only a create adds to the count. An update that happens to carry `team`
+    // is a move, not growth, and blocking it would strand content.
+    if (operation !== 'create' || skipsQuota(context)) return data
+
+    const user = authNormalize(req.user)?.user
+    if (!user || isAdmin(user.roles)) return data
+
+    const teamId = relId(data.team)
+    if (!teamId) return data
+
+    const entitlements = await resolveTeamEntitlements(req.payload, teamId, req)
+    const limit = entitlements[key]
+    if (limit == null) return data // unlimited — do not pay for the count
+
+    const current = await countForTeam(req.payload, collection, teamId, req)
+
+    assertWithinLimit(
+      limit,
+      current,
+      `Your ${entitlements.planName} plan allows ${limit} ${noun}. ${upgradeHint}`,
+    )
+
+    return data
+  }
+}
+
+export const enforceInvitationQuota = makeCountQuotaHook(
+  'invitations',
+  'maxInvitations',
+  'invitations',
+)
+
+export const enforceTemplateQuota = makeCountQuotaHook(
+  'templates',
+  'maxTemplates',
+  'templates',
+)
+
+/**
+ * Storage, summed from `media.filesize` — which Payload already stores on every
+ * upload, so this needs no bookkeeping column that could drift from reality.
+ *
+ * Platform-library rows are excluded: they carry no team, and they are the
+ * platform's cost, not a customer's.
+ */
+export const enforceStorageQuota: CollectionBeforeChangeHook = async ({
+  data,
+  req,
+  operation,
+  context,
+}) => {
+  if (operation !== 'create' || skipsQuota(context)) return data
+
+  const user = authNormalize(req.user)?.user
+  if (!user || isAdmin(user.roles)) return data
+
+  const teamId = relId(data.team)
+  if (!teamId || data.scope === 'platform') return data
+
+  const entitlements = await resolveTeamEntitlements(req.payload, teamId, req)
+  if (entitlements.storageMb == null) return data
+
+  // Only `filesize` is read, so `select` keeps the upload `sizes` blob and the
+  // per-doc URL wiring out of the result set.
+  const existing = await req.payload.find({
+    collection: 'media',
+    where: { and: [{ team: { equals: teamId } }, { scope: { not_equals: 'platform' } }] },
+    limit: 0,
+    depth: 0,
+    select: { filesize: true },
+    overrideAccess: true,
+    req,
+  })
+
+  const usedBytes = existing.docs.reduce((sum, doc) => sum + (doc.filesize ?? 0), 0)
+  // `data.filesize` is already populated here — Payload runs `generateFileData`
+  // before the collection's `beforeChange` hooks. Reading it rather than
+  // `req.file.size` also covers the local API, where `payload.create({ file })`
+  // never populates `req.file` and the incoming upload would count as zero.
+  const incomingBytes = (data.filesize as number | undefined) ?? req.file?.size ?? 0
+
+  if (usedBytes + incomingBytes > entitlements.storageMb * MB) {
+    throw quotaError(
+      `Your ${entitlements.planName} plan includes ${entitlements.storageMb} MB of storage ` +
+        `and you have used ${bytesToMb(usedBytes)} MB. ${upgradeHint}`,
+    )
+  }
+
+  return data
+}
+
+/**
+ * Seats, counted from `teams.members`.
+ *
+ * Personal spaces are exempt: they are a team of one by construction, and a
+ * seat limit there would be a limit on existing. Only growth is blocked —
+ * a team that ends up over its seat count after a downgrade keeps its people
+ * (removing someone's collaborators because their card expired is not a
+ * behaviour worth shipping), it just cannot add more.
+ *
+ * `teams.members` is the only place membership is written, so this hook is the
+ * single chokepoint rather than one guard among several — and it costs nothing
+ * when the array did not grow.
+ */
+export const enforceSeatQuota: CollectionBeforeChangeHook = async ({
+  data,
+  req,
+  operation,
+  originalDoc,
+  context,
+}) => {
+  if (operation === 'create' || skipsQuota(context)) return data
+  if (data.isPersonal || originalDoc?.isPersonal) return data
+  if (!Array.isArray(data.members)) return data
+
+  const user = authNormalize(req.user)?.user
+  if (!user || isAdmin(user.roles)) return data
+
+  const previous = Array.isArray(originalDoc?.members) ? originalDoc.members.length : 0
+  if (data.members.length <= previous) return data
+
+  const entitlements = await resolveTeamEntitlements(req.payload, originalDoc?.id, req)
+
+  if (data.members.length > entitlements.seats) {
+    throw quotaError(
+      `Your ${entitlements.planName} plan includes ${entitlements.seats} ` +
+        `seat${entitlements.seats === 1 ? '' : 's'}. ${upgradeHint}`,
+    )
+  }
+
+  return data
+}

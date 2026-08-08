@@ -1,0 +1,178 @@
+import { NotFound, type PayloadHandler } from 'payload'
+import z, { ZodError } from 'zod'
+import type { Plan, Template } from '@/payload-types'
+import { authNormalize } from '@/utils/user-normalize'
+import { relId } from '@/utils/rel-id'
+import { ensurePersonalTeam } from '@/utils/ensure-personal-team'
+import { getUserTeamIds } from '@/utils/content-access'
+import { splitRevenue } from '../statuses'
+import { badRequest, forbidden, notFound } from '@/utils/endpoint-responses'
+import { findOpenOrder, ORDER_ALREADY_OPEN, orderSummary } from '../open-order'
+
+const bodySchema = z.object({
+  type: z.enum(['subscription', 'template_purchase']),
+  planId: z.union([z.string(), z.number()]).optional(),
+  templateId: z.union([z.string(), z.number()]).optional(),
+  teamId: z.union([z.string(), z.number()]).optional(),
+  note: z.string().max(500).optional(),
+})
+
+/**
+ * A customer's request to buy something — the entry point of the manual
+ * billing flow.
+ *
+ * The customer cannot write to `orders` directly (see `access.ts`): the price
+ * and the status live on the same row, so a client-authored order is a
+ * client-authored price. This endpoint is the narrow gate. It reads the amount
+ * off the plan or template, forces `status: 'pending'`, and hands back an order
+ * number the customer quotes on their transfer. An admin marking that order
+ * paid in `/admin/orders` is what actually provisions anything.
+ *
+ * **One order in flight per team**, enforced here as a backstop. The upgrade flow
+ * checks for an open order *before* offering the form, so in normal use nobody
+ * reaches this branch — a customer who already has one is shown their existing
+ * order and asked to cancel it or wait, not handed an error. This guard exists
+ * for the request that skips that check (a stale tab, a double submit, a script):
+ * two open orders mean two order numbers and one bank transfer, and an operator
+ * with no way to tell which the money was for.
+ */
+export const OrderRequestHandler: PayloadHandler = async (req) => {
+  const { payload, json, user } = req
+
+  const currentUser = authNormalize(user)?.user
+  if (!currentUser) return forbidden()
+
+  try {
+    const body = bodySchema.parse(await json?.())
+
+    // Default to the user's personal space, matching `attachTeamBeforeChange`.
+    let teamId = body.teamId ? Number(body.teamId) : undefined
+    if (teamId) {
+      const memberOf = await getUserTeamIds(req, currentUser.id)
+      if (!memberOf.includes(teamId)) return forbidden()
+    } else {
+      teamId = (await ensurePersonalTeam(payload, currentUser.id, req)).id
+    }
+
+    let amountCents = 0
+    let currency = 'IDR'
+    let planId: number | undefined
+    let templateId: number | undefined
+    let sellerTeam: number | undefined
+    let platformFeeCents = 0
+    let sellerNetCents = 0
+
+    if (body.type === 'subscription') {
+      if (!body.planId) return badRequest('A plan is required.')
+      const plan = (await payload.findByID({
+        collection: 'plans',
+        id: Number(body.planId),
+        depth: 0,
+        overrideAccess: true,
+        req,
+      })) as Plan
+
+      if (!plan.isActive) return badRequest('That plan is not available.')
+
+      planId = plan.id
+      amountCents = plan.priceCents ?? 0
+      currency = plan.currency ?? 'IDR'
+    } else {
+      if (!body.templateId) return badRequest('A template is required.')
+      const template = (await payload.findByID({
+        collection: 'templates',
+        id: Number(body.templateId),
+        depth: 0,
+        overrideAccess: true,
+        req,
+      })) as Template
+
+      templateId = template.id
+      sellerTeam = relId(template.team)
+      // Templates carry no price until the marketplace ships (`template.listing`
+      // does not exist yet), so this is deliberately zero and the split of zero
+      // is zero. An operator can still record such an order by hand and set the
+      // amount; the split is recomputed on the row, not here. Kept as a branch
+      // rather than a rejection so the shape is exercised end to end.
+      amountCents = 0
+      const split = splitRevenue(amountCents)
+      platformFeeCents = split.platformFeeCents
+      sellerNetCents = split.sellerNetCents
+    }
+
+    // Checked *after* resolving the plan, so a request naming a plan that does not
+    // exist still 404s rather than being masked by this conflict.
+    const open = await findOpenOrder(payload, teamId, req)
+    if (open) {
+      const message =
+        'This space already has an order awaiting payment. Cancel it, or wait for it ' +
+        'to be confirmed, before starting another.'
+
+      // The detail rides inside `errors[0]`, not beside it. `@payloadcms/sdk`
+      // throws `PayloadSDKError` on a non-2xx and keeps only `message` and
+      // `errors` — every other top-level key of the body is discarded, and the
+      // `response` it attaches has already had its stream consumed. So a payload
+      // put at the top level would reach the browser as nothing at all.
+      return Response.json(
+        {
+          message,
+          errors: [
+            {
+              message,
+              code: ORDER_ALREADY_OPEN,
+              order: orderSummary(open),
+              // True when they asked for the very thing already ordered, so the UI
+              // can say "you already requested this" rather than "you have another".
+              isSameRequest:
+                open.type === body.type &&
+                (planId ? relId(open.plan) === planId : relId(open.template) === templateId),
+            },
+          ],
+        },
+        { status: 409 },
+      )
+    }
+
+    const order = await payload.create({
+      collection: 'orders',
+      data: {
+        type: body.type,
+        team: teamId,
+        requestedBy: currentUser.id,
+        ...(planId ? { plan: planId } : {}),
+        ...(templateId ? { template: templateId } : {}),
+        ...(sellerTeam ? { sellerTeam } : {}),
+        amountCents,
+        currency,
+        platformFeeCents,
+        sellerNetCents,
+        status: 'pending',
+        note: body.note,
+      },
+      // The customer is not allowed to write `orders` (admin-only access), but
+      // this handler has already authorized them and computed every value.
+      overrideAccess: true,
+      req,
+    })
+
+    return Response.json(orderSummary(order as never), { status: 201 })
+  } catch (err) {
+    if (err instanceof ZodError) {
+      return Response.json(
+        { message: 'Bad request: Validation Error', errors: err.issues },
+        { status: 400 },
+      )
+    }
+    if (err instanceof NotFound) {
+      return notFound()
+    }
+    req.payload.logger.error({ err }, 'Failed to create an order request')
+    return Response.json(
+      {
+        message: 'Something went wrong',
+        errors: [{ message: err instanceof Error ? err.message : 'Unknown error' }],
+      },
+      { status: 500 },
+    )
+  }
+}

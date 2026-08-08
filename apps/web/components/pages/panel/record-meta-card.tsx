@@ -10,6 +10,7 @@ import {
   CardTitle,
 } from "@repo/ui/components/ui/card";
 import type { Team, User } from "@/components/providers/payload-types";
+import { relationLabel } from "./relation-label";
 
 type MetaRow = { label: string; value: ReactNode };
 
@@ -20,12 +21,6 @@ type RecordMetaCardProps = {
   updatedAt?: string | null;
   /** Invitations only: the template this was started from (provenance). */
   sourceTemplate?: { id: number | string; title?: string | null } | null;
-};
-
-const named = (value: unknown): string | null => {
-  if (!value || typeof value !== "object") return null;
-  const record = value as { name?: string | null; username?: string | null };
-  return record.name || record.username || null;
 };
 
 /**
@@ -43,8 +38,8 @@ export const RecordMetaCard: FC<RecordMetaCardProps> = ({
   sourceTemplate,
 }) => {
   const rows: MetaRow[] = [
-    { label: "Owner", value: named(owner) ?? "—" },
-    { label: "Space", value: named(team) ?? "—" },
+    { label: "Owner", value: relationLabel(owner) ?? "—" },
+    { label: "Space", value: relationLabel(team) ?? "—" },
     {
       label: "Created",
       value: createdAt ? dayjs(createdAt).format("D MMM YYYY") : "—",

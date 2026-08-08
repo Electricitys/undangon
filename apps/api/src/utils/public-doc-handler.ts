@@ -1,5 +1,7 @@
-import type { PayloadHandler } from 'payload'
+import type { PayloadHandler, PayloadRequest } from 'payload'
 import { isVisibilityPublished } from '@/collections/Templates/visibility'
+import { resolveTeamEntitlements } from './entitlements'
+import { relId } from './rel-id'
 
 type PublicCollection = 'invitations' | 'templates'
 
@@ -36,6 +38,16 @@ export const createPublicDocHandler = (
    * side effect.
    */
   extraFields: readonly string[] = [],
+  /**
+   * Derived keys that are not columns — computed from the document rather than
+   * copied off it. Kept separate from `extraFields` so the whitelist above
+   * stays a literal list of published *fields*, and so a derived value can
+   * never be shadowed by a same-named column someone adds later.
+   */
+  augment?: (
+    doc: Record<string, unknown>,
+    req: PayloadRequest,
+  ) => Promise<Record<string, unknown>>,
 ): PayloadHandler => {
   return async (req) => {
     const slug = req.routeParams?.slug
@@ -70,9 +82,34 @@ export const createPublicDocHandler = (
       data: doc.data,
       updatedAt: doc.updatedAt as string,
       ...Object.fromEntries(extraFields.map((key) => [key, doc[key] ?? null])),
+      ...(augment ? await augment(doc, req) : {}),
     }
 
     return Response.json(publicDoc)
+  }
+}
+
+/**
+ * Whether the published page must carry the Undangon badge.
+ *
+ * Resolved from the *owning team's* plan, not the viewer's — the viewer is
+ * anonymous. Computed server-side and shipped as a boolean so the renderer never
+ * has to know what a plan is, and so a client cannot turn the badge off by
+ * editing a request.
+ *
+ * Fails **closed**: if the team or its entitlements cannot be resolved, the badge
+ * renders. A missing lookup should cost us a logo impression, not a paid feature.
+ */
+export const resolveWatermark = async (
+  doc: Record<string, unknown>,
+  req: PayloadRequest,
+): Promise<{ watermark: boolean }> => {
+  try {
+    const entitlements = await resolveTeamEntitlements(req.payload, relId(doc.team), req)
+    return { watermark: !entitlements.removeWatermark }
+  } catch (err) {
+    req.payload.logger.warn({ err }, 'Could not resolve watermark entitlement; defaulting to on')
+    return { watermark: true }
   }
 }
 
