@@ -11,6 +11,7 @@ import * as migration_20260808_111541_plans_drop_drafts from './20260808_111541_
 import * as migration_20260808_135643_marketplace_listings from './20260808_135643_marketplace_listings';
 import * as migration_20260808_141752_ledger_refs_nullable from './20260808_141752_ledger_refs_nullable';
 import * as migration_20260809_001405_team_seats_and_join from './20260809_001405_team_seats_and_join';
+import * as migration_20260809_044540_team_purchase_required from './20260809_044540_team_purchase_required';
 
 export const migrations = [
   {
@@ -76,6 +77,11 @@ export const migrations = [
   {
     up: migration_20260809_001405_team_seats_and_join.up,
     down: migration_20260809_001405_team_seats_and_join.down,
-    name: '20260809_001405_team_seats_and_join'
+    name: '20260809_001405_team_seats_and_join',
+  },
+  {
+    up: migration_20260809_044540_team_purchase_required.up,
+    down: migration_20260809_044540_team_purchase_required.down,
+    name: '20260809_044540_team_purchase_required'
   },
 ];

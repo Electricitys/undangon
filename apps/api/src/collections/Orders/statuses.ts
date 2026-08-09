@@ -1,14 +1,26 @@
 /**
- * What an order is for. All three are recorded and provisioned identically —
+ * What an order is for. All four are recorded and provisioned identically —
  * a customer asks, an operator confirms the transfer, and `afterChange` hands
  * out whatever the order bought.
  *
  * `seat_addon` is the only one that carries a `quantity`, and the only one that
  * modifies an entitlement the team already has rather than granting a new one.
  *
+ * `team_create` is the only one that brings a row into existence that did not
+ * exist when the order was placed: a shared team cannot be created directly
+ * (see `Teams.access.ts`), so the order carries a `teamName` and provisioning
+ * creates the team together with its subscription. On that type `order.team` is
+ * the *payer* — the buyer's personal space — not the team being bought, which
+ * has no id yet.
+ *
  * Adding a value requires a migration: this is a real Postgres enum.
  */
-export const ORDER_TYPES = ['subscription', 'template_purchase', 'seat_addon'] as const
+export const ORDER_TYPES = [
+  'subscription',
+  'template_purchase',
+  'seat_addon',
+  'team_create',
+] as const
 
 export type OrderType = (typeof ORDER_TYPES)[number]
 

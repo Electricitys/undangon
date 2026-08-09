@@ -20,6 +20,7 @@ Undangon makes money two ways, and both run through one ledger.
 | Stream | What is sold | Who pays | Who is paid |
 |---|---|---|---|
 | **Plans** | A tier with enforced limits, per team | The team owner | The platform |
+| **Teams** | A shared space, created by the purchase itself | Its buyer | The platform |
 | **Seats** | One extra person on a team's plan | The team owner | The platform |
 | **Marketplace** | A template, or plan-included access to many | A customer | The designer, minus a platform cut |
 
@@ -33,6 +34,14 @@ no card details are stored anywhere.
 (`isPersonal`, unique `personalKey`), so one subscription row covers solo and
 shared use with a single resolution path. Nothing is ever billed to a user.
 
+**A shared team cannot be created, only bought.** `canCreateTeam` refuses every
+non-admin write to `teams`; the only customer route is a `team_create` order,
+and `provisionTeam` creates the row when an operator confirms the transfer.
+Only the personal space is free, and it is provisioned automatically, one per
+user. Before this, a team was the one paid-shaped object anyone could mint for
+nothing — and each carried its own free-tier quota, so a loop over `POST /teams`
+was unmetered storage with extra steps.
+
 ---
 
 ## 2. Actors — who can do what
@@ -45,7 +54,9 @@ Read this section first to answer "can X do Y".
   buy `exclusive` ones.
 - Request a plan upgrade for a space they own, and withdraw that request while it
   is unpaid.
+- **Buy a team** — request one; they do not own it until the order is paid.
 - Ask to join a team via a share link.
+- **Cannot create a team directly.** `POST /teams` is admin-only.
 
 ### Team owner (`teams.owner` — **not** `members[].role`)
 `members[].role` exists in the schema and is read by *nothing*. `teams.owner` is
@@ -145,7 +156,31 @@ a subscription, and closed by `provisionSubscription` when the team pays again.
 5. Terms lapse rather than renew. Nobody can be charged without starting a new
    order.
 
-### 4b. Buying seats
+### 4b. Buying a team
+1. `/teams` (or the space switcher) → **New team** →
+   `components/pages/panel/create-team-dialog.tsx`. Name it, pick a plan.
+2. `POST /orders/request` with `type: 'team_create'`, a `teamName` and a `planId`.
+   Refused without a name, and refused for any plan whose `features.seats` is 1 —
+   a single-seat "shared" space is room for nobody but the owner. The plan list in
+   the dialog is filtered the same way, so the rule is met as a shorter list
+   rather than as a failed submit.
+3. **The order is billed to the buyer's personal space.** The team it buys has no
+   id yet, and putting the order there is what places it under the same
+   one-open-order-per-space rule as every other purchase — so a customer can never
+   hold two order numbers against one transfer.
+4. Paid → `provisionTeam` creates the team (owner = `requestedBy`, one member, a
+   fresh join code) and then subscribes it to the plan, both inside the order's
+   transaction. Nothing exists until this step: an unpaid order puts no space in
+   anyone's switcher.
+5. `teams.originOrder` points back at the order, **uniquely** — that index, not a
+   read-then-write check, is what makes two operators clicking "Mark paid"
+   together produce one team rather than two.
+
+A solo designer who wants Studio's limits without a shared space still buys it as
+an ordinary `subscription` on their personal space; the unusable seats are the
+price of a single price list, and it is not blocked.
+
+### 4c. Buying seats
 1. `/teams/edit/[id]` → **Add seats** (owner only, shared teams only, and only
    when the current plan has a `seatPriceCents`).
 2. `POST /orders/request` with `type: 'seat_addon'` and a `quantity`. Refused if
@@ -156,7 +191,7 @@ a subscription, and closed by `provisionSubscription` when the team pays again.
    `subscriptions.seats = (existing ?? planSeats) + quantity`. **Additive** — writing
    the quantity alone would reduce a team that had bought seats before.
 
-### 4c. Adding a person
+### 4d. Adding a person
 Two routes, one rule.
 - **Direct:** the owner types an email or username on `/teams/edit/[id]`. Works
   only for someone who already has an account, and adds them with no consent step.
@@ -169,7 +204,7 @@ Two routes, one rule.
 Either way the write lands on `teams.members`, so `enforceSeatQuota` is the single
 thing that decides whether there is room.
 
-### 4d. Buying and using a template
+### 4e. Buying and using a template
 1. `/marketplace` (public, indexable) → a listing page → **Buy this template**.
 2. `POST /orders/request` with `type: 'template_purchase'`. The price comes from
    `templates.listing.priceCents`; the revenue split is **frozen onto the order**
@@ -180,13 +215,13 @@ thing that decides whether there is room.
    entitlement *before* reading the design, copies server-side, and appends a
    `template-usages` row recording **which** entitlement applied.
 
-### 4e. Listing a template
+### 4f. Listing a template
 Designer sets terms and submits (`PATCH /templates/listing/:id`) → validated for
 completeness (description, preview image, published, priced if exclusive) and for
 `plan.features.canSellTemplates` → operator approves in `/admin/marketplace` →
 it appears in the shop. Rejection carries a note the designer sees.
 
-### 4f. Lapse → grace → read-only → recovery
+### 4g. Lapse → grace → read-only → recovery
 1. `currentPeriodEnd` passes. The next entitlement read flips the subscription to
    `expired` and stamps `seatGraceUntil = +14 days` and `seatGraceSeats = <the
    lapsed allowance>` on the team.
@@ -210,6 +245,8 @@ Rules that must not break, and the single place each is enforced.
 | One answer to "what may this team do" | `resolveTeamEntitlements` (`utils/entitlements.ts`) |
 | One answer to "may this team use this template" | `resolveTemplateAccess` (`utils/template-access.ts`) |
 | One duplicate-licence guard | unique `licenses.licenseKey` |
+| One team per `team_create` order | unique `teams.originOrder` (DB) |
+| **A shared team exists only if it was paid for** | `canCreateTeam` (closed) + `provisionTeam` (the only opener) |
 | One pending join request per person per team | unique `team-join-requests.requestKey` |
 | Prices are computed server-side, always | `order-request.ts` — the body's amount is ignored |
 | A seat limit is enforced on growth **and** on access | `enforceSeatQuota` + `getWritableTeamIds` |
@@ -315,6 +352,8 @@ cannot sell seats.
 | Seat cutoff and grace maths | `apps/api/src/utils/team-seats.ts` |
 | Read vs write team scope | `apps/api/src/utils/content-access.ts` |
 | Orders, the one provisioning path | `apps/api/src/collections/Orders/` |
+| Who may create a team (nobody but an operator) | `apps/api/src/collections/Teams/Teams.access.ts` |
+| Buying a team | `create-team-dialog.tsx` → `order-request.ts` → `provisioning.ts` |
 | Join links and requests | `apps/api/src/collections/Teams/endpoints/team-join.ts`, `collections/TeamJoinRequests/` |
 | Marketplace terms and access | `apps/api/src/collections/Templates/{listing,listing-fields,data-access}.ts`, `utils/template-access.ts` |
 | Customer billing | `apps/web/app/(auth)/(panel)/billing/`, `components/pages/panel/billing/` |

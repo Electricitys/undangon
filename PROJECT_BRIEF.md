@@ -253,6 +253,11 @@ flagged `isPersonal`, auto-provisioned on signup, so *all* content shares one ac
   and SSR, so lists and creates stay scoped to whatever the switcher shows.
 - Members are managed at `/teams` (add/remove by email or username, owner/member roles). Personal
   teams cannot be deleted, and are torn down with their owner.
+- **A shared team is bought, not created.** `POST /teams` is admin-only; a customer places a
+  `team_create` order and the space is created by `provisionTeam` when an operator confirms the
+  transfer. The personal space stays free and automatic. Free team creation made a team the one
+  paid-shaped object anyone could mint, each with its own free-tier quota — see
+  `docs/business/monetization.md` §4b.
 
 ### Assets — three scopes, one library
 
@@ -349,14 +354,14 @@ free on both client and server). The split is now behavioural, not just cosmetic
 | `tags` / `blocks` | Content | global tag vocabulary, reusable editor blocks |
 | `plans` | Price list | typed `features` group (the **enforced** limits) + `marketingFeatures` (copy only); `interval`, `isActive` / `isPublic` / `isDefault`; anonymous `GET /plans/public` |
 | `subscriptions` | A team's current plan | admin-write only; unique `activeKey` = one live row per team; lazy expiry on `currentPeriodEnd` |
-| `orders` | Manual billing ledger | `pending → paid` is the **only** thing that grants an entitlement; `POST /orders/request` computes the amount server-side; one open order per team; `PATCH /orders/cancel/:id` lets the buyer withdraw a still-pending one |
+| `orders` | Manual billing ledger | `pending → paid` is the **only** thing that grants an entitlement; `POST /orders/request` computes the amount server-side; one open order per team; `PATCH /orders/cancel/:id` lets the buyer withdraw a still-pending one; a `team_create` order carries `teamName` and is billed to the buyer's personal space |
 | `licenses` | Template entitlement | durable grants only (purchase / gift); plan-granted access is evaluated live, never stored |
 | `templates.listing` | Marketplace terms | `status` (`none → pending → listed / rejected / delisted`, admin-only field) + `model` (`free / included / exclusive`), price, platform share; `PATCH /templates/listing/:id` is the only writer |
 | `teams.publicProfile` | Designer identity | opt-in `isPublicDesigner` + display name; a listing is unattributed unless the space opts in |
 | `teams.joinCode` + `seatGrace*` | Sharing & seats | random share code (personal spaces get none); the grace window and the allowance it borrows, stamped when a plan lapses |
 | `team-join-requests` | Consent for the share link | one pending row per person per team (`requestKey`); holds **no seat** until approved |
 | `template-usages` | Attribution ledger | append-only; who used whose template, and under which entitlement — the join revenue sharing needs |
-| `teams` | Spaces (personal + shared) | `isPersonal`, `owner`, members[] with owner/member roles; unique `personalKey` |
+| `teams` | Spaces (personal + shared) | `isPersonal`, `owner`, members[] with owner/member roles; unique `personalKey`; **create is admin-only** — a shared team is provisioned from a paid order, tracked by unique `originOrder` |
 | `keys` | API keys | API-key-only auth (`disableLocalStrategy`), owned by a user |
 
 **Copy-on-use, by design.** Using a template snapshots its `data` into the invitation
@@ -378,8 +383,8 @@ edits still don't propagate. There is now a `template` relationship, but it is *
 | Auth & roles | ✅ Built | cookie sessions, proactive refresh + in-place re-login, server guards, SSR-as-user; role-gated nav |
 | Assets (private / team / platform) | ✅ Built | team-scoped `media` + access control, one shared library UI across editor sidebar, picker dialog and `/media` |
 | Fonts, versioning | ✅ Built | font service, drafts + versions |
-| Teams / spaces | ✅ Built | personal + shared spaces, switcher, `/teams` member management, team-scoped content & access control |
-| Automated tests | ✅ Built | 108 Payload integration tests (vitest) across 14 specs — every collection, the global, team-scoped access, and the boot seed |
+| Teams / spaces | ✅ Built | personal + shared spaces, switcher, `/teams` member management, team-scoped content & access control; a shared team is **bought**, not created — direct `POST /teams` is closed to customers |
+| Automated tests | ✅ Built | 235 Payload integration tests (vitest) across 21 specs — every collection, the global, team-scoped access, seats, buying a team, and the boot seed |
 | Customer/designer differentiation | ✅ Built | role enum, server-side route guards, role-aware grouped nav, per-resource editor plugin sets, customer catalog vs. designer authoring |
 | Public legal & trust surface | ✅ Built | 9 documents + `/legal` index under `app/(public)/(legal)/`, generated from one registry; UU PDP-first, GDPR-structured. Sitemap + robots exclude `/i/` |
 | Billing & plans (manually operated) | ✅ Built | typed plans + `subscriptions`/`orders`; team-scoped entitlement resolver; **five enforced limits** (invitations, templates, storage, seats, watermark); real `/billing`; data-driven `/pricing`; admin order queue + grant screens |
@@ -401,11 +406,14 @@ edits still don't propagate. There is now a `template` relationship, but it is *
 > summary. Do not duplicate its detail here — a second copy is a second thing to
 > keep true.
 
-Three things are sold, all through one ledger and one provisioning path:
+Four things are sold, all through one ledger and one provisioning path:
 
 - **Plans** — a tier with enforced limits, billed to a **team**. Three seeded tiers
   (Free · Personal one-off · Studio monthly). Five limits are real:
   invitations, templates, storage, seats and the published-page badge.
+- **Teams** — a shared space itself. The order carries the name, and paying it is what
+  creates the team; direct creation is closed to customers, so a shared space that
+  nobody paid for cannot exist.
 - **Seats** — extra members on a shared team, bought per seat at the plan's
   `seatPriceCents`. Seats ride the plan term. A team that ends up over its seats
   gets a 14-day grace, after which members beyond the count become **read-only**;

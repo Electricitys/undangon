@@ -131,6 +131,26 @@ export const Teams: CollectionConfig = {
     },
     {
       /**
+       * The paid order that brought this shared team into existence.
+       *
+       * **Unique, and that is the point.** `provisionOnPaid` fires on the
+       * `→ paid` edge, but two operators can click "Mark paid" in the same
+       * moment; every other provisioning branch is idempotent through a unique
+       * index (`subscriptions.activeKey`, `licenses.licenseKey`) rather than
+       * through a read-then-write check, and creating a team needs the same
+       * protection or a double click buys one team and creates two. Postgres
+       * treats NULLs as distinct, so personal spaces and pre-existing teams —
+       * which have no origin order — are unaffected.
+       */
+      name: 'originOrder',
+      type: 'relationship',
+      relationTo: 'orders',
+      unique: true,
+      index: true,
+      admin: { readOnly: true, description: 'The order this team was bought on.' },
+    },
+    {
+      /**
        * The shareable join code. Derived, never client-supplied — read-only here
        * *and* regenerated only through `POST /teams/:id/join-link/regenerate`, so
        * an owner cannot PATCH themselves a guessable one like `wedding`.

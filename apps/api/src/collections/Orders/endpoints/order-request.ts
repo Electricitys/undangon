@@ -10,14 +10,17 @@ import { badRequest, forbidden, notFound } from '@/utils/endpoint-responses'
 import { findOpenOrder, ORDER_ALREADY_OPEN, orderSummary } from '../open-order'
 import { findLiveSubscription } from '@/collections/Subscriptions/live'
 import { isListed, isPriced } from '@/collections/Templates/listing'
+import { isTeamPlan } from '@/collections/Plans/features'
 
 const bodySchema = z.object({
-  type: z.enum(['subscription', 'template_purchase', 'seat_addon']),
+  type: z.enum(['subscription', 'template_purchase', 'seat_addon', 'team_create']),
   planId: z.union([z.string(), z.number()]).optional(),
   templateId: z.union([z.string(), z.number()]).optional(),
   teamId: z.union([z.string(), z.number()]).optional(),
   // Seat orders only. Bounded because this is a quantity a person types.
   quantity: z.number().int().min(1).max(500).optional(),
+  // `team_create` only — the name of the space this order buys.
+  teamName: z.string().trim().min(1).max(80).optional(),
   note: z.string().max(500).optional(),
 })
 
@@ -50,12 +53,20 @@ export const OrderRequestHandler: PayloadHandler = async (req) => {
     const body = bodySchema.parse(await json?.())
 
     // Default to the user's personal space, matching `attachTeamBeforeChange`.
-    let teamId = body.teamId ? Number(body.teamId) : undefined
-    if (teamId) {
+    //
+    // A `team_create` order is the exception and ignores `teamId` entirely: the
+    // team it buys does not exist yet, so the payer *is* the buyer's personal
+    // space. Billing it there is not bookkeeping convenience — it is what puts
+    // the request under the same "one open order per space" rule as every other
+    // purchase, so a customer cannot end up holding two order numbers and making
+    // one transfer against them.
+    let teamId: number | undefined
+    if (body.type === 'team_create' || !body.teamId) {
+      teamId = (await ensurePersonalTeam(payload, currentUser.id, req)).id
+    } else {
+      teamId = Number(body.teamId)
       const memberOf = await getUserTeamIds(req, currentUser.id)
       if (!memberOf.includes(teamId)) return forbidden()
-    } else {
-      teamId = (await ensurePersonalTeam(payload, currentUser.id, req)).id
     }
 
     let amountCents = 0
@@ -66,6 +77,7 @@ export const OrderRequestHandler: PayloadHandler = async (req) => {
     let platformFeeCents = 0
     let sellerNetCents = 0
     let seatQuantity: number | undefined
+    let teamName: string | undefined
 
     if (body.type === 'seat_addon') {
       // Seats extend a subscription rather than granting one, so every guard here
@@ -116,6 +128,37 @@ export const OrderRequestHandler: PayloadHandler = async (req) => {
       amountCents = plan.seatPriceCents * quantity
       currency = plan.currency ?? 'IDR'
       seatQuantity = quantity
+    } else if (body.type === 'team_create') {
+      // Buying the space *is* creating it. Nothing here writes a team — this only
+      // records what was asked for; `provisionTeam` creates it when the transfer
+      // is confirmed, which is what makes "you cannot have a shared team you have
+      // not paid for" true rather than merely displayed.
+      const name = body.teamName?.trim()
+      if (!name) return badRequest('Give the team a name.')
+
+      if (!body.planId) return badRequest('Choose a plan for the team.')
+      const plan = (await payload.findByID({
+        collection: 'plans',
+        id: Number(body.planId),
+        depth: 0,
+        overrideAccess: true,
+        req,
+      })) as Plan
+
+      if (!plan.isActive) return badRequest('That plan is not available.')
+
+      // A single-seat plan would produce a "shared" space with room for exactly
+      // the owner — something to pay for that cannot do the one thing it is for.
+      if (!isTeamPlan(plan.features)) {
+        return badRequest(
+          `${plan.name} is a single-seat plan. Choose a plan that includes more than one member.`,
+        )
+      }
+
+      planId = plan.id
+      amountCents = plan.priceCents ?? 0
+      currency = plan.currency ?? 'IDR'
+      teamName = name
     } else if (body.type === 'subscription') {
       if (!body.planId) return badRequest('A plan is required.')
       const plan = (await payload.findByID({
@@ -212,6 +255,7 @@ export const OrderRequestHandler: PayloadHandler = async (req) => {
         ...(templateId ? { template: templateId } : {}),
         ...(sellerTeam ? { sellerTeam } : {}),
         ...(seatQuantity ? { quantity: seatQuantity } : {}),
+        ...(teamName ? { teamName } : {}),
         amountCents,
         currency,
         platformFeeCents,

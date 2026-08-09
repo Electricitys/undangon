@@ -195,7 +195,14 @@ export default function AdminOrdersPage() {
                     <TableCell>
                       {order.type === "template_purchase"
                         ? `Template ${relationLabelOrDash(order.template)}`
-                        : relationLabelOrDash(order.plan as Plan)}
+                        : order.type === "team_create"
+                          ? /* The team does not exist yet, so name it and the
+                               plan it will run on — that pair is what marking
+                               this paid actually creates. */
+                            `New team “${order.teamName ?? "—"}” · ${relationLabelOrDash(
+                              order.plan as Plan,
+                            )}`
+                          : relationLabelOrDash(order.plan as Plan)}
                     </TableCell>
                     <TableCell className="text-right tabular-nums whitespace-nowrap">
                       {formatPrice(order.amountCents, order.currency ?? "IDR")}

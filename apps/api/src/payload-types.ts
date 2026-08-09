@@ -290,6 +290,10 @@ export interface Team {
   isPersonal?: boolean | null;
   personalKey?: string | null;
   owner?: (number | null) | User;
+  /**
+   * The order this team was bought on.
+   */
+  originOrder?: (number | null) | Order;
   joinCode?: string | null;
   seatGraceUntil?: string | null;
   /**
@@ -322,232 +326,49 @@ export interface Team {
   createdAt: string;
 }
 /**
+ * Manual billing ledger. Marking an order paid provisions entitlements.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "keys".
+ * via the `definition` "orders".
  */
-export interface Key {
+export interface Order {
   id: number;
-  name: string;
-  meta?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  isDeleted?: boolean | null;
-  deletedAt?: string | null;
-  owner: number | User;
-  updatedAt: string;
-  createdAt: string;
-  enableAPIKey?: boolean | null;
-  apiKey?: string | null;
-  apiKeyIndex?: string | null;
-  collection: 'keys';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "media-thumbnails".
- */
-export interface MediaThumbnail {
-  id: number;
-  alt: string;
-  owner?: (number | null) | User;
-  tags?: string[];
-  updatedAt: string;
-  createdAt: string;
-  url?: string | null;
-  thumbnailURL?: string | null;
-  filename?: string | null;
-  mimeType?: string | null;
-  filesize?: number | null;
-  width?: number | null;
-  height?: number | null;
-  focalX?: number | null;
-  focalY?: number | null;
-  sizes?: {
-    thumbnail?: {
-      url?: string | null;
-      width?: number | null;
-      height?: number | null;
-      mimeType?: string | null;
-      filesize?: number | null;
-      filename?: string | null;
-    };
-  };
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "tags".
- */
-export interface Tag {
-  id: number;
-  name: string;
-  slug: string;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "templates".
- */
-export interface Template {
-  id: number;
-  title: string;
-  description?: string | null;
-  slug?: string | null;
-  visibility?: ('private' | 'public' | 'unlisted') | null;
-  category?:
-    ('wedding' | 'engagement' | 'birthday' | 'baby' | 'graduation' | 'thanksgiving' | 'corporate' | 'other') | null;
-  coverAsset?: (number | null) | Media;
-  thumbnailAsset?: (number | null) | MediaThumbnail;
-  assets?: (number | Media)[] | null;
-  data?: {
-    title?: string;
-    state?: string;
-    dataSources: {
-      id?: string;
-      records?: {
-        [k: string]: unknown;
-      }[];
-      [k: string]: unknown;
-    }[];
-    pages: {
-      [k: string]: unknown;
-    }[];
-    fontFamilies?: {
-      [k: string]: unknown;
-    }[];
-    styles?: {
-      [k: string]: unknown;
-    }[];
-    symbols?: {
-      [k: string]: unknown;
-    }[];
-  };
-  meta?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
   /**
-   * Marketplace terms. Reviewed by an operator — `PATCH /templates/listing/:id` is the only writer of `status`.
+   * Quoted by the customer on their transfer.
    */
-  listing?: {
-    /**
-     * Designers submit; operators approve. Not directly editable.
-     */
-    status?: ('none' | 'pending' | 'listed' | 'rejected' | 'delisted') | null;
-    /**
-     * free = anyone · included = unlocked by a paid plan · exclusive = bought per template
-     */
-    model?: ('free' | 'included' | 'exclusive') | null;
-    /**
-     * Minor units, `exclusive` only. Rp 25.000 is 2500000.
-     */
-    priceCents?: number | null;
-    currency?: string | null;
-    /**
-     * The *platform's* cut, in percent. Admin-only: it is the deal, not a designer preference.
-     */
-    revenueSharePercent?: number | null;
-    submittedAt?: string | null;
-    listedAt?: string | null;
-    /**
-     * Shown to the designer when a submission is rejected or delisted. Say what to fix.
-     */
-    reviewNote?: string | null;
-  };
-  tags?: string[];
-  owner?: (number | null) | User;
+  orderNumber?: string | null;
+  type: 'subscription' | 'template_purchase' | 'seat_addon' | 'team_create';
+  status: 'pending' | 'paid' | 'canceled' | 'refunded';
+  /**
+   * The buyer. On a `team_create` order this is the payer’s personal space — the team being bought does not exist until the order is paid.
+   */
   team?: (number | null) | Team;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "invitations".
- */
-export interface Invitation {
-  id: number;
-  title: string;
-  description?: string | null;
-  slug?: string | null;
+  requestedBy?: (number | null) | User;
+  /**
+   * The team to create, on a `team_create` order. Empty on every other type.
+   */
+  teamName?: string | null;
+  /**
+   * Seats bought, on a `seat_addon` order. Empty on every other type.
+   */
+  quantity?: number | null;
+  plan?: (number | null) | Plan;
   template?: (number | null) | Template;
-  contentValues?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  assets?: (number | Media)[] | null;
-  thumbnailAsset?: (number | null) | MediaThumbnail;
-  data?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  meta?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  tags?: string[];
-  owner?: (number | null) | User;
-  team?: (number | null) | Team;
-  updatedAt: string;
-  createdAt: string;
-  _status?: ('draft' | 'published') | null;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "blocks".
- */
-export interface Block {
-  id: number;
-  title: string;
-  description?: string | null;
-  slug?: string | null;
-  visibility?: ('private' | 'public' | 'unlisted') | null;
-  coverAsset?: (number | null) | Media;
-  thumbnailAsset?: (number | null) | Media;
-  content?: {
-    id: string;
-    label: string;
-    content: string;
-    attributes?: {
-      class?: string;
-      [k: string]: unknown;
-    };
-  };
-  meta?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  tags?: (number | Tag)[] | null;
-  owner?: (number | null) | User;
+  /**
+   * The designer's team, on a marketplace purchase.
+   */
+  sellerTeam?: (number | null) | Team;
+  amountCents?: number | null;
+  currency?: string | null;
+  /**
+   * Bank reference the operator matched.
+   */
+  paymentRef?: string | null;
+  platformFeeCents?: number | null;
+  sellerNetCents?: number | null;
+  paidAt?: string | null;
+  recordedBy?: (number | null) | User;
+  note?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -634,6 +455,236 @@ export interface Plan {
   createdAt: string;
 }
 /**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "templates".
+ */
+export interface Template {
+  id: number;
+  title: string;
+  description?: string | null;
+  slug?: string | null;
+  visibility?: ('private' | 'public' | 'unlisted') | null;
+  category?:
+    ('wedding' | 'engagement' | 'birthday' | 'baby' | 'graduation' | 'thanksgiving' | 'corporate' | 'other') | null;
+  coverAsset?: (number | null) | Media;
+  thumbnailAsset?: (number | null) | MediaThumbnail;
+  assets?: (number | Media)[] | null;
+  data?: {
+    title?: string;
+    state?: string;
+    dataSources: {
+      id?: string;
+      records?: {
+        [k: string]: unknown;
+      }[];
+      [k: string]: unknown;
+    }[];
+    pages: {
+      [k: string]: unknown;
+    }[];
+    fontFamilies?: {
+      [k: string]: unknown;
+    }[];
+    styles?: {
+      [k: string]: unknown;
+    }[];
+    symbols?: {
+      [k: string]: unknown;
+    }[];
+  };
+  meta?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  /**
+   * Marketplace terms. Reviewed by an operator — `PATCH /templates/listing/:id` is the only writer of `status`.
+   */
+  listing?: {
+    /**
+     * Designers submit; operators approve. Not directly editable.
+     */
+    status?: ('none' | 'pending' | 'listed' | 'rejected' | 'delisted') | null;
+    /**
+     * free = anyone · included = unlocked by a paid plan · exclusive = bought per template
+     */
+    model?: ('free' | 'included' | 'exclusive') | null;
+    /**
+     * Minor units, `exclusive` only. Rp 25.000 is 2500000.
+     */
+    priceCents?: number | null;
+    currency?: string | null;
+    /**
+     * The *platform's* cut, in percent. Admin-only: it is the deal, not a designer preference.
+     */
+    revenueSharePercent?: number | null;
+    submittedAt?: string | null;
+    listedAt?: string | null;
+    /**
+     * Shown to the designer when a submission is rejected or delisted. Say what to fix.
+     */
+    reviewNote?: string | null;
+  };
+  tags?: string[];
+  owner?: (number | null) | User;
+  team?: (number | null) | Team;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "media-thumbnails".
+ */
+export interface MediaThumbnail {
+  id: number;
+  alt: string;
+  owner?: (number | null) | User;
+  tags?: string[];
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  focalX?: number | null;
+  focalY?: number | null;
+  sizes?: {
+    thumbnail?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+    };
+  };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "keys".
+ */
+export interface Key {
+  id: number;
+  name: string;
+  meta?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  isDeleted?: boolean | null;
+  deletedAt?: string | null;
+  owner: number | User;
+  updatedAt: string;
+  createdAt: string;
+  enableAPIKey?: boolean | null;
+  apiKey?: string | null;
+  apiKeyIndex?: string | null;
+  collection: 'keys';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "tags".
+ */
+export interface Tag {
+  id: number;
+  name: string;
+  slug: string;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "invitations".
+ */
+export interface Invitation {
+  id: number;
+  title: string;
+  description?: string | null;
+  slug?: string | null;
+  template?: (number | null) | Template;
+  contentValues?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  assets?: (number | Media)[] | null;
+  thumbnailAsset?: (number | null) | MediaThumbnail;
+  data?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  meta?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  tags?: string[];
+  owner?: (number | null) | User;
+  team?: (number | null) | Team;
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "blocks".
+ */
+export interface Block {
+  id: number;
+  title: string;
+  description?: string | null;
+  slug?: string | null;
+  visibility?: ('private' | 'public' | 'unlisted') | null;
+  coverAsset?: (number | null) | Media;
+  thumbnailAsset?: (number | null) | Media;
+  content?: {
+    id: string;
+    label: string;
+    content: string;
+    attributes?: {
+      class?: string;
+      [k: string]: unknown;
+    };
+  };
+  meta?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  tags?: (number | Tag)[] | null;
+  owner?: (number | null) | User;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * Granted by admins, or provisioned when an order is marked paid.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -665,49 +716,6 @@ export interface Subscription {
    */
   note?: string | null;
   grantedBy?: (number | null) | User;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * Manual billing ledger. Marking an order paid provisions entitlements.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "orders".
- */
-export interface Order {
-  id: number;
-  /**
-   * Quoted by the customer on their transfer.
-   */
-  orderNumber?: string | null;
-  type: 'subscription' | 'template_purchase' | 'seat_addon';
-  status: 'pending' | 'paid' | 'canceled' | 'refunded';
-  /**
-   * The buyer.
-   */
-  team?: (number | null) | Team;
-  requestedBy?: (number | null) | User;
-  /**
-   * Seats bought, on a `seat_addon` order. Empty on every other type.
-   */
-  quantity?: number | null;
-  plan?: (number | null) | Plan;
-  template?: (number | null) | Template;
-  /**
-   * The designer's team, on a marketplace purchase.
-   */
-  sellerTeam?: (number | null) | Team;
-  amountCents?: number | null;
-  currency?: string | null;
-  /**
-   * Bank reference the operator matched.
-   */
-  paymentRef?: string | null;
-  platformFeeCents?: number | null;
-  sellerNetCents?: number | null;
-  paidAt?: string | null;
-  recordedBy?: (number | null) | User;
-  note?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1060,6 +1068,7 @@ export interface TeamsSelect<T extends boolean = true> {
   isPersonal?: T;
   personalKey?: T;
   owner?: T;
+  originOrder?: T;
   joinCode?: T;
   seatGraceUntil?: T;
   seatGraceSeats?: T;
@@ -1232,6 +1241,7 @@ export interface OrdersSelect<T extends boolean = true> {
   status?: T;
   team?: T;
   requestedBy?: T;
+  teamName?: T;
   quantity?: T;
   plan?: T;
   template?: T;

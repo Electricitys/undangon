@@ -602,26 +602,36 @@ describe('Team seats', () => {
   })
 
   // --- the growth check ----------------------------------------------------
+  //
+  // Two layers, asserted separately because they fail for different reasons and
+  // a regression in either one is invisible behind the other.
   it('refuses a team created over its seat allowance', async () => {
     const a = await createTestUser(payload, { prefix: 'seat-bulk-a' })
     const b = await createTestUser(payload, { prefix: 'seat-bulk-b' })
 
-    // `create` used to be exempt, which made the whole limit bypassable by
-    // POSTing a team with the members already in the array.
+    const bulk = {
+      name: `Bulk ${uid()}`,
+      owner: a.id,
+      members: [
+        { member: a.id, role: ['owner'] },
+        { member: b.id, role: ['member'] },
+      ],
+    }
+
+    // Outer layer: a customer cannot create a shared team at all — teams are
+    // bought (`Orders` → `provisionTeam`), so the bulk-members bypass this test
+    // was written for is now unreachable over HTTP before seats are even counted.
     await expect(
-      payload.create({
-        collection: 'teams',
-        data: {
-          name: `Bulk ${uid()}`,
-          owner: a.id,
-          members: [
-            { member: a.id, role: ['owner'] },
-            { member: b.id, role: ['member'] },
-          ],
-        },
-        user: a,
-        overrideAccess: false,
-      }),
+      payload.create({ collection: 'teams', data: bulk, user: a, overrideAccess: false }),
+    ).rejects.toThrow(/not allowed/i)
+
+    // Inner layer: the seat check on `create` itself, reached the only way it
+    // still can be — a server-side caller acting for a customer. `create` used to
+    // be exempt here, which made the whole limit bypassable by seeding the
+    // members array, and that must stay closed independently of the access rule
+    // above.
+    await expect(
+      payload.create({ collection: 'teams', data: bulk, user: a, overrideAccess: true }),
     ).rejects.toThrow(/seat/i)
 
     await deleteUsers(payload, [a.id, b.id])

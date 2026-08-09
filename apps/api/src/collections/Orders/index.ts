@@ -106,9 +106,29 @@ export const Orders: CollectionConfig = {
       type: 'relationship',
       relationTo: 'teams',
       index: true,
-      admin: { description: 'The buyer.' },
+      admin: {
+        description:
+          'The buyer. On a `team_create` order this is the payer’s personal space — ' +
+          'the team being bought does not exist until the order is paid.',
+      },
     },
     { name: 'requestedBy', type: 'relationship', relationTo: 'users' },
+    {
+      /**
+       * The name of the team a `team_create` order buys.
+       *
+       * Held here rather than on a placeholder `teams` row because an unpaid
+       * order must not put a usable space in anyone's switcher — that is the
+       * whole point of the gate. The row is created by `provisionTeam` on the
+       * `→ paid` edge, and `teams.originOrder` points back at this order.
+       */
+      name: 'teamName',
+      type: 'text',
+      maxLength: 80,
+      admin: {
+        description: 'The team to create, on a `team_create` order. Empty on every other type.',
+      },
+    },
     {
       // Seat orders only. Kept off `amountCents` deliberately: the amount is what
       // was agreed and must never be recomputed, while the quantity is what gets

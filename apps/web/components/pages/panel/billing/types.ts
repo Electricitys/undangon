@@ -56,6 +56,12 @@ export type OrderSummary = {
   amountCents: number;
   currency: string;
   createdAt?: string | null;
+  /**
+   * The space a `team_create` order buys. Null on every other type — the team
+   * does not exist until the order is paid, so there is no relationship to name
+   * it with.
+   */
+  teamName?: string | null;
   plan: { id: number; name: string; slug: string } | null;
 };
 

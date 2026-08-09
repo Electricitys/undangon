@@ -84,6 +84,12 @@ export const PendingOrderNotice: FC<PendingOrderNoticeProps> = ({
                   <dd>{order.plan.name}</dd>
                 </>
               )}
+              {order.teamName && (
+                <>
+                  <dt className="text-muted-foreground">New team</dt>
+                  <dd>{order.teamName}</dd>
+                </>
+              )}
               <dt className="text-muted-foreground">Amount</dt>
               <dd className="tabular-nums">
                 {formatPrice(order.amountCents, order.currency ?? "IDR")}

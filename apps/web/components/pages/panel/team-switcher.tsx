@@ -116,12 +116,13 @@ export function TeamSwitcher() {
         </SidebarMenuItem>
       </SidebarMenu>
 
+      {/* Buying a team records an order; the space itself appears once an
+          operator confirms the transfer, so there is nothing to switch to yet. */}
       <CreateTeamDialog
         open={createOpen}
-        onOpenChange={setCreateOpen}
-        onCreated={(team) => {
-          refetchTeams();
-          setActiveSpace(team.id);
+        onOpenChange={(next) => {
+          setCreateOpen(next);
+          if (!next) refetchTeams();
         }}
       />
     </>

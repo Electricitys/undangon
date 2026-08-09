@@ -153,6 +153,19 @@ export type StoredPlanFeatures = {
   [K in keyof PlanEntitlements]?: PlanEntitlements[K] | null
 }
 
+/**
+ * Whether a plan is a *team* plan — one a shared space may be bought on.
+ *
+ * Derived from the seat count rather than `audience` or a separate checkbox,
+ * because `seats` is the number that is actually enforced. A marketing label
+ * could read "Team" while granting one seat, and selling that would create a
+ * space nobody can ever be invited into — the exact class of promise the project
+ * rule about un-backed claims exists to prevent. More than one seat *is* what
+ * "shared" means here, so the two cannot drift apart.
+ */
+export const isTeamPlan = (features?: StoredPlanFeatures | null): boolean =>
+  planEntitlements(features).seats > 1
+
 /** Narrows a stored plan's `features` group to the entitlement shape, filling gaps. */
 export const planEntitlements = (
   features?: StoredPlanFeatures | null,

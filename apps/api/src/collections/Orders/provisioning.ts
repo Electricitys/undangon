@@ -28,6 +28,10 @@ const nextPeriodEnd = (interval: PlanInterval, from?: string | null): string | n
 /**
  * Grants the subscription an order paid for.
  *
+ * `teamId` is passed rather than read off `order.team` because the two are not
+ * always the same team: on a `team_create` order `order.team` is the *payer's*
+ * personal space and the subscription belongs to the team that was just created.
+ *
  * Renewing or upgrading has to go through the live row rather than inserting a
  * second one, because `subscriptions.activeKey` is unique per team — an insert
  * would hit the index instead of extending the term. Same plan → extend; new
@@ -37,9 +41,9 @@ const nextPeriodEnd = (interval: PlanInterval, from?: string | null): string | n
 const provisionSubscription = async (
   payload: Payload,
   order: Order,
+  teamId: number | null | undefined,
   req: PayloadRequest,
 ): Promise<void> => {
-  const teamId = relId(order.team)
   const planId = relId(order.plan)
   if (!teamId || !planId) return
 
@@ -86,6 +90,72 @@ const provisionSubscription = async (
   }
 
   await clearSeatGrace(payload, teamId, req)
+}
+
+/**
+ * Creates the shared team a `team_create` order paid for, then subscribes it.
+ *
+ * **This is the only way a shared team comes into existence for a customer.**
+ * `canCreateTeam` refuses direct writes, so the gate is not a banner the client
+ * could skip — the row genuinely does not exist until an operator confirms the
+ * transfer. The team is created first and the subscription attached to it second,
+ * in that order, because a subscription needs a team to point at; both land in
+ * the same transaction as the order's `→ paid` update, so a failure anywhere
+ * leaves the order pending rather than half-provisioned.
+ *
+ * Re-running is a no-op: the existing team is found by `originOrder` and only its
+ * subscription is re-asserted (itself idempotent). Two operators clicking "Mark
+ * paid" at the same instant are handled a level lower, by the unique index on
+ * `teams.originOrder` — the loser's transaction aborts and rolls back, leaving
+ * the winner's team, subscription and paid order intact. That is why the check
+ * below is a fast path and not the safety mechanism.
+ */
+const provisionTeam = async (
+  payload: Payload,
+  order: Order,
+  req: PayloadRequest,
+): Promise<void> => {
+  const ownerId = relId(order.requestedBy)
+  const name = order.teamName?.trim()
+
+  // Both are set by `POST /orders/request`; an order missing either was written
+  // by hand in the admin. Refusing loudly is right — the alternative is a paid
+  // order that silently bought nothing.
+  if (!ownerId || !name) {
+    throw new Error(
+      `Order ${order.orderNumber} is a team purchase but is missing ${
+        !ownerId ? 'a requesting user' : 'a team name'
+      }. Fill it in, then re-mark this order paid.`,
+    )
+  }
+
+  const found = await payload.find({
+    collection: 'teams',
+    where: { originOrder: { equals: order.id } },
+    limit: 1,
+    depth: 0,
+    overrideAccess: true,
+    req,
+  })
+
+  const team =
+    found.docs[0] ??
+    (await payload.create({
+      collection: 'teams',
+      data: {
+        name,
+        isPersonal: false,
+        owner: ownerId,
+        originOrder: order.id,
+        // The Teams `beforeChange` would add the owner anyway; stating it here
+        // keeps this readable as "a team of one, owned by the buyer".
+        members: [{ member: ownerId, role: ['owner'] }],
+      },
+      overrideAccess: true,
+      req,
+    }))
+
+  await provisionSubscription(payload, order, team.id, req)
 }
 
 /**
@@ -209,7 +279,7 @@ const provisionSeats = async (
 
 /**
  * **The single provisioning path.** Nothing else in the codebase creates a
- * subscription or a license in response to money.
+ * subscription, a license or a shared team in response to money.
  *
  * Fires only on the `→ paid` edge, so an operator editing a paid order's note
  * does not re-grant anything, and a re-save is a no-op. Both branches are
@@ -226,7 +296,9 @@ export const provisionOnPaid: CollectionAfterChangeHook<Order> = async ({
 
   try {
     if (doc.type === 'subscription') {
-      await provisionSubscription(req.payload, doc, req)
+      await provisionSubscription(req.payload, doc, relId(doc.team), req)
+    } else if (doc.type === 'team_create') {
+      await provisionTeam(req.payload, doc, req)
     } else if (doc.type === 'template_purchase') {
       await provisionLicense(req.payload, doc, req)
     } else if (doc.type === 'seat_addon') {

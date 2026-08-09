@@ -59,6 +59,9 @@ export const orderSummary = (order: Order) => ({
   amountCents: order.amountCents,
   currency: order.currency,
   createdAt: order.createdAt,
+  // Only ever set on a `team_create` order — the space this buys, which does not
+  // exist yet and so cannot be named by a relationship.
+  teamName: order.teamName ?? null,
   plan:
     order.plan && typeof order.plan === 'object'
       ? { id: order.plan.id, name: order.plan.name, slug: order.plan.slug }

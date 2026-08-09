@@ -511,6 +511,7 @@
         <span class="tag">Spaces &amp; teams</span>
         <h3>Everything is a team</h3>
         <p>A user's private space is a real team flagged <code>isPersonal</code>, auto-provisioned on signup — so all content shares one access rule: <strong>membership of the content's team</strong>. Invitations, templates <strong>and assets</strong> carry a <code>team</code>, defaulted to the creator's personal space and validated against membership on write.</p>
+        <p>A <strong>shared</strong> team is bought, not created: <code>POST /teams</code> is admin-only, and the space is provisioned from a paid <code>team_create</code> order. Only the personal space is free.</p>
       </div>
       <div class="card">
         <span class="tag">Switching &amp; integrity</span>
@@ -625,14 +626,14 @@
           <tr><td><code>tags</code> / <code>blocks</code></td><td>Content</td><td>global tag vocabulary, reusable editor blocks</td></tr>
           <tr><td><code>plans</code></td><td>Price list</td><td>typed <code>features</code> group (the <em>enforced</em> limits) + <code>marketingFeatures</code> (copy only); <code>interval</code>, <code>isActive</code>/<code>isPublic</code>/<code>isDefault</code>; anonymous <code>GET /plans/public</code></td></tr>
           <tr><td><code>subscriptions</code></td><td>A team's current plan</td><td>admin-write only; unique <code>activeKey</code> = one live row per team; lazy expiry on <code>currentPeriodEnd</code></td></tr>
-          <tr><td><code>orders</code></td><td>Manual billing ledger</td><td><code>pending → paid</code> is the <em>only</em> thing that grants an entitlement; the request endpoint computes the amount server-side; one open order per team, withdrawable by the buyer while pending</td></tr>
+          <tr><td><code>orders</code></td><td>Manual billing ledger</td><td><code>pending → paid</code> is the <em>only</em> thing that grants an entitlement; the request endpoint computes the amount server-side; one open order per team, withdrawable by the buyer while pending; a <code>team_create</code> order carries the name of the space it buys</td></tr>
           <tr><td><code>licenses</code></td><td>Template entitlement</td><td>durable grants only; plan-granted access is evaluated live, never stored</td></tr>
           <tr><td><code>templates.listing</code></td><td>Marketplace terms</td><td><code>status</code> (reviewed, admin-only field) + <code>model</code> (<code>free / included / exclusive</code>), price, platform share</td></tr>
           <tr><td><code>teams.publicProfile</code></td><td>Designer identity</td><td>opt-in attribution; a listing is unattributed unless the space opts in</td></tr>
           <tr><td><code>teams.joinCode</code> + <code>seatGrace*</code></td><td>Sharing &amp; seats</td><td>random share code (never on a personal space); the grace window and the allowance it borrows</td></tr>
           <tr><td><code>team-join-requests</code></td><td>Consent for the share link</td><td>one pending row per person per team; holds <b>no seat</b> until approved</td></tr>
           <tr><td><code>template-usages</code></td><td>Attribution ledger</td><td>append-only; the join revenue sharing needs</td></tr>
-          <tr><td><code>teams</code></td><td>Spaces (personal + shared)</td><td><code>isPersonal</code>, <code>owner</code>, members with owner/member roles; unique <code>personalKey</code></td></tr>
+          <tr><td><code>teams</code></td><td>Spaces (personal + shared)</td><td><code>isPersonal</code>, <code>owner</code>, members with owner/member roles; unique <code>personalKey</code>; <b>create is admin-only</b> — a shared team is provisioned from a paid order, tracked by unique <code>originOrder</code></td></tr>
           <tr><td><code>keys</code></td><td>API keys</td><td>API-key-only auth, owned by a user</td></tr>
         </tbody>
       </table>
@@ -660,8 +661,8 @@
           <tr><td>Auth &amp; roles</td><td><span class="status s-good">Built</span></td><td>cookie sessions, proactive refresh + in-place re-login, server guards, SSR-as-user; role-gated nav</td></tr>
           <tr><td>Assets (private / team / platform)</td><td><span class="status s-good">Built</span></td><td>team-scoped <code>media</code> + access control, one shared library UI across editor sidebar, picker dialog and <code>/media</code></td></tr>
           <tr><td>Fonts, versioning</td><td><span class="status s-good">Built</span></td><td>font service, drafts + versions</td></tr>
-          <tr><td>Teams / spaces</td><td><span class="status s-good">Built</span></td><td>personal + shared spaces, switcher, <code>/teams</code> member management, team-scoped content &amp; access control</td></tr>
-          <tr><td>Automated tests</td><td><span class="status s-good">Built</span></td><td>108 Payload integration tests (vitest) across 14 specs — every collection, the global, team-scoped access, and the boot seed</td></tr>
+          <tr><td>Teams / spaces</td><td><span class="status s-good">Built</span></td><td>personal + shared spaces, switcher, <code>/teams</code> member management, team-scoped content &amp; access control; a shared team is <b>bought</b>, not created</td></tr>
+          <tr><td>Automated tests</td><td><span class="status s-good">Built</span></td><td>235 Payload integration tests (vitest) across 21 specs — every collection, the global, team-scoped access, seats, buying a team, and the boot seed</td></tr>
           <tr><td>Customer/designer differentiation</td><td><span class="status s-good">Built</span></td><td>role enum, server-side route guards, role-aware grouped nav, per-resource editor plugin sets, customer catalog vs. designer authoring</td></tr>
           <tr><td>Public legal &amp; trust surface</td><td><span class="status s-good">Built</span></td><td>9 documents + <code>/legal</code> index under <code>app/(public)/(legal)/</code>, generated from one registry; UU PDP-first, GDPR-structured. Sitemap + robots exclude <code>/i/</code></td></tr>
           <tr><td>Billing &amp; plans (manually operated)</td><td><span class="status s-good">Built</span></td><td>typed plans + <code>subscriptions</code>/<code>orders</code>; team-scoped entitlement resolver; <b>five enforced limits</b>; real <code>/billing</code>; data-driven <code>/pricing</code>; admin order queue + grant screens</td></tr>
@@ -682,7 +683,7 @@
     <div class="col">
       <h2>How it will make money</h2>
       <p><b>Full detail lives in <code>docs/business/monetization.md</code></b> — actors, state machines, every flow end to end, the invariants and where they are enforced, and an explicit list of what is not built. This section is the summary.</p>
-      <p>Three things are sold — <b>plans</b>, <b>seats</b> and <b>marketplace templates</b> — all through one ledger and one provisioning path. Payment is manual by design: no gateway, no card on file, nothing recurring.</p>
+      <p>Four things are sold — <b>plans</b>, <b>teams</b>, <b>seats</b> and <b>marketplace templates</b> — all through one ledger and one provisioning path. Payment is manual by design: no gateway, no card on file, nothing recurring.</p>
     </div>
     <div class="cards two">
       <div class="card">
@@ -707,6 +708,7 @@
         <li>An operator marks the order <b>paid</b> in <code>/admin/orders</code>. The <code>afterChange</code> hook on <code>orders</code> is <b>the single provisioning path</b> in the codebase — nothing else grants an entitlement, so &ldquo;who is entitled to what, and why&rdquo; is answerable from one place.</li>
         <li>Terms lapse rather than renew. Nobody can be charged without starting a new order.</li>
       </ol>
+      <p><b>Buying a team is the same five steps.</b> The dialog on <code>/teams</code> takes a name and a multi-seat plan and records a <code>team_create</code> order against the buyer's personal space — which is what puts it under the same one-open-order rule. Marking it paid creates the team <em>and</em> its subscription in one transaction; until then the space does not exist, so an unpaid order puts nothing in anyone's switcher.</p>
     </div>
   </section>
 

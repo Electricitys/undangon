@@ -25,7 +25,8 @@ export default function TeamsPage() {
         <div>
           <h1 className="text-2xl font-semibold">Teams</h1>
           <p className="text-muted-foreground text-sm">
-            Your personal space and the teams you belong to.
+            Your personal space and the teams you belong to. A team runs on its
+            own plan and appears here once that plan is paid for.
           </p>
         </div>
         <Button onClick={() => setCreateOpen(true)}>
@@ -77,12 +78,14 @@ export default function TeamsPage() {
         })}
       </div>
 
+      {/* Ordering a team does not produce one — an operator confirming the
+          transfer does. Refetch anyway, so a space provisioned while this page
+          was open shows up without a reload. */}
       <CreateTeamDialog
         open={createOpen}
-        onOpenChange={setCreateOpen}
-        onCreated={(team) => {
-          refetchTeams();
-          setActiveSpace(team.id);
+        onOpenChange={(next) => {
+          setCreateOpen(next);
+          if (!next) refetchTeams();
         }}
       />
     </div>
