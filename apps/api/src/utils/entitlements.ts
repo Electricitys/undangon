@@ -1,7 +1,8 @@
 import { APIError, type Payload, type PayloadRequest } from 'payload'
 import type { Plan, Subscription } from '@/payload-types'
 import { FREE_FALLBACK, planEntitlements, type PlanEntitlements } from '@/collections/Plans/features'
-import { subscriptionActiveKey } from '@/collections/Subscriptions/statuses'
+import { findLiveSubscription } from '@/collections/Subscriptions/live'
+import { seatGraceDeadline } from './team-seats'
 
 /**
  * What a team may do, and where that answer came from.
@@ -95,18 +96,8 @@ const resolve = async (
   teamId: number,
   req?: PayloadRequest,
 ): Promise<Entitlements> => {
-  const live = await payload.find({
-    collection: 'subscriptions',
-    // Through the format function, not a literal: `activeKey` is derived in the
-    // Subscriptions beforeChange hook and this lookup must track that format.
-    where: { activeKey: { equals: subscriptionActiveKey(teamId, 'active') } },
-    limit: 1,
-    depth: 1, // populate `plan`
-    overrideAccess: true,
-    req,
-  })
-
-  const subscription = live.docs[0] as Subscription | undefined
+  // `depth: 1` populates `plan`, which the entitlement is read from.
+  const subscription = await findLiveSubscription(payload, teamId, req, { depth: 1 })
 
   if (subscription) {
     const plan = subscription.plan as Plan | number
@@ -123,8 +114,9 @@ const resolve = async (
     }
 
     if (isExpired(subscription)) {
-      // Best effort: the entitlement answer below does not depend on this write
-      // succeeding, it only keeps the admin list honest.
+      // Best effort: the entitlement answer below does not depend on either write
+      // succeeding — one keeps the admin list honest, the other opens the seat
+      // grace window.
       try {
         await payload.update({
           collection: 'subscriptions',
@@ -133,6 +125,36 @@ const resolve = async (
           overrideAccess: true,
           req,
         })
+
+        // Open the grace window on the same lazy branch that noticed the lapse,
+        // because there is no scheduler to notice it anywhere else. The allowance
+        // has to be *stored*: a moment from now this subscription is gone from the
+        // resolution chain and the team resolves to the default plan's one seat,
+        // so nothing else would remember how many people to keep working.
+        const lapsedSeats =
+          subscription.seats ??
+          (typeof plan === 'object' && plan ? planEntitlements(plan.features).seats : 1)
+
+        if (lapsedSeats > 1) {
+          const team = await payload
+            .findByID({ collection: 'teams', id: teamId, depth: 0, overrideAccess: true, req })
+            .catch(() => null)
+
+          // Only open it once. Re-stamping on every read would make the window
+          // roll forward forever and the deadline never arrive.
+          if (team && !team.seatGraceUntil) {
+            await payload.update({
+              collection: 'teams',
+              id: teamId,
+              data: {
+                seatGraceUntil: seatGraceDeadline(),
+                seatGraceSeats: lapsedSeats,
+              },
+              overrideAccess: true,
+              req,
+            })
+          }
+        }
       } catch (err) {
         payload.logger.warn(
           { err, subscriptionId: subscription.id },

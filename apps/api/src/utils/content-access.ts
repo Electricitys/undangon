@@ -1,6 +1,9 @@
 import type { Access, Payload, PayloadRequest, Where } from 'payload'
+import type { Team } from '@/payload-types'
 import { checkRBAC } from './check-rbac'
 import { authNormalize } from './user-normalize'
+import { resolveTeamEntitlements } from './entitlements'
+import { effectiveSeats, seatedMemberIds } from './team-seats'
 
 export const isAdmin = (roles?: (string | null)[] | null): boolean =>
   checkRBAC((roles as string[]) || [], ['system-admin', 'admin'])
@@ -16,10 +19,7 @@ const relId = (value: unknown): number | undefined => {
  * array is supported (same-collection), so we resolve ids here and then scope
  * content by `team in [...]` — avoiding fragile cross-relationship deep filters.
  */
-export const getUserTeamIds = async (
-  req: PayloadRequest,
-  userId: number,
-): Promise<number[]> => {
+const getUserTeams = async (req: PayloadRequest, userId: number): Promise<Team[]> => {
   const res = await req.payload.find({
     collection: 'teams',
     where: { 'members.member': { in: [userId] } },
@@ -28,7 +28,61 @@ export const getUserTeamIds = async (
     overrideAccess: true,
     req,
   })
-  return res.docs.map((d) => d.id as number)
+  return res.docs as Team[]
+}
+
+export const getUserTeamIds = async (
+  req: PayloadRequest,
+  userId: number,
+): Promise<number[]> => (await getUserTeams(req, userId)).map((team) => team.id)
+
+/**
+ * Team ids this user may **write** in — the seated subset of {@link getUserTeamIds}.
+ *
+ * Seats are enforced twice, for two different failure modes. `enforceSeatQuota`
+ * stops a team *growing* past its allowance; this stops a team that is *already*
+ * past it — because it downgraded or let a plan lapse — from having more people
+ * editing than it pays for. Without it, seats would be unenforceable after any
+ * downgrade: subscribe once with twenty seats, cancel, keep twenty forever.
+ *
+ * **Read access is deliberately untouched.** Someone who loses a seat keeps
+ * seeing the space and everything in it; they simply cannot change it. Taking
+ * away sight of work they contributed to would be punishing a person for their
+ * team owner's lapsed payment.
+ *
+ * Cost: `getUserTeamIds` already loads the full team documents, members array
+ * included, so the only extra work is one entitlement resolution per team — and
+ * `resolveTeamEntitlements` memoizes per team per request. Users belong to one or
+ * two spaces, so this is one or two cached lookups, not a query per member.
+ *
+ * Fails **open** on a resolution error: a bug here would silently strip write
+ * access from paying customers, which is far worse than briefly over-granting it.
+ */
+export const getWritableTeamIds = async (
+  req: PayloadRequest,
+  userId: number,
+): Promise<number[]> => {
+  const teams = await getUserTeams(req, userId)
+  const writable: number[] = []
+
+  for (const team of teams) {
+    // A personal space is a team of one by construction — it can never be over
+    // its allowance, and checking would cost a lookup on the commonest path.
+    if (team.isPersonal) {
+      writable.push(team.id)
+      continue
+    }
+
+    try {
+      const entitlements = await resolveTeamEntitlements(req.payload, team.id, req)
+      const seats = effectiveSeats(team, entitlements.seats)
+      if (seatedMemberIds(team, seats).includes(userId)) writable.push(team.id)
+    } catch {
+      writable.push(team.id)
+    }
+  }
+
+  return writable
 }
 
 /**
@@ -52,13 +106,18 @@ export const contentRead =
     return { or }
   }
 
-/** Create/update/delete: members of the content's team (no public exception). */
+/**
+ * Create/update/delete: **seated** members of the content's team.
+ *
+ * `getWritableTeamIds`, not `getUserTeamIds` — a member the team no longer has a
+ * seat for keeps reading (`contentRead` above) but stops writing.
+ */
 export const contentManage: Access = async ({ req }) => {
   const user = authNormalize(req.user)?.user
   if (!user) return false
   if (isAdmin(user.roles)) return true
 
-  const teamIds = await getUserTeamIds(req, user.id)
+  const teamIds = await getWritableTeamIds(req, user.id)
   const or: Where[] = [
     { and: [{ team: { exists: false } }, { owner: { equals: user.id } }] },
   ]
@@ -125,7 +184,18 @@ export const userCanManageContent = async (
   const team = await payload
     .findByID({ collection: 'teams', id: teamId, depth: 0, overrideAccess: true, req })
     .catch(() => null)
-  return Boolean(
-    team?.members?.some((m) => relId(m.member) === user.id),
-  )
+  if (!team?.members?.some((m) => relId(m.member) === user.id)) return false
+
+  // Membership is necessary but no longer sufficient: this is the *write* check
+  // used by the editor save endpoints, both publish endpoints and the listing
+  // endpoint, so it has to agree with `contentManage` about who holds a seat.
+  if (team.isPersonal) return true
+
+  try {
+    const entitlements = await resolveTeamEntitlements(payload, teamId, req)
+    return seatedMemberIds(team, effectiveSeats(team, entitlements.seats)).includes(user.id)
+  } catch {
+    // Fail open, for the same reason `getWritableTeamIds` does.
+    return true
+  }
 }

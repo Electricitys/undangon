@@ -159,13 +159,22 @@ export const enforceStorageQuota: CollectionBeforeChangeHook = async ({
 }
 
 /**
- * Seats, counted from `teams.members`.
+ * Seats, counted from `teams.members` — **half** of how seats are enforced.
  *
- * Personal spaces are exempt: they are a team of one by construction, and a
- * seat limit there would be a limit on existing. Only growth is blocked —
- * a team that ends up over its seat count after a downgrade keeps its people
- * (removing someone's collaborators because their card expired is not a
- * behaviour worth shipping), it just cannot add more.
+ * This hook stops a team *growing* past its allowance. It does not, and cannot,
+ * do anything about a team that is already past it because the plan lapsed or
+ * changed underneath it — the members are already in the array and nobody is
+ * writing to it. That second case is handled on the read side by
+ * `getWritableTeamIds`, which makes members beyond the seat count read-only after
+ * a grace period. The two together are what make a seat limit mean something
+ * after a downgrade; either alone leaves a hole.
+ *
+ * Nobody is ever removed from a team by either mechanism. Deleting someone's
+ * collaborators because a card expired is not a behaviour worth shipping, and
+ * keeping the membership row is what makes resubscribing instant.
+ *
+ * Personal spaces are exempt on both sides: a team of one by construction cannot
+ * be over its allowance, and a seat limit there would be a limit on existing.
  *
  * `teams.members` is the only place membership is written, so this hook is the
  * single chokepoint rather than one guard among several — and it costs nothing
@@ -178,18 +187,29 @@ export const enforceSeatQuota: CollectionBeforeChangeHook = async ({
   originalDoc,
   context,
 }) => {
-  if (operation === 'create' || skipsQuota(context)) return data
+  if (skipsQuota(context)) return data
   if (data.isPersonal || originalDoc?.isPersonal) return data
   if (!Array.isArray(data.members)) return data
 
   const user = authNormalize(req.user)?.user
   if (!user || isAdmin(user.roles)) return data
 
+  // `create` used to be exempt on the reasoning that the preceding hook seeds a
+  // team with exactly one member. That is true of the hook, not of the request:
+  // a client could POST a team with twenty members in the array and walk straight
+  // past the limit, then have them all writing. A new team has no subscription
+  // yet, so it is measured against the default plan — which is the honest answer,
+  // because it does not have a paid one.
   const previous = Array.isArray(originalDoc?.members) ? originalDoc.members.length : 0
-  if (data.members.length <= previous) return data
+  if (operation !== 'create' && data.members.length <= previous) return data
 
   const entitlements = await resolveTeamEntitlements(req.payload, originalDoc?.id, req)
 
+  // Note the comparison differs from the count quotas above, deliberately.
+  // `assertWithinLimit` asks "is the *current* count below the limit" because the
+  // row being created is not in the table yet; here the incoming `members` array
+  // already includes the person being added, so the post-write total is what must
+  // fit. Same rule, different vantage point — do not "fix" one into the other.
   if (data.members.length > entitlements.seats) {
     throw quotaError(
       `Your ${entitlements.planName} plan includes ${entitlements.seats} ` +

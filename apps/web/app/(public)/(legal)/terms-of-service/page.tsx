@@ -51,6 +51,13 @@ export default function TermsOfServicePage() {
                 password and any API keys to yourself, and tell us promptly if
                 you think they have been compromised.
               </p>
+              <p>
+                A space can also be shared with a <strong>join link</strong>. Anyone
+                holding that link can ask to join, but nobody is added until the
+                space owner approves them — so a link that gets forwarded does not
+                by itself give anyone access. Owners can replace the link at any
+                time, which immediately stops the old one working.
+              </p>
             </>
           ),
         },
@@ -189,6 +196,25 @@ export default function TermsOfServicePage() {
                 a stated end date; when it passes, the space returns to the free
                 plan unless you request and pay for another period. We never
                 take a payment you have not initiated.
+              </p>
+              <p>
+                <strong>Seats.</strong> A shared space includes a number of members
+                on its plan, and the owner can buy more at a per-seat price shown
+                before purchase. Extra seats belong to the plan they were added to:
+                they last as long as it does, they are not billed again when you
+                renew, and they are not refunded pro-rata if you remove someone.
+                Only the owner of a space can buy seats, and a personal space is
+                always one seat.
+              </p>
+              <p>
+                <strong>If a paid plan ends while your space has more members than
+                its free allowance, nobody is removed.</strong> For{" "}
+                <strong>14 days</strong> everything continues as normal. After that,
+                members beyond the seat count keep full read access to the space and
+                everything in it, but can no longer create or change anything. The
+                space owner is never restricted. Buying seats or restoring the plan
+                returns everyone to normal immediately — nothing has to be set up
+                again.
               </p>
               <p>
                 <strong>Templates from designers</strong> are sold on the same

@@ -353,6 +353,8 @@ free on both client and server). The split is now behavioural, not just cosmetic
 | `licenses` | Template entitlement | durable grants only (purchase / gift); plan-granted access is evaluated live, never stored |
 | `templates.listing` | Marketplace terms | `status` (`none → pending → listed / rejected / delisted`, admin-only field) + `model` (`free / included / exclusive`), price, platform share; `PATCH /templates/listing/:id` is the only writer |
 | `teams.publicProfile` | Designer identity | opt-in `isPublicDesigner` + display name; a listing is unattributed unless the space opts in |
+| `teams.joinCode` + `seatGrace*` | Sharing & seats | random share code (personal spaces get none); the grace window and the allowance it borrows, stamped when a plan lapses |
+| `team-join-requests` | Consent for the share link | one pending row per person per team (`requestKey`); holds **no seat** until approved |
 | `template-usages` | Attribution ledger | append-only; who used whose template, and under which entitlement — the join revenue sharing needs |
 | `teams` | Spaces (personal + shared) | `isPersonal`, `owner`, members[] with owner/member roles; unique `personalKey` |
 | `keys` | API keys | API-key-only auth (`disableLocalStrategy`), owned by a user |
@@ -380,7 +382,8 @@ edits still don't propagate. There is now a `template` relationship, but it is *
 | Automated tests | ✅ Built | 108 Payload integration tests (vitest) across 14 specs — every collection, the global, team-scoped access, and the boot seed |
 | Customer/designer differentiation | ✅ Built | role enum, server-side route guards, role-aware grouped nav, per-resource editor plugin sets, customer catalog vs. designer authoring |
 | Public legal & trust surface | ✅ Built | 9 documents + `/legal` index under `app/(public)/(legal)/`, generated from one registry; UU PDP-first, GDPR-structured. Sitemap + robots exclude `/i/` |
-| Billing & plans (manually operated) | ✅ Built | typed plans + `subscriptions`/`orders`; team-scoped entitlement resolver; **four enforced limits** (invitations, templates, storage, seats); free-plan watermark on published pages; real `/billing`; data-driven `/pricing`; admin order queue + grant screens |
+| Billing & plans (manually operated) | ✅ Built | typed plans + `subscriptions`/`orders`; team-scoped entitlement resolver; **five enforced limits** (invitations, templates, storage, seats, watermark); real `/billing`; data-driven `/pricing`; admin order queue + grant screens |
+| Team seats | ✅ Built | per-seat add-on priced from the plan; share link with owner approval (`team-join-requests`); 14-day grace then **read-only** for members beyond the count — enforced by a second team scope (`getWritableTeamIds`), never by removing anyone |
 | AI template generation | 🔭 Planned | no code or AI dependencies yet — [plan](./docs/features/ai-template-seeding.md) |
 | Editor specification (machine-readable) | 🔭 Planned | knowledge exists across registries; no generated spec — [plan](./docs/features/editor-specification.md) |
 | ISO 27001 / 27701 alignment | 🔭 Planned | gap analysis written, no controls implemented — [plan](./docs/compliance/iso-27001-27701-roadmap.md) |
@@ -389,54 +392,33 @@ edits still don't propagate. There is now a `template` relationship, but it is *
 
 ---
 
-## 8. Business model — how it will make money
+## 8. Business model — how it makes money
 
-Two revenue streams. **Stream B now works end to end**, minus the money movement itself;
-Stream A has its foundations in place but no shop front.
+> **Full detail: [`docs/business/monetization.md`](./docs/business/monetization.md)** —
+> actors and what each may do, every state machine, every flow end to end, the
+> invariants and where they are enforced, and an explicit list of what is *not*
+> built. That document is the source of truth for money; this section is the
+> summary. Do not duplicate its detail here — a second copy is a second thing to
+> keep true.
 
-- **Stream B — Customer plans.** Three tiers (Free · Personal one-off · Studio monthly) live in the
-  `plans` collection and drive both `/pricing` and `/billing`. **Enforcement is real**: invitation
-  and template counts, asset storage, seats per shared space, and the Undangon badge on published
-  pages all resolve from the team's plan. Payment is **manual by design** — no gateway, no card on
-  file, nothing that renews on its own.
-- **Stream A — Designer marketplace.** Live. A designer sets terms on a template and submits it; an
-  operator approves it; it appears on the public `/marketplace`. **Three sale models, one
-  entitlement check** — `free` (anyone), `included` (any plan with `marketplaceAccess`, earning the
-  designer a usage royalty) and `exclusive` (bought once at the designer's price, platform taking
-  30% by default). `resolveTemplateAccess` answers all three, so no caller branches on which
-  applied, and `template-usages` records *which* one did — the basis of a royalty split.
-  What remains is the money leaving: payouts are a manual reconciliation against the earnings
-  report, and plan-included uses are counted but not yet priced per use.
+Three things are sold, all through one ledger and one provisioning path:
 
-### Manual billing — how a payment actually happens
+- **Plans** — a tier with enforced limits, billed to a **team**. Three seeded tiers
+  (Free · Personal one-off · Studio monthly). Five limits are real:
+  invitations, templates, storage, seats and the published-page badge.
+- **Seats** — extra members on a shared team, bought per seat at the plan's
+  `seatPriceCents`. Seats ride the plan term. A team that ends up over its seats
+  gets a 14-day grace, after which members beyond the count become **read-only**;
+  nobody is ever removed, so restoring is instant.
+- **Marketplace** — designers sell templates `free`, `included` (unlocked by a plan)
+  or `exclusive` (bought once, platform takes 30% by default). All three collapse to
+  one entitlement check.
 
-There is no payment gateway and no automated checkout, and this is a deliberate stage, not an
-omission: it lets plans be sold and enforced before any PCI surface exists.
-
-1. A customer opens the **full-screen upgrade flow** (`/billing/upgrade`, its own `(focus)` route
-   group with no sidebar — committing to a payment while the rest of the app is one click away is
-   how people end up with a half-finished order). Three steps: choose a plan, review what changes,
-   confirm. `POST /orders/request` reads the price off the plan — never off the request body — and
-   writes a `pending` order with a quotable `orderNumber`.
-   **A space may hold one open order at a time.** The flow checks for one *before* offering the
-   picker and replaces step one with a reminder carrying two exits — wait, or withdraw
-   (`PATCH /orders/cancel/:id`, the only write a non-admin may make to `orders`, and only while the
-   order is still `pending`). The API returns `409` as a backstop for the stale-tab case; the point
-   of the up-front check is that nobody meets it. Two open orders would mean two order numbers
-   against one bank transfer and an operator with no way to tell which the money was for.
-2. They transfer the amount out of band, quoting that number.
-3. An operator marks the order **paid** in `/admin/orders`. The `afterChange` hook on `orders` is
-   **the single provisioning path** in the codebase: it creates or extends the team's subscription
-   (or, later, issues a template licence). Nothing else grants an entitlement, so "who is entitled
-   to what, and why" is answerable from one place.
-4. Terms lapse rather than renew. Nobody can be charged without starting a new order.
-
-A **template purchase** is the same four steps with a different subject: the price comes from
-`templates.listing`, the revenue split is frozen onto the order at request time (so changing the
-platform's share never re-prices a sale already made), and the `→ paid` hook issues a `licenses`
-row instead of extending a subscription.
-
----
+**Payment is manual by design.** No gateway, no card on file, nothing recurring: a
+customer requests, transfers by bank quoting an order number, and an operator marks
+the order paid — the single act that grants anything. What is still missing is
+named plainly in the monetization doc, and the two biggest are **payouts** and
+**notifications of any kind**.
 
 ## 9. Roadmap
 
@@ -572,6 +554,17 @@ generally: the current binding is scalar-only.
 - **[Editor] Content fields are scalar-only.** Repeatable fields (galleries, gift accounts, an
   agenda) need a GrapesJS data-collection repeater. This blocks two roadmap items (§9a.2 and photo
   galleries), and is the most-requested shape.
+- **[Seats] The read/write split is powerful and therefore dangerous.** `contentManage`,
+  `userCanManageContent`, `canManageMedia`, `attachTeamBeforeChange` and
+  `POST /invitations/from-template` all now scope writes to *seated* members, while reads stay
+  team-wide. A bug in `effectiveSeats` or `seatedMemberIds` would silently strip write access from
+  paying customers — so both fail **open** on a resolution error, personal spaces short-circuit
+  first, and `seats.int.spec.ts` asserts the *seated* member is unaffected rather than only that the
+  unseated one is blocked. Keep that positive assertion whatever else changes.
+- **[Seats] Purchased seats are never re-charged.** They live on the subscription row and survive
+  renewal and plan changes, so a team pays once and keeps them for as long as the subscription
+  exists. That is current behaviour rather than a considered price — the open question is recorded
+  in `docs/business/monetization.md` §7.
 - **[Marketplace] Payouts are the last manual step, and the least visible.** `/studio/earnings` is a
   report: it states what was sold and what is owed, and says plainly that there is no balance to
   withdraw. Nothing computes a royalty for a plan-included use — those are counted only. Before
@@ -659,6 +652,7 @@ generally: the current binding is scalar-only.
 - **Seeds:** `apps/api/src/seeds/{index,first-users,user-test,ensure-user}.ts` — platform accounts (`admin`, `sys-admin`) and fixture users, all find-or-create via `ensureSeedUser`. Credentials override with `SEED_{ADMIN,SYSADMIN}_{USERNAME,EMAIL,PASSWORD}`; default-password accounts are refused outside dev/test. Seeds run from `onInit`, and the integration suite boots one Payload per vitest worker, so `ensureSeedUser` has to survive racing itself — it lets the `username` unique index arbitrate and re-reads the winner, the same shape as `ensurePersonalTeam`.
 - **Role split:** `apps/web/components/providers/server-auth.ts` (`requireRole`), `apps/web/components/constants.ts` (`DESIGNER_ROLES` / `ADMIN_ROLES` / `TEMPLATE_CATEGORY_OPTIONS`), route guards at `app/(auth)/(panel)/{templates,users}/layout.tsx` and `app/(auth)/(panel-editor)/templates/layout.tsx`, nav `components/pages/panel/nav-main.tsx`
 - **Marketplace:** listing rules `apps/api/src/collections/Templates/listing.ts` (status/model enums, transition graph, submission validation); fields + admin-only access `Templates/listing-fields.ts`; **the data gate** `Templates/data-access.ts`; **the one entitlement question** `apps/api/src/utils/template-access.ts` (`resolveTemplateAccess`, `licensedTemplateIds`); endpoints `Templates/endpoints/{template-listing,templates-marketplace,template-marketplace-detail,marketplace-projection}.ts` and **`Invitations/endpoints/invitation-from-template.ts`** (server-side copy-on-use — the change that makes any of it sellable); web: `app/(public)/marketplace/{page,[slug]/page}.tsx`, `components/pages/marketplace/listing-card.tsx`, `components/pages/public/marketplace-data.ts`, `components/pages/panel/{use-template-dialog,marketplace-listing-card}.tsx`, `app/(auth)/(panel)/studio/earnings/page.tsx`, `app/(auth)/(panel)/admin/marketplace/page.tsx`
+- **Seats:** cutoff + grace maths `apps/api/src/utils/team-seats.ts` (`effectiveSeats`, `seatedMemberIds`); **the write scope** `getWritableTeamIds` in `apps/api/src/utils/content-access.ts` — read stays team-wide, write narrows to seated; join flow `apps/api/src/collections/Teams/endpoints/team-join.ts` + `collections/TeamJoinRequests/`; web `components/pages/panel/teams/{buy-seats-dialog,join-link-card,join-team-flow}.tsx`, `app/(auth)/(focus)/join/[code]/`
 - **Billing & entitlements:** resolver `apps/api/src/utils/entitlements.ts` (`resolveTeamEntitlements`, `quotaError`) — **the only place anything asks what a team may do**; limits `apps/api/src/utils/quota-hooks.ts` (registered *after* `attachTeamBeforeChange`, which is what resolves `data.team`); plan shape `apps/api/src/collections/Plans/features.ts` (`PlanEntitlements`, `FREE_FALLBACK`, `INTERVAL_MONTHS`); provisioning `apps/api/src/collections/Orders/provisioning.ts`; endpoints `Orders/endpoints/order-request.ts`, `Plans/endpoints/plans-public.ts`, `Teams/endpoints/team-entitlements.ts`; seed `apps/api/src/seeds/plans.ts`; web `app/(auth)/(panel)/billing/page.tsx`, `components/pages/panel/billing/`, `app/(auth)/(panel)/admin/{orders,subscriptions}/`, `components/pages/public/public-plans.ts`, `components/pages/public/watermark.tsx`
 - **Shared headless renderer:** `packages/editor/src/render/render-project-data.ts` (`renderProjectData`)
 - **App editor:** `apps/web/components/pages/editor/{editor.tsx (UserEditor), resource-editor.tsx, editor-page.tsx, editor-config.tsx, runtime-plugins.ts}`

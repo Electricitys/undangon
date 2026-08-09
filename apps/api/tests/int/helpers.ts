@@ -59,6 +59,7 @@ export type CleanableCollection =
   | 'orders'
   | 'licenses'
   | 'template-usages'
+  | 'team-join-requests'
 
 export const deleteDocs = async (
   payload: Payload,
@@ -83,6 +84,41 @@ export const deleteTagsBySlug = async (payload: Payload, slugs: string[]) => {
   await payload
     .delete({ collection: 'tags', where: { slug: { in: slugs } }, overrideAccess: true })
     .catch(() => undefined)
+}
+
+/**
+ * Gives a team a paid plan with `seats` seats, and returns the ids to clean up.
+ *
+ * Needed by any spec whose fixture is a *shared team with more than one member*:
+ * seats are enforced on create as well as update now, and an unseated member is
+ * read-only — so a two-person team on the default single-seat plan is not a
+ * neutral fixture, it is a team with one person locked out. Specs about access
+ * control or media should not have to know that, hence this helper.
+ */
+export const grantTeamSeats = async (
+  payload: Payload,
+  teamId: number,
+  seats: number,
+): Promise<{ planId: number; subscriptionId: number }> => {
+  const plan = await payload.create({
+    collection: 'plans',
+    data: {
+      slug: `seats-fixture-${uid()}`,
+      name: 'Seats Fixture',
+      priceCents: 1000,
+      isPublic: false,
+      features: { seats, maxInvitations: null, maxTemplates: null, storageMb: null },
+    },
+    overrideAccess: true,
+  })
+
+  const subscription = await payload.create({
+    collection: 'subscriptions',
+    data: { team: teamId, plan: plan.id, status: 'active' },
+    overrideAccess: true,
+  })
+
+  return { planId: plan.id, subscriptionId: subscription.id }
 }
 
 export type UploadFile = { data: Buffer; mimetype: string; name: string; size: number }
@@ -123,8 +159,12 @@ export const imageFile = async (
  * hundreds of them.
  */
 export const bulkyImageFile = async (
+  // 800x600 of noise is ~1.4 MB — comfortably over the 1 MB quota the storage spec
+  // sets, while staying cheap enough that generating it *and* the four resized
+  // variants Payload derives finishes inside a normal test timeout. 1200x900 was
+  // three times the bytes for no extra signal.
   name = `noise-${uid()}.png`,
-  { width = 1200, height = 900 }: { width?: number; height?: number } = {},
+  { width = 800, height = 600 }: { width?: number; height?: number } = {},
 ): Promise<UploadFile> => {
   const pixels = Buffer.allocUnsafe(width * height * 3)
   for (let i = 0; i < pixels.length; i += 1) pixels[i] = Math.floor(Math.random() * 256)

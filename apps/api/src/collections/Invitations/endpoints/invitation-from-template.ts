@@ -4,7 +4,7 @@ import { contentFieldDefaults } from '@repo/editor/content-fields'
 import type { Invitation, Template } from '@/payload-types'
 import { authNormalize } from '@/utils/user-normalize'
 import { relId } from '@/utils/rel-id'
-import { getUserTeamIds } from '@/utils/content-access'
+import { getWritableTeamIds } from '@/utils/content-access'
 import { ensurePersonalTeam } from '@/utils/ensure-personal-team'
 import { badRequest, forbidden, notFound } from '@/utils/endpoint-responses'
 import { resolveTemplateAccess } from '@/utils/template-access'
@@ -54,7 +54,8 @@ export const InvitationFromTemplateHandler: PayloadHandler = async (req) => {
     let teamId: number
     if (body.teamId) {
       teamId = Number(body.teamId)
-      const memberOf = await getUserTeamIds(req, user.id)
+      // Writable, not merely a member — this creates content in the team.
+      const memberOf = await getWritableTeamIds(req, user.id)
       if (!memberOf.includes(teamId)) return forbidden()
     } else {
       teamId = (await ensurePersonalTeam(payload, user.id, req)).id

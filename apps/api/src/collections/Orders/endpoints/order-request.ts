@@ -8,13 +8,16 @@ import { getUserTeamIds } from '@/utils/content-access'
 import { splitRevenue } from '../statuses'
 import { badRequest, forbidden, notFound } from '@/utils/endpoint-responses'
 import { findOpenOrder, ORDER_ALREADY_OPEN, orderSummary } from '../open-order'
+import { findLiveSubscription } from '@/collections/Subscriptions/live'
 import { isListed, isPriced } from '@/collections/Templates/listing'
 
 const bodySchema = z.object({
-  type: z.enum(['subscription', 'template_purchase']),
+  type: z.enum(['subscription', 'template_purchase', 'seat_addon']),
   planId: z.union([z.string(), z.number()]).optional(),
   templateId: z.union([z.string(), z.number()]).optional(),
   teamId: z.union([z.string(), z.number()]).optional(),
+  // Seat orders only. Bounded because this is a quantity a person types.
+  quantity: z.number().int().min(1).max(500).optional(),
   note: z.string().max(500).optional(),
 })
 
@@ -62,8 +65,58 @@ export const OrderRequestHandler: PayloadHandler = async (req) => {
     let sellerTeam: number | undefined
     let platformFeeCents = 0
     let sellerNetCents = 0
+    let seatQuantity: number | undefined
 
-    if (body.type === 'subscription') {
+    if (body.type === 'seat_addon') {
+      // Seats extend a subscription rather than granting one, so every guard here
+      // is about the *state the team is already in* — which is why this branch
+      // reads the team and its live subscription rather than a catalogue row.
+      const team = await payload.findByID({
+        collection: 'teams',
+        id: teamId,
+        depth: 0,
+        overrideAccess: true,
+        req,
+      })
+
+      // A personal space is a team of one by construction. Selling it a second
+      // seat would sell something that can never be filled.
+      if (team.isPersonal) {
+        return badRequest('A personal space is always one seat. Create a team to add people.')
+      }
+
+      // Buying commits the team to a transfer, so it is the owner's decision —
+      // and `teams.owner` is the only role with write power (see Teams.access.ts),
+      // not `members[].role`, which nothing reads.
+      if (relId(team.owner) !== currentUser.id) {
+        return forbidden()
+      }
+
+      const live = await findLiveSubscription(payload, teamId, req)
+      if (!live) {
+        return badRequest(
+          'Seats are added to a paid plan. Upgrade the space first, then buy seats for it.',
+        )
+      }
+
+      const plan = (await payload
+        .findByID({ collection: 'plans', id: relId(live.plan) as number, depth: 0, overrideAccess: true, req })
+        .catch(() => null)) as Plan | null
+
+      // An empty seat price is the flag: it is how the single-seat tiers opt out
+      // of seat purchasing without a second boolean to keep in step.
+      if (!plan?.seatPriceCents) {
+        return badRequest('This plan does not sell extra seats.')
+      }
+
+      const quantity = body.quantity ?? 0
+      if (quantity < 1) return badRequest('Choose how many seats to add.')
+
+      planId = plan.id
+      amountCents = plan.seatPriceCents * quantity
+      currency = plan.currency ?? 'IDR'
+      seatQuantity = quantity
+    } else if (body.type === 'subscription') {
       if (!body.planId) return badRequest('A plan is required.')
       const plan = (await payload.findByID({
         collection: 'plans',
@@ -158,6 +211,7 @@ export const OrderRequestHandler: PayloadHandler = async (req) => {
         ...(planId ? { plan: planId } : {}),
         ...(templateId ? { template: templateId } : {}),
         ...(sellerTeam ? { sellerTeam } : {}),
+        ...(seatQuantity ? { quantity: seatQuantity } : {}),
         amountCents,
         currency,
         platformFeeCents,

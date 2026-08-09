@@ -123,6 +123,24 @@ export const Plans: CollectionConfig = {
         },
       ],
     },
+    {
+      /**
+       * What one extra seat costs on top of this plan.
+       *
+       * A price, not an entitlement, so it lives here rather than in `features` —
+       * that group is the contract the quota hooks enforce, and nothing enforces a
+       * price. Leaving it empty is meaningful: **a plan with no seat price cannot
+       * have seats bought against it**, which is how the Free and Personal tiers
+       * stay out of seat purchasing without a second flag.
+       */
+      name: 'seatPriceCents',
+      type: 'number',
+      min: 0,
+      admin: {
+        description:
+          'Minor units, per extra seat. Leave empty to disable buying seats on this plan.',
+      },
+    },
     PlanFeaturesField,
     {
       name: 'marketingFeatures',

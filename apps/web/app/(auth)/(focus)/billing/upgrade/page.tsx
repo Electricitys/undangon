@@ -1,4 +1,8 @@
+import type { Metadata } from "next";
+import { APP_NAME } from "@/components/constants";
 import { UpgradeFlow } from "@/components/pages/panel/billing/upgrade-flow";
+
+export const metadata: Metadata = { title: `Upgrade · ${APP_NAME}` };
 
 /**
  * `/billing/upgrade` — full screen, no sidebar (see the `(focus)` layout).

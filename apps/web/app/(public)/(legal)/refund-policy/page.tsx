@@ -104,6 +104,13 @@ export default function RefundPolicyPage() {
                   money and we never activated a plan, that is a full refund with
                   no time limit — tell us and we will trace it.
                 </li>
+                <li>
+                  <strong>Seats.</strong> Extra seats follow the same windows as the
+                  plan they were added to. They are{" "}
+                  <strong>not pro-rated</strong>: removing a member part-way through
+                  a period does not refund that seat, and the seat stays available
+                  for someone else until the period ends.
+                </li>
               </ul>
             </>
           ),

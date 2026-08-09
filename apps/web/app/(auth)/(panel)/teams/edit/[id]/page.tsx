@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { useShow, useUpdate, useDelete } from "@refinedev/core";
+import { useShow, useUpdate, useDelete, useCustom, useList } from "@refinedev/core";
 import { toast } from "sonner";
-import { Trash2, UserPlus } from "lucide-react";
+import { Trash2, UserPlus, UsersRoundIcon } from "lucide-react";
 
 import { Team, User } from "@/components/providers/payload-types";
 import { clientSDK } from "@/components/providers/client-sdk";
@@ -23,6 +23,11 @@ import {
   CardHeader,
   CardTitle,
 } from "@repo/ui/components/ui/card";
+import { UsageMeter } from "@/components/pages/panel/billing/usage-meter";
+import { BuySeatsDialog } from "@/components/pages/panel/teams/buy-seats-dialog";
+import { JoinLinkCard } from "@/components/pages/panel/teams/join-link-card";
+import type { EntitlementsResponse } from "@/components/pages/panel/billing/types";
+import type { Plan } from "@/components/providers/payload-types";
 import {
   Select,
   SelectContent,
@@ -76,11 +81,25 @@ export default function TeamManagePage() {
   const [name, setName] = useState("");
   const [identifier, setIdentifier] = useState("");
   const [adding, setAdding] = useState(false);
+  const [buyingSeats, setBuyingSeats] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
 
   useEffect(() => {
     if (team?.name) setName(team.name);
   }, [team?.name]);
+
+  const { result: entitlementsResult } = useCustom<EntitlementsResponse>({
+    url: `/teams/${teamId}/entitlements`,
+    method: "get",
+    queryOptions: { enabled: Boolean(teamId) },
+  });
+
+  // Only to learn the seat price of the plan this team is on; the entitlement
+  // endpoint returns what a plan *permits*, not what it costs.
+  const { result: plansResult } = useList<Plan>({
+    resource: "plans",
+    pagination: { pageSize: 20 },
+  });
 
   if (isLoading || !team) {
     return (
@@ -93,6 +112,18 @@ export default function TeamManagePage() {
   const members = team.members ?? [];
   const isOwner = relId(team.owner) === user?.id;
   const canManage = isOwner; // access control also enforces this server-side
+
+  const entitlements = entitlementsResult?.data?.entitlements;
+  // The grace allowance, when one is running, is what actually applies — the
+  // entitlement alone would understate a lapsed team's seats and show a warning
+  // for people who can still write.
+  const graceSeats = team.seatGraceUntil && new Date(team.seatGraceUntil) > new Date()
+    ? (team.seatGraceSeats ?? 0)
+    : 0;
+  const seats = Math.max(entitlements?.seats ?? 1, graceSeats);
+  const seatsLeft = seats - members.length;
+  const currentPlan = plansResult?.data?.find((p) => p.id === entitlements?.planId);
+  const canBuySeats = Boolean(isOwner && !team.isPersonal && currentPlan?.seatPriceCents);
 
   const saveMembers = (next: MemberRow[], successMsg: string) => {
     update(
@@ -233,12 +264,45 @@ export default function TeamManagePage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Members</CardTitle>
-          <CardDescription>
-            {members.length} member{members.length === 1 ? "" : "s"}
-          </CardDescription>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                <UsersRoundIcon className="text-muted-foreground size-4" />
+                Members
+              </CardTitle>
+              <CardDescription>
+                {members.length} member{members.length === 1 ? "" : "s"} ·{" "}
+                {seats} seat{seats === 1 ? "" : "s"}
+              </CardDescription>
+            </div>
+            {canBuySeats && (
+              <Button size="sm" variant="outline" onClick={() => setBuyingSeats(true)}>
+                <UserPlus className="size-4" /> Add seats
+              </Button>
+            )}
+          </div>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
+          {!team.isPersonal && (
+            <UsageMeter label="Seats used" used={members.length} limit={seats} />
+          )}
+
+          {/* The page used to know nothing about the limit, so running out
+              surfaced only as a red toast from a rejected write. */}
+          {!team.isPersonal && seatsLeft <= 0 && canManage && (
+            <p className="text-sm text-amber-600 dark:text-amber-500">
+              {members.length > seats
+                ? `This space has ${members.length - seats} more member${
+                    members.length - seats === 1 ? "" : "s"
+                  } than seats. ` +
+                  "Members beyond the limit can read but not edit."
+                : "Every seat is taken."}{" "}
+              {canBuySeats
+                ? "Add a seat to make room."
+                : "Upgrade the plan from Billing to add more."}
+            </p>
+          )}
+
           {canManage && (
             <div className="flex items-end gap-2">
               <Field className="flex-1">
@@ -256,7 +320,13 @@ export default function TeamManagePage() {
                   }}
                 />
               </Field>
-              <Button onClick={handleAddMember} disabled={adding || !identifier.trim()}>
+              <Button
+                onClick={handleAddMember}
+                disabled={adding || !identifier.trim() || (!team.isPersonal && seatsLeft <= 0)}
+                title={
+                  !team.isPersonal && seatsLeft <= 0 ? "No seats left" : undefined
+                }
+              >
                 {adding ? <Spinner /> : <UserPlus className="size-4" />}
                 Add
               </Button>
@@ -325,6 +395,19 @@ export default function TeamManagePage() {
         </CardContent>
       </Card>
 
+      {!team.isPersonal && (
+        <JoinLinkCard
+          teamId={Number(teamId)}
+          joinCode={team.joinCode}
+          canManage={canManage}
+          seatsLeft={seatsLeft}
+          onMemberAdded={() => {
+            refetch();
+            refetchTeams();
+          }}
+        />
+      )}
+
       {canManage && !team.isPersonal && (
         <Card className="border-destructive/40">
           <CardHeader>
@@ -342,6 +425,15 @@ export default function TeamManagePage() {
           </CardContent>
         </Card>
       )}
+
+      <BuySeatsDialog
+        teamId={Number(teamId)}
+        seatPriceCents={currentPlan?.seatPriceCents}
+        currentSeats={seats}
+        membersCount={members.length}
+        open={buyingSeats}
+        onOpenChange={setBuyingSeats}
+      />
 
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <DialogContent>

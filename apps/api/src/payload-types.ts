@@ -82,6 +82,7 @@ export interface Config {
     orders: Order;
     licenses: License;
     'template-usages': TemplateUsage;
+    'team-join-requests': TeamJoinRequest;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -107,6 +108,7 @@ export interface Config {
     orders: OrdersSelect<false> | OrdersSelect<true>;
     licenses: LicensesSelect<false> | LicensesSelect<true>;
     'template-usages': TemplateUsagesSelect<false> | TemplateUsagesSelect<true>;
+    'team-join-requests': TeamJoinRequestsSelect<false> | TeamJoinRequestsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -288,6 +290,12 @@ export interface Team {
   isPersonal?: boolean | null;
   personalKey?: string | null;
   owner?: (number | null) | User;
+  joinCode?: string | null;
+  seatGraceUntil?: string | null;
+  /**
+   * The lapsed allowance, kept until the grace ends.
+   */
+  seatGraceSeats?: number | null;
   /**
    * Shown on marketplace listings by this space.
    */
@@ -569,6 +577,10 @@ export interface Plan {
   priceCents?: number | null;
   currency?: string | null;
   /**
+   * Minor units, per extra seat. Leave empty to disable buying seats on this plan.
+   */
+  seatPriceCents?: number | null;
+  /**
    * What this plan permits. Leave a number empty for unlimited. The limits and the watermark are enforced in code; the two marketplace flags are read but not yet gated.
    */
   features?: {
@@ -668,13 +680,17 @@ export interface Order {
    * Quoted by the customer on their transfer.
    */
   orderNumber?: string | null;
-  type: 'subscription' | 'template_purchase';
+  type: 'subscription' | 'template_purchase' | 'seat_addon';
   status: 'pending' | 'paid' | 'canceled' | 'refunded';
   /**
    * The buyer.
    */
   team?: (number | null) | Team;
   requestedBy?: (number | null) | User;
+  /**
+   * Seats bought, on a `seat_addon` order. Empty on every other type.
+   */
+  quantity?: number | null;
   plan?: (number | null) | Plan;
   template?: (number | null) | Template;
   /**
@@ -739,6 +755,23 @@ export interface TemplateUsage {
    * The user's plan at the time — frozen, because plans get renamed.
    */
   planSlug?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Pending asks to join a team via its share link. Approved by the team owner.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "team-join-requests".
+ */
+export interface TeamJoinRequest {
+  id: number;
+  team?: (number | null) | Team;
+  user?: (number | null) | User;
+  requestKey?: string | null;
+  status: 'pending' | 'approved' | 'declined' | 'withdrawn';
+  decidedBy?: (number | null) | User;
+  decidedAt?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -821,6 +854,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'template-usages';
         value: number | TemplateUsage;
+      } | null)
+    | ({
+        relationTo: 'team-join-requests';
+        value: number | TeamJoinRequest;
       } | null);
   globalSlug?: string | null;
   user:
@@ -1023,6 +1060,9 @@ export interface TeamsSelect<T extends boolean = true> {
   isPersonal?: T;
   personalKey?: T;
   owner?: T;
+  joinCode?: T;
+  seatGraceUntil?: T;
+  seatGraceSeats?: T;
   publicProfile?:
     | T
     | {
@@ -1136,6 +1176,7 @@ export interface PlansSelect<T extends boolean = true> {
   interval?: T;
   priceCents?: T;
   currency?: T;
+  seatPriceCents?: T;
   features?:
     | T
     | {
@@ -1191,6 +1232,7 @@ export interface OrdersSelect<T extends boolean = true> {
   status?: T;
   team?: T;
   requestedBy?: T;
+  quantity?: T;
   plan?: T;
   template?: T;
   sellerTeam?: T;
@@ -1233,6 +1275,20 @@ export interface TemplateUsagesSelect<T extends boolean = true> {
   team?: T;
   via?: T;
   planSlug?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "team-join-requests_select".
+ */
+export interface TeamJoinRequestsSelect<T extends boolean = true> {
+  team?: T;
+  user?: T;
+  requestKey?: T;
+  status?: T;
+  decidedBy?: T;
+  decidedAt?: T;
   updatedAt?: T;
   createdAt?: T;
 }

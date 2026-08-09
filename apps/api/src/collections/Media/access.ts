@@ -1,5 +1,5 @@
 import type { Access, FieldAccess, Where } from 'payload'
-import { getUserTeamIds, isAdmin } from '@/utils/content-access'
+import { getUserTeamIds, getWritableTeamIds, isAdmin } from '@/utils/content-access'
 import { authNormalize } from '@/utils/user-normalize'
 
 /**
@@ -28,8 +28,13 @@ export const isAdminField: FieldAccess = ({ req }) =>
 const teamScopedWhere = async (
   req: Parameters<Access>[0]['req'],
   userId: number,
+  /** Narrow to seats the user actually holds — write paths only. */
+  scope: 'read' | 'write' = 'read',
 ): Promise<Where[]> => {
-  const teamIds = await getUserTeamIds(req, userId)
+  const teamIds =
+    scope === 'write'
+      ? await getWritableTeamIds(req, userId)
+      : await getUserTeamIds(req, userId)
   const or: Where[] = [{ and: [{ team: { exists: false } }, { owner: { equals: userId } }] }]
   if (teamIds.length) or.unshift({ team: { in: teamIds } })
   return or
@@ -70,7 +75,10 @@ export const canManageMedia: Access = async ({ req }) => {
 
   const and: Where[] = [
     { scope: { not_equals: 'platform' } },
-    { or: await teamScopedWhere(req, user.id) },
+    // Uploading and deleting are writes, so an unseated member cannot do either
+    // — though they keep seeing the library (`canReadMedia` above), which is what
+    // makes a published invitation's images keep working for them.
+    { or: await teamScopedWhere(req, user.id, 'write') },
   ]
   return { and }
 }

@@ -109,6 +109,17 @@ export const Orders: CollectionConfig = {
       admin: { description: 'The buyer.' },
     },
     { name: 'requestedBy', type: 'relationship', relationTo: 'users' },
+    {
+      // Seat orders only. Kept off `amountCents` deliberately: the amount is what
+      // was agreed and must never be recomputed, while the quantity is what gets
+      // added to `subscriptions.seats` when the order is paid.
+      name: 'quantity',
+      type: 'number',
+      min: 1,
+      admin: {
+        description: 'Seats bought, on a `seat_addon` order. Empty on every other type.',
+      },
+    },
     { name: 'plan', type: 'relationship', relationTo: 'plans', index: true },
     { name: 'template', type: 'relationship', relationTo: 'templates', index: true },
     {

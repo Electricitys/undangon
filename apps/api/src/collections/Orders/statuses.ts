@@ -1,9 +1,14 @@
 /**
- * What an order is for. Both kinds are recorded and provisioned identically —
+ * What an order is for. All three are recorded and provisioned identically —
  * a customer asks, an operator confirms the transfer, and `afterChange` hands
  * out whatever the order bought.
+ *
+ * `seat_addon` is the only one that carries a `quantity`, and the only one that
+ * modifies an entitlement the team already has rather than granting a new one.
+ *
+ * Adding a value requires a migration: this is a real Postgres enum.
  */
-export const ORDER_TYPES = ['subscription', 'template_purchase'] as const
+export const ORDER_TYPES = ['subscription', 'template_purchase', 'seat_addon'] as const
 
 export type OrderType = (typeof ORDER_TYPES)[number]
 

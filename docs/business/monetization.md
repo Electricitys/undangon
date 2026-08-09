@@ -1,0 +1,322 @@
+# Monetization — the business process
+
+> **This document describes what the code does today, not what it should do.**
+> Where the two disagree, the code is right and this file is the bug. Every
+> "not built" note below is a statement of fact, checked against the running
+> application — not a roadmap.
+>
+> `PROJECT_BRIEF.md` covers architecture and defers here for money.
+> The public [legal pages](../../apps/web/app/(public)/(legal)/) are what customers
+> are *promised*; nothing here may contradict them.
+>
+> **Last verified against the code:** 9 August 2026.
+
+---
+
+## 1. The model in one page
+
+Undangon makes money two ways, and both run through one ledger.
+
+| Stream | What is sold | Who pays | Who is paid |
+|---|---|---|---|
+| **Plans** | A tier with enforced limits, per team | The team owner | The platform |
+| **Seats** | One extra person on a team's plan | The team owner | The platform |
+| **Marketplace** | A template, or plan-included access to many | A customer | The designer, minus a platform cut |
+
+**There is no payment gateway.** Every purchase is a *request* recorded in-app, a
+bank transfer made out of band, and an operator confirming it. That is a
+deliberate stage, not an omission: it lets plans and templates be sold and
+enforced before any PCI surface exists. Nothing recurs, nothing auto-charges, and
+no card details are stored anywhere.
+
+**The billable subject is always the `team`.** A personal space *is* a team
+(`isPersonal`, unique `personalKey`), so one subscription row covers solo and
+shared use with a single resolution path. Nothing is ever billed to a user.
+
+---
+
+## 2. Actors — who can do what
+
+Read this section first to answer "can X do Y".
+
+### Customer (any signed-in user, `roles: ['user']`)
+- Create invitations, upload assets, publish pages — subject to their team's plan.
+- Use `free` marketplace templates; use `included` ones if their plan grants it;
+  buy `exclusive` ones.
+- Request a plan upgrade for a space they own, and withdraw that request while it
+  is unpaid.
+- Ask to join a team via a share link.
+
+### Team owner (`teams.owner` — **not** `members[].role`)
+`members[].role` exists in the schema and is read by *nothing*. `teams.owner` is
+the only role with power, and it is the only one access control checks.
+- Everything a customer can, plus:
+- Add and remove members, rename and delete the team.
+- **Buy seats** — the only actor who can.
+- Approve or decline join requests; regenerate the join link.
+
+### Designer (`roles: ['designer']`, or `admin`)
+- Author templates (`/templates` is role-gated by `requireRole(DESIGNER_ROLES)`).
+- Set marketplace terms and submit a template for review.
+- See earnings: sales of their templates and every use of them.
+- **Cannot** approve their own listing, set the platform's cut, or write a review
+  note — all three are admin-only fields.
+
+### Operator (`roles: ['admin']` or `['system-admin']`)
+- Mark orders paid, canceled, refunded. **This is the only way money becomes an
+  entitlement.**
+- Grant, extend and cancel subscriptions directly (comps, partners, migrations).
+- Approve, reject and take down marketplace listings.
+- Edit the price list in Payload admin (`:3001/admin/collections/plans`).
+- Exempt from every quota — an operator fixing an account must not be blocked by
+  that account's plan.
+
+---
+
+## 3. Lifecycles
+
+### `orders.status` — the money record
+```
+            ┌────────► paid ────────► refunded
+pending ────┤          (provisions)   (reverses nothing — see §7)
+            └────────► canceled
+```
+- `pending` → `paid` is the **only** transition that grants anything.
+- The buyer may self-cancel a `pending` order (`PATCH /orders/cancel/:id`). A
+  `paid` one is a refund question and only an operator can touch it.
+- Nothing else may write `orders`: create/update/delete are admin-only, because
+  `amountCents` and `status` live on the same row, so a client-authored order is
+  a client-authored price.
+
+### `subscriptions.status` — the team's plan
+```
+trialing ─┐
+          ├─► active ─┬─► past_due ─┐
+          │           ├─► canceled ─┼─► (team falls back to the default plan)
+          └───────────┴─► expired ──┘
+```
+- Only `active` and `trialing` grant anything (`isLiveStatus`). `past_due`
+  deliberately does not: with manual billing, "past due" means the transfer never
+  arrived, and a grace period nobody can revoke is a free plan with extra steps.
+- **Expiry is lazy.** There is no scheduler. `resolveTeamEntitlements` treats a
+  past `currentPeriodEnd` as expired *on read* and best-effort flips the row.
+
+### `templates.listing.status` — the shop
+```
+none ──► pending ──┬─► listed ──┬─► delisted ──┐
+  ▲                │            └─► none       │
+  │                └─► rejected ──► pending    │
+  └───────────────────────────────────────────-┘
+```
+- A **designer** may: `none→pending`, `pending→none` (withdraw),
+  `listed→none` (take down their own), `rejected→pending`, `delisted→pending`.
+- An **operator** may do everything, including `pending→listed` and
+  `→rejected`/`→delisted`.
+- The full graph is `DESIGNER_LISTING_TRANSITIONS` / `ADMIN_LISTING_TRANSITIONS`
+  in `apps/api/src/collections/Templates/listing.ts`.
+
+### Seats — the grace states
+A team is in one of three states, derived rather than stored as a status:
+
+| State | Condition | Effect |
+|---|---|---|
+| Within seats | `members ≤ seats` | Everyone writes |
+| **In grace** | over seats, `teams.seatGraceUntil` in the future | Everyone still writes |
+| Restricted | over seats, grace elapsed or absent | Members beyond the seat count are **read-only** |
+
+Grace is opened by `resolveTeamEntitlements` on the same lazy branch that expires
+a subscription, and closed by `provisionSubscription` when the team pays again.
+
+---
+
+## 4. The flows
+
+### 4a. Upgrading a plan
+1. `/billing` → **See plans** → `/billing/upgrade`, a full-screen three-step flow
+   (`components/pages/panel/billing/upgrade-flow.tsx`).
+2. Choose → review what changes → confirm. `POST /orders/request`
+   (`Orders/endpoints/order-request.ts`) reads the price from `plans.priceCents`
+   — **never from the request body** — and writes a `pending` order with a
+   quotable `orderNumber`.
+3. Customer transfers, quoting that number. The order stays visible on `/billing`.
+4. Operator marks it paid in `/admin/orders`. `provisionOnPaid`
+   (`Orders/provisioning.ts`) creates or extends the subscription. Early renewal
+   *extends* rather than restarting; purchased seats are carried across.
+5. Terms lapse rather than renew. Nobody can be charged without starting a new
+   order.
+
+### 4b. Buying seats
+1. `/teams/edit/[id]` → **Add seats** (owner only, shared teams only, and only
+   when the current plan has a `seatPriceCents`).
+2. `POST /orders/request` with `type: 'seat_addon'` and a `quantity`. Refused if
+   the team is personal, the caller is not the owner, there is no live
+   subscription, or the plan sells no seats.
+   `amountCents = plan.seatPriceCents × quantity`.
+3. Paid → `provisionSeats` sets
+   `subscriptions.seats = (existing ?? planSeats) + quantity`. **Additive** — writing
+   the quantity alone would reduce a team that had bought seats before.
+
+### 4c. Adding a person
+Two routes, one rule.
+- **Direct:** the owner types an email or username on `/teams/edit/[id]`. Works
+  only for someone who already has an account, and adds them with no consent step.
+- **Join link:** `GET/POST /teams/join/:code` behind `/join/[code]`. The link is a
+  random 16-character capability (`Teams/join-code.ts`), pasted into WhatsApp.
+  Opening it creates a **pending request**; the owner approves on the team page.
+  A pending request **holds no seat**, so a queue may exceed the limit.
+  Regenerating the code revokes every copy of the old link.
+
+Either way the write lands on `teams.members`, so `enforceSeatQuota` is the single
+thing that decides whether there is room.
+
+### 4d. Buying and using a template
+1. `/marketplace` (public, indexable) → a listing page → **Buy this template**.
+2. `POST /orders/request` with `type: 'template_purchase'`. The price comes from
+   `templates.listing.priceCents`; the revenue split is **frozen onto the order**
+   at request time, so changing the platform's cut never re-prices a past sale.
+3. Paid → `provisionLicense` issues a `licenses` row, idempotent through the
+   unique `licenseKey`.
+4. Using it goes through `POST /invitations/from-template`, which resolves the
+   entitlement *before* reading the design, copies server-side, and appends a
+   `template-usages` row recording **which** entitlement applied.
+
+### 4e. Listing a template
+Designer sets terms and submits (`PATCH /templates/listing/:id`) → validated for
+completeness (description, preview image, published, priced if exclusive) and for
+`plan.features.canSellTemplates` → operator approves in `/admin/marketplace` →
+it appears in the shop. Rejection carries a note the designer sees.
+
+### 4f. Lapse → grace → read-only → recovery
+1. `currentPeriodEnd` passes. The next entitlement read flips the subscription to
+   `expired` and stamps `seatGraceUntil = +14 days` and `seatGraceSeats = <the
+   lapsed allowance>` on the team.
+2. During grace everyone still writes; `/billing` shows a dated banner.
+3. After grace, `getWritableTeamIds` drops the team for members beyond the seat
+   count. They keep **reading** everything.
+4. Buying seats or restoring the plan makes them writable again immediately —
+   **no membership row is ever removed**, so nothing has to be re-added.
+
+---
+
+## 5. Invariants
+
+Rules that must not break, and the single place each is enforced.
+
+| Invariant | Enforced by |
+|---|---|
+| One live subscription per team | unique `subscriptions.activeKey` (DB) |
+| One open order per team, across all types | `findOpenOrder` (`Orders/open-order.ts`) |
+| **Only `→ paid` grants anything** | `provisionOnPaid` — the single provisioning path |
+| One answer to "what may this team do" | `resolveTeamEntitlements` (`utils/entitlements.ts`) |
+| One answer to "may this team use this template" | `resolveTemplateAccess` (`utils/template-access.ts`) |
+| One duplicate-licence guard | unique `licenses.licenseKey` |
+| One pending join request per person per team | unique `team-join-requests.requestKey` |
+| Prices are computed server-side, always | `order-request.ts` — the body's amount is ignored |
+| A seat limit is enforced on growth **and** on access | `enforceSeatQuota` + `getWritableTeamIds` |
+| A paid template's design is never served to the unentitled | field access on `templates.data` + `from-template` |
+
+**The derived-unique-key idiom** appears five times (`personalKey`, `activeKey`,
+`licenseKey`, `requestKey`, `joinCode`): a column derived in `beforeChange`, null
+when the row is not in the relevant state, with a unique index. NULLs are distinct
+in Postgres, so history accumulates freely while the live row stays singular. It
+exists because every app-level find-or-create can be raced.
+
+---
+
+## 6. Money arithmetic
+
+- **All amounts are minor units.** IDR has no circulating subunit, so
+  **Rp 49.000 is stored as `4_900_000`**. Misreading this is a 100× error.
+  Display goes through `formatPrice` (`apps/web/components/constants.ts`), which is
+  the only place that divides for *rendering*. One form converts in both
+  directions — the designer's price input in
+  `components/pages/panel/marketplace-listing-card.tsx` shows and accepts whole
+  rupiah, because nobody types `2500000` for Rp 25.000. That is the one file to
+  check first if a price ever looks 100× wrong.
+- **Revenue split** (`splitRevenue`, `Orders/statuses.ts`): the platform fee is
+  rounded and the seller's net is derived, so the two always sum back to the gross
+  and the platform never keeps a stray cent. Default cut is 30%
+  (`DEFAULT_PLATFORM_SHARE_PERCENT`), overridable per listing by an admin.
+- **Seat total** = `subscriptions.seats ?? plan.features.seats`, then
+  `max(that, grace allowance)` while a grace window runs. The grace comparison is a
+  maximum, never a replacement, so a stale stamp can only ever be too generous.
+- **Term length** comes from `INTERVAL_MONTHS`: `one_time` buys 12 months,
+  `monthly` 1, `yearly` 12, `free` is perpetual.
+
+---
+
+## 7. What is deliberately not built
+
+Each of these is a real gap with a known seam. Stated because a business-process
+document that implies more than exists is worse than none.
+
+**No payment gateway.** `POST /orders/request` and the `→ paid` transition are the
+two seams. Integrating one means calling the second from a webhook instead of an
+admin button.
+
+**Nothing recurs.** A term lapses; it never auto-renews. Consequently:
+> **Purchased seats are not re-charged each period.** They live on the
+> subscription row and survive renewal and plan changes. A team that buys five
+> seats keeps them for as long as the subscription exists, paying only the plan
+> price at each renewal. They *are* lost if the subscription lapses entirely and a
+> new one is created later. **This is the largest open pricing question** — it is
+> current behaviour, not a considered decision.
+
+**Refunding reverses nothing.** Marking an order refunded does not cancel a
+subscription, remove seats, or revoke a licence. Deliberate: withdrawing seats can
+lock a colleague out mid-edit, and revoking a template someone has already built on
+is rarely what a refund means. An operator undoes it explicitly.
+
+**No notifications of any kind.** There is no email adapter in the repository
+(`nodemailer`, `@payloadcms/email*` — zero hits). Therefore:
+- Operators discover new orders only by opening `/admin/orders`.
+- Nobody is warned before a term ends, so the whole 14-day seat grace is carried
+  by in-app banners alone. This is the most acute gap.
+- A join request's outcome is visible only next time the person opens the app.
+
+**No payouts.** `/studio/earnings` is a report, not a wallet — it says so on the
+page. Royalties for plan-included uses are **counted, not priced**: there is no
+per-use rate anywhere.
+
+**No public designer profile.** `teams.publicProfile` holds the identity and
+attribution is opt-in, but there is no page for it, so a designer name is text
+rather than a link.
+
+**A priced template's design is extractable from one endpoint.**
+`GET /templates/public/:slug` is anonymous and returns `data`, because the public
+render at `/t/[slug]` needs it. The JSON never reaches a browser (the web app calls
+it server-side and emits HTML), but the endpoint is reachable. Previewing a digital
+good is inherently copyable; accepted rather than fixed.
+
+**The four limits do not behave alike after a downgrade** — and that is intended.
+Invitations, templates and storage block only *growth*: content already made is the
+customer's work, and locking it would be hostile. Seats additionally restrict
+*access*, because a seat is an ongoing grant to another person, not a thing already
+created.
+
+**A seat purchase is blocked while any other order is open**, and vice versa —
+`findOpenOrder` has no type dimension. Intended: one bank transfer at a time keeps
+reconciliation unambiguous.
+
+**Existing plans never gain new fields automatically.** `ensureSeedPlan` never
+modifies an existing row, so after this change an operator must set
+`seatPriceCents` on any plan that predates it — until they do, that plan simply
+cannot sell seats.
+
+---
+
+## 8. Where things live
+
+| Concern | File |
+|---|---|
+| Price list, entitlement shape | `apps/api/src/collections/Plans/{index,features}.ts` |
+| Entitlement resolution, quota errors, grace stamp | `apps/api/src/utils/entitlements.ts` |
+| The four limits | `apps/api/src/utils/quota-hooks.ts` |
+| Seat cutoff and grace maths | `apps/api/src/utils/team-seats.ts` |
+| Read vs write team scope | `apps/api/src/utils/content-access.ts` |
+| Orders, the one provisioning path | `apps/api/src/collections/Orders/` |
+| Join links and requests | `apps/api/src/collections/Teams/endpoints/team-join.ts`, `collections/TeamJoinRequests/` |
+| Marketplace terms and access | `apps/api/src/collections/Templates/{listing,listing-fields,data-access}.ts`, `utils/template-access.ts` |
+| Customer billing | `apps/web/app/(auth)/(panel)/billing/`, `components/pages/panel/billing/` |
+| Operator surfaces | `apps/web/app/(auth)/(panel)/admin/{orders,subscriptions,marketplace}/` |
+| What is pinned by tests | `apps/api/tests/README.md` |

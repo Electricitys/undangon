@@ -3,9 +3,16 @@ import { canCreateTeam, canManageTeam, canReadTeam } from './Teams.access'
 import { authNormalize } from '@/utils/user-normalize'
 import { relId } from '@/utils/rel-id'
 import { personalTeamKey } from '@/utils/ensure-personal-team'
+import { generateJoinCode } from './join-code'
 import { TeamsMineHandler } from './endpoints/teams-mine'
 import { enforceSeatQuota } from '@/utils/quota-hooks'
 import { TeamEntitlementsHandler } from './endpoints/team-entitlements'
+import {
+  TeamJoinDecideHandler,
+  TeamJoinHandler,
+  TeamJoinLinkRegenerateHandler,
+  TeamJoinPreviewHandler,
+} from './endpoints/team-join'
 
 export const Teams: CollectionConfig = {
   slug: 'teams',
@@ -40,6 +47,15 @@ export const Teams: CollectionConfig = {
         // NULLs as distinct, so a user can still own many of those).
         const ownerId = relId(data.owner)
         data.personalKey = data.isPersonal && ownerId ? personalTeamKey(ownerId) : null
+
+        // A shared team always has a join code; a personal space never does —
+        // there is nobody to invite into a team of one, and a code would be a
+        // link that hands out access to someone's private workspace.
+        if (data.isPersonal) {
+          data.joinCode = null
+        } else if (!data.joinCode) {
+          data.joinCode = generateJoinCode()
+        }
 
         return data
       },
@@ -115,6 +131,40 @@ export const Teams: CollectionConfig = {
     },
     {
       /**
+       * The shareable join code. Derived, never client-supplied — read-only here
+       * *and* regenerated only through `POST /teams/:id/join-link/regenerate`, so
+       * an owner cannot PATCH themselves a guessable one like `wedding`.
+       * Regenerating is how a leaked link is revoked; there is no separate
+       * enable/disable flag because a new code makes the old one a 404.
+       */
+      name: 'joinCode',
+      type: 'text',
+      unique: true,
+      index: true,
+      admin: { readOnly: true },
+    },
+    {
+      /**
+       * When a lapsed team stops honouring its old seat count.
+       *
+       * Both grace fields are stamped by `resolveTeamEntitlements` on the same
+       * lazy branch that flips a subscription to `expired`, because there is no
+       * scheduler to sweep. `seatGraceSeats` has to be stored rather than derived:
+       * once the subscription is expired, entitlements resolve to the *default*
+       * plan's single seat, so nothing would remember how many seats to keep
+       * honouring during the window.
+       */
+      name: 'seatGraceUntil',
+      type: 'date',
+      admin: { readOnly: true },
+    },
+    {
+      name: 'seatGraceSeats',
+      type: 'number',
+      admin: { readOnly: true, description: 'The lapsed allowance, kept until the grace ends.' },
+    },
+    {
+      /**
        * Who a marketplace listing is *by*.
        *
        * Attached to the team rather than the user because templates belong to
@@ -187,6 +237,16 @@ export const Teams: CollectionConfig = {
       path: '/:id/entitlements',
       method: 'get',
       handler: TeamEntitlementsHandler,
+    },
+    // The share-link flow. `join/:code` is deliberately mounted above
+    // `:id/join-link` — a code is not an id, and Payload matches in order.
+    { path: '/join/:code', method: 'get', handler: TeamJoinPreviewHandler },
+    { path: '/join/:code', method: 'post', handler: TeamJoinHandler },
+    { path: '/join-requests/:id', method: 'patch', handler: TeamJoinDecideHandler },
+    {
+      path: '/:id/join-link/regenerate',
+      method: 'post',
+      handler: TeamJoinLinkRegenerateHandler,
     },
   ],
 }

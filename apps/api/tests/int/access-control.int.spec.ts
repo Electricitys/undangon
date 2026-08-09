@@ -2,7 +2,14 @@ import { Payload } from 'payload'
 import { describe, it, beforeAll, expect, afterAll } from 'vitest'
 import { Invitation, Team, Template, User } from '@/payload-types'
 import { ensurePersonalTeam } from '@/utils/ensure-personal-team'
-import { createTestUser, deleteDocs, deleteUsers, initPayload, uid } from './helpers'
+import {
+  createTestUser,
+  deleteDocs,
+  deleteUsers,
+  grantTeamSeats,
+  initPayload,
+  uid,
+} from './helpers'
 
 let payload: Payload
 
@@ -22,6 +29,7 @@ describe('Team-scoped access control', () => {
   const createdTemplates: number[] = []
   const createdInvitations: number[] = []
   const createdTeams: number[] = []
+  const seatFixtures: { planId: number; subscriptionId: number }[] = []
 
   beforeAll(async () => {
     payload = await initPayload()
@@ -43,6 +51,13 @@ describe('Team-scoped access control', () => {
       overrideAccess: true,
     })
     createdTeams.push(sharedTeam.id)
+
+    // Two members means two seats. Without this the team sits on the default
+    // single-seat plan and `member` is unseated — read-only — which would make
+    // every write assertion below fail for a reason that has nothing to do with
+    // the access rules this spec is about.
+    const seats = await grantTeamSeats(payload, sharedTeam.id, 2)
+    seatFixtures.push(seats)
   })
 
   it('defaults new content to the creator personal team', async () => {
@@ -185,7 +200,13 @@ describe('Team-scoped access control', () => {
   afterAll(async () => {
     await deleteDocs(payload, 'templates', createdTemplates)
     await deleteDocs(payload, 'invitations', createdInvitations)
+    await deleteDocs(
+      payload,
+      'subscriptions',
+      seatFixtures.map((f) => f.subscriptionId),
+    )
     await deleteDocs(payload, 'teams', createdTeams)
+    await deleteDocs(payload, 'plans', seatFixtures.map((f) => f.planId))
     await deleteUsers(payload, [owner?.id, member?.id, outsider?.id, admin?.id])
   })
 })

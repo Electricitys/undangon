@@ -1,6 +1,7 @@
 import type { CollectionBeforeChangeHook } from 'payload'
 import { authNormalize } from './user-normalize'
-import { isAdmin } from './content-access'
+import { getUserTeamIds, getWritableTeamIds, isAdmin } from './content-access'
+import { quotaError } from './entitlements'
 import { ensurePersonalTeam } from './ensure-personal-team'
 
 const relId = (value: unknown): number | undefined => {
@@ -31,12 +32,23 @@ export const attachTeamBeforeChange: CollectionBeforeChangeHook = async ({
 
   if (data.team && !isAdmin(user.roles)) {
     const teamId = relId(data.team)
-    const team = await req.payload
-      .findByID({ collection: 'teams', id: teamId as number, depth: 0, overrideAccess: true, req })
-      .catch(() => null)
-    const isMember = team?.members?.some((m) => relId(m.member) === user.id)
-    if (!isMember) {
-      throw new Error('You are not a member of the selected team.')
+    // Writable, not merely a member: creating content in a space is a write, so an
+    // unseated member must not be able to plant new rows in it.
+    const writable = await getWritableTeamIds(req, user.id)
+
+    if (!teamId || !writable.includes(teamId)) {
+      // Being a member but not *writable* means the team is over its seats, and
+      // "you are not a member" would be simply untrue — they can see the space,
+      // they are in the list, and they have just been told they cannot type in it
+      // for a reason nobody explained. Worth the extra query to say which it is.
+      const member = teamId ? (await getUserTeamIds(req, user.id)).includes(teamId) : false
+
+      throw quotaError(
+        member
+          ? 'This space has more members than seats, so you have read-only access. ' +
+              'The team owner can add a seat from Teams.'
+          : 'You are not a member of the selected team.',
+      )
     }
   }
 

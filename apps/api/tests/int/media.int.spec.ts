@@ -9,6 +9,7 @@ import {
   deleteDocs,
   deleteTagsBySlug,
   deleteUsers,
+  grantTeamSeats,
   imageFile,
   initPayload,
   textFile,
@@ -176,6 +177,7 @@ describe('Media scopes and access control', () => {
 
   const createdMedia: number[] = []
   const createdTeams: number[] = []
+  let seatFixture: { planId: number; subscriptionId: number } | undefined
 
   beforeAll(async () => {
     payload = await initPayload()
@@ -197,6 +199,10 @@ describe('Media scopes and access control', () => {
       overrideAccess: true,
     })
     createdTeams.push(sharedTeam.id)
+
+    // A two-person team needs two seats, or the teammate is unseated and every
+    // shared-asset write below fails on seats rather than on scope.
+    seatFixture = await grantTeamSeats(payload, sharedTeam.id, 2)
   })
 
   it('lands an upload in the uploader personal team by default', async () => {
@@ -402,7 +408,9 @@ describe('Media scopes and access control', () => {
 
   afterAll(async () => {
     await deleteDocs(payload, 'media', createdMedia)
+    await deleteDocs(payload, 'subscriptions', [seatFixture?.subscriptionId])
     await deleteDocs(payload, 'teams', createdTeams)
+    await deleteDocs(payload, 'plans', [seatFixture?.planId])
     await deleteUsers(payload, [owner?.id, teammate?.id, outsider?.id, admin?.id])
   })
 })

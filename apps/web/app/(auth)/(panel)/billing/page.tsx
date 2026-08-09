@@ -125,6 +125,13 @@ export default function BillingPage() {
     [plans, currentPlanId],
   );
 
+  // Surfaced from the active team rather than the entitlement: the grace window
+  // lives on the team, because it has to outlive the subscription that ended.
+  const graceUntil =
+    activeTeam?.seatGraceUntil && new Date(activeTeam.seatGraceUntil) > new Date()
+      ? activeTeam.seatGraceUntil
+      : null;
+
   const renewal = entitlements?.currentPeriodEnd
     ? dayjs(entitlements.currentPeriodEnd)
     : null;
@@ -184,6 +191,26 @@ export default function BillingPage() {
                   {renewal.format("D MMMM YYYY")}
                 </span>{" "}
                 ({renewal.fromNow()}).
+              </p>
+            )}
+
+            {/* The one warning a team must not miss: people are about to lose the
+                ability to edit, and nothing emails them about it. */}
+            {graceUntil && (
+              <p className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/5 p-3 text-sm">
+                <AlertTriangleIcon className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-500" />
+                <span>
+                  This space is over its seat count. Until{" "}
+                  <span className="font-medium">
+                    {dayjs(graceUntil).format("D MMMM")}
+                  </span>{" "}
+                  everyone can still edit; after that, members beyond the limit can
+                  read but not change anything.{" "}
+                  <Link href="/teams" className="underline">
+                    Review the team
+                  </Link>{" "}
+                  or restore the plan below.
+                </span>
               </p>
             )}
 

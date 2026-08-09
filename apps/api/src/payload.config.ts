@@ -14,6 +14,7 @@ import { Subscriptions } from './collections/Subscriptions'
 import { Orders } from './collections/Orders'
 import { Licenses } from './collections/Licenses'
 import { TemplateUsages } from './collections/TemplateUsages'
+import { TeamJoinRequests } from './collections/TeamJoinRequests'
 import { Tags } from './collections/Tags'
 import { Templates } from './collections/Templates'
 import { Invitations } from './collections/Invitations'
@@ -98,6 +99,7 @@ export default buildConfig({
     Orders,
     Licenses,
     TemplateUsages,
+    TeamJoinRequests,
   ],
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || '',

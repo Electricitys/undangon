@@ -18,6 +18,7 @@ type SeedPlan = Pick<
   | 'isDefault'
   | 'sortOrder'
   | 'badge'
+  | 'seatPriceCents'
 > & { marketingFeatures: { label: string }[] }
 
 /**
@@ -43,6 +44,7 @@ const seedPlans = (): SeedPlan[] => [
     interval: 'free',
     priceCents: 0,
     currency: 'IDR',
+    seatPriceCents: null, // single-seat tier — seats are not purchasable here
     // Spread rather than retyped: `FREE_FALLBACK` is what the code falls back to
     // when no default plan exists, so the seeded free tier and that floor must be
     // the same numbers or `/billing` would report different limits depending on
@@ -71,6 +73,7 @@ const seedPlans = (): SeedPlan[] => [
     interval: 'one_time',
     priceCents: 4_900_000,
     currency: 'IDR',
+    seatPriceCents: null, // single-seat tier — seats are not purchasable here
     features: {
       maxInvitations: 10,
       maxTemplates: 10,
@@ -103,6 +106,9 @@ const seedPlans = (): SeedPlan[] => [
     interval: 'monthly',
     priceCents: 14_900_000,
     currency: 'IDR',
+    // Rp 25.000 per extra member. Only Studio sets this — Free and Personal are
+    // single-seat tiers, and an empty seat price is what keeps them that way.
+    seatPriceCents: 2_500_000,
     features: {
       maxInvitations: null,
       maxTemplates: null,

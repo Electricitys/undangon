@@ -15,6 +15,7 @@ database, so every fixture is uniquely suffixed and removed in `afterAll`).
 | `plans.int.spec.ts` | `plans` CRUD, typed `features` group, non-admin read scope, the `isDefault` singleton, the `GET /plans/public` whitelist |
 | `entitlements.int.spec.ts` | `resolveTeamEntitlements` — resolution order (subscription → default plan → hardcoded floor), per-team seat override, **lazy expiry** (no scheduler exists), unique one-live-subscription-per-team |
 | `orders.int.spec.ts` | `POST /orders/request` (server-computed amount, no client price trust, **one open order per team** — including across different plans — team-membership check, 404 still wins over the conflict), `PATCH /orders/cancel/:id` (requester withdraws and can reorder; outsider gets 404; anonymous 403; a *paid* order is a refund, not a withdrawal), admin-only writes, buyer-side read scope, `→ paid` provisioning (exactly once, idempotent on re-save, renewal extends rather than inserts), revenue split arithmetic |
+| `seats.int.spec.ts` | team seats end to end — seat orders (priced server-side, owner-only, refused on a personal team / no live subscription / a plan with no seat price), `→ paid` adding **exactly** the quantity once, purchased seats surviving a plan change, **the read/write split** (an unseated member reads but cannot create, update or upload, while a *seated* member of the same team does all three), the grace window opening and closing, the join link (preview, pending request holding no seat, idempotent asking, owner-only decisions, approval refused past the limit *by `enforceSeatQuota`*, regeneration invalidating the old link), and a team refused at creation for exceeding its seats |
 | `quotas.int.spec.ts` | the four plan limits at the boundary — invitations, templates, media storage, team seats — plus the admin exemption and the `skipQuotaEnforcement` context flag |
 | `media.int.spec.ts` | `media` + `media-thumbnails` uploads, image sizes, mime restrictions |
 | `tags.int.spec.ts` | `tags` CRUD, unique slug, `GET /tags/sync-distinct-tags` |
@@ -26,6 +27,12 @@ database, so every fixture is uniquely suffixed and removed in `afterAll`).
 | `invitation-update-endpoint.int.spec.ts` | `PATCH /invitations/update-invitation/:id` — the editor save path: key pass-through (`data.state`, `fontFamilies`, `contentValues`), no-wipe semantics, authorization, 400 on bad input |
 
 Shared fixtures live in `tests/int/helpers.ts` (payload init, users, upload files).
+
+> **Why the seat spec asserts the *seated* member.** Seats are enforced on two sides — `enforceSeatQuota`
+> blocks growth, `getWritableTeamIds` narrows write access for a team already over its allowance — and the
+> second one touches five write paths at once. The dangerous failure is not an unseated member slipping
+> through; it is a seated, paying member silently losing the ability to edit. Only the positive assertion
+> catches that, so every seat case checks both directions.
 
 > **Why deletability is a test.** Payload emits `ON DELETE SET NULL` for every relationship, so marking one
 > `required` quietly makes its parent undeletable — the database refuses to null a NOT NULL column and the delete

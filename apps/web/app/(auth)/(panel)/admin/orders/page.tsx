@@ -247,12 +247,16 @@ export default function AdminOrdersPage() {
         )}
 
         <p className="text-xs text-muted-foreground mt-4">
-          Marking an order paid provisions the plan immediately. Refunding does
-          not revoke it — cancel the subscription on{" "}
+          Marking an order paid provisions it immediately — a plan, extra seats, or
+          a template licence depending on the type.{" "}
+          <strong>Refunding reverses none of them.</strong> That is deliberate:
+          withdrawing seats can lock a colleague out mid-edit, and revoking a
+          licence for a template someone has already built on is rarely what a
+          refund means. Undo it explicitly on{" "}
           <Link href="/admin/subscriptions" className="underline">
             Subscriptions
           </Link>{" "}
-          if that is what you mean.
+          if that is what you intend.
         </p>
       </div>
 

@@ -5,8 +5,13 @@ import { requireAuth } from "@/components/providers/server-auth";
 import { Toaster } from "@/components/refine-ui/notification/toaster";
 import type { Metadata } from "next";
 
+/**
+ * A neutral fallback only. Each route in this group sets its own title — the
+ * group holds more than one task now, and a layout-level "Upgrade" mislabelled
+ * the join page.
+ */
 export const metadata: Metadata = {
-  title: `Upgrade · ${APP_NAME}`,
+  title: APP_NAME,
 };
 
 /**

@@ -1,8 +1,12 @@
 import type { CollectionAfterChangeHook, Payload, PayloadRequest } from 'payload'
 import type { Order, Plan } from '@/payload-types'
 import { relId } from '@/utils/rel-id'
-import { INTERVAL_MONTHS, type PlanInterval } from '@/collections/Plans/features'
-import { subscriptionActiveKey } from '@/collections/Subscriptions/statuses'
+import {
+  INTERVAL_MONTHS,
+  planEntitlements,
+  type PlanInterval,
+} from '@/collections/Plans/features'
+import { findLiveSubscription } from '@/collections/Subscriptions/live'
 import { licenseKey } from '@/collections/Licenses'
 
 /** `currentPeriodEnd` for a plan bought now, or extended from an existing end. */
@@ -47,16 +51,7 @@ const provisionSubscription = async (
     req,
   })) as Plan
 
-  const live = await payload.find({
-    collection: 'subscriptions',
-    where: { activeKey: { equals: subscriptionActiveKey(teamId, 'active') } },
-    limit: 1,
-    depth: 0,
-    overrideAccess: true,
-    req,
-  })
-
-  const existing = live.docs[0]
+  const existing = await findLiveSubscription(payload, teamId, req)
   const interval = (plan.interval ?? 'free') as PlanInterval
   const samePlan = existing && relId(existing.plan) === planId
 
@@ -70,6 +65,12 @@ const provisionSubscription = async (
       interval,
       samePlan ? existing?.currentPeriodEnd : undefined,
     ),
+    // Carried explicitly. Seats the team *paid for* live on this row, and an
+    // update that omits the key preserves them only by accident — the moment this
+    // branch creates a new row instead (a plan change), they would be silently
+    // deleted. Someone who bought five seats and then upgraded would lose them
+    // with no record of why.
+    ...(existing?.seats != null ? { seats: existing.seats } : {}),
   }
 
   if (existing) {
@@ -80,10 +81,11 @@ const provisionSubscription = async (
       overrideAccess: true,
       req,
     })
-    return
+  } else {
+    await payload.create({ collection: 'subscriptions', data, overrideAccess: true, req })
   }
 
-  await payload.create({ collection: 'subscriptions', data, overrideAccess: true, req })
+  await clearSeatGrace(payload, teamId, req)
 }
 
 /**
@@ -125,6 +127,87 @@ const provisionLicense = async (
 }
 
 /**
+ * Closes an open seat-grace window.
+ *
+ * The team is paid again, so the countdown banner and the borrowed allowance both
+ * have to go — otherwise `/billing` keeps warning about a deadline that no longer
+ * applies. Cleared here rather than on read because this is the moment the fact
+ * changes, and the read path runs on every public page view.
+ */
+const clearSeatGrace = async (
+  payload: Payload,
+  teamId: number,
+  req: PayloadRequest,
+): Promise<void> => {
+  try {
+    const team = await payload.findByID({
+      collection: 'teams',
+      id: teamId,
+      depth: 0,
+      overrideAccess: true,
+      req,
+    })
+    if (!team?.seatGraceUntil && !team?.seatGraceSeats) return
+
+    await payload.update({
+      collection: 'teams',
+      id: teamId,
+      data: { seatGraceUntil: null, seatGraceSeats: null },
+      overrideAccess: true,
+      req,
+    })
+  } catch (err) {
+    // Cosmetic: `effectiveSeats` takes the max, so a stale window can only ever be
+    // too generous, and it expires on its own.
+    payload.logger.warn({ err, teamId }, 'Could not clear the seat grace window')
+  }
+}
+
+/**
+ * Adds the seats a paid `seat_addon` order bought.
+ *
+ * Additive on top of whatever the team already has: `subscriptions.seats` is an
+ * absolute override of the plan's count, so the base has to be resolved first
+ * (the override if one exists, otherwise the plan's own number) and the purchase
+ * added to it. Writing `quantity` alone would silently *reduce* a team that had
+ * already bought seats.
+ *
+ * If there is no live subscription by the time an operator marks this paid — the
+ * team let the plan lapse between ordering and paying — there is nowhere to put
+ * the seats. That is logged rather than swallowed: the customer has paid, so it
+ * needs a person, not a silent no-op.
+ */
+const provisionSeats = async (
+  payload: Payload,
+  order: Order,
+  req: PayloadRequest,
+): Promise<void> => {
+  const teamId = relId(order.team)
+  const quantity = order.quantity ?? 0
+  if (!teamId || quantity < 1) return
+
+  const existing = await findLiveSubscription(payload, teamId, req, { depth: 1 })
+  if (!existing) {
+    throw new Error(
+      `Order ${order.orderNumber} bought ${quantity} seats but team ${teamId} has no live ` +
+        `subscription to add them to. Restore the subscription, then re-mark this order paid.`,
+    )
+  }
+
+  const plan = existing.plan
+  const planSeats =
+    plan && typeof plan === 'object' ? planEntitlements(plan.features).seats : 1
+
+  await payload.update({
+    collection: 'subscriptions',
+    id: existing.id,
+    data: { seats: (existing.seats ?? planSeats) + quantity },
+    overrideAccess: true,
+    req,
+  })
+}
+
+/**
  * **The single provisioning path.** Nothing else in the codebase creates a
  * subscription or a license in response to money.
  *
@@ -146,6 +229,8 @@ export const provisionOnPaid: CollectionAfterChangeHook<Order> = async ({
       await provisionSubscription(req.payload, doc, req)
     } else if (doc.type === 'template_purchase') {
       await provisionLicense(req.payload, doc, req)
+    } else if (doc.type === 'seat_addon') {
+      await provisionSeats(req.payload, doc, req)
     }
   } catch (err) {
     // Never swallow this silently: the customer has paid and the operator
