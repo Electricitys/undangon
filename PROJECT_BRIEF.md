@@ -584,9 +584,12 @@ generally: the current binding is scalar-only.
 - **[Editor] An HTML-string `components` breaks the published page, but only once used.** GrapesJS
   parses a component's `components` string lazily through `DOMParser`, which does not exist in
   Node — so a block renders fine in the editor and 500s on `/i/[slug]` the moment somebody actually
-  places it. The RSVP block therefore declares its markup as component *definitions*. **The cover
-  block still uses an HTML string** and is exposed to exactly this the day a published invitation
-  uses it. Worth converting, and worth knowing before writing the next runtime block.
+  places it. **Both runtime blocks now use component definitions**; the cover block was converted
+  after the fact, having shipped as a guaranteed 500 that nothing caught because no test had ever
+  put a cover on a page (`cover-block.e2e.spec.ts` now does). Apply the same rule to the next
+  runtime block — and note the sibling trap: `[data-env]` is *absent* on the editor canvas, so a
+  script that defaults it to `"production"` silently takes the wrong branch there. That one default
+  hid the RSVP form and disabled the cover's "hold open" trait for as long as both existed.
 - **[API] A string relationship id fails validation, and only on write.** Payload rejects
   `invitation: "2793"` for a numeric-id relationship with *"invalid relationships: 2793 0"* — a 400
   that names the right value and gives no hint that its **type** is the problem. Reads are

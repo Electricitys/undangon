@@ -65,6 +65,12 @@ export type E2EFixtures = {
     invitationId: number;
     slug: string;
   };
+  /** A published invitation carrying a **cover** block, on the paid team. */
+  cover: {
+    invitationId: number;
+    slug: string;
+    guestCode: string;
+  };
 };
 
 const json = async (res: Awaited<ReturnType<APIRequestContext["post"]>>) => {
@@ -168,20 +174,12 @@ const seedUser = async (
  * registered for `production` in `runtime-plugins.ts`, so the headless render
  * resolves the type and runs its script exactly as it would for a real design.
  */
-const projectWithRsvp = () => ({
+const projectWith = (components: unknown[]) => ({
   pages: [
     {
       id: "home",
       name: "Home",
-      frames: [
-        {
-          id: "frame",
-          component: {
-            type: "wrapper",
-            components: [{ type: "srg-comp-rsvp-1" }],
-          },
-        },
-      ],
+      frames: [{ id: "frame", component: { type: "wrapper", components } }],
     },
   ],
   styles: [],
@@ -189,23 +187,41 @@ const projectWithRsvp = () => ({
   dataSources: [],
 });
 
+const projectWithRsvp = () => projectWith([{ type: "srg-comp-rsvp-1" }]);
+
+/**
+ * A cover block on its own invitation.
+ *
+ * Kept apart from the RSVP fixture on purpose: a cover is `fixed inset-0 z-50`,
+ * and putting one over the RSVP form would make every click in that spec depend
+ * on the cover's own open/closed state. `initialValue: false` starts it closed so
+ * the page is inspectable, which is also the state a designer sees first.
+ *
+ * This fixture exists for one reason — the cover block's markup used to be an
+ * HTML string, and GrapesJS parses those through `DOMParser`, which does not
+ * exist in Node. That made a placed cover a guaranteed 500 on the published page
+ * and nothing caught it, because no test had ever put one on a page.
+ */
+const projectWithCover = () =>
+  projectWith([{ type: "srg-comp-cover-1", initialValue: false }]);
+
 /** An invitation that is already live, so `/i/[slug]` renders it. */
 const seedInvitation = async (
   ctx: APIRequestContext,
   title: string,
-  withRsvp = true,
+  project: unknown = projectWithRsvp(),
 ) => {
   const created = await json(
     await ctx.post("/api/invitations", { data: { title } }),
   );
   const invitation = created.doc ?? created;
 
-  if (withRsvp) {
+  if (project) {
     // The editor's own save path, so the fixture exercises the same zod schema
     // real saves go through rather than writing `data` around it.
     await json(
       await ctx.patch(`/api/invitations/update-invitation/${invitation.id}`, {
-        data: { data: projectWithRsvp() },
+        data: { data: project },
       }),
     );
   }
@@ -250,6 +266,22 @@ async function globalSetup() {
     }),
   );
 
+  // --- A cover block on its own page, on the same paid team ------------------
+  const coverInvitation = await seedInvitation(
+    paid.ctx,
+    `E2E Cover ${stamp()}`,
+    projectWithCover(),
+  );
+
+  const coverGuest = await json(
+    await paid.ctx.post("/api/invitations/guests/bulk", {
+      data: {
+        invitationId: coverInvitation.id,
+        guests: [{ name: "Budi Santoso", salutation: "Bapak" }],
+      },
+    }),
+  );
+
   // --- The free fixture: no saved list, unlimited quick send -----------------
   const free = await seedUser(admin, { maxGuests: 0, guestCheckin: false });
   const freeInvitation = await seedInvitation(free.ctx, `E2E Free ${stamp()}`);
@@ -266,6 +298,11 @@ async function globalSetup() {
       username: free.username,
       invitationId: freeInvitation.id,
       slug: freeInvitation.slug,
+    },
+    cover: {
+      invitationId: coverInvitation.id,
+      slug: coverInvitation.slug,
+      guestCode: (coverGuest.guests as { code: string }[])[0]!.code,
     },
   };
 

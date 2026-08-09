@@ -100,17 +100,22 @@ export const GuestFormDialog: FC<{
         });
       }
 
-      toast.success(guest ? "Guest updated" : "Guest added", { richColors: true });
+      toast.success(guest ? "Guest updated" : "Guest added", {
+        richColors: true,
+      });
       onOpenChange(false);
       onSaved?.();
     } catch (err) {
       // The quota rejection carries the plan's own wording ("does not include a
       // saved guest list…"), which is the upsell. Surfacing a generic message
       // here would throw away the only explanation the user gets.
-      toast.error(guest ? "Could not update this guest" : "Could not add this guest", {
-        richColors: true,
-        description: errorMessage(err),
-      });
+      toast.error(
+        guest ? "Could not update this guest" : "Could not add this guest",
+        {
+          richColors: true,
+          description: errorMessage(err),
+        },
+      );
     }
   };
 
@@ -118,8 +123,8 @@ export const GuestFormDialog: FC<{
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
+      <DialogContent className="w-full max-w-xl">
+        <DialogHeader className="w-full">
           <DialogTitle>{guest ? "Edit guest" : "Add guest"}</DialogTitle>
           <DialogDescription>
             Only a name is required. A phone number lets you send the invitation
@@ -132,59 +137,59 @@ export const GuestFormDialog: FC<{
             onSubmit={form.handleSubmit(handleSubmit)}
             className="flex flex-col gap-4"
           >
-            <div className="grid gap-4 sm:grid-cols-[1fr_10rem]">
-              <FormInput
-                control={form.control}
-                type="input"
-                name="name"
-                label="Name"
-                required
-                placeholder="Budi Santoso"
-              />
-              <FormInput
-                control={form.control}
-                type="input"
-                name="salutation"
-                label="Salutation"
-                placeholder="Bapak / Ibu"
-              />
-            </div>
+            <FormInput
+              control={form.control}
+              type="input"
+              name="name"
+              label="Name"
+              required
+              placeholder="Budi Santoso"
+              className="w-full"
+            />
+            <FormInput
+              control={form.control}
+              type="input"
+              name="salutation"
+              label="Salutation"
+              placeholder="Bapak / Ibu"
+              className="w-full"
+            />
+            <FormInput
+              control={form.control}
+              type="input"
+              name="phone"
+              label="Phone"
+              placeholder="0812 3456 7890"
+              helperText="Any format. Used for the WhatsApp link."
+              className="w-full"
+            />
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <FormInput
-                control={form.control}
-                type="input"
-                name="phone"
-                label="Phone"
-                placeholder="0812 3456 7890"
-                helperText="Any format. Used for the WhatsApp link."
-              />
-              <FormInput
-                control={form.control}
-                type="input"
-                name="email"
-                label="Email"
-                placeholder="budi@example.com"
-              />
-            </div>
+            <FormInput
+              control={form.control}
+              type="input"
+              name="email"
+              label="Email"
+              placeholder="budi@example.com"
+              className="w-full"
+            />
 
-            <div className="grid gap-4 sm:grid-cols-[1fr_10rem]">
-              <FormInput
-                control={form.control}
-                type="input"
-                name="group"
-                label="Group"
-                placeholder="Keluarga, Kantor, …"
-                helperText="Free text, used to filter the list."
-              />
-              <FormInput
-                control={form.control}
-                type="number"
-                name="seats"
-                label="Seats"
-                helperText="How many people this covers."
-              />
-            </div>
+            <FormInput
+              control={form.control}
+              type="input"
+              name="group"
+              label="Group"
+              placeholder="Keluarga, Kantor, …"
+              helperText="Free text, used to filter the list."
+              className="w-full"
+            />
+            <FormInput
+              control={form.control}
+              type="number"
+              name="seats"
+              label="Seats"
+              helperText="How many people this covers."
+              className="w-full"
+            />
 
             <DialogFooter>
               <Button
@@ -214,7 +219,8 @@ export const GuestFormDialog: FC<{
  * so passing them through verbatim is the point.
  */
 export const errorMessage = (err: unknown): string => {
-  const first = (err as { errors?: { message?: string }[] } | null)?.errors?.[0];
+  const first = (err as { errors?: { message?: string }[] } | null)
+    ?.errors?.[0];
   if (first?.message) return first.message;
   if (err instanceof Error && err.message) return err.message;
   return "Please try again.";

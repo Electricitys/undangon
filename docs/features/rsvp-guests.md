@@ -127,9 +127,46 @@ A block whose `components` is an HTML string renders fine in the editor and
 because nothing parses a type that is never instantiated. `DOMParser` does not
 exist in Node.
 
-The RSVP block therefore declares its markup as **component definitions**. Worth
-knowing before writing the next runtime block: the cover block still uses an HTML
-string, so it is exposed to the same failure the day a published page uses it.
+Both runtime blocks therefore declare their markup as **component definitions**.
+The cover block was converted after the fact: it had shipped as an HTML string
+and was a guaranteed 500 the day anybody published a page with a cover on it.
+`cover-block.e2e.spec.ts` exists solely to keep that from coming back, and its
+first assertion is the unglamorous one — *the page returns 200*.
+
+### 2b. `[data-env]` is absent in the editor, and defaulting it to production breaks both blocks
+
+`renderPublicProject` stamps `data-env` for preview and production only, so its
+absence means the editor canvas. Both scripts defaulted the missing value to
+`"production"`, and that single default caused two separate, invisible defects:
+
+- **RSVP:** the canvas has no guest code, so the block took the branch a
+  plain-link visitor takes — the form was hidden and *nothing in it could be
+  selected or styled*.
+- **Cover:** `allowForceOpen = !isProduction && !isPreview` was always false, so
+  the "hold open" trait did nothing and a designer could never open the cover to
+  style what sits underneath it.
+
+Missing `[data-env]` now means `"editor"` in both.
+
+### 2c. Editor state has to be reachable from the parent's properties
+
+A state that only exists once a real guest opens a real link is a state nobody
+can style. The RSVP block takes a `previewState` trait — *form / already answered
+/ just submitted / opened without a personal link* — and paints exactly one of
+them on the canvas, offline, with no listeners and no writes. The cover's
+`forceOpen` is the same idea, relabelled *"Preview: hold open in editor"* rather
+than renamed, because the prop is already stored on existing components.
+
+Both are **editor-only by construction**: the branch that reads them returns
+before any of the runtime code, so no property on a block can change what a guest
+sees. The QR uses a real image of a made-up code (`/i/contoh/qr/contohkode`,
+a stateless route) rather than a grey box — a placeholder you cannot judge for
+size and contrast is not a placeholder worth having.
+
+One wrinkle worth remembering: the GrapesJS canvas iframe has no `src`, so its
+document URL is `about:blank` and **relative image URLs resolve to nothing**. The
+scripts fall back to the parent window's origin, which is also correct in preview
+and production where `win.parent === win`.
 
 ### 3. A string relationship id fails validation, but only on write
 

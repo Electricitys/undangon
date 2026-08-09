@@ -398,7 +398,10 @@
         <p>Every plugin can contribute up to three things: a <strong>GrapesJS init</strong> (blocks, components, traits, commands), a <strong>sidebar panel</strong>, and a <strong>canvas overlay</strong> — all through one <code>Plugin</code> type. Each declares an <code>environments</code> list (<code>editor</code> / <code>preview</code> / <code>production</code>) gating where its init runs, so runtime plugins wire up the same behaviour on every surface.</p>
         <ul class="clean">
           <li><b>Package defaults</b> — Blocks (grids, headers, text, image, link, video, map), Layers, DataSources, CanvasViewport, General</li>
-          <li><b>App-added</b> — AssetManager, FontPicker, Cover/Audio block</li>
+          <li><b>App-added</b> — AssetManager, FontPicker, Cover/Audio block, RSVP block</li>
+        </ul>
+        <p style="margin-top:.8rem;">The two <b>interactive</b> runtime blocks — Cover and RSVP — carry a serialized <code>script</code>, which is the only mechanism GrapesJS offers for behaviour that survives a headless render. Two rules apply to both: declare markup as component <b>definitions</b> (a string is parsed with <code>DOMParser</code>, which does not exist in Node, so it 500s the published page once placed), and treat a missing <code>[data-env]</code> as <b>the editor</b> — defaulting it to production makes each block take a rendered page’s branch on the canvas, where it cannot be styled.</p>
+        <ul class="clean">
           <li><b>Template editor only</b> — ContentFields</li>
         </ul>
         <p style="margin-top:.8rem;">Plugin sets are <strong>per resource</strong>, which is where the customer/designer split reaches inside the editor.</p>

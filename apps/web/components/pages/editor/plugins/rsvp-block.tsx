@@ -29,17 +29,23 @@ const choice = (value: string, label: string) => ({
  * by class or structure, so restyling, reordering or rewriting the labels cannot
  * break it.
  *
- * Three behaviours are load-bearing:
+ * Four behaviours are load-bearing:
  *
  * 1. **Preview never writes.** The script reads `data-env` off the render
- *    wrapper, exactly as the cover block does. A designer clicking "Hadir" while
- *    proofreading must not record an RSVP against a real guest.
+ *    wrapper. A designer clicking "Hadir" while proofreading must not record an
+ *    RSVP against a real guest.
  * 2. **No guest, no form.** Without `?to=<code>` there is nobody to answer for,
  *    so the block shows a short explanatory line instead of a form that could
  *    only fail. This is the common case — hosts also share one plain link.
  * 3. **The answer is echoed back.** A guest who already answered sees their
  *    answer, because "did that work?" on a phone with two bars is the single most
  *    common reason somebody submits an RSVP four times.
+ * 4. **Every state is reachable on the canvas.** A form that only exists once a
+ *    real guest opens a real link is a form nobody can style. The `previewState`
+ *    trait paints one state at a time in the editor — form, answered, sent, or
+ *    no-guest — so each element is visible, selectable and stylable. The trait is
+ *    **editor-only**: production is driven by the guest's actual record, and no
+ *    property on the block can change what a guest sees.
  */
 export const GjsPluginRsvpBlock: Plugin<RsvpBlockOptions> = (editor, config) => {
   const { category = "Seragam" } = config;
@@ -49,7 +55,12 @@ export const GjsPluginRsvpBlock: Plugin<RsvpBlockOptions> = (editor, config) => 
       defaults: {
         name: "RSVP",
         script,
-        "script-props": ["successMessage", "requirePartySize", "showQr"],
+        "script-props": [
+          "successMessage",
+          "requirePartySize",
+          "showQr",
+          "previewState",
+        ],
         attributes: { class: ["srg-rsvp", "w-full", "max-w-sm", "mx-auto", "p-4"] },
         // **Component definitions, not an HTML string.** GrapesJS parses a
         // string `components` lazily, through `ParserHtml` → `DOMParser` — which
@@ -212,6 +223,23 @@ export const GjsPluginRsvpBlock: Plugin<RsvpBlockOptions> = (editor, config) => 
             changeProp: true,
             default: true,
           },
+          {
+            // Editor-only. Every option below is a state a real guest can land
+            // in; picking one paints it on the canvas so its elements can be
+            // selected and styled. It has no effect in preview or production —
+            // see the `env === "editor"` branch in the script.
+            type: "select",
+            name: "previewState",
+            label: "Preview state (editor only)",
+            changeProp: true,
+            default: "form",
+            options: [
+              { id: "form", name: "Form — not answered yet" },
+              { id: "answered", name: "Form — already answered" },
+              { id: "sent", name: "Just submitted" },
+              { id: "none", name: "Opened without a personal link" },
+            ],
+          },
         ],
       },
     },
@@ -246,6 +274,7 @@ const script = function (
     successMessage?: string;
     requirePartySize?: boolean;
     showQr?: boolean;
+    previewState?: string;
   },
 ) {
   const root = this;
@@ -262,6 +291,42 @@ const script = function (
   const partyInput = part("party-size") as HTMLInputElement | null;
   const messageInput = part("message") as HTMLTextAreaElement | null;
   const submit = part("submit");
+  const qrWrap = part("qr");
+  const qrImage = part("qr-image") as HTMLImageElement | null;
+
+  const wrapper = doc.querySelector("[data-env]");
+  /**
+   * No `[data-env]` in the document means **the editor canvas**: that attribute
+   * is stamped by `renderPublicProject`, which only runs for preview and
+   * production.
+   *
+   * This used to fall back to `"production"`, and that single default is why the
+   * canvas showed the "open this from your personal link" notice instead of the
+   * form — there is no guest code in the editor, so the block took the branch a
+   * plain-link visitor takes, and every input stayed hidden and unstylable.
+   */
+  const env = wrapper ? wrapper.getAttribute("data-env") || "production" : "editor";
+  // The code the page was addressed with. Stamped on the render wrapper by
+  // `renderPublicProject`, because a serialized block has no props to receive it.
+  const guestCode = wrapper ? wrapper.getAttribute("data-guest-code") || "" : "";
+
+  /**
+   * The page origin, resolved so it also works on the canvas.
+   *
+   * GrapesJS renders into an iframe with no `src`, so its document URL is
+   * `about:blank` and a *relative* image URL resolves to nothing. Falling back to
+   * the parent window's origin gives the canvas an absolute URL; in preview and
+   * production `win.parent === win`, so the same expression is correct there.
+   */
+  const origin = (function () {
+    try {
+      const own = win && win.location.origin;
+      if (own && own !== "null") return own;
+      return win && win.parent ? win.parent.location.origin : "";
+    } catch (err) {
+      return "";
+    }
+  })();
 
   const say = (text: string) => {
     if (!status) return;
@@ -269,22 +334,84 @@ const script = function (
     status.hidden = !text;
   };
 
-  const wrapper = doc.querySelector("[data-env]");
-  const env = wrapper?.getAttribute("data-env") ?? "production";
-  // The code the page was addressed with. Stamped on the render wrapper by
-  // `renderPublicProject`, because a serialized block has no props to receive it.
-  const guestCode = wrapper?.getAttribute("data-guest-code") ?? "";
+  const setFormVisible = (on: boolean) => {
+    if (form) form.hidden = !on;
+  };
 
-  // In the editor there is no page to submit from and no guest to submit for;
-  // the block is being laid out. Leave the markup fully visible so the designer
-  // can style every part, and bind nothing.
-  if (env !== "production" && env !== "preview") return;
+  /** Reflects the chosen answer, and hides the party size when it makes no sense. */
+  const setChoice = (value: string) => {
+    root.querySelectorAll<HTMLElement>('[data-rsvp="choice"]').forEach((btn) => {
+      const on = btn.getAttribute("data-rsvp-value") === value;
+      btn.setAttribute("data-selected", on ? "true" : "false");
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    if (!partyWrap) return;
+    partyWrap.hidden =
+      props.requirePartySize === false || value === "not_attending";
+  };
+
+  const setQr = (src: string) => {
+    if (!qrWrap || !qrImage) return;
+    if (!src || props.showQr === false) {
+      qrWrap.hidden = true;
+      return;
+    }
+    qrImage.src = src;
+    qrWrap.hidden = false;
+  };
+
+  const slugFromPath = () =>
+    ((win && win.location.pathname) || "").split("/").filter(Boolean).pop() || "";
+
+  // ── Editor: paint one state, deterministically and offline ────────────────
+  //
+  // No listeners, no fetch, no writes. The point is only that every element the
+  // designer needs to style is on screen and selectable, which is impossible when
+  // the real state depends on a guest opening a real link.
+  if (env === "editor") {
+    const state = props.previewState || "form";
+
+    // Matches `SAMPLE_GUEST` in `@repo/editor/guest-fields`, so the canvas is
+    // consistent with what a bound `guest.values.greeting` renders. Inlined
+    // because a serialized script cannot reach an imported binding.
+    if (greeting) greeting.textContent = "Bapak/Ibu Nama Tamu";
+    if (partyInput) partyInput.value = state === "answered" ? "2" : "1";
+    if (messageInput) {
+      messageInput.value =
+        state === "answered" ? "Selamat menempuh hidup baru!" : "";
+    }
+
+    // A real QR of a made-up code. The route is stateless, so this is a genuine
+    // production-shaped image rather than a grey box — which is the only way to
+    // judge its size and contrast against the design around it.
+    setQr(state === "none" ? "" : origin + "/i/contoh/qr/contohkode");
+
+    if (state === "none") {
+      setFormVisible(false);
+      setChoice("");
+      say("Buka undangan ini dari tautan pribadi Anda untuk konfirmasi kehadiran.");
+      return;
+    }
+
+    setFormVisible(true);
+    setChoice(state === "answered" ? "attending" : "");
+    say(
+      state === "answered"
+        ? "Anda sudah konfirmasi. Anda masih bisa mengubahnya."
+        : state === "sent"
+          ? props.successMessage ||
+            "Terima kasih, konfirmasi Anda sudah kami terima."
+          : "",
+    );
+    return;
+  }
 
   if (partyWrap && props.requirePartySize === false) partyWrap.hidden = true;
 
   if (!guestCode) {
     // Not an error: most views of a published invitation are the plain link.
-    if (form) form.hidden = true;
+    setFormVisible(false);
+    setQr("");
     say("Buka undangan ini dari tautan pribadi Anda untuk konfirmasi kehadiran.");
     return;
   }
@@ -299,29 +426,16 @@ const script = function (
   // the slug and code from its own path — it makes no database call, so a wrong
   // code renders a valid QR that simply resolves to nothing rather than
   // confirming which codes exist.
-  if (props.showQr !== false) {
-    const qr = part("qr");
-    const qrImage = part("qr-image") as HTMLImageElement | null;
-    const slug = (win?.location.pathname ?? "").split("/").filter(Boolean).pop();
-
-    if (qr && qrImage && slug) {
-      qrImage.src = `/i/${encodeURIComponent(slug)}/qr/${encodeURIComponent(guestCode)}`;
-      qr.hidden = false;
-    }
+  const slug = slugFromPath();
+  if (slug) {
+    setQr(
+      `/i/${encodeURIComponent(slug)}/qr/${encodeURIComponent(guestCode)}`,
+    );
   }
 
   let choice = "";
 
-  const paint = () => {
-    root.querySelectorAll<HTMLElement>('[data-rsvp="choice"]').forEach((btn) => {
-      const on = btn.getAttribute("data-rsvp-value") === choice;
-      btn.setAttribute("data-selected", on ? "true" : "false");
-      btn.setAttribute("aria-pressed", on ? "true" : "false");
-    });
-    if (partyWrap && props.requirePartySize !== false) {
-      partyWrap.hidden = choice === "not_attending";
-    }
-  };
+  const paint = () => setChoice(choice);
 
   root.querySelectorAll<HTMLElement>('[data-rsvp="choice"]').forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -335,8 +449,6 @@ const script = function (
   // times from a phone with two bars.
   const preload = async () => {
     try {
-      const path = win?.location.pathname ?? "";
-      const slug = path.split("/").filter(Boolean).pop();
       if (!slug) return;
 
       const res = await fetch(
@@ -377,7 +489,7 @@ const script = function (
 
     // Preview may show real, published pages, and a designer proofreading must
     // not record an answer against a real guest. Same `data-env` guard the cover
-    // block uses to disable force-open.
+    // block uses to decide whether its editor-only trait applies.
     if (env === "preview") {
       say("Pratinjau: konfirmasi tidak dikirim.");
       return;
