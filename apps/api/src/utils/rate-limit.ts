@@ -3,14 +3,26 @@ import type { PayloadRequest } from 'payload'
 /**
  * A small in-memory sliding-window limiter for the **anonymous** endpoints.
  *
- * ## Why this is proportionate, and what it is not
+ * ## What it is guarding, which is now two different things
  *
- * Every anonymous route this guards is reached by an unguessable code —
- * `guests.code` is ~59 bits — so the attack this is *not* defending against is
- * enumeration: you cannot find a valid code by trying. What is left is somebody
- * who already holds a real link hammering it, which costs them a wedding RSVP
- * they were entitled to set anyway. The limiter exists to keep that from turning
- * into a database write per millisecond, not to protect a secret.
+ * **Code-gated routes** — RSVP (`guests.code`, ~59 bits) and check-in
+ * (`invitations.checkinCode`). Enumeration is not a practical attack on these, so
+ * the limiter is a *backstop*: it stops somebody who already holds a real link
+ * from turning it into a database write per millisecond. Nothing here is
+ * protecting a secret.
+ *
+ * **The wishes wall** — `POST /invitations/public/:slug/wishes`. This one is
+ * reached by the invitation URL itself, which is meant to be shared, so there is
+ * no capability in front of it at all. Here the limiter is a **primary control**,
+ * and it is a weak one; that is exactly why the handler carries a honeypot, a link
+ * quarantine, duplicate suppression and a per-invitation ceiling rather than
+ * leaning on this module. Do not add a third open write path on the assumption
+ * that this file is doing more than it is.
+ *
+ * (This comment used to open "every anonymous route this guards is reached by an
+ * unguessable code". That stopped being true the day the wall shipped, and a
+ * stale security rationale is worse than none — it is the thing the next person
+ * reasons from.)
  *
  * ## The limitation, stated plainly
  *

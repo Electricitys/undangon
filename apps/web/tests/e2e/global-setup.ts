@@ -71,6 +71,11 @@ export type E2EFixtures = {
     slug: string;
     guestCode: string;
   };
+  /** A published invitation carrying the **wishes** wall, on the paid team. */
+  wishes: {
+    invitationId: number;
+    slug: string;
+  };
 };
 
 const json = async (res: Awaited<ReturnType<APIRequestContext["post"]>>) => {
@@ -205,6 +210,15 @@ const projectWithRsvp = () => projectWith([{ type: "srg-comp-rsvp-1" }]);
 const projectWithCover = () =>
   projectWith([{ type: "srg-comp-cover-1", initialValue: false }]);
 
+/**
+ * The wishes wall on its own invitation.
+ *
+ * Separate from the RSVP fixture because the wishes spec *posts* — it changes the
+ * page it asserts on, and sharing an invitation with a spec that counts guest rows
+ * would make each depend on the other's ordering.
+ */
+const projectWithWishes = () => projectWith([{ type: "srg-comp-wishes-1" }]);
+
 /** An invitation that is already live, so `/i/[slug]` renders it. */
 const seedInvitation = async (
   ctx: APIRequestContext,
@@ -282,6 +296,13 @@ async function globalSetup() {
     }),
   );
 
+  // --- The wishes wall, on its own page ------------------------------------
+  const wishesInvitation = await seedInvitation(
+    paid.ctx,
+    `E2E Wishes ${stamp()}`,
+    projectWithWishes(),
+  );
+
   // --- The free fixture: no saved list, unlimited quick send -----------------
   const free = await seedUser(admin, { maxGuests: 0, guestCheckin: false });
   const freeInvitation = await seedInvitation(free.ctx, `E2E Free ${stamp()}`);
@@ -303,6 +324,10 @@ async function globalSetup() {
       invitationId: coverInvitation.id,
       slug: coverInvitation.slug,
       guestCode: (coverGuest.guests as { code: string }[])[0]!.code,
+    },
+    wishes: {
+      invitationId: wishesInvitation.id,
+      slug: wishesInvitation.slug,
     },
   };
 

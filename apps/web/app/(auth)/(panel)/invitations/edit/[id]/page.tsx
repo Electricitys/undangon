@@ -39,6 +39,7 @@ import { toast } from "sonner";
 import { FormInput } from "@/components/pages/panel/form-input";
 import { InvitationContentForm } from "@/components/pages/panel/invitation-content-form";
 import { GuestsPanel } from "@/components/pages/panel/guests/guests-panel";
+import { WishesPanel } from "@/components/pages/panel/wishes/wishes-panel";
 import { DeleteButton } from "@/components/refine-ui/buttons/delete";
 import { PublishCard } from "@/components/pages/panel/publish-card";
 import { RecordMetaCard } from "@/components/pages/panel/record-meta-card";
@@ -102,6 +103,9 @@ export default function InvitationEditPage() {
         // template, `checkinCode` the usher link (null until one is minted).
         guestMessages: true,
         checkinCode: true,
+        // The Wishes tab's off switch. The form does a *projected* read, so a
+        // field the tab needs but does not ask for here simply arrives undefined.
+        wishesClosed: true,
       },
       depth: 1,
     },
@@ -201,6 +205,7 @@ export default function InvitationEditPage() {
             <TabsList>
               <TabsTrigger value="content">Content</TabsTrigger>
               <TabsTrigger value="guests">Guests</TabsTrigger>
+              <TabsTrigger value="wishes">Wishes</TabsTrigger>
               <TabsTrigger value="details">Details</TabsTrigger>
             </TabsList>
 
@@ -234,6 +239,16 @@ export default function InvitationEditPage() {
                   }
                   savedTemplate={record.guestMessages?.[0]?.body}
                   checkinCode={record.checkinCode}
+                  onInvitationChanged={() => query?.refetch()}
+                />
+              )}
+            </TabsContent>
+
+            <TabsContent value="wishes" className="pt-4">
+              {record && (
+                <WishesPanel
+                  invitationId={id as string}
+                  wishesClosed={record.wishesClosed}
                   onInvitationChanged={() => query?.refetch()}
                 />
               )}

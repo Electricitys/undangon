@@ -49,6 +49,11 @@ const dataSchema = z.object({
       }),
     )
     .optional(),
+  // The Wishes tab's off switch. Listed here for the same reason `state` and
+  // `guestMessages` are: this schema *strips* unknown keys, so a field the panel
+  // PATCHes but that is missing from this list is discarded without an error —
+  // the switch would flip in the UI and mean nothing.
+  wishesClosed: z.boolean().optional(),
   tags: z.array(z.string()).optional(), // Correctly typed for your JSON flat string array schema
 })
 
@@ -130,6 +135,7 @@ export const InvitationUpdateByIdHandler: PayloadHandler = async (req) => {
       ...(data.guestMessages !== undefined && {
         guestMessages: data.guestMessages as Invitation['guestMessages'],
       }),
+      ...(data.wishesClosed !== undefined && { wishesClosed: data.wishesClosed }),
       ...(data.tags !== undefined && { tags: data.tags }), // Clean array of strings saved right to your JSON type field
       ...(thumbnailAsset && { thumbnailAsset: thumbnailAsset.id }),
     }

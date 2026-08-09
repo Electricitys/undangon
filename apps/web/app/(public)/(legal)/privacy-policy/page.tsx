@@ -122,6 +122,34 @@ export default function PrivacyPolicyPage() {
                 Deleting an invitation deletes its guest list with it.
               </p>
 
+              <h3>Wishes left on a published invitation</h3>
+              <p>
+                If a customer adds the wishes wall (<em>Ucapan &amp; Doa</em>) to
+                their invitation, anyone who opens that invitation can leave a
+                message. We store the <strong>name</strong> and{" "}
+                <strong>message</strong> they typed, optionally whether they said
+                they were coming, and when they wrote it. We do{" "}
+                <strong>not</strong> store the writer&apos;s IP address.
+              </p>
+              <p>
+                <strong>This is published, not merely stored.</strong> That is the
+                difference between a wish and everything else on this page: a wish
+                is written to be read by everyone who opens the invitation, and it
+                stays there for as long as the invitation does. Anyone writing one
+                should treat it exactly like a public comment, because that is what
+                it is.
+              </p>
+              <p>
+                The customer whose invitation it is decides what stays up — they
+                can hide or delete any wish, and close submissions. They{" "}
+                <strong>cannot edit</strong> the words: nobody gets to change what
+                you wrote and leave your name on it. If you want a wish about you
+                or by you taken down, ask the invitation&apos;s owner first; if
+                that is not possible, write to{" "}
+                <a href={`mailto:${PRIVACY_EMAIL}`}>{PRIVACY_EMAIL}</a> and we will
+                act on it as a request to our customer.
+              </p>
+
               <h3>Workspace data</h3>
               <p>
                 The teams (spaces) you belong to, your role in them, and who
@@ -185,6 +213,18 @@ export default function PrivacyPolicyPage() {
                       <td>
                         Performance of a contract — with you. For the guests
                         themselves we act only as your processor.
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>
+                        Publish wishes left on an invitation, and let its owner
+                        moderate them
+                      </td>
+                      <td>Wishes</td>
+                      <td>
+                        Performance of a contract — with the customer. The writer
+                        chooses to publish by submitting the form; we act only as
+                        the customer&apos;s processor for what they wrote.
                       </td>
                     </tr>
                     <tr>

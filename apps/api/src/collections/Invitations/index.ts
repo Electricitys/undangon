@@ -14,6 +14,7 @@ import { InvitationFromTemplateHandler } from './endpoints/invitation-from-templ
 import { invitationStateBeforeChange } from './hooks'
 import { enforceInvitationQuota } from '@/utils/quota-hooks'
 import { deleteInvitationGuests } from '@/collections/Guests/hooks'
+import { deleteInvitationWishes } from '@/collections/Wishes/hooks'
 import {
   GuestPublicHandler,
   GuestRsvpHandler,
@@ -25,6 +26,10 @@ import {
   CheckinSessionHandler,
 } from '@/collections/Guests/endpoints/checkin'
 import { GuestMessagesField } from '@/collections/Guests/messages'
+import {
+  WishCreateHandler,
+  WishesListHandler,
+} from '@/collections/Wishes/endpoints/wishes-public'
 
 export const Invitations: CollectionConfig = {
   slug: 'invitations',
@@ -49,7 +54,7 @@ export const Invitations: CollectionConfig = {
     // by the time an afterDelete ran the guests would already be orphaned with
     // their invitation reference nulled and nothing left to find them by. See
     // `Guests/hooks.ts`.
-    beforeDelete: [deleteInvitationGuests],
+    beforeDelete: [deleteInvitationGuests, deleteInvitationWishes],
   },
   fields: [
     {
@@ -109,6 +114,17 @@ export const Invitations: CollectionConfig = {
     },
     GuestMessagesField,
     {
+      // Stops new wishes without taking the existing wall down. A wedding page
+      // stays up for years and a public write form on it is a standing invitation
+      // to spam long after anybody is reading; this is the host's off switch.
+      name: 'wishesClosed',
+      type: 'checkbox',
+      defaultValue: false,
+      admin: {
+        description: 'Stop accepting new wishes. Existing ones stay on the page.',
+      },
+    },
+    {
       // The usher link for QR check-in. Null until the host mints one, and
       // rotating it is how a code shared in a group chat is revoked — the same
       // capability idiom as `teams.joinCode`. Unique so a scan can resolve the
@@ -147,6 +163,19 @@ export const Invitations: CollectionConfig = {
       path: '/public/:slug/guest/:code',
       handler: GuestPublicHandler,
       method: 'get',
+    },
+    {
+      path: '/public/:slug/wishes',
+      handler: WishesListHandler,
+      method: 'get',
+    },
+    {
+      // The first anonymous write with **no capability behind it** — the address
+      // is the invitation URL, which is meant to be shared. See
+      // `Wishes/endpoints/wishes-public.ts` for the guards that replace the code.
+      path: '/public/:slug/wishes',
+      handler: WishCreateHandler,
+      method: 'post',
     },
     {
       // The first anonymous *write* in this system. Reached with nothing but the

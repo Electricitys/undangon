@@ -19,6 +19,7 @@ import { Tags } from './collections/Tags'
 import { Templates } from './collections/Templates'
 import { Invitations } from './collections/Invitations'
 import { Guests } from './collections/Guests'
+import { Wishes } from './collections/Wishes'
 import { openapi, scalar } from 'payload-oapi'
 import { isDev, isTest } from './utils/helper'
 import { Config } from './payload-types'
@@ -94,6 +95,9 @@ export default buildConfig({
     // Guests belong to an invitation, and are the first personal data here that
     // is *not* a user's own — a customer's friends, supplied by the customer.
     Guests,
+    // Wishes are the same again, one step further out: written by anyone holding
+    // the link, and *published* rather than merely stored.
+    Wishes,
     Blocks,
     // Billing. `plans` is the price list; `subscriptions` and `licenses` are the
     // two durable entitlements; `orders` is the ledger and the only thing that

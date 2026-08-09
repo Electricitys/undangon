@@ -143,7 +143,6 @@ export const Guests: CollectionConfig = {
           min: 0,
           admin: { description: 'How many are actually coming. Clamped to `seats` on write.' },
         },
-        { name: 'message', type: 'textarea' },
         { name: 'respondedAt', type: 'date' },
       ],
     },

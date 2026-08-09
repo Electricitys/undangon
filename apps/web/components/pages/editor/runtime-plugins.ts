@@ -2,6 +2,7 @@ import type { Plugin } from "@repo/editor/types/plugin";
 import { PluginFontPicker } from "@/components/pages/editor/plugins/font-picker/index";
 import { PluginCoverBlock } from "@/components/pages/editor/plugins/cover-block";
 import { PluginRsvpBlock } from "@/components/pages/editor/plugins/rsvp-block";
+import { PluginWishesBlock } from "@/components/pages/editor/plugins/wishes-block";
 
 /**
  * Styling/runtime plugins that also run headlessly in preview/production. Kept
@@ -14,4 +15,5 @@ export const UNDANGON_RUNTIME_PLUGINS: Plugin[] = [
   PluginFontPicker, // environments: editor, preview, production
   PluginCoverBlock, // environments: editor, preview, production
   PluginRsvpBlock, // environments: editor, preview, production
+  PluginWishesBlock, // environments: editor, preview, production
 ];

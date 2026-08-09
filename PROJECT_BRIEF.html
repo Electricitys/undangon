@@ -398,9 +398,9 @@
         <p>Every plugin can contribute up to three things: a <strong>GrapesJS init</strong> (blocks, components, traits, commands), a <strong>sidebar panel</strong>, and a <strong>canvas overlay</strong> — all through one <code>Plugin</code> type. Each declares an <code>environments</code> list (<code>editor</code> / <code>preview</code> / <code>production</code>) gating where its init runs, so runtime plugins wire up the same behaviour on every surface.</p>
         <ul class="clean">
           <li><b>Package defaults</b> — Blocks (grids, headers, text, image, link, video, map), Layers, DataSources, CanvasViewport, General</li>
-          <li><b>App-added</b> — AssetManager, FontPicker, Cover/Audio block, RSVP block</li>
+          <li><b>App-added</b> — AssetManager, FontPicker, Cover/Audio block, RSVP block, Wishes block</li>
         </ul>
-        <p style="margin-top:.8rem;">The two <b>interactive</b> runtime blocks — Cover and RSVP — carry a serialized <code>script</code>, which is the only mechanism GrapesJS offers for behaviour that survives a headless render. Two rules apply to both: declare markup as component <b>definitions</b> (a string is parsed with <code>DOMParser</code>, which does not exist in Node, so it 500s the published page once placed), and treat a missing <code>[data-env]</code> as <b>the editor</b> — defaulting it to production makes each block take a rendered page’s branch on the canvas, where it cannot be styled.</p>
+        <p style="margin-top:.8rem;">The <b>interactive</b> runtime blocks — Cover, RSVP and Wishes — carry a serialized <code>script</code>, which is the only mechanism GrapesJS offers for behaviour that survives a headless render. Two rules apply to both: declare markup as component <b>definitions</b> (a string is parsed with <code>DOMParser</code>, which does not exist in Node, so it 500s the published page once placed), and treat a missing <code>[data-env]</code> as <b>the editor</b> — defaulting it to production makes each block take a rendered page’s branch on the canvas, where it cannot be styled.</p>
         <ul class="clean">
           <li><b>Template editor only</b> — ContentFields</li>
         </ul>
@@ -638,6 +638,8 @@
           <tr><td><code>team-join-requests</code></td><td>Consent for the share link</td><td>one pending row per person per team; holds <b>no seat</b> until approved</td></tr>
           <tr><td><code>template-usages</code></td><td>Attribution ledger</td><td>append-only; the join revenue sharing needs</td></tr>
           <tr><td><code>guests</code></td><td>Who was invited</td><td>belongs to an <code>invitation</code> (nullable — see the <code>SET NULL</code> note) and carries its <code>team</code>; unique server-generated <code>code</code> is the whole access model for <code>/i/[slug]?to=</code>; <code>rsvp</code> / <code>checkin</code> / <code>delivery</code> groups; capped per <b>invitation</b> by <code>plans.features.maxGuests</code></td></tr>
+          <tr><td><code>wishes</code></td><td>The public wall</td><td>belongs to an <code>invitation</code> (nullable — the <code>SET NULL</code> trap) and carries its <code>team</code>; <code>status: visible/hidden</code> with a <code>hiddenReason</code> separating a host decision from the link guard; <code>name</code>/<code>message</code>/<code>attendance</code> are <b>immutable after create</b>, so a host may hide a wish but never rewrite it</td></tr>
+          <tr><td><code>invitations.wishesClosed</code></td><td>The off switch</td><td>an invitation stays up for years, and a public form on it is a standing invitation to spam</td></tr>
           <tr><td><code>invitations.guestMessages</code></td><td>WhatsApp templates</td><td>an array field, not a collection — no access control of its own, and deleted with its invitation</td></tr>
           <tr><td><code>invitations.checkinCode</code></td><td>The usher link</td><td>unique, nullable; rotate to revoke, the same idiom as <code>teams.joinCode</code></td></tr>
           <tr><td><code>teams</code></td><td>Spaces (personal + shared)</td><td><code>isPersonal</code>, <code>owner</code>, members with owner/member roles; unique <code>personalKey</code>; <b>create is admin-only</b> — a shared team is provisioned from a paid order, tracked by unique <code>originOrder</code></td></tr>
@@ -669,8 +671,9 @@
           <tr><td>Assets (private / team / platform)</td><td><span class="status s-good">Built</span></td><td>team-scoped <code>media</code> + access control, one shared library UI across editor sidebar, picker dialog and <code>/media</code></td></tr>
           <tr><td>Fonts, versioning</td><td><span class="status s-good">Built</span></td><td>font service, drafts + versions</td></tr>
           <tr><td>Teams / spaces</td><td><span class="status s-good">Built</span></td><td>personal + shared spaces, switcher, <code>/teams</code> member management, team-scoped content &amp; access control; a shared team is <b>bought</b>, not created</td></tr>
+          <tr><td>Wishes / guestbook (<i>Ucapan &amp; Doa</i>)</td><td><span class="status s-good">Built</span></td><td>a <code>wishes</code> collection, an open anonymous write guarded by honeypot + link quarantine + duplicate suppression + a per-invitation ceiling, a moderation tab, and an editor block that renders its list by cloning a designer-styled template item</td></tr>
           <tr><td>RSVP + unique guest codes</td><td><span class="status s-good">Built</span></td><td><code>guests</code> collection, per-guest capability code, <code>/i/[slug]?to=</code> personalised render through a reserved <code>guest</code> data source, an RSVP block a designer places, a <code>{{token}}</code> WhatsApp composer, and QR check-in on an account-free usher link</td></tr>
-          <tr><td>Automated tests</td><td><span class="status s-good">Built</span></td><td>284 Payload integration tests (vitest) across 24 specs, 59 editor unit tests, and 15 Playwright journeys in <code>apps/web</code></td></tr>
+          <tr><td>Automated tests</td><td><span class="status s-good">Built</span></td><td>308 Payload integration tests (vitest) across 25 specs, 59 editor unit tests, and 22 Playwright journeys in <code>apps/web</code></td></tr>
           <tr><td>Customer/designer differentiation</td><td><span class="status s-good">Built</span></td><td>role enum, server-side route guards, role-aware grouped nav, per-resource editor plugin sets, customer catalog vs. designer authoring</td></tr>
           <tr><td>Public legal &amp; trust surface</td><td><span class="status s-good">Built</span></td><td>9 documents + <code>/legal</code> index under <code>app/(public)/(legal)/</code>, generated from one registry; UU PDP-first, GDPR-structured. Sitemap + robots exclude <code>/i/</code></td></tr>
           <tr><td>Billing &amp; plans (manually operated)</td><td><span class="status s-good">Built</span></td><td>typed plans + <code>subscriptions</code>/<code>orders</code>; team-scoped entitlement resolver; <b>five enforced limits</b>; real <code>/billing</code>; data-driven <code>/pricing</code>; admin order queue + grant screens</td></tr>
@@ -728,8 +731,8 @@
       <p>The stated priorities, sequenced with the groundwork each one depends on.</p>
       <h3 class="subhead">Event features — the near-term product bets</h3>
       <p>What makes a digital invitation useful <em>as an event tool</em> rather than a pretty page,
-        and what the Indonesian market expects. The first and fourth are now <b>built</b>; the two in
-        between still need an external service or a new public write path.</p>
+        and what the Indonesian market expects. Three of the four are now <b>built</b>; only the digital
+        gift remains, and it is the one waiting on a repeater.</p>
     </div>
     <div class="timeline">
       <div class="phase done">
@@ -748,12 +751,12 @@
           <p class="need"><b>Needs:</b> a <em>repeatable</em> content field type, which today&rsquo;s scalar-only binding does not support — so a repeater block comes first. No external service for the display itself; a payment gateway only if the platform intermediates the money.</p>
         </div>
       </div>
-      <div class="phase future">
+      <div class="phase done">
         <div class="num">3</div>
         <div class="phase-body">
-          <h3>Wishes / guestbook (buku tamu)</h3>
-          <p>Public moderated message stream on the published page. Drives return visits and sharing.</p>
-          <p class="need"><b>Needs:</b> an anonymous public <em>write</em> endpoint — the first in the system, so rate limiting, spam handling and moderation tooling are the real work, not the UI.</p>
+          <h3>Wishes — <i>Ucapan &amp; Doa</i> <span class="status s-good">Built</span></h3>
+          <p>A public wall on the published page: anyone with the link writes a name, a message and an optional self-declared attendance; the host hides, deletes or closes submissions. <b>Free on every plan</b>, deliberately — the RSVP block is inert on a free team (<code>maxGuests: 0</code> ⇒ no codes ⇒ every visitor sees &ldquo;open this from your personal link&rdquo;), so this is the free tier&rsquo;s only channel back from its readers.</p>
+          <p class="need"><b>Never called &ldquo;buku tamu&rdquo;</b> — in an Indonesian venue that is the book at the door, and <i>that</i> is already built here as QR check-in. The list renders <b>client-side from a styled template item</b>, so it did not wait on the repeater that still blocks the digital gift. And it is the first anonymous write with <b>no capability in front of it</b>, which turned the rate limiter from a backstop into a primary control — <code>/security</code> and the limiter&rsquo;s own docstring were rewritten to stop claiming otherwise.</p>
         </div>
       </div>
       <div class="phase done">

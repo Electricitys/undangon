@@ -207,7 +207,6 @@ describe('Public guest + RSVP endpoints', () => {
       const { status, body } = await postRsvp(guestCode, {
         status: 'attending',
         partySize: 2,
-        message: 'Sampai jumpa!',
       })
 
       expect(status).toBe(200)

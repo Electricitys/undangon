@@ -32,7 +32,6 @@ const codeOnly = params.pick({ code: true })
 const rsvpBody = z.object({
   status: z.enum(GUEST_SETTABLE_RSVP_STATUSES),
   partySize: z.number().int().min(0).max(100).optional(),
-  message: z.string().trim().max(500).optional(),
 })
 
 /** A page view is cheap and legitimate to repeat; a write is neither. */
@@ -111,7 +110,6 @@ const publicGuest = (guest: Guest) => ({
   rsvp: {
     status: guest.rsvp?.status ?? 'pending',
     partySize: guest.rsvp?.partySize ?? null,
-    message: guest.rsvp?.message ?? null,
     respondedAt: guest.rsvp?.respondedAt ?? null,
   },
 })
@@ -213,7 +211,6 @@ export const GuestRsvpHandler: PayloadHandler = async (req) => {
         rsvp: {
           status: body.status,
           partySize,
-          message: body.message ?? guest.rsvp?.message ?? null,
           respondedAt: new Date().toISOString(),
         },
       },

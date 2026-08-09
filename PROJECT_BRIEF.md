@@ -362,6 +362,8 @@ free on both client and server). The split is now behavioural, not just cosmetic
 | `team-join-requests` | Consent for the share link | one pending row per person per team (`requestKey`); holds **no seat** until approved |
 | `template-usages` | Attribution ledger | append-only; who used whose template, and under which entitlement — the join revenue sharing needs |
 | `guests` | Who was invited | belongs to an `invitation` (nullable — see §10) and carries its `team`; unique server-generated `code` is the whole access model for `/i/[slug]?to=`; `rsvp` / `checkin` / `delivery` groups; capped per **invitation** by `plans.features.maxGuests` |
+| `wishes` | The public wall | belongs to an `invitation` (nullable — the `SET NULL` trap) and carries its `team`; `status: visible/hidden` with `hiddenReason` distinguishing a host decision from the link guard; `name`/`message`/`attendance` are **immutable after create**, so a host may hide a wish but never rewrite it |
+| `invitations.wishesClosed` | The off switch | an invitation stays up for years; a public form on it is a standing invitation to spam |
 | `invitations.guestMessages` | WhatsApp templates | array field, not a collection — no access control of its own, deleted with its invitation |
 | `invitations.checkinCode` | The usher link | unique, nullable; rotate to revoke, same idiom as `teams.joinCode` |
 | `teams` | Spaces (personal + shared) | `isPersonal`, `owner`, members[] with owner/member roles; unique `personalKey`; **create is admin-only** — a shared team is provisioned from a paid order, tracked by unique `originOrder` |
@@ -387,8 +389,9 @@ edits still don't propagate. There is now a `template` relationship, but it is *
 | Assets (private / team / platform) | ✅ Built | team-scoped `media` + access control, one shared library UI across editor sidebar, picker dialog and `/media` |
 | Fonts, versioning | ✅ Built | font service, drafts + versions |
 | Teams / spaces | ✅ Built | personal + shared spaces, switcher, `/teams` member management, team-scoped content & access control; a shared team is **bought**, not created — direct `POST /teams` is closed to customers |
+| Wishes / guestbook (*Ucapan & Doa*) | ✅ Built | `wishes` collection, an open anonymous write with honeypot + link quarantine + duplicate suppression + per-invitation cap, a moderation tab, and an editor block that renders its list by cloning a styled template item — [deep dive](./docs/features/guestbook-wishes.md) |
 | RSVP + unique guest codes | ✅ Built | `guests` collection, per-guest capability code, `/i/[slug]?to=` personalised render through a reserved `guest` data source, an RSVP block a designer places, a `{{token}}` WhatsApp composer, and QR check-in on an account-free usher link — [deep dive](./docs/features/rsvp-guests.md) |
-| Automated tests | ✅ Built | 284 Payload integration tests (vitest) across 24 specs, 59 editor unit tests, and 15 Playwright journeys in `apps/web` |
+| Automated tests | ✅ Built | 308 Payload integration tests (vitest) across 25 specs, 59 editor unit tests, and 22 Playwright journeys in `apps/web` |
 | Customer/designer differentiation | ✅ Built | role enum, server-side route guards, role-aware grouped nav, per-resource editor plugin sets, customer catalog vs. designer authoring |
 | Public legal & trust surface | ✅ Built | 9 documents + `/legal` index under `app/(public)/(legal)/`, generated from one registry; UU PDP-first, GDPR-structured. Sitemap + robots exclude `/i/` |
 | Billing & plans (manually operated) | ✅ Built | typed plans + `subscriptions`/`orders`; team-scoped entitlement resolver; **five enforced limits** (invitations, templates, storage, seats, watermark); real `/billing`; data-driven `/pricing`; admin order queue + grant screens |
@@ -458,10 +461,16 @@ estimate.
    support a **repeatable** field type — which today's scalar-only binding does not, so this needs a
    repeater block (GrapesJS data collections) first. *Needs:* no external service for the display
    itself; a payment gateway only if the platform wants to intermediate the money.
-3. **Wishes / guestbook (buku tamu).** Public moderated message stream on the published page. Drives
-   return visits and sharing. *Needs:* an anonymous public **write** endpoint — the first one in the
-   system, so rate limiting, spam/abuse handling, and moderation tooling are the real work, not the
-   UI.
+3. ~~**Wishes / guestbook.**~~ **Done, and called *Ucapan & Doa* — never "buku tamu",** because in an
+   Indonesian venue that is the book at the door and *that* is already built here as QR check-in.
+   A public wall on the published page: anyone with the link writes a name, a message and an
+   optional self-declared attendance; the host hides or deletes, and can close submissions. **Free
+   on every plan**, deliberately — the RSVP block is inert on a free team (`maxGuests: 0` ⇒ no
+   codes ⇒ every visitor sees "open this from your personal link"), so this is the free tier's only
+   channel back from its readers.
+   The list is rendered **client-side from a designer-styled template item**, which is why it did
+   *not* wait on the repeater work that still blocks (2).
+   → [`docs/features/guestbook-wishes.md`](./docs/features/guestbook-wishes.md)
 4. ~~**QR check-in for organizers.**~~ **Done, shipped with (1).** The "operator role distinct from
    the invitation owner" turned out not to need a role at all: the door runs on an unguessable
    per-invitation link (`invitations.checkinCode`), so ushers need no account and consume no paid
@@ -568,6 +577,19 @@ generally: the current binding is scalar-only.
   (their personal team is cascaded with them). Fixed by making ledger references nullable
   (`20260808_141752_ledger_refs_nullable`) and pinned by a deletability test. Check this on any new
   required relationship.
+- **[Wishes] The rate limiter is now load-bearing, not a backstop.** `POST /invitations/public/:slug/wishes`
+  is the first anonymous write with **no capability in front of it** — the address is the invitation
+  URL, which is meant to be shared. For RSVP and check-in the ~59-bit code is the control and the
+  limiter is a backstop; here the limiter *is* the control, and it is per-process and resets on
+  deploy. That is why the handler carries a honeypot, a link quarantine, duplicate suppression and a
+  per-invitation ceiling, and why `utils/rate-limit.ts` and `/security` were both rewritten in the
+  same change — the limiter's docstring used to open "every anonymous route this guards is reached
+  by an unguessable code", which stopped being true. Shared-storage rate limiting is the highest-value
+  hardening item on the list.
+- **[Wishes] A wish is published third-party data with no writer-side takedown.** The customer can
+  hide or delete; the person who *wrote* it can only ask them, or `privacy@`. The privacy policy says
+  exactly that rather than implying self-service. Nothing sweeps an old wall either — same missing
+  scheduler as guest-list retention. Deleting the invitation still removes every wish with it.
 - **[Guests] Rate limiting is per-process, and the security page says so.** `utils/rate-limit.ts`
   guards the two anonymous endpoints with an in-memory sliding window: two API instances mean two
   independent windows, and a deploy resets it. That is proportionate *because* the real control is
@@ -701,6 +723,7 @@ generally: the current binding is scalar-only.
 - **Role split:** `apps/web/components/providers/server-auth.ts` (`requireRole`), `apps/web/components/constants.ts` (`DESIGNER_ROLES` / `ADMIN_ROLES` / `TEMPLATE_CATEGORY_OPTIONS`), route guards at `app/(auth)/(panel)/{templates,users}/layout.tsx` and `app/(auth)/(panel-editor)/templates/layout.tsx`, nav `components/pages/panel/nav-main.tsx`
 - **Marketplace:** listing rules `apps/api/src/collections/Templates/listing.ts` (status/model enums, transition graph, submission validation); fields + admin-only access `Templates/listing-fields.ts`; **the data gate** `Templates/data-access.ts`; **the one entitlement question** `apps/api/src/utils/template-access.ts` (`resolveTemplateAccess`, `licensedTemplateIds`); endpoints `Templates/endpoints/{template-listing,templates-marketplace,template-marketplace-detail,marketplace-projection}.ts` and **`Invitations/endpoints/invitation-from-template.ts`** (server-side copy-on-use — the change that makes any of it sellable); web: `app/(public)/marketplace/{page,[slug]/page}.tsx`, `components/pages/marketplace/listing-card.tsx`, `components/pages/public/marketplace-data.ts`, `components/pages/panel/{use-template-dialog,marketplace-listing-card}.tsx`, `app/(auth)/(panel)/studio/earnings/page.tsx`, `app/(auth)/(panel)/admin/marketplace/page.tsx`
 - **Guests / RSVP / check-in:** collection `apps/api/src/collections/Guests/{index,access,hooks,code,messages}.ts`; endpoints `Guests/endpoints/{guest-public,guests-bulk,checkin}.ts` (mounted on `Invitations`); quota `enforceGuestQuota` + `apps/api/src/utils/rate-limit.ts`; pure modules `packages/editor/src/{guest-fields,guest-message}/` and `packages/editor/src/data-sources/reserved.ts` (the reserved-source lock, checked in three panel places); panel `apps/web/components/pages/panel/guests/`; public `app/(public)/i/[slug]/{page.tsx,qr/[code]/route.ts}` and `app/(public)/checkin/[code]/`; editor block `components/pages/editor/plugins/rsvp-block.tsx`; deep dive `docs/features/rsvp-guests.md`
+- **Wishes / *Ucapan & Doa*:** collection `apps/api/src/collections/Wishes/{index,access,hooks,statuses}.ts`; endpoints `Wishes/endpoints/wishes-public.ts` (mounted on `Invitations`); moderation is plain REST, guarded by collection + **field-level** access rather than a custom writer; block `apps/web/components/pages/editor/plugins/wishes-block.tsx`; panel `components/pages/panel/wishes/wishes-panel.tsx`; deep dive `docs/features/guestbook-wishes.md`
 - **Web E2E:** `apps/web/playwright.config.ts` + `apps/web/tests/e2e/` (`global-setup.ts` seeds two teams over the API and saves `storageState`; five journeys). Replaced the starter scaffolding that sat in `apps/api` asserting the Payload welcome page.
 - **Seats:** cutoff + grace maths `apps/api/src/utils/team-seats.ts` (`effectiveSeats`, `seatedMemberIds`); **the write scope** `getWritableTeamIds` in `apps/api/src/utils/content-access.ts` — read stays team-wide, write narrows to seated; join flow `apps/api/src/collections/Teams/endpoints/team-join.ts` + `collections/TeamJoinRequests/`; web `components/pages/panel/teams/{buy-seats-dialog,join-link-card,join-team-flow}.tsx`, `app/(auth)/(focus)/join/[code]/`
 - **Billing & entitlements:** resolver `apps/api/src/utils/entitlements.ts` (`resolveTeamEntitlements`, `quotaError`) — **the only place anything asks what a team may do**; limits `apps/api/src/utils/quota-hooks.ts` (registered *after* `attachTeamBeforeChange`, which is what resolves `data.team`); plan shape `apps/api/src/collections/Plans/features.ts` (`PlanEntitlements`, `FREE_FALLBACK`, `INTERVAL_MONTHS`); provisioning `apps/api/src/collections/Orders/provisioning.ts`; endpoints `Orders/endpoints/order-request.ts`, `Plans/endpoints/plans-public.ts`, `Teams/endpoints/team-entitlements.ts`; seed `apps/api/src/seeds/plans.ts`; web `app/(auth)/(panel)/billing/page.tsx`, `components/pages/panel/billing/`, `app/(auth)/(panel)/admin/{orders,subscriptions}/`, `components/pages/public/public-plans.ts`, `components/pages/public/watermark.tsx`

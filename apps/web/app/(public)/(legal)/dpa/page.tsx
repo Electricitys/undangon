@@ -83,7 +83,10 @@ export default function DPAPage() {
                       <td>
                         Your guests, hosts, and anyone else you name or depict
                         in an invitation; members of your team space; anyone you
-                        give a check-in link to. Most of these people are{" "}
+                        give a check-in link to; and{" "}
+                        <strong>anyone who leaves a wish</strong> on a published
+                        invitation, who may be a stranger to you as well as to us.
+                        Most of these people are{" "}
                         <strong>not Undangon users</strong> and have no
                         relationship with us — which is precisely why this
                         agreement exists.
@@ -96,9 +99,23 @@ export default function DPAPage() {
                         salutations, and any contact or response details you
                         choose to collect through content fields. Where you use
                         the guest list: guest names, phone numbers, email
-                        addresses, group labels, RSVP answers and party sizes,
-                        any message a guest writes, and timestamps for when a
-                        guest opened their link and arrived at the event.
+                        addresses, group labels, RSVP answers and party sizes, and
+                        timestamps for when a guest opened their link and arrived
+                        at the event. Where you use the wishes wall: the name and
+                        message each writer submits, and whether they said they
+                        were coming —{" "}
+                        <strong>published on your invitation by design</strong>,
+                        not merely stored.
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>Moderation, and its limits</td>
+                      <td>
+                        You decide what stays on your wishes wall: you may hide or
+                        delete any wish, and close submissions. You{" "}
+                        <strong>may not edit</strong> one — the platform does not
+                        permit it, so a message can never be altered and left
+                        published under its author&apos;s name.
                       </td>
                     </tr>
                     <tr>

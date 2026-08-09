@@ -49,6 +49,7 @@ export type CleanableCollection =
   | 'templates'
   | 'invitations'
   | 'guests'
+  | 'wishes'
   | 'media'
   | 'media-thumbnails'
   | 'tags'

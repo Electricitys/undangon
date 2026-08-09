@@ -76,6 +76,13 @@ export default function RootLayout({
                 meta: { label: "Guests" },
               },
               {
+                // Same reasoning as `guests`: a wish only exists in the context
+                // of one invitation, so it is moderated from that invitation's
+                // Wishes tab and has no routes of its own.
+                name: "wishes",
+                meta: { label: "Wishes" },
+              },
+              {
                 // No create/edit routes: uploading and deleting happen inline
                 // on the library page (and in the editor), so a separate form
                 // page would be a second way to do the same thing.

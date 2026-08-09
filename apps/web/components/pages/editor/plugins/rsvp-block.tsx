@@ -131,26 +131,11 @@ export const GjsPluginRsvpBlock: Plugin<RsvpBlockOptions> = (editor, config) => 
                       },
                     ],
                   },
-                  {
-                    tagName: "label",
-                    name: "Message",
-                    attributes: { class: "flex flex-col gap-1 text-sm" },
-                    components: [
-                      {
-                        tagName: "span",
-                        type: "text",
-                        components: [{ type: "textnode", content: "Ucapan (opsional)" }],
-                      },
-                      {
-                        tagName: "textarea",
-                        attributes: {
-                          "data-rsvp": "message",
-                          rows: "3",
-                          class: "px-3 py-2 rounded-lg border",
-                        },
-                      },
-                    ],
-                  },
+                  // There was an "Ucapan (opsional)" textarea here. It is gone:
+                  // messages now belong on the Wishes block, which is public,
+                  // free, and readable by the people they were written for. The
+                  // private one was collected under a label that meant the same
+                  // word and was never shown to anybody — not even the host.
                   {
                     tagName: "button",
                     type: "text",
@@ -289,7 +274,6 @@ const script = function (
   const greeting = part("greeting");
   const partyWrap = part("party");
   const partyInput = part("party-size") as HTMLInputElement | null;
-  const messageInput = part("message") as HTMLTextAreaElement | null;
   const submit = part("submit");
   const qrWrap = part("qr");
   const qrImage = part("qr-image") as HTMLImageElement | null;
@@ -376,10 +360,6 @@ const script = function (
     // because a serialized script cannot reach an imported binding.
     if (greeting) greeting.textContent = "Bapak/Ibu Nama Tamu";
     if (partyInput) partyInput.value = state === "answered" ? "2" : "1";
-    if (messageInput) {
-      messageInput.value =
-        state === "answered" ? "Selamat menempuh hidup baru!" : "";
-    }
 
     // A real QR of a made-up code. The route is stateless, so this is a genuine
     // production-shaped image rather than a grey box — which is the only way to
@@ -471,9 +451,6 @@ const script = function (
         if (partyInput && guest.rsvp.partySize != null) {
           partyInput.value = String(guest.rsvp.partySize);
         }
-        if (messageInput && guest.rsvp.message) {
-          messageInput.value = guest.rsvp.message;
-        }
         say("Anda sudah konfirmasi. Anda masih bisa mengubahnya.");
       }
     } catch {
@@ -508,7 +485,6 @@ const script = function (
           body: JSON.stringify({
             status: choice,
             partySize: partyInput ? Number(partyInput.value) : undefined,
-            message: messageInput?.value || undefined,
           }),
         },
       );

@@ -145,6 +145,50 @@ export default function SecurityPage() {
                 otherwise: guest links do not expire on a timer, and there is no
                 per-guest revocation short of deleting the guest.
               </p>
+
+              <h3>The one place with no key at all</h3>
+              <p>
+                The <strong>wishes wall</strong> (<em>Ucapan &amp; Doa</em>) is
+                different, and we would rather say so than let the paragraph above
+                imply otherwise. Anyone who can open a published invitation can
+                write on it — that is the entire point of a public guestbook, and
+                there is no code in front of it. It is the only endpoint here that
+                accepts a write from a complete stranger.
+              </p>
+              <p>What stands in for the missing key:</p>
+              <ul>
+                <li>
+                  A <strong>rate limit</strong> per visitor on both reading and
+                  writing.
+                </li>
+                <li>
+                  A <strong>hidden field</strong> that automated submitters fill in
+                  and people never see. Anything that fills it is accepted and
+                  quietly discarded.
+                </li>
+                <li>
+                  A message containing a <strong>link</strong> is held back for the
+                  host rather than published, because links are how a public wall
+                  becomes worth spamming.
+                </li>
+                <li>
+                  Length limits, repeat suppression, and a ceiling on how many
+                  wishes one invitation will accept.
+                </li>
+                <li>
+                  The host can <strong>hide any wish</strong> and can{" "}
+                  <strong>close submissions</strong> once the event is over.
+                </li>
+              </ul>
+              <p>
+                Two honest limitations. The rate limit is held{" "}
+                <strong>in the memory of a single server process</strong>: it
+                resets when we deploy, and it counts separately per process if more
+                than one is running. And a host <em>cannot edit</em> a wish — only
+                hide or delete it — which is deliberate, because rewriting
+                somebody&apos;s words while leaving their name on them would be a
+                worse feature than any it replaced.
+              </p>
             </>
           ),
         },
@@ -287,11 +331,13 @@ export default function SecurityPage() {
                 <li>Multi-factor authentication and visible session management.</li>
                 <li>
                   <strong>Rate limiting that survives more than one server.</strong>{" "}
-                  The public RSVP and check-in endpoints are rate limited today,
-                  but the counter lives in the memory of a single process — so it
-                  is per-instance, and it resets on deploy. The security of those
-                  endpoints rests on the unguessable code, not on this counter,
-                  which is why we are saying so rather than implying more.
+                  The counter lives in the memory of a single process, so it is
+                  per-instance and it resets on deploy. For RSVP and check-in that
+                  is a backstop — their security rests on an unguessable code. For
+                  the <strong>wishes wall it is a primary control</strong>, which
+                  is a real reduction in assurance and the reason that endpoint
+                  carries four other guards. Moving this to shared storage is the
+                  single highest-value item on this list.
                 </li>
                 <li>
                   <strong>Retention enforced in code</strong> for guest lists, so
