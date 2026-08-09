@@ -93,6 +93,58 @@ export default function SecurityPage() {
                   so a hidden menu item never hides a reachable route.
                 </li>
               </ul>
+
+              <h3>Links that act as keys</h3>
+              <p>
+                Three things in Undangon are reached by a{" "}
+                <strong>random, unguessable link</strong> rather than by signing
+                in: a team&apos;s share link, a guest&apos;s personalised
+                invitation link (<code>?to=…</code>), and a check-in link for
+                whoever is on the door. Each code is generated from a
+                cryptographic random source and is long enough that guessing one
+                is not a practical attack.
+              </p>
+              <p>
+                We state the trade plainly, because it is a deliberate one:{" "}
+                <strong>
+                  whoever holds a guest&apos;s link can see that guest&apos;s
+                  name and reply on their behalf
+                </strong>
+                , and whoever holds a check-in link can mark guests as arrived.
+                Requiring guests to create an account to RSVP would make the
+                feature unusable, and every comparable product makes the same
+                choice. What we do to keep it contained:
+              </p>
+              <ul>
+                <li>
+                  A guest link reveals <strong>only that one guest</strong> — never
+                  the list. A check-in link reveals running totals and reveals a
+                  guest only in exchange for that guest&apos;s own code.
+                </li>
+                <li>
+                  Guest phone numbers and email addresses are{" "}
+                  <strong>never returned</strong> to a page reached by a guest
+                  link.
+                </li>
+                <li>
+                  Every miss — unknown code, a code from another event, an
+                  unpublished invitation — answers the same way, so a link cannot
+                  be used to discover which codes or events exist.
+                </li>
+                <li>
+                  A check-in link is revoked by replacing it, which takes effect
+                  immediately.
+                </li>
+                <li>
+                  Personalised pages are excluded from search engines both in{" "}
+                  <code>robots.txt</code> and per page.
+                </li>
+              </ul>
+              <p>
+                What this does <em>not</em> include, stated so nobody assumes
+                otherwise: guest links do not expire on a timer, and there is no
+                per-guest revocation short of deleting the guest.
+              </p>
             </>
           ),
         },
@@ -233,6 +285,19 @@ export default function SecurityPage() {
               </p>
               <ul>
                 <li>Multi-factor authentication and visible session management.</li>
+                <li>
+                  <strong>Rate limiting that survives more than one server.</strong>{" "}
+                  The public RSVP and check-in endpoints are rate limited today,
+                  but the counter lives in the memory of a single process — so it
+                  is per-instance, and it resets on deploy. The security of those
+                  endpoints rests on the unguessable code, not on this counter,
+                  which is why we are saying so rather than implying more.
+                </li>
+                <li>
+                  <strong>Retention enforced in code</strong> for guest lists, so
+                  a list is removed on a stated schedule after an event rather
+                  than only when its invitation is deleted.
+                </li>
                 <li>
                   A documented information security management system aligned to{" "}
                   <strong>ISO/IEC 27001</strong>, with the privacy extension{" "}

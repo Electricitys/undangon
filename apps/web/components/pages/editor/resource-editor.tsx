@@ -6,6 +6,7 @@ import { useCustomMutation } from "@refinedev/core";
 import { toast } from "sonner";
 import { Plugin } from "@repo/editor";
 import { withoutContentValues } from "@repo/editor/content-fields";
+import { withoutGuestValues } from "@repo/editor/guest-fields";
 import { ProjectData } from "@repo/editor/components/Editor/provider";
 import { EditorSaveResult, UserEditor } from "@/components/pages/editor/editor";
 import {
@@ -106,9 +107,17 @@ export const ResourceEditor: FC<ResourceEditorProps> = ({
       // `getProjectData()` serializes whatever is loaded, including the merged
       // customer answers. Strip them back to the designer's placeholders so the
       // authoritative copy stays in `contentValues` alone.
-      const data = config.mergesContentValues
-        ? withoutContentValues(value.projectData)
-        : value.projectData;
+      //
+      // The sample guest is removed outright, not reset: unlike `content`, whose
+      // schema is the designer's authored field list, the `guest` source is
+      // platform-owned and re-seeded on every load — persisting it would only
+      // bake a copy that goes stale when a field is added to the guests table.
+      // Runs for both resources, because the canvas seeds it for both.
+      const data = withoutGuestValues(
+        config.mergesContentValues
+          ? withoutContentValues(value.projectData)
+          : value.projectData,
+      );
 
       await mutateAsync({
         method: "patch",

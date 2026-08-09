@@ -1,0 +1,283 @@
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { request, type APIRequestContext } from "@playwright/test";
+
+// `apps/web` is an ESM package (`"type": "module"` upstream), so `__dirname`
+// does not exist here. Derived rather than hardcoded so the path survives the
+// file being moved.
+const here = path.dirname(fileURLToPath(import.meta.url));
+
+/**
+ * Seeds everything the specs need, over HTTP, before any browser starts.
+ *
+ * ## Why over the API and not through the UI
+ *
+ * Every spec would otherwise begin by logging in and building a guest list
+ * through forms — seconds per test, and worse, a broken login would make all
+ * five specs report as guest-list failures. Seeding here means each spec starts
+ * from a known state and asserts exactly one journey. Logging in through the
+ * form is itself a journey, and it is the one thing this file does *not* cover;
+ * it is left to the app's own auth work rather than smuggled in as setup.
+ *
+ * ## Why two teams
+ *
+ * The free tier is not "the paid tier with a small number" — it is a different
+ * surface (quick send, nothing stored, no cap). Asserting that needs a team whose
+ * plan really has `maxGuests: 0`, and it must be its own team, because a plan is
+ * resolved per team and the paid fixture would otherwise be dragged down with it.
+ *
+ * Fixtures are written to `fixtures.json` rather than exported, because Playwright
+ * loads specs in separate module registries from global setup.
+ */
+
+/**
+ * The web origin, and every call below prefixes `/api` itself.
+ *
+ * Not `baseURL: ".../api"`: Playwright resolves a request path with `new URL()`,
+ * so a leading-slash path resolves against the *origin* and silently discards the
+ * `/api` prefix — which shows up as a 404 rendered by Next rather than as a
+ * configuration error.
+ *
+ * Deliberately the web origin rather than the API's own port, because the proxy
+ * (`apps/web/proxy.ts`) is what makes the session cookie first-party. Logging in
+ * through it is the only way `storageState` produces a cookie the browser will
+ * actually send.
+ */
+const ORIGIN = process.env.E2E_BASE_URL || "http://localhost:3000";
+
+const AUTH_DIR = path.join(here, ".auth");
+const STATE_FILE = path.join(AUTH_DIR, "user.json");
+const FIXTURES_FILE = path.join(AUTH_DIR, "fixtures.json");
+
+const stamp = () => Math.random().toString(36).slice(2, 8);
+
+export type E2EFixtures = {
+  paid: {
+    username: string;
+    invitationId: number;
+    slug: string;
+    guestCodes: string[];
+    checkinCode: string;
+  };
+  free: {
+    username: string;
+    invitationId: number;
+    slug: string;
+  };
+};
+
+const json = async (res: Awaited<ReturnType<APIRequestContext["post"]>>) => {
+  const body = await res.text();
+  if (!res.ok()) {
+    throw new Error(`${res.status()} ${res.url()}\n${body}`);
+  }
+  return body ? JSON.parse(body) : {};
+};
+
+/**
+ * Logs in and returns a context whose cookie the API will actually honour.
+ *
+ * `Origin` is not decoration. Payload's `csrf` allowlist is what protects the
+ * session cookie, and it **refuses cookie authentication outright when the
+ * request carries no matching `Origin`** — the login succeeds, the cookie is
+ * stored, and every subsequent call comes back `user: null`. A browser sets the
+ * header for you; `request.newContext()` does not, so setting it here is what
+ * makes this context behave like the browser the specs will use.
+ *
+ * (Confirmed against the API directly, not just through the proxy: the same
+ * cookie works with `Origin` and fails without it.)
+ */
+const login = async (username: string, password: string) => {
+  const ctx = await request.newContext({
+    baseURL: ORIGIN,
+    extraHTTPHeaders: { Origin: ORIGIN },
+  });
+  await json(
+    await ctx.post("/api/users/login", { data: { username, password } }),
+  );
+  return ctx;
+};
+
+/**
+ * Creates a user, gives their personal team a plan with exactly these features,
+ * and returns a context already logged in as them.
+ *
+ * The plan is created per fixture rather than reusing a seeded tier: `free` is
+ * `isDefault`, so an operator tuning it would silently change what these specs
+ * assert. The same reasoning as `grantTeamPlan` in the integration suite.
+ */
+const seedUser = async (
+  admin: APIRequestContext,
+  features: Record<string, unknown>,
+) => {
+  const username = `e2e-${stamp()}`;
+  const password = "changeme";
+
+  await json(
+    await admin.post("/api/users", {
+      data: {
+        username,
+        email: `${username}@example.com`,
+        password,
+        roles: ["user"],
+      },
+    }),
+  );
+
+  const ctx = await login(username, password);
+
+  // `/teams/mine` provisions the personal space if it does not exist yet, so this
+  // is both the lookup and the guarantee that there is something to bill.
+  const mine = await json(await ctx.get("/api/teams/mine"));
+  const teamId: number = mine.teams?.[0]?.id ?? mine.docs?.[0]?.id;
+  if (!teamId) throw new Error(`No personal team for ${username}`);
+
+  const plan = await json(
+    await admin.post("/api/plans", {
+      data: {
+        slug: `e2e-plan-${stamp()}`,
+        name: "E2E Plan",
+        priceCents: 1000,
+        isPublic: false,
+        features: {
+          maxInvitations: null,
+          maxTemplates: null,
+          storageMb: null,
+          ...features,
+        },
+      },
+    }),
+  );
+
+  await json(
+    await admin.post("/api/subscriptions", {
+      data: { team: teamId, plan: plan.doc?.id ?? plan.id, status: "active" },
+    }),
+  );
+
+  return { ctx, username, teamId };
+};
+
+/**
+ * A minimal GrapesJS project carrying the RSVP block.
+ *
+ * A bare `POST /invitations` leaves `data` empty, and an empty project renders an
+ * empty page — so the RSVP spec would be asserting against nothing. The block is
+ * placed by component type, which is how the editor stores it too: the plugin is
+ * registered for `production` in `runtime-plugins.ts`, so the headless render
+ * resolves the type and runs its script exactly as it would for a real design.
+ */
+const projectWithRsvp = () => ({
+  pages: [
+    {
+      id: "home",
+      name: "Home",
+      frames: [
+        {
+          id: "frame",
+          component: {
+            type: "wrapper",
+            components: [{ type: "srg-comp-rsvp-1" }],
+          },
+        },
+      ],
+    },
+  ],
+  styles: [],
+  symbols: [],
+  dataSources: [],
+});
+
+/** An invitation that is already live, so `/i/[slug]` renders it. */
+const seedInvitation = async (
+  ctx: APIRequestContext,
+  title: string,
+  withRsvp = true,
+) => {
+  const created = await json(
+    await ctx.post("/api/invitations", { data: { title } }),
+  );
+  const invitation = created.doc ?? created;
+
+  if (withRsvp) {
+    // The editor's own save path, so the fixture exercises the same zod schema
+    // real saves go through rather than writing `data` around it.
+    await json(
+      await ctx.patch(`/api/invitations/update-invitation/${invitation.id}`, {
+        data: { data: projectWithRsvp() },
+      }),
+    );
+  }
+
+  // Publishing is a dedicated endpoint — `data.state` is pinned by a hook and
+  // this is its only writer, so a fixture cannot shortcut it. The body is
+  // `{ published }`, not a state string: the state name is the API's business.
+  await json(
+    await ctx.patch(`/api/invitations/publish/${invitation.id}`, {
+      data: { published: true },
+    }),
+  );
+
+  return { id: invitation.id as number, slug: invitation.slug as string };
+};
+
+async function globalSetup() {
+  const admin = await login(
+    process.env.SEED_ADMIN_USERNAME || "admin",
+    process.env.SEED_ADMIN_PASSWORD || "changeme",
+  );
+
+  // --- The paid fixture: a saved guest list, RSVP and check-in ---------------
+  const paid = await seedUser(admin, { maxGuests: 50, guestCheckin: true });
+  const paidInvitation = await seedInvitation(paid.ctx, `E2E Wedding ${stamp()}`);
+
+  const bulk = await json(
+    await paid.ctx.post("/api/invitations/guests/bulk", {
+      data: {
+        invitationId: paidInvitation.id,
+        guests: [
+          { name: "Budi Santoso", phone: "081234567890", group: "Kantor" },
+          { name: "Ayu Lestari", phone: "081311112222", group: "Keluarga" },
+        ],
+      },
+    }),
+  );
+
+  const checkin = await json(
+    await paid.ctx.post(`/api/invitations/${paidInvitation.id}/checkin-code`, {
+      data: {},
+    }),
+  );
+
+  // --- The free fixture: no saved list, unlimited quick send -----------------
+  const free = await seedUser(admin, { maxGuests: 0, guestCheckin: false });
+  const freeInvitation = await seedInvitation(free.ctx, `E2E Free ${stamp()}`);
+
+  const fixtures: E2EFixtures = {
+    paid: {
+      username: paid.username,
+      invitationId: paidInvitation.id,
+      slug: paidInvitation.slug,
+      guestCodes: (bulk.guests as { code: string }[]).map((g) => g.code),
+      checkinCode: checkin.checkinCode,
+    },
+    free: {
+      username: free.username,
+      invitationId: freeInvitation.id,
+      slug: freeInvitation.slug,
+    },
+  };
+
+  await mkdir(AUTH_DIR, { recursive: true });
+  // The paid user is the default identity for every spec; the free spec logs in
+  // as its own user explicitly, because that is the difference it is testing.
+  await paid.ctx.storageState({ path: STATE_FILE });
+  await writeFile(FIXTURES_FILE, JSON.stringify(fixtures, null, 2));
+
+  await admin.dispose();
+  await free.ctx.dispose();
+  await paid.ctx.dispose();
+}
+
+export default globalSetup;

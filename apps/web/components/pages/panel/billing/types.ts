@@ -11,6 +11,14 @@ export type Entitlements = {
   storageMb: number | null;
   seats: number;
   removeWatermark: boolean;
+  /**
+   * Saved guests **per invitation**, not per team — a space running three
+   * weddings does not share one pool. `0` means no saved guest list at all,
+   * which is the free tier, and is a distinct state from a low cap: those
+   * customers still get the message composer, one guest at a time, uncapped.
+   */
+  maxGuests: number | null;
+  guestCheckin: boolean;
   marketplaceAccess: boolean;
   canSellTemplates: boolean;
   planSlug: string;

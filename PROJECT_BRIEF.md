@@ -361,6 +361,9 @@ free on both client and server). The split is now behavioural, not just cosmetic
 | `teams.joinCode` + `seatGrace*` | Sharing & seats | random share code (personal spaces get none); the grace window and the allowance it borrows, stamped when a plan lapses |
 | `team-join-requests` | Consent for the share link | one pending row per person per team (`requestKey`); holds **no seat** until approved |
 | `template-usages` | Attribution ledger | append-only; who used whose template, and under which entitlement — the join revenue sharing needs |
+| `guests` | Who was invited | belongs to an `invitation` (nullable — see §10) and carries its `team`; unique server-generated `code` is the whole access model for `/i/[slug]?to=`; `rsvp` / `checkin` / `delivery` groups; capped per **invitation** by `plans.features.maxGuests` |
+| `invitations.guestMessages` | WhatsApp templates | array field, not a collection — no access control of its own, deleted with its invitation |
+| `invitations.checkinCode` | The usher link | unique, nullable; rotate to revoke, same idiom as `teams.joinCode` |
 | `teams` | Spaces (personal + shared) | `isPersonal`, `owner`, members[] with owner/member roles; unique `personalKey`; **create is admin-only** — a shared team is provisioned from a paid order, tracked by unique `originOrder` |
 | `keys` | API keys | API-key-only auth (`disableLocalStrategy`), owned by a user |
 
@@ -384,7 +387,8 @@ edits still don't propagate. There is now a `template` relationship, but it is *
 | Assets (private / team / platform) | ✅ Built | team-scoped `media` + access control, one shared library UI across editor sidebar, picker dialog and `/media` |
 | Fonts, versioning | ✅ Built | font service, drafts + versions |
 | Teams / spaces | ✅ Built | personal + shared spaces, switcher, `/teams` member management, team-scoped content & access control; a shared team is **bought**, not created — direct `POST /teams` is closed to customers |
-| Automated tests | ✅ Built | 235 Payload integration tests (vitest) across 21 specs — every collection, the global, team-scoped access, seats, buying a team, and the boot seed |
+| RSVP + unique guest codes | ✅ Built | `guests` collection, per-guest capability code, `/i/[slug]?to=` personalised render through a reserved `guest` data source, an RSVP block a designer places, a `{{token}}` WhatsApp composer, and QR check-in on an account-free usher link — [deep dive](./docs/features/rsvp-guests.md) |
+| Automated tests | ✅ Built | 284 Payload integration tests (vitest) across 24 specs, 59 editor unit tests, and 15 Playwright journeys in `apps/web` |
 | Customer/designer differentiation | ✅ Built | role enum, server-side route guards, role-aware grouped nav, per-resource editor plugin sets, customer catalog vs. designer authoring |
 | Public legal & trust surface | ✅ Built | 9 documents + `/legal` index under `app/(public)/(legal)/`, generated from one registry; UU PDP-first, GDPR-structured. Sitemap + robots exclude `/i/` |
 | Billing & plans (manually operated) | ✅ Built | typed plans + `subscriptions`/`orders`; team-scoped entitlement resolver; **five enforced limits** (invitations, templates, storage, seats, watermark); real `/billing`; data-driven `/pricing`; admin order queue + grant screens |
@@ -433,16 +437,22 @@ named plainly in the monetization doc, and the two biggest are **payouts** and
 ### 9a. Event features — the near-term product bets
 
 These are the features that make a digital invitation useful *as an event tool* rather than a
-pretty page, and they are what the Indonesian market expects. All four are **planned, not built**,
-and each needs an external service or a new public write path — call that out in any estimate.
+pretty page, and they are what the Indonesian market expects. The first is now **built**; the
+remaining three still need an external service or a new public write path — call that out in any
+estimate.
 
-1. **RSVP + unique guest codes.** A `guests` collection per invitation, each guest holding a unique
-   code, reached via `/i/[slug]?to=CODE`. At render, inject a **second data source** (`guest`)
-   alongside `content`, so a designer binds "Dear {guest.name}" exactly the way they bind content
-   fields today — the merge layer built for content fields extends to this directly. Guests confirm
-   attendance and companion count. *Needs:* a rate-limited anonymous write endpoint, per-code
-   lookup that resists enumeration, and a share kit (per-guest WhatsApp message with their link).
-   Highest-value item on this list, and the natural next step architecturally.
+1. ~~**RSVP + unique guest codes.**~~ **Done.** A `guests` collection, a per-guest capability code
+   reached via `/i/[slug]?to=CODE`, and a reserved `guest` data source injected at render beside
+   `content` — so a designer binds "Kepada {guest.values.greeting}" with the binding UI that
+   already existed, and the merge layer built for content fields carried the whole thing. Added
+   with it: an **RSVP block** a designer places (the second interactive runtime component, after
+   the cover block), a **WhatsApp composer** with `{{token}}` placeholders sharing one vocabulary
+   with editor bindings, and **QR check-in** on an account-free usher link. Delivery is a `wa.me`
+   deep link from the host's own phone — no gateway, no Meta verification, no per-message cost,
+   and nothing that can get a number banned.
+   *Deliberately not built:* email (there is no email adapter in the codebase at all), automated
+   WhatsApp, and offline check-in.
+   → [`docs/features/rsvp-guests.md`](./docs/features/rsvp-guests.md)
 2. **Digital gift / cashless (kado digital).** Bank and e-wallet accounts with copy-to-clipboard,
    plus a QRIS image. Near-universal in Indonesian wedding invitations. Cheap once content fields
    support a **repeatable** field type — which today's scalar-only binding does not, so this needs a
@@ -452,10 +462,12 @@ and each needs an external service or a new public write path — call that out 
    return visits and sharing. *Needs:* an anonymous public **write** endpoint — the first one in the
    system, so rate limiting, spam/abuse handling, and moderation tooling are the real work, not the
    UI.
-4. **QR check-in for organizers.** Scan a guest's QR at the door to mark arrival; pairs with (1) and
-   is the feature that sells to event organizers, so it justifies a paid tier. *Needs:* a camera
-   scanning surface (or a companion app), an operator role distinct from the invitation owner, and
-   offline tolerance at venues with poor signal.
+4. ~~**QR check-in for organizers.**~~ **Done, shipped with (1).** The "operator role distinct from
+   the invitation owner" turned out not to need a role at all: the door runs on an unguessable
+   per-invitation link (`invitations.checkinCode`), so ushers need no account and consume no paid
+   seat. The scanner's manual code box is the contract rather than the fallback — `BarcodeDetector`
+   is not in every browser and venues are dark — and the scan endpoint is idempotent, which is what
+   would make an offline queue cheap to add. **Offline tolerance is still not built.**
 
 Gallery/repeatable content fields are a shared prerequisite for (2) and for photo galleries
 generally: the current binding is scalar-only.
@@ -556,6 +568,31 @@ generally: the current binding is scalar-only.
   (their personal team is cascaded with them). Fixed by making ledger references nullable
   (`20260808_141752_ledger_refs_nullable`) and pinned by a deletability test. Check this on any new
   required relationship.
+- **[Guests] Rate limiting is per-process, and the security page says so.** `utils/rate-limit.ts`
+  guards the two anonymous endpoints with an in-memory sliding window: two API instances mean two
+  independent windows, and a deploy resets it. That is proportionate *because* the real control is
+  the ~59-bit guest code — enumeration is not on the table, and the worst case for somebody holding
+  a valid link is re-answering their own RSVP. It is stated plainly on `/security` and tracked in
+  the ISO roadmap rather than implied away. Revisit before running more than one instance.
+- **[Guests] Nothing sweeps an old guest list.** Deleting an invitation deletes its guests
+  (`deleteInvitationGuests`, a **`beforeDelete`** hook — `afterDelete` would run after Postgres had
+  already nulled the reference and would orphan every row). But a customer who leaves last year's
+  wedding in place keeps its guests' names and phone numbers indefinitely. This is the first
+  personal data here belonging to people who are *not users*, so decide a retention window, state
+  it in the privacy policy, then enforce it — in that order, and it needs a scheduler, which this
+  repo still does not have.
+- **[Editor] An HTML-string `components` breaks the published page, but only once used.** GrapesJS
+  parses a component's `components` string lazily through `DOMParser`, which does not exist in
+  Node — so a block renders fine in the editor and 500s on `/i/[slug]` the moment somebody actually
+  places it. The RSVP block therefore declares its markup as component *definitions*. **The cover
+  block still uses an HTML string** and is exposed to exactly this the day a published invitation
+  uses it. Worth converting, and worth knowing before writing the next runtime block.
+- **[API] A string relationship id fails validation, and only on write.** Payload rejects
+  `invitation: "2793"` for a numeric-id relationship with *"invalid relationships: 2793 0"* — a 400
+  that names the right value and gives no hint that its **type** is the problem. Reads are
+  unaffected, because a filter is a query rather than a validated write, so a panel built on
+  `useParams` loads its list perfectly and only fails to create. Coerced at the guests panel
+  boundary; check it on the next relationship a client writes.
 - **[Product] Designer identity is still thin.** The split is now enforced (route guards, nav,
   editor surfaces), but `designer` is a role flag, not an identity: no public profile, no portfolio,
   no payout details. A marketplace needs all three.
@@ -660,6 +697,8 @@ generally: the current binding is scalar-only.
 - **Seeds:** `apps/api/src/seeds/{index,first-users,user-test,ensure-user}.ts` — platform accounts (`admin`, `sys-admin`) and fixture users, all find-or-create via `ensureSeedUser`. Credentials override with `SEED_{ADMIN,SYSADMIN}_{USERNAME,EMAIL,PASSWORD}`; default-password accounts are refused outside dev/test. Seeds run from `onInit`, and the integration suite boots one Payload per vitest worker, so `ensureSeedUser` has to survive racing itself — it lets the `username` unique index arbitrate and re-reads the winner, the same shape as `ensurePersonalTeam`.
 - **Role split:** `apps/web/components/providers/server-auth.ts` (`requireRole`), `apps/web/components/constants.ts` (`DESIGNER_ROLES` / `ADMIN_ROLES` / `TEMPLATE_CATEGORY_OPTIONS`), route guards at `app/(auth)/(panel)/{templates,users}/layout.tsx` and `app/(auth)/(panel-editor)/templates/layout.tsx`, nav `components/pages/panel/nav-main.tsx`
 - **Marketplace:** listing rules `apps/api/src/collections/Templates/listing.ts` (status/model enums, transition graph, submission validation); fields + admin-only access `Templates/listing-fields.ts`; **the data gate** `Templates/data-access.ts`; **the one entitlement question** `apps/api/src/utils/template-access.ts` (`resolveTemplateAccess`, `licensedTemplateIds`); endpoints `Templates/endpoints/{template-listing,templates-marketplace,template-marketplace-detail,marketplace-projection}.ts` and **`Invitations/endpoints/invitation-from-template.ts`** (server-side copy-on-use — the change that makes any of it sellable); web: `app/(public)/marketplace/{page,[slug]/page}.tsx`, `components/pages/marketplace/listing-card.tsx`, `components/pages/public/marketplace-data.ts`, `components/pages/panel/{use-template-dialog,marketplace-listing-card}.tsx`, `app/(auth)/(panel)/studio/earnings/page.tsx`, `app/(auth)/(panel)/admin/marketplace/page.tsx`
+- **Guests / RSVP / check-in:** collection `apps/api/src/collections/Guests/{index,access,hooks,code,messages}.ts`; endpoints `Guests/endpoints/{guest-public,guests-bulk,checkin}.ts` (mounted on `Invitations`); quota `enforceGuestQuota` + `apps/api/src/utils/rate-limit.ts`; pure modules `packages/editor/src/{guest-fields,guest-message}/` and `packages/editor/src/data-sources/reserved.ts` (the reserved-source lock, checked in three panel places); panel `apps/web/components/pages/panel/guests/`; public `app/(public)/i/[slug]/{page.tsx,qr/[code]/route.ts}` and `app/(public)/checkin/[code]/`; editor block `components/pages/editor/plugins/rsvp-block.tsx`; deep dive `docs/features/rsvp-guests.md`
+- **Web E2E:** `apps/web/playwright.config.ts` + `apps/web/tests/e2e/` (`global-setup.ts` seeds two teams over the API and saves `storageState`; five journeys). Replaced the starter scaffolding that sat in `apps/api` asserting the Payload welcome page.
 - **Seats:** cutoff + grace maths `apps/api/src/utils/team-seats.ts` (`effectiveSeats`, `seatedMemberIds`); **the write scope** `getWritableTeamIds` in `apps/api/src/utils/content-access.ts` — read stays team-wide, write narrows to seated; join flow `apps/api/src/collections/Teams/endpoints/team-join.ts` + `collections/TeamJoinRequests/`; web `components/pages/panel/teams/{buy-seats-dialog,join-link-card,join-team-flow}.tsx`, `app/(auth)/(focus)/join/[code]/`
 - **Billing & entitlements:** resolver `apps/api/src/utils/entitlements.ts` (`resolveTeamEntitlements`, `quotaError`) — **the only place anything asks what a team may do**; limits `apps/api/src/utils/quota-hooks.ts` (registered *after* `attachTeamBeforeChange`, which is what resolves `data.team`); plan shape `apps/api/src/collections/Plans/features.ts` (`PlanEntitlements`, `FREE_FALLBACK`, `INTERVAL_MONTHS`); provisioning `apps/api/src/collections/Orders/provisioning.ts`; endpoints `Orders/endpoints/order-request.ts`, `Plans/endpoints/plans-public.ts`, `Teams/endpoints/team-entitlements.ts`; seed `apps/api/src/seeds/plans.ts`; web `app/(auth)/(panel)/billing/page.tsx`, `components/pages/panel/billing/`, `app/(auth)/(panel)/admin/{orders,subscriptions}/`, `components/pages/public/public-plans.ts`, `components/pages/public/watermark.tsx`
 - **Shared headless renderer:** `packages/editor/src/render/render-project-data.ts` (`renderProjectData`)
@@ -668,7 +707,7 @@ generally: the current binding is scalar-only.
 - **Frontend providers:** `apps/web/components/providers/{auth-provider, data-provider, server-side-data-provider}.ts`
 - **Auth / sessions:** `apps/web/components/providers/{server-auth, session-store, session-actions, auth-storage}.ts`; `apps/web/components/pages/panel/{auth-route, session-keeper, relogin-dialog}.tsx`; Payload auth on `apps/api/src/collections/Users.ts`; docs: `docs/auth/README.md`
 - **Teams / spaces:** `apps/api/src/collections/Teams/` (config, access, `endpoints/teams-mine.ts`); `apps/api/src/utils/{ensure-personal-team, with-user-lock, content-access, attach-team-hook}.ts`; web: `components/providers/space-provider.tsx`, `components/pages/panel/{team-switcher, create-team-dialog}.tsx`, `app/(auth)/(panel)/teams/`
-- **Tests:** `apps/api/tests/int/` (+ `helpers.ts`, coverage map in `tests/README.md`); config `apps/api/vitest.config.mts`. Note `invitation-update-endpoint.int.spec.ts` guards the editor save path: its zod schema *strips* unknown keys, which once silently dropped `data.state` and made publishing a no-op.
+- **Tests:** `apps/api/tests/int/` (+ `helpers.ts`, coverage map in `tests/README.md`); config `apps/api/vitest.config.mts`. Note `invitation-update-endpoint.int.spec.ts` guards the editor save path: its zod schema *strips* unknown keys, which once silently dropped `data.state` and made publishing a no-op. `testTimeout` is 30s, not vitest's 5s default — every spec file boots its own Payload against one shared Postgres, and at the default roughly one run in five failed on a *different* suite each time, always a timeout and never an assertion.
 - **API proxy:** `apps/web/proxy.ts`
 - **Copy-on-use flow:** `apps/web/app/(auth)/(panel)/invitations/create/page.tsx`
 - **Marketplace vision (copy only):** `apps/web/components/pages/welcome/{pricing,features,how-it-works-section}.tsx`

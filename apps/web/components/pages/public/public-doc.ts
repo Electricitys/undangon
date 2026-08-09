@@ -45,3 +45,48 @@ export const fetchPublicDoc = async (
     return null;
   }
 };
+
+/**
+ * The guest a `?to=CODE` link is addressed to.
+ *
+ * Whitelisted server-side to the handful of fields the page renders — no phone,
+ * no email, no team. A leaked link exposes the one person it was written for.
+ */
+export type PublicGuest = {
+  code: string;
+  name: string;
+  salutation?: string | null;
+  seats?: number | null;
+  rsvp?: {
+    status?: string | null;
+    partySize?: number | null;
+    message?: string | null;
+    respondedAt?: string | null;
+  } | null;
+};
+
+/**
+ * Resolves the addressed guest for a published invitation, anonymously.
+ *
+ * Returns null for every kind of miss — unknown code, a code belonging to a
+ * different invitation, an unpublished page — because the endpoint answers 404
+ * to all three and the page must degrade to the generic invitation rather than
+ * error. Somebody forwarding their link to a friend is the common case, and that
+ * friend should still see the invitation.
+ */
+export const fetchPublicGuest = async (
+  slug: string,
+  code: string,
+): Promise<PublicGuest | null> => {
+  try {
+    const res = await serverSideClientSDK().request({
+      method: "GET",
+      path: `/invitations/public/${encodeURIComponent(slug)}/guest/${encodeURIComponent(code)}`,
+    });
+
+    if (!res.ok) return null;
+    return (await res.json()) as PublicGuest;
+  } catch {
+    return null;
+  }
+};

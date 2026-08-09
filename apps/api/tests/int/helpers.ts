@@ -48,6 +48,7 @@ export const deleteUsers = async (payload: Payload, ids: Array<number | undefine
 export type CleanableCollection =
   | 'templates'
   | 'invitations'
+  | 'guests'
   | 'media'
   | 'media-thumbnails'
   | 'tags'
@@ -99,15 +100,40 @@ export const grantTeamSeats = async (
   payload: Payload,
   teamId: number,
   seats: number,
+): Promise<{ planId: number; subscriptionId: number }> =>
+  grantTeamPlan(payload, teamId, { seats })
+
+/**
+ * Puts a team on a throwaway plan with exactly the features a spec cares about.
+ *
+ * **Never rely on the seeded `free` plan for an entitlement assertion.** It is
+ * `isDefault`, so it is what every team without a subscription resolves to — and
+ * it is also a row an operator is expected to tune. A spec that asserts "the free
+ * plan refuses X" would then be testing the seed rather than the rule, and would
+ * start failing the day someone raises a limit. Subscribing the fixture team to
+ * its own plan makes the input explicit.
+ *
+ * Unspecified numeric limits default to `null` (unlimited) so a spec about guests
+ * cannot fail because of an invitation cap it never mentioned.
+ */
+export const grantTeamPlan = async (
+  payload: Payload,
+  teamId: number,
+  features: Record<string, unknown>,
 ): Promise<{ planId: number; subscriptionId: number }> => {
   const plan = await payload.create({
     collection: 'plans',
     data: {
-      slug: `seats-fixture-${uid()}`,
-      name: 'Seats Fixture',
+      slug: `plan-fixture-${uid()}`,
+      name: 'Plan Fixture',
       priceCents: 1000,
       isPublic: false,
-      features: { seats, maxInvitations: null, maxTemplates: null, storageMb: null },
+      features: {
+        maxInvitations: null,
+        maxTemplates: null,
+        storageMb: null,
+        ...features,
+      },
     },
     overrideAccess: true,
   })

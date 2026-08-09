@@ -67,6 +67,15 @@ export default function RootLayout({
                 create: "/invitations/create",
               },
               {
+                // No routes of its own: a guest only ever exists in the context
+                // of one invitation, so the list, the form and the composer all
+                // live on that invitation's Guests tab. Registered so
+                // `useList({ resource: "guests" })` resolves — the same reason
+                // `plans` is registered below.
+                name: "guests",
+                meta: { label: "Guests" },
+              },
+              {
                 // No create/edit routes: uploading and deleting happen inline
                 // on the library page (and in the editor), so a separate form
                 // page would be a second way to do the same thing.

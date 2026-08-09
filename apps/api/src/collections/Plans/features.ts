@@ -34,12 +34,13 @@ export const INTERVAL_MONTHS: Record<PlanInterval, number | null> = {
  * control that does not exist: adding a bullet is free, adding an entitlement
  * means writing the check.
  *
- * **Five of these seven are enforced today** — the three numeric limits, `seats`
- * and `removeWatermark`, by the four quota hooks and `resolveWatermark`.
- * `marketplaceAccess` and `canSellTemplates` are read only by display code
- * (`/billing`, `/pricing`) until the marketplace ships; they are here now so a
- * plan's shape does not change under existing subscribers later. Do not put
- * either on a public page as a promise before its gate exists.
+ * **Seven of these nine are enforced today** — the three content limits, `seats`,
+ * `removeWatermark`, `maxGuests` and `guestCheckin`, by the quota hooks,
+ * `resolveWatermark` and the check-in endpoints. `marketplaceAccess` and
+ * `canSellTemplates` are read only by display code (`/billing`, `/pricing`)
+ * until the marketplace ships; they are here now so a plan's shape does not
+ * change under existing subscribers later. Do not put either on a public page as
+ * a promise before its gate exists.
  *
  * `null` on a numeric limit means unlimited, not zero.
  */
@@ -49,6 +50,21 @@ export type PlanEntitlements = {
   storageMb: number | null
   seats: number
   removeWatermark: boolean
+  /**
+   * Saved guests **per invitation**, not per team — a space running three
+   * weddings should not have them share one pool, the way storage and invitation
+   * count legitimately do.
+   *
+   * `0` is meaningful here, and is the only limit in this type where it is: it
+   * means *no saved guest list at all*, which is the free tier. Those customers
+   * still get the message composer, they just type a name at a time and nothing
+   * is stored — so there is no code to track, no RSVP to record and nothing to
+   * cap. That makes `0` an upsell rather than a ceiling, and the quota hook says
+   * so in a different sentence.
+   */
+  maxGuests: number | null
+  /** QR check-in at the door: minting an usher link, and scanning through it. */
+  guestCheckin: boolean
   /** Phase 2 — unlocks `listing.model: 'included'` marketplace templates. */
   marketplaceAccess: boolean
   /** Phase 2 — lets a designer list templates for sale. */
@@ -70,6 +86,8 @@ export const FREE_FALLBACK: PlanEntitlements = {
   storageMb: 50,
   seats: 1,
   removeWatermark: false,
+  maxGuests: 0,
+  guestCheckin: false,
   marketplaceAccess: false,
   canSellTemplates: false,
 }
@@ -131,6 +149,36 @@ export const PlanFeaturesField: Field = {
       admin: { description: 'Published invitations render without the Undangon badge.' },
     },
     {
+      type: 'row',
+      fields: [
+        {
+          name: 'maxGuests',
+          type: 'number',
+          min: 0,
+          label: 'Guests per invitation',
+          defaultValue: 0,
+          admin: {
+            width: '50%',
+            placeholder: 'Unlimited',
+            description:
+              'Saved guests per invitation. 0 disables the guest list entirely — those ' +
+              'customers still get the message composer, they just type a name at a time ' +
+              'and nothing is stored.',
+          },
+        },
+        {
+          name: 'guestCheckin',
+          type: 'checkbox',
+          defaultValue: false,
+          label: 'QR check-in',
+          admin: {
+            width: '50%',
+            description: 'Lets the host mint an usher link and scan guests in at the door.',
+          },
+        },
+      ],
+    },
+    {
       name: 'marketplaceAccess',
       type: 'checkbox',
       defaultValue: false,
@@ -175,6 +223,13 @@ export const planEntitlements = (
   storageMb: features?.storageMb ?? null,
   seats: features?.seats ?? 1,
   removeWatermark: Boolean(features?.removeWatermark),
+  // `null` means unlimited here too — the same reading as every sibling limit,
+  // because two numeric fields on one form that disagree about what "empty"
+  // means is a trap for whoever edits a plan next. `0` is the disabled state,
+  // and the field's `defaultValue: 0` plus a migration back-fill is what keeps
+  // plans written before the guest list from silently becoming unlimited.
+  maxGuests: features?.maxGuests ?? null,
+  guestCheckin: Boolean(features?.guestCheckin),
   marketplaceAccess: Boolean(features?.marketplaceAccess),
   canSellTemplates: Boolean(features?.canSellTemplates),
 })

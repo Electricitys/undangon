@@ -10,25 +10,42 @@ type Props = {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 };
 
-export async function generateMetadata({ params }: Props) {
+/** `?to=<code>` addresses the page to one guest. First value wins. */
+const guestCode = (value: string | string[] | undefined): string | null => {
+  if (Array.isArray(value)) return value[0] ?? null;
+  return value || null;
+};
+
+export async function generateMetadata({ params, searchParams }: Props) {
   const { slug } = await params;
   const doc = await fetchPublicDoc("invitations", slug);
   if (!doc) {
     return { title: "Not Found", description: "No invitation found" };
   }
+
+  const addressed = Boolean(guestCode((await searchParams).to));
+
   return {
     title: `${doc.title} - Undangon`,
     description: doc.description || `You are invited to ${doc.title}`,
+    // A personalised URL carries somebody's guest code, which is a capability:
+    // whoever holds it can read that guest's name and answer on their behalf. It
+    // must never end up in an index. `app/robots.ts` already disallows `/i/`, so
+    // this is a second, per-page guarantee that does not depend on a crawler
+    // honouring robots.txt.
+    ...(addressed && { robots: { index: false, follow: false } }),
   };
 }
 
 export default async function InvitationPage({
   params,
+  searchParams,
 }: Props): Promise<ReactElement> {
   const { slug } = await params;
   return renderPublicProject({
     resource: "invitations",
     slug,
     env: "production",
+    guestCode: guestCode((await searchParams).to),
   });
 }

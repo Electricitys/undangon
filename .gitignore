@@ -40,3 +40,12 @@ yarn-error.log*
 
 # Runtime
 postgres
+
+# Playwright
+# `.auth/` holds a real session cookie and the seeded fixture ids — regenerated
+# by `global-setup` on every run, and never something to commit.
+apps/web/tests/e2e/.auth/
+test-results/
+playwright-report/
+blob-report/
+.playwright/

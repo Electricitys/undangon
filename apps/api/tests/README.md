@@ -26,8 +26,11 @@ database, so every fixture is uniquely suffixed and removed in `afterAll`).
 | `access-control.int.spec.ts` | team-scoped authorization across templates/invitations |
 | `public-endpoints.int.spec.ts` | anonymous `GET /{invitations,templates}/public/:slug` — credential-free, published-only, response whitelist (incl. `contentValues` and the derived `watermark`), plan-driven watermark, no existence oracle |
 | `invitation-update-endpoint.int.spec.ts` | `PATCH /invitations/update-invitation/:id` — the editor save path: key pass-through (`data.state`, `fontFamilies`, `contentValues`), no-wipe semantics, authorization, 400 on bad input |
+| `guests.int.spec.ts` | the guest list — code assignment (server-generated, unique, never client-chosen, stable across updates), team derivation from the invitation (and a client-supplied `team` ignored), the invitation requirement, team-scoped read/write, the **per-invitation** guest cap and its distinct "no saved guest list" message on a zero-guest plan, `POST /invitations/guests/bulk` (all-or-nothing against the cap, 404 for an invitation the caller cannot write, 403 anonymous), and **deletability** — deleting an invitation removes its guests and does not itself fail |
+| `rsvp-public.int.spec.ts` | the anonymous guest endpoints — `GET /invitations/public/:slug/guest/:code` (credential-free, published-only, response whitelist, 404 for an unknown code / the wrong invitation / a draft, throttled open tracking) and `POST /invitations/rsvp/:code`, the system's **first anonymous write**: answers replace rather than accumulate, `partySize` is clamped to the guest's seats rather than rejected, `pending` is refused, and the rate limiter trips |
+| `checkin.int.spec.ts` | QR check-in — minting and **rotating** the usher link (rotation revokes), the `guestCheckin` entitlement gate, 404 for an invitation the caller does not own, the account-free usher session (totals only, never the guest list), and scanning: idempotent on a second scan, head count defaulted from the RSVP, door-safe projection, 404 for a guest belonging to another event |
 
-Shared fixtures live in `tests/int/helpers.ts` (payload init, users, upload files).
+Shared fixtures live in `tests/int/helpers.ts` (payload init, users, upload files, `grantTeamPlan`).
 
 > **Why the seat spec asserts the *seated* member.** Seats are enforced on two sides — `enforceSeatQuota`
 > blocks growth, `getWritableTeamIds` narrows write access for a team already over its allowance — and the
@@ -52,6 +55,21 @@ Shared fixtures live in `tests/int/helpers.ts` (payload init, users, upload file
 > *beside* `errors` therefore reaches the browser as nothing at all, and the upgrade flow's "you already have an
 > order" screen would silently degrade to a generic toast. The assertion in `orders.int.spec.ts` pins that
 > contract.
+
+> **Never assert an entitlement against the seeded `free` plan.** It carries `isDefault`, so it is what every
+> team without a subscription resolves to, and it is also a row an operator is expected to tune. A spec that says
+> "the free plan refuses X" is testing the seed, and starts failing the day someone raises a limit. `grantTeamPlan`
+> exists for this: subscribe the fixture team to a throwaway plan whose features the spec states outright.
+
+> **`overrideAccess: false` is required for an access-control assertion.** The Local API defaults it to `true`,
+> so a `find` that merely passes `user` runs no access control at all — and a spec written without it passes while
+> asserting nothing. This was caught in `guests.int.spec.ts` only because the "another team cannot see these"
+> case returned eight rows instead of zero.
+
+> **The suite needs more than vitest's default 5s per test.** Every spec file boots its own Payload (seeds
+> included) against one shared Postgres, so a test's wall-clock depends on how many workers are querying beside it.
+> `testTimeout`/`hookTimeout` are set to 30s in `vitest.config.mts`; at the default, roughly one run in five failed
+> on a *different* suite each time — always a timeout, never a failed assertion.
 
 > **Watch out for shared global state.** The suite runs one Payload per vitest worker against the **dev database**,
 > so a spec that mutates a singleton is visible to every other spec running at that moment. `plans.isDefault` is the

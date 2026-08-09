@@ -3,6 +3,7 @@
 import { FC, useMemo } from "react";
 import { Editor, Plugin } from "@repo/editor";
 import { withContentValues } from "@repo/editor/content-fields";
+import { SAMPLE_GUEST, withGuestValues } from "@repo/editor/guest-fields";
 import { ProjectData } from "@repo/editor/components/Editor/provider";
 import { htmlToBase64 } from "@/components/hooks/html-to-base64";
 import { generateId } from "@repo/ui/lib/generate-id";
@@ -84,7 +85,14 @@ export const UserEditor: FC<EditorWrapperProps> = ({
     // Layer the customer's answers over the designer's placeholders, so the
     // canvas shows exactly what preview and production will show. Non-mutating,
     // and a no-op when there are no content fields.
-    return withContentValues(data, contentValues);
+    //
+    // The `guest` source is seeded with an obvious placeholder rather than left
+    // out. It is the only way the source exists at authoring time — the real
+    // values arrive from a `?to=` link, which does not exist while you are
+    // designing — and without it the binding picker would have nothing to offer
+    // and "Kepada {guest.values.greeting}" would lay out against an empty line.
+    // It is stripped again on save; see `resource-editor.tsx`.
+    return withGuestValues(withContentValues(data, contentValues), SAMPLE_GUEST);
   }, [title, projectData, contentValues]);
 
   // Snapshots the current project into an EditorSaveResult (with a thumbnail of

@@ -9,7 +9,7 @@ import { Button } from "@repo/ui/components/ui/button";
 import { PlusIcon } from "lucide-react";
 import { useDataSource } from "./provider";
 import { generateId } from "@repo/ui/lib/generate-id";
-import { CONTENT_DS_ID } from "../../../content-fields";
+import { isReservedDataSource } from "../../../data-sources/reserved";
 import { DataSourceItemDetailsList } from "./data-source-item-details-list";
 
 export const DataSourceItemDetails: FC<{
@@ -40,7 +40,7 @@ export const DataSourceItemDetails: FC<{
     };
   }, [editor, dataSourceId]);
 
-  const isReserved = dataSourceId === CONTENT_DS_ID;
+  const isReserved = isReservedDataSource(dataSourceId);
 
   /**
    * Renames the *label* only.

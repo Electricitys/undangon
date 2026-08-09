@@ -55,6 +55,11 @@ const seedPlans = (): SeedPlan[] => [
       { label: 'Semua template gratis di katalog' },
       { label: '50 MB penyimpanan aset' },
       { label: 'Publikasi & bagikan lewat link' },
+      // Not "RSVP": the free tier has no saved guest list (`maxGuests: 0`). What
+      // it does have is the composer — type a name, get a personalised WhatsApp
+      // message, send, repeat, with no limit and nothing stored. Claiming RSVP
+      // here would be the exact over-promise the note above this list is about.
+      { label: 'Kirim undangan personal via WhatsApp (tanpa batas)' },
       { label: 'Badge Undangon di halaman' },
     ],
     isActive: true,
@@ -80,12 +85,17 @@ const seedPlans = (): SeedPlan[] => [
       storageMb: 1024,
       seats: 1,
       removeWatermark: true,
+      maxGuests: 300,
+      // Check-in is a Studio feature: it needs someone at the door, which means
+      // a second person, which is what a shared space is for.
+      guestCheckin: false,
       marketplaceAccess: true,
       canSellTemplates: false,
     },
     marketingFeatures: [
       { label: '10 undangan aktif' },
       { label: 'Tanpa badge Undangon' },
+      { label: '300 tamu per undangan, dengan link & RSVP personal' },
       { label: '1 GB penyimpanan aset' },
       { label: 'Akses template premium di marketplace' },
       { label: 'Aktif 1 tahun sejak pembayaran dikonfirmasi' },
@@ -115,12 +125,16 @@ const seedPlans = (): SeedPlan[] => [
       storageMb: 10240,
       seats: 5,
       removeWatermark: true,
+      maxGuests: 1000,
+      guestCheckin: true,
       marketplaceAccess: true,
       canSellTemplates: true,
     },
     marketingFeatures: [
       { label: 'Undangan & template tanpa batas' },
       { label: '5 anggota dalam satu ruang kerja' },
+      { label: '1.000 tamu per undangan, dengan link & RSVP personal' },
+      { label: 'Check-in QR di lokasi acara' },
       { label: '10 GB penyimpanan aset' },
       { label: 'Tanpa badge Undangon' },
       { label: 'Jual template di marketplace' },

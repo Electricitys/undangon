@@ -2,6 +2,7 @@ import grapesjs, { ProjectData } from "grapesjs";
 import { Plugin } from "../types/plugin";
 import { pluginsForEnv } from "../helper/plugins-for-env";
 import { withContentValues } from "../content-fields";
+import { withGuestValues, type GuestValues } from "../guest-fields";
 import { HEADLESS_RENDER_OPTIONS } from "../components/Editor/constants/default-options";
 
 export type RenderEnv = "preview" | "production";
@@ -17,12 +18,18 @@ export type RenderResult = { html: string; css: string };
  * Always emits CSS (`getCss`) — the previous invitation pages skipped this and
  * lost every non-inline style.
  *
- * `contentValues` (a customer's answers to the designer's content fields) is
- * merged in here, before `grapesjs.init`, rather than at each call site. Plugins
- * run *before* `loadData`, so a plugin could not seed the records; and doing it
- * here means every public route — `/i`, `/i/preview`, `/t`, `/t/preview` — picks
- * the merge up from one place, preserving the invariant that preview and
- * production differ only by `data-env`.
+ * Two reserved data sources are merged in here, before `grapesjs.init`, rather
+ * than at each call site: `contentValues` (a customer's answers to the designer's
+ * content fields) and `guest` (who the personalised link is addressed to).
+ * Plugins run *before* `loadData`, so a plugin could not seed the records; and
+ * doing it here means every public route — `/i`, `/i/preview`, `/t`, `/t/preview`
+ * — picks both merges up from one place, preserving the invariant that preview
+ * and production differ only by `data-env`.
+ *
+ * `guest` is merged **unconditionally**, including when there is none. Most views
+ * of a published invitation carry no `?to=` code, and seeding an empty record is
+ * what makes a "Kepada {guest.values.name}" binding degrade to "Kepada " rather
+ * than leaving a resolver pointing at a source that does not exist.
  */
 export function renderProjectData(
   projectData: ProjectData,
@@ -30,10 +37,14 @@ export function renderProjectData(
     plugins: Plugin[];
     env: RenderEnv;
     contentValues?: Record<string, unknown> | null;
+    guest?: GuestValues | null;
   },
 ): RenderResult {
   const editor = grapesjs.init({
-    projectData: withContentValues(projectData, opts.contentValues),
+    projectData: withGuestValues(
+      withContentValues(projectData, opts.contentValues),
+      opts.guest,
+    ),
     headless: true,
     plugins: pluginsForEnv(opts.plugins, opts.env).map((p) => p.plugin!),
     ...HEADLESS_RENDER_OPTIONS,

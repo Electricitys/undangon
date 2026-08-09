@@ -15,6 +15,12 @@ import { formatPrice, planIntervalLabel } from "@/components/constants";
  * columns on purpose; keeping them honest is a review discipline, but at least
  * they now live next to each other.
  *
+ * RSVP has since shipped, and the seeded bullets say so — but note *which* tier
+ * says what. The free tier's bullet is "kirim undangan personal via WhatsApp",
+ * not "RSVP", because a free plan has `maxGuests: 0`: no saved list, no codes,
+ * nothing to reply to. Writing "RSVP" there would re-create the exact defect
+ * this comment is about.
+ *
  * Payment is manual — there is no gateway — so every CTA leads into the app,
  * where `/billing` explains the transfer. Claiming an instant checkout here
  * would be the same class of lie in a new place.

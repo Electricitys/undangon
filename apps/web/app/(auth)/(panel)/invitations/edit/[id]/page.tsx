@@ -38,6 +38,7 @@ import { CopyIcon, PencilIcon } from "lucide-react";
 import { toast } from "sonner";
 import { FormInput } from "@/components/pages/panel/form-input";
 import { InvitationContentForm } from "@/components/pages/panel/invitation-content-form";
+import { GuestsPanel } from "@/components/pages/panel/guests/guests-panel";
 import { DeleteButton } from "@/components/refine-ui/buttons/delete";
 import { PublishCard } from "@/components/pages/panel/publish-card";
 import { RecordMetaCard } from "@/components/pages/panel/record-meta-card";
@@ -97,6 +98,10 @@ export default function InvitationEditPage() {
         // the only source of the field list.
         data: true,
         contentValues: true,
+        // The Guests tab needs both: `guestMessages` is the saved WhatsApp
+        // template, `checkinCode` the usher link (null until one is minted).
+        guestMessages: true,
+        checkinCode: true,
       },
       depth: 1,
     },
@@ -195,6 +200,7 @@ export default function InvitationEditPage() {
           <Tabs defaultValue="content">
             <TabsList>
               <TabsTrigger value="content">Content</TabsTrigger>
+              <TabsTrigger value="guests">Guests</TabsTrigger>
               <TabsTrigger value="details">Details</TabsTrigger>
             </TabsList>
 
@@ -207,6 +213,28 @@ export default function InvitationEditPage() {
                     record.contentValues as Record<string, unknown> | null
                   }
                   onSaved={() => query?.refetch()}
+                />
+              )}
+            </TabsContent>
+
+            <TabsContent value="guests" className="pt-4">
+              {record && (
+                <GuestsPanel
+                  invitationId={id as string}
+                  teamId={
+                    typeof record.team === "object"
+                      ? (record.team as Team | null)?.id
+                      : (record.team as number | null)
+                  }
+                  slug={record.slug}
+                  title={record.title}
+                  projectData={record.data}
+                  contentValues={
+                    record.contentValues as Record<string, unknown> | null
+                  }
+                  savedTemplate={record.guestMessages?.[0]?.body}
+                  checkinCode={record.checkinCode}
+                  onInvitationChanged={() => query?.refetch()}
                 />
               )}
             </TabsContent>

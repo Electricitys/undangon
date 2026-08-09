@@ -8,6 +8,8 @@
     ".": "./src/index.ts",
     "./render": "./src/render/render-project-data.ts",
     "./content-fields": "./src/content-fields/index.ts",
+    "./guest-fields": "./src/guest-fields/index.ts",
+    "./guest-message": "./src/guest-message/index.ts",
     "./globals.css": "./src/globals.css",
     "./components/*": [
       "./src/components/*.tsx",

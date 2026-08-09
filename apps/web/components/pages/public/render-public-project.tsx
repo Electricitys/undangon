@@ -6,10 +6,16 @@ import { renderProjectData, RenderEnv } from "@repo/editor/render";
 import { optionalAuthedServerClient } from "@/components/providers/server-auth";
 import {
   fetchPublicDoc,
+  fetchPublicGuest,
   PublicResource,
 } from "@/components/pages/public/public-doc";
+import {
+  invitationUrl,
+  requestOrigin,
+} from "@/components/pages/public/request-origin";
 import { UNDANGON_RUNTIME_PLUGINS } from "@/components/pages/editor/runtime-plugins";
 import { Watermark } from "@/components/pages/public/watermark";
+import type { GuestValues } from "@repo/editor/guest-fields";
 
 /**
  * Renders a published invitation/template headlessly and returns the styled
@@ -23,29 +29,43 @@ import { Watermark } from "@/components/pages/public/watermark";
  * - **preview** — as the signed-in user, because a preview may show unpublished
  *   work. Previously this used a shared service key, which let anyone view
  *   anyone else's drafts by guessing a slug.
+ *
+ * `guestCode` is the `?to=` on a personalised link. It is resolved here rather
+ * than by the caller so that every route which renders an invitation gets the
+ * same treatment, and so an unknown or forwarded code degrades to the generic
+ * page in exactly one place. `data-guest-code` is stamped on the wrapper because
+ * the RSVP block's runtime script reads it — the block is serialized HTML with no
+ * props, so an attribute is the only channel.
  */
 export async function renderPublicProject({
   resource,
   slug,
   env,
+  guestCode,
 }: {
   resource: PublicResource;
   slug: string;
   env: RenderEnv;
+  guestCode?: string | null;
 }): Promise<ReactElement> {
   const loaded = await loadProjectData(resource, slug, env);
   if (!loaded) notFound();
+
+  const guest =
+    resource === "invitations" ? await loadGuest(slug, guestCode) : null;
 
   const { html, css } = renderProjectData(loaded.projectData, {
     plugins: UNDANGON_RUNTIME_PLUGINS,
     env,
     contentValues: loaded.contentValues,
+    guest,
   });
 
   return (
     <>
       <div
         data-env={env}
+        data-guest-code={guest?.code || undefined}
         suppressHydrationWarning
         dangerouslySetInnerHTML={{ __html: `<style>${css}</style>${html}` }}
       />
@@ -53,6 +73,37 @@ export async function renderPublicProject({
     </>
   );
 }
+
+/**
+ * Resolves the addressed guest, and builds the personalised link a designer can
+ * bind to (`guest.values.link`).
+ *
+ * Returns null — never throws, never 404s — for an unknown or foreign code. The
+ * commonest reason a code does not resolve is that a guest forwarded their
+ * message to somebody else, and that person should still see the invitation.
+ *
+ * The link is composed here rather than by the API because the API has no notion
+ * of the web origin: it is reached through the Next proxy and never learns what
+ * host the browser typed.
+ */
+const loadGuest = async (
+  slug: string,
+  guestCode?: string | null,
+): Promise<(GuestValues & { code: string }) | null> => {
+  if (!guestCode) return null;
+
+  const guest = await fetchPublicGuest(slug, guestCode);
+  if (!guest) return null;
+
+  return {
+    code: guest.code,
+    name: guest.name,
+    salutation: guest.salutation ?? null,
+    seats: guest.seats ?? null,
+    rsvpStatus: guest.rsvp?.status ?? null,
+    link: invitationUrl(await requestOrigin(), slug, guest.code),
+  };
+};
 
 type LoadedProject = {
   projectData: ProjectData;

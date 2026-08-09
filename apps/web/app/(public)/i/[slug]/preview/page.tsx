@@ -18,11 +18,21 @@ export const metadata = {
 
 export default async function InvitationPreviewPage({
   params,
+  searchParams,
 }: Props): Promise<ReactElement> {
   const { slug } = await params;
+  const to = (await searchParams).to;
+
   return renderPublicProject({
     resource: "invitations",
     slug,
     env: "preview",
+    // Preview honours `?to=` as well, so a host can check what one guest will
+    // actually see. It resolves only once the invitation is published — the
+    // guest endpoint 404s on a draft — which is the honest behaviour: before
+    // publishing, there is no page for that link to point at. Keeping the
+    // parameter working here preserves the invariant that preview and production
+    // differ only by `data-env`.
+    guestCode: Array.isArray(to) ? (to[0] ?? null) : to || null,
   });
 }

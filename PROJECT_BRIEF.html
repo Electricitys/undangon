@@ -267,6 +267,7 @@
     box-shadow: 0 0 0 4px var(--paper);
   }
   .phase.future .num { background: var(--surface); color: var(--plan); border: 1.5px solid var(--plan); }
+  .phase.done .num { background: var(--good); color: #fff; }
   .phase-body h3 { margin-top: .15rem; }
   .phase-body p { font-size: .95rem; }
   .phase-body .need { font-size: .84rem; color: var(--ink-faint); margin-top: .5rem; margin-bottom: 0; }
@@ -320,7 +321,7 @@
     <div class="col">
       <h2>What Undangon is today</h2>
       <p class="lead">Undangon is a web app for building and publishing <strong>digital invitations</strong>. The heart of the product is a drag-and-drop <strong>visual editor</strong>: a customer picks a template, edits it freely in the browser, and publishes it to a public link. Designers can create templates and make them public for customers to reuse.</p>
-      <p>The invitation editor, template library, publishing flow, the customer/designer split, the content-field system that lets a customer personalise an invitation by filling a form, the three-scope asset library, and the public <strong>legal &amp; trust surface</strong> are <strong>built and working</strong>. <strong>Paid plans now work end to end</strong> — priced, enforced and sold, with the payment itself confirmed by an operator rather than a gateway. The larger vision — RSVP and guest management, AI template seeding, and a paid template marketplace with revenue sharing — is <strong>designed but not yet built</strong>. This brief maps both, and is honest about the line between them.</p>
+      <p>The invitation editor, template library, publishing flow, the customer/designer split, the content-field system that lets a customer personalise an invitation by filling a form, the three-scope asset library, and the public <strong>legal &amp; trust surface</strong> are <strong>built and working</strong>. <strong>Paid plans now work end to end</strong> — priced, enforced and sold, with the payment itself confirmed by an operator rather than a gateway. <strong>Guest lists, RSVP and QR check-in now work end to end</strong>, with invitations addressed to individual guests through a per-guest code. What remains of the larger vision — AI template seeding, and the digital-gift and guestbook event features — is <strong>designed but not yet built</strong>. This brief maps both, and is honest about the line between them.</p>
     </div>
     <div class="facts">
       <div class="fact"><div class="k">Core feature</div><div class="v">Visual editor<small>GrapesJS + plugin system</small></div></div>
@@ -633,6 +634,9 @@
           <tr><td><code>teams.joinCode</code> + <code>seatGrace*</code></td><td>Sharing &amp; seats</td><td>random share code (never on a personal space); the grace window and the allowance it borrows</td></tr>
           <tr><td><code>team-join-requests</code></td><td>Consent for the share link</td><td>one pending row per person per team; holds <b>no seat</b> until approved</td></tr>
           <tr><td><code>template-usages</code></td><td>Attribution ledger</td><td>append-only; the join revenue sharing needs</td></tr>
+          <tr><td><code>guests</code></td><td>Who was invited</td><td>belongs to an <code>invitation</code> (nullable — see the <code>SET NULL</code> note) and carries its <code>team</code>; unique server-generated <code>code</code> is the whole access model for <code>/i/[slug]?to=</code>; <code>rsvp</code> / <code>checkin</code> / <code>delivery</code> groups; capped per <b>invitation</b> by <code>plans.features.maxGuests</code></td></tr>
+          <tr><td><code>invitations.guestMessages</code></td><td>WhatsApp templates</td><td>an array field, not a collection — no access control of its own, and deleted with its invitation</td></tr>
+          <tr><td><code>invitations.checkinCode</code></td><td>The usher link</td><td>unique, nullable; rotate to revoke, the same idiom as <code>teams.joinCode</code></td></tr>
           <tr><td><code>teams</code></td><td>Spaces (personal + shared)</td><td><code>isPersonal</code>, <code>owner</code>, members with owner/member roles; unique <code>personalKey</code>; <b>create is admin-only</b> — a shared team is provisioned from a paid order, tracked by unique <code>originOrder</code></td></tr>
           <tr><td><code>keys</code></td><td>API keys</td><td>API-key-only auth, owned by a user</td></tr>
         </tbody>
@@ -662,7 +666,8 @@
           <tr><td>Assets (private / team / platform)</td><td><span class="status s-good">Built</span></td><td>team-scoped <code>media</code> + access control, one shared library UI across editor sidebar, picker dialog and <code>/media</code></td></tr>
           <tr><td>Fonts, versioning</td><td><span class="status s-good">Built</span></td><td>font service, drafts + versions</td></tr>
           <tr><td>Teams / spaces</td><td><span class="status s-good">Built</span></td><td>personal + shared spaces, switcher, <code>/teams</code> member management, team-scoped content &amp; access control; a shared team is <b>bought</b>, not created</td></tr>
-          <tr><td>Automated tests</td><td><span class="status s-good">Built</span></td><td>235 Payload integration tests (vitest) across 21 specs — every collection, the global, team-scoped access, seats, buying a team, and the boot seed</td></tr>
+          <tr><td>RSVP + unique guest codes</td><td><span class="status s-good">Built</span></td><td><code>guests</code> collection, per-guest capability code, <code>/i/[slug]?to=</code> personalised render through a reserved <code>guest</code> data source, an RSVP block a designer places, a <code>{{token}}</code> WhatsApp composer, and QR check-in on an account-free usher link</td></tr>
+          <tr><td>Automated tests</td><td><span class="status s-good">Built</span></td><td>284 Payload integration tests (vitest) across 24 specs, 59 editor unit tests, and 15 Playwright journeys in <code>apps/web</code></td></tr>
           <tr><td>Customer/designer differentiation</td><td><span class="status s-good">Built</span></td><td>role enum, server-side route guards, role-aware grouped nav, per-resource editor plugin sets, customer catalog vs. designer authoring</td></tr>
           <tr><td>Public legal &amp; trust surface</td><td><span class="status s-good">Built</span></td><td>9 documents + <code>/legal</code> index under <code>app/(public)/(legal)/</code>, generated from one registry; UU PDP-first, GDPR-structured. Sitemap + robots exclude <code>/i/</code></td></tr>
           <tr><td>Billing &amp; plans (manually operated)</td><td><span class="status s-good">Built</span></td><td>typed plans + <code>subscriptions</code>/<code>orders</code>; team-scoped entitlement resolver; <b>five enforced limits</b>; real <code>/billing</code>; data-driven <code>/pricing</code>; admin order queue + grant screens</td></tr>
@@ -720,16 +725,16 @@
       <p>The stated priorities, sequenced with the groundwork each one depends on.</p>
       <h3 class="subhead">Event features — the near-term product bets</h3>
       <p>What makes a digital invitation useful <em>as an event tool</em> rather than a pretty page,
-        and what the Indonesian market expects. All four are planned, not built, and each needs an
-        external service or a new public write path.</p>
+        and what the Indonesian market expects. The first and fourth are now <b>built</b>; the two in
+        between still need an external service or a new public write path.</p>
     </div>
     <div class="timeline">
-      <div class="phase future">
+      <div class="phase done">
         <div class="num">1</div>
         <div class="phase-body">
-          <h3>RSVP + unique guest codes</h3>
-          <p>A <code>guests</code> collection per invitation, each guest holding a unique code, reached via <code>/i/[slug]?to=CODE</code>. At render, inject a second <code>guest</code> data source alongside <code>content</code>, so a designer binds &ldquo;Dear {guest.name}&rdquo; exactly the way they bind content fields today. Guests confirm attendance and companion count.</p>
-          <p class="need"><b>Needs:</b> a rate-limited anonymous write endpoint, per-code lookup that resists enumeration, and a share kit (per-guest message with their link). Highest-value item on this list, and the natural next step architecturally.</p>
+          <h3>RSVP + unique guest codes <span class="status s-good">Built</span></h3>
+          <p>A <code>guests</code> collection, a per-guest capability code reached via <code>/i/[slug]?to=CODE</code>, and a reserved <code>guest</code> data source injected at render beside <code>content</code> — so a designer binds &ldquo;Kepada {guest.values.greeting}&rdquo; with the binding UI that already existed, and the merge layer built for content fields carried the whole thing. Added with it: an <b>RSVP block</b> a designer places, a <b>WhatsApp composer</b> whose <code>{{token}}</code> placeholders share one vocabulary with editor bindings, and <b>QR check-in</b>.</p>
+          <p class="need"><b>Delivery is a <code>wa.me</code> deep link from the host&rsquo;s own phone</b> — no gateway, no Meta verification, no per-message cost, nothing that can get a number banned. Deliberately not built: email (there is no email adapter in the codebase at all), automated WhatsApp, and offline check-in.</p>
         </div>
       </div>
       <div class="phase future">
@@ -748,12 +753,12 @@
           <p class="need"><b>Needs:</b> an anonymous public <em>write</em> endpoint — the first in the system, so rate limiting, spam handling and moderation tooling are the real work, not the UI.</p>
         </div>
       </div>
-      <div class="phase future">
+      <div class="phase done">
         <div class="num">4</div>
         <div class="phase-body">
-          <h3>QR check-in for organizers</h3>
-          <p>Scan a guest&rsquo;s QR at the door to mark arrival; pairs with RSVP and is the feature that sells to event organizers, so it justifies a paid tier.</p>
-          <p class="need"><b>Needs:</b> a camera scanning surface (or companion app), an operator role distinct from the invitation owner, and offline tolerance at venues with poor signal.</p>
+          <h3>QR check-in for organizers <span class="status s-good">Built</span></h3>
+          <p>Shipped with RSVP. The &ldquo;operator role distinct from the invitation owner&rdquo; turned out not to need a role at all: the door runs on an unguessable per-invitation link, so ushers need <b>no account and consume no paid seat</b>. Gated on a <code>guestCheckin</code> plan feature.</p>
+          <p class="need">The scanner&rsquo;s manual code box is the contract rather than the fallback — <code>BarcodeDetector</code> is not in every browser and venues are dark — and the scan endpoint is idempotent, which is what would make an offline queue cheap to add. <b>Offline tolerance is still not built.</b></p>
         </div>
       </div>
     </div>

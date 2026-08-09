@@ -91,6 +91,37 @@ export default function PrivacyPolicyPage() {
                 is the service.
               </p>
 
+              <h3>Guest lists and RSVP replies</h3>
+              <p>
+                If you use the guest list, we store the details you enter about
+                each guest — their <strong>name</strong>, and optionally a{" "}
+                <strong>phone number</strong>, <strong>email address</strong> and
+                a group label — together with a randomly generated code that
+                gives that guest their own link to your invitation. If a guest
+                replies, we store their <strong>answer</strong>, the{" "}
+                <strong>number of people</strong> they are bringing, any{" "}
+                <strong>message</strong> they leave, and the time they replied
+                and first opened the link. If you use check-in, we store when
+                they arrived.
+              </p>
+              <p>
+                <strong>Most of these people are not Undangon users</strong>, and
+                have no relationship with us at all. You are the controller of
+                that data and we process it strictly on your instructions — see
+                the <Link href="/dpa">Data Processing Agreement</Link>, which
+                names guests as a category of data subject. Two consequences
+                worth stating plainly: a guest&apos;s link is a{" "}
+                <strong>capability</strong>, so whoever holds it can read that
+                guest&apos;s name and reply on their behalf; and{" "}
+                <strong>we do not send anything to your guests</strong> — the
+                WhatsApp message is composed in your browser and sent from your
+                own phone, so no guest phone number leaves our servers on its
+                way to a third party.
+              </p>
+              <p>
+                Deleting an invitation deletes its guest list with it.
+              </p>
+
               <h3>Workspace data</h3>
               <p>
                 The teams (spaces) you belong to, your role in them, and who
@@ -144,6 +175,17 @@ export default function PrivacyPolicyPage() {
                       <td>Store, render and publish your invitations</td>
                       <td>Content you create</td>
                       <td>Performance of a contract</td>
+                    </tr>
+                    <tr>
+                      <td>
+                        Store a guest list, address invitations to individual
+                        guests, and record their replies
+                      </td>
+                      <td>Guest lists and RSVP replies</td>
+                      <td>
+                        Performance of a contract — with you. For the guests
+                        themselves we act only as your processor.
+                      </td>
                     </tr>
                     <tr>
                       <td>Keep the service secure and available</td>

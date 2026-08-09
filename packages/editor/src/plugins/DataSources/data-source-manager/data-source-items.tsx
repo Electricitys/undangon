@@ -15,7 +15,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@repo/ui/components/ui/dropdown-menu";
-import { CONTENT_DS_ID } from "../../../content-fields";
+import { isReservedDataSource } from "../../../data-sources/reserved";
 import { DataSourceItemDetails } from "./data-source-item-details";
 
 export const DataSourceItems = () => {
@@ -57,12 +57,13 @@ export const DataSourceItems = () => {
   return (
     <div>
       {resources.map((item) => {
-        // The reserved content source's id is baked into every
-        // `content.values.*` binding on the canvas, and its schema is the
-        // designer's authored field list. Deleting or renaming it (rename
-        // rewrites the id) would orphan all of them, so it is read-only here and
-        // managed from the Content Fields panel instead.
-        const isReserved = item.id === CONTENT_DS_ID;
+        // A reserved source's id is baked into every `<id>.values.*` binding on
+        // the canvas: `content` carries the designer's authored field list, and
+        // `guest` is dictated by the guests table. Deleting or renaming either
+        // (rename rewrites the id) would orphan all of them, so both are
+        // read-only here — `content` is managed from the Content Fields panel,
+        // and `guest` is not managed at all.
+        const isReserved = isReservedDataSource(item.id);
 
         return (
           <Fragment key={item.id}>

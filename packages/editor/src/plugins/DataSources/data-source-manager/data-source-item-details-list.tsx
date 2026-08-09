@@ -26,10 +26,10 @@ import {
 } from "@repo/ui/components/ui/dropdown-menu";
 import { MoreHorizontalIcon, PencilIcon, PlusIcon, TrashIcon } from "lucide-react";
 import {
-  CONTENT_DS_ID,
   contentFieldControl,
   inferContentFieldControl,
 } from "../../../content-fields";
+import { isReservedDataSource } from "../../../data-sources/reserved";
 import { DataRecordField } from "./data-record-field";
 import {
   DataSourceItemFieldDialog,
@@ -55,7 +55,7 @@ export const DataSourceItemDetailsList: FC<{
   >();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
 
-  const isReserved = dataSourceId === CONTENT_DS_ID;
+  const isReserved = isReservedDataSource(dataSourceId);
 
   const source = useCallback(
     () => editor?.DataSources.get(dataSourceId as string) ?? null,

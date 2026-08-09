@@ -106,6 +106,63 @@ export const enforceTemplateQuota = makeCountQuotaHook(
 )
 
 /**
+ * Saved guests, counted **per invitation** rather than per team.
+ *
+ * Every other count quota above is per team, because storage and content counts
+ * are properties of a space. A guest list is a property of an *event*: a studio
+ * running three weddings back to back would otherwise find its second wedding
+ * capped by its first, which is not a limit anybody would knowingly sell. So this
+ * one deliberately does not go through `makeCountQuotaHook`.
+ *
+ * `0` is a real, distinct state here — the free tier has no saved guest list at
+ * all — and it gets its own sentence. "Your Free plan allows 0 guests" reads as a
+ * bug; the truth is that those customers have a different feature (type a name,
+ * send, repeat, unlimited), and the message needs to say so or every free user
+ * files a support ticket.
+ */
+export const enforceGuestQuota: CollectionBeforeChangeHook = async ({
+  data,
+  req,
+  operation,
+  context,
+}) => {
+  if (operation !== 'create' || skipsQuota(context)) return data
+
+  const user = authNormalize(req.user)?.user
+  if (!user || isAdmin(user.roles)) return data
+
+  const teamId = relId(data.team)
+  const invitationId = relId(data.invitation)
+  if (!teamId || !invitationId) return data
+
+  const entitlements = await resolveTeamEntitlements(req.payload, teamId, req)
+  const limit = entitlements.maxGuests
+  if (limit == null) return data // unlimited — do not pay for the count
+
+  if (limit === 0) {
+    throw quotaError(
+      `Your ${entitlements.planName} plan does not include a saved guest list. ` +
+        'You can still send personalised invitations one guest at a time from the ' +
+        `composer, with no limit. ${upgradeHint}`,
+    )
+  }
+
+  const { totalDocs } = await req.payload.count({
+    collection: 'guests',
+    where: { invitation: { equals: invitationId } },
+    req,
+  })
+
+  assertWithinLimit(
+    limit,
+    totalDocs,
+    `Your ${entitlements.planName} plan allows ${limit} guests per invitation. ${upgradeHint}`,
+  )
+
+  return data
+}
+
+/**
  * Storage, summed from `media.filesize` — which Payload already stores on every
  * upload, so this needs no bookkeeping column that could drift from reality.
  *

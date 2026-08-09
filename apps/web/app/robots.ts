@@ -16,6 +16,10 @@ export default function robots(): MetadataRoute.Robots {
         disallow: [
           "/i/", // published invitations — unlisted by design
           "/t/", // template preview pages
+          // The door. Its URL *is* the usher's credential, and the page names
+          // the event — indexing it would publish both.
+          "/checkin/",
+          "/join/", // team share links, same reasoning
           "/api/",
           "/dashboard",
           "/invitations",

@@ -73,14 +73,20 @@ export default function DPAPage() {
                       <td>
                         Storage, structured editing, image and audio processing,
                         server-side rendering and public delivery of invitation
-                        pages.
+                        pages; storage of a guest list, issuing each guest a
+                        personalised link, recording their RSVP, and recording
+                        arrival at check-in.
                       </td>
                     </tr>
                     <tr>
                       <td>Categories of data subject</td>
                       <td>
                         Your guests, hosts, and anyone else you name or depict
-                        in an invitation; members of your team space.
+                        in an invitation; members of your team space; anyone you
+                        give a check-in link to. Most of these people are{" "}
+                        <strong>not Undangon users</strong> and have no
+                        relationship with us — which is precisely why this
+                        agreement exists.
                       </td>
                     </tr>
                     <tr>
@@ -88,7 +94,23 @@ export default function DPAPage() {
                       <td>
                         Names, photographs, event dates and locations,
                         salutations, and any contact or response details you
-                        choose to collect through content fields.
+                        choose to collect through content fields. Where you use
+                        the guest list: guest names, phone numbers, email
+                        addresses, group labels, RSVP answers and party sizes,
+                        any message a guest writes, and timestamps for when a
+                        guest opened their link and arrived at the event.
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>Sending on your behalf</td>
+                      <td>
+                        <strong>We do not.</strong> Invitation messages are
+                        composed in your browser and sent from your own WhatsApp
+                        account, so no guest contact detail is transmitted by us
+                        to any third party. If that ever changes, the provider
+                        will be listed on{" "}
+                        <Link href="/sub-processors">Sub-processors</Link> before
+                        it is used.
                       </td>
                     </tr>
                     <tr>

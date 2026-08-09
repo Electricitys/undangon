@@ -28,9 +28,13 @@
  * editor into the server bundle.
  */
 
-/** Reserved data source id holding the customer-editable content. */
-export const CONTENT_DS_ID = "content";
-/** Reserved record id within {@link CONTENT_DS_ID}. */
+// The id itself lives in `../data-sources/reserved`, alongside `guest`, because
+// the Data Sources panel has to treat both the same way and did so in three
+// separate places. Re-exported here so every existing `CONTENT_DS_ID` import
+// keeps resolving.
+export { CONTENT_DS_ID } from "../data-sources/reserved";
+
+/** Reserved record id within `CONTENT_DS_ID`. */
 export const CONTENT_RECORD_ID = "values";
 
 /**
@@ -137,17 +141,17 @@ export type ContentFieldDef = {
   order?: number;
 };
 
-/** Minimal structural view of the bits of a GrapesJS project we touch. */
-type DataSourceLike = {
-  id?: unknown;
-  schema?: Record<string, Record<string, unknown>>;
-  records?: Array<Record<string, unknown>>;
-  [key: string]: unknown;
-};
-type ProjectDataLike = { dataSources?: DataSourceLike[]; [key: string]: unknown };
+import {
+  findSourceIndex,
+  isPlainRecord,
+  upsertDataRecord,
+  type ProjectDataLike,
+} from "./data-source";
+import { CONTENT_DS_ID } from "../data-sources/reserved";
 
-const isRecord = (v: unknown): v is Record<string, unknown> =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
+export * from "./data-source";
+
+const isRecord = isPlainRecord;
 
 /** The binding path a component should reference for `name`. */
 export const contentFieldPath = (name: string): string =>
@@ -158,9 +162,7 @@ export const isValidContentFieldName = (name: string): boolean =>
   CONTENT_FIELD_NAME_RE.test(name) && !RESERVED_CONTENT_FIELD_NAMES.includes(name);
 
 const findContentSourceIndex = (pd: ProjectDataLike): number =>
-  Array.isArray(pd.dataSources)
-    ? pd.dataSources.findIndex((ds) => ds?.id === CONTENT_DS_ID)
-    : -1;
+  findSourceIndex(pd, CONTENT_DS_ID);
 
 /**
  * The designer's field definitions, read out of the project JSON.
@@ -258,20 +260,11 @@ export function withContentValues<T>(
     if (value !== undefined && value !== null) merged[key] = value;
   }
 
-  const sources = Array.isArray(pd.dataSources) ? [...pd.dataSources] : [];
-  const index = findContentSourceIndex(pd);
-  const existing = index >= 0 ? sources[index]! : undefined;
-
-  const record = { ...merged, id: CONTENT_RECORD_ID };
-  const next: DataSourceLike = {
-    ...(existing ?? { id: CONTENT_DS_ID, schema: {} }),
-    records: [record],
-  };
-
-  if (index >= 0) sources[index] = next;
-  else sources.push(next);
-
-  return { ...pd, dataSources: sources } as T;
+  return upsertDataRecord(projectData, {
+    sourceId: CONTENT_DS_ID,
+    recordId: CONTENT_RECORD_ID,
+    values: merged,
+  });
 }
 
 /**

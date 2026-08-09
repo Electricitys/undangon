@@ -3,6 +3,7 @@ import { base64ToFileBuffer } from '@/utils/base64-to-file-constructor'
 import { generateId } from '@/utils/generate-id'
 import { userCanManageContent } from '@/utils/content-access'
 import { authNormalize } from '@/utils/user-normalize'
+import { GUEST_MESSAGE_CHANNELS } from '@/collections/Guests/messages'
 import { NotFound, PayloadHandler } from 'payload'
 import z, { ZodError } from 'zod'
 
@@ -34,6 +35,20 @@ const dataSchema = z.object({
     })
     .optional(),
   meta: z.object().optional(),
+  // Saved WhatsApp message templates. Listed here for the same reason `state` is:
+  // this schema *strips* unknown keys, so a field the composer PATCHes but that
+  // is missing from this list would be discarded without an error — the exact
+  // silent no-op that made publishing stop working once.
+  guestMessages: z
+    .array(
+      z.object({
+        id: z.string().optional(),
+        name: z.string(),
+        channel: z.enum(GUEST_MESSAGE_CHANNELS).optional(),
+        body: z.string(),
+      }),
+    )
+    .optional(),
   tags: z.array(z.string()).optional(), // Correctly typed for your JSON flat string array schema
 })
 
@@ -112,6 +127,9 @@ export const InvitationUpdateByIdHandler: PayloadHandler = async (req) => {
       ...(data.contentValues !== undefined && { contentValues: data.contentValues }),
       ...(data.data !== undefined && { data: data.data }),
       ...(data.meta !== undefined && { meta: data.meta }),
+      ...(data.guestMessages !== undefined && {
+        guestMessages: data.guestMessages as Invitation['guestMessages'],
+      }),
       ...(data.tags !== undefined && { tags: data.tags }), // Clean array of strings saved right to your JSON type field
       ...(thumbnailAsset && { thumbnailAsset: thumbnailAsset.id }),
     }
