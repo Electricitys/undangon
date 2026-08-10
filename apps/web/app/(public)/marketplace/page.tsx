@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { cookies } from "next/headers";
-import { PAYLOAD_TOKEN_KEY, TEMPLATE_CATEGORY_OPTIONS } from "@/components/constants";
+import {
+  BLOCK_ROLE_LABELS,
+  PAYLOAD_TOKEN_KEY,
+  TEMPLATE_CATEGORY_OPTIONS,
+} from "@/components/constants";
 import { Header } from "@/components/pages/welcome/header";
 import { Footer } from "@/components/pages/welcome/footer";
 import { Button } from "@repo/ui/components/ui/button";
@@ -12,7 +16,10 @@ import {
   EmptyTitle,
 } from "@repo/ui/components/ui/empty";
 import { SITE_URL } from "@/components/pages/legal/legal-meta";
-import { fetchMarketplace } from "@/components/pages/public/marketplace-data";
+import {
+  fetchMarketplace,
+  KIND_PARAMS,
+} from "@/components/pages/public/marketplace-data";
 import { ListingCard } from "@/components/pages/marketplace/listing-card";
 
 const description =
@@ -38,6 +45,20 @@ const MODELS = [
   { label: "Buy once", value: "exclusive" },
 ];
 
+/**
+ * One shop, three kinds.
+ *
+ * A `?type=` facet rather than three sections, because a buyer arrives wanting a
+ * *look* and not a taxonomy — and because the three feeds share every other
+ * filter, every card and the whole crawlable-URL arrangement. Whole templates
+ * lead, since that is still how most people start.
+ */
+const TYPES = [
+  { label: "Templates", value: "templates", noun: "template" },
+  { label: "Blocks", value: "blocks", noun: "block" },
+  { label: "Packs", value: "packs", noun: "pack" },
+];
+
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 const first = (value: string | string[] | undefined): string | undefined =>
@@ -61,29 +82,45 @@ export default async function MarketplacePage({
   searchParams: SearchParams;
 }) {
   const params = await searchParams;
+  const type = first(params.type) ?? "templates";
+  const kind = KIND_PARAMS[type] ?? "template";
+  const activeType = TYPES.find((entry) => entry.value === type) ?? TYPES[0]!;
   const category = first(params.category) ?? "all";
+  const role = first(params.role) ?? "all";
   const model = first(params.model) ?? "all";
   const search = first(params.search);
   const page = Number(first(params.page)) || 1;
 
   const [cookieStore, result] = await Promise.all([
     cookies(),
-    fetchMarketplace({ category, model, search, page }),
+    fetchMarketplace({ kind, category, role, model, search, page }),
   ]);
   const token = cookieStore.get(PAYLOAD_TOKEN_KEY);
 
   /** Preserves the other filters when one changes — the URL is the state. */
   const hrefWith = (patch: Record<string, string | undefined>) => {
     const next = new URLSearchParams();
-    const merged = { category, model, search, ...patch };
+    const merged = { type, category, role, model, search, ...patch };
     for (const [key, value] of Object.entries(merged)) {
-      if (value && value !== "all") next.set(key, value);
+      // `templates` is the default feed, so it stays out of the URL — the
+      // canonical shop link has no query string at all.
+      if (value && value !== "all" && !(key === "type" && value === "templates")) {
+        next.set(key, value);
+      }
     }
     const qs = next.toString();
     return `/marketplace${qs ? `?${qs}` : ""}`;
   };
 
-  const tabs = [{ label: "All", value: "all" }, ...TEMPLATE_CATEGORY_OPTIONS];
+  // Only one of these two facets is meaningful at a time, which is why the
+  // markup below picks rather than showing both greyed out.
+  const categoryTabs = [{ label: "All", value: "all" }, ...TEMPLATE_CATEGORY_OPTIONS];
+  const roleTabs = [
+    { label: "All", value: "all" },
+    ...Object.entries(BLOCK_ROLE_LABELS)
+      .filter(([value]) => value !== "other")
+      .map(([value, label]) => ({ label, value })),
+  ];
 
   return (
     <div className="bg-background min-h-screen">
@@ -98,29 +135,69 @@ export default async function MarketplacePage({
             </span>
           </div>
           <h1 className="text-foreground text-3xl font-bold text-balance md:text-5xl">
-            Templates by designers who do this for a living
+            Designs by people who do this for a living
           </h1>
           <p className="text-muted-foreground mt-5 text-lg text-pretty">
-            Pick a design, fill in a form, publish a link. Free templates need only
-            an account; premium ones are bought once and yours to edit.
+            Take a whole template, or mix and match single sections — a cover from
+            one designer, an RSVP from another. Free ones need only an account;
+            premium ones are bought once and yours to edit.
           </p>
         </div>
 
         {/* Filters are links, not state — so a filtered shop is shareable. */}
-        <nav aria-label="Filter by event" className="mt-10 flex flex-wrap gap-2">
-          {tabs.map((tab) => (
+        <nav aria-label="Filter by kind" className="mt-10 flex flex-wrap gap-2">
+          {TYPES.map((entry) => (
             <Button
-              key={tab.value}
+              key={entry.value}
               asChild
               size="sm"
-              variant={category === tab.value ? "default" : "outline"}
+              variant={type === entry.value ? "default" : "outline"}
             >
-              <Link href={hrefWith({ category: tab.value, page: undefined })}>
-                {tab.label}
+              <Link
+                href={hrefWith({
+                  type: entry.value,
+                  // The other kind's facet means nothing here; carrying it over
+                  // would show a filtered-looking page that filtered nothing.
+                  category: undefined,
+                  role: undefined,
+                  page: undefined,
+                })}
+              >
+                {entry.label}
               </Link>
             </Button>
           ))}
         </nav>
+
+        {type !== "packs" && (
+          <nav
+            aria-label={type === "blocks" ? "Filter by section" : "Filter by event"}
+            className="mt-3 flex flex-wrap gap-2"
+          >
+            {(type === "blocks" ? roleTabs : categoryTabs).map((tab) => (
+              <Button
+                key={tab.value}
+                asChild
+                size="sm"
+                variant={
+                  (type === "blocks" ? role : category) === tab.value
+                    ? "secondary"
+                    : "ghost"
+                }
+              >
+                <Link
+                  href={hrefWith(
+                    type === "blocks"
+                      ? { role: tab.value, page: undefined }
+                      : { category: tab.value, page: undefined },
+                  )}
+                >
+                  {tab.label}
+                </Link>
+              </Button>
+            ))}
+          </nav>
+        )}
 
         <nav aria-label="Filter by price" className="mt-3 flex flex-wrap gap-2">
           {MODELS.map((option) => (
@@ -142,16 +219,17 @@ export default async function MarketplacePage({
             <EmptyHeader>
               <EmptyTitle>Nothing here yet</EmptyTitle>
               <EmptyDescription>
-                {category === "all" && model === "all" && !search
-                  ? "No templates have been listed for sale yet. Check back soon."
-                  : "No templates match that filter — try a different event or price."}
+                {category === "all" && role === "all" && model === "all" && !search
+                  ? `No ${activeType.noun}s have been listed for sale yet. Check back soon.`
+                  : `No ${activeType.noun}s match that filter — try a different one.`}
               </EmptyDescription>
             </EmptyHeader>
           </Empty>
         ) : (
           <>
             <p className="text-muted-foreground mt-10 text-sm">
-              {result.totalDocs} template{result.totalDocs === 1 ? "" : "s"}
+              {result.totalDocs} {activeType.noun}
+              {result.totalDocs === 1 ? "" : "s"}
             </p>
 
             <div className="mt-4 grid grid-cols-2 gap-6 md:grid-cols-3 lg:grid-cols-4">
@@ -186,10 +264,11 @@ export default async function MarketplacePage({
         )}
 
         <section className="bg-card mt-20 rounded-2xl border p-8">
-          <h2 className="text-xl font-semibold">Design templates? Sell them here.</h2>
+          <h2 className="text-xl font-semibold">Design invitations? Sell them here.</h2>
           <p className="text-muted-foreground mt-2 max-w-2xl text-pretty">
-            Build in the same editor your customers use, set your own price, and keep
-            the majority of every sale. Listings are reviewed before they go live.
+            Sell whole templates, single sections, or a matching set as a pack. Build
+            in the same editor your customers use, set your own price, and keep the
+            majority of every sale. Listings are reviewed before they go live.
           </p>
           <div className="mt-5 flex flex-wrap gap-3">
             <Button asChild>

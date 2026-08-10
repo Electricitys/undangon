@@ -47,7 +47,7 @@ const skipsQuota = (context: unknown): boolean =>
 /** Cheap `SELECT COUNT(*)` — never hydrates the rows. */
 const countForTeam = async (
   payload: Payload,
-  collection: 'invitations' | 'templates',
+  collection: 'invitations' | 'templates' | 'blocks',
   teamId: number,
   req: PayloadRequest,
 ): Promise<number> => {
@@ -62,8 +62,8 @@ const countForTeam = async (
 const upgradeHint = 'Upgrade your plan from Billing to raise this limit.'
 
 const makeCountQuotaHook = (
-  collection: 'invitations' | 'templates',
-  key: 'maxInvitations' | 'maxTemplates',
+  collection: 'invitations' | 'templates' | 'blocks',
+  key: 'maxInvitations' | 'maxTemplates' | 'maxBlocks',
   noun: string,
 ): CollectionBeforeChangeHook => {
   return async ({ data, req, operation, context }) => {
@@ -104,6 +104,18 @@ export const enforceTemplateQuota = makeCountQuotaHook(
   'maxTemplates',
   'templates',
 )
+
+/**
+ * Saved blocks per team.
+ *
+ * This one exists because of *who* may write the row rather than what it costs.
+ * Templates are a designer's output and were always bounded in practice; blocks
+ * are something **any** signed-in customer creates, every time they save a section
+ * for reuse. An unbounded row-per-click on the free tier is an abuse surface, and
+ * it is much easier to add the limit before the behaviour ships than to introduce
+ * one under people who already have four hundred.
+ */
+export const enforceBlockQuota = makeCountQuotaHook('blocks', 'maxBlocks', 'saved blocks')
 
 /**
  * Saved guests, counted **per invitation** rather than per team.

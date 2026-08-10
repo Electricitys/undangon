@@ -54,6 +54,8 @@ export type CleanableCollection =
   | 'media-thumbnails'
   | 'tags'
   | 'blocks'
+  | 'block-packs'
+  | 'block-usages'
   | 'keys'
   | 'teams'
   | 'plans'
@@ -132,6 +134,7 @@ export const grantTeamPlan = async (
       features: {
         maxInvitations: null,
         maxTemplates: null,
+        maxBlocks: null,
         storageMb: null,
         ...features,
       },

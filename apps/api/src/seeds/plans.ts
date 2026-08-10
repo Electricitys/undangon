@@ -82,6 +82,7 @@ const seedPlans = (): SeedPlan[] => [
     features: {
       maxInvitations: 10,
       maxTemplates: 10,
+      maxBlocks: 50,
       storageMb: 1024,
       seats: 1,
       removeWatermark: true,
@@ -97,7 +98,7 @@ const seedPlans = (): SeedPlan[] => [
       { label: 'Tanpa badge Undangon' },
       { label: '300 tamu per undangan, dengan link & RSVP personal' },
       { label: '1 GB penyimpanan aset' },
-      { label: 'Akses template premium di marketplace' },
+      { label: 'Akses template & blok premium di marketplace' },
       { label: 'Aktif 1 tahun sejak pembayaran dikonfirmasi' },
     ],
     isActive: true,
@@ -122,6 +123,7 @@ const seedPlans = (): SeedPlan[] => [
     features: {
       maxInvitations: null,
       maxTemplates: null,
+      maxBlocks: null,
       storageMb: 10240,
       seats: 5,
       removeWatermark: true,
@@ -137,7 +139,7 @@ const seedPlans = (): SeedPlan[] => [
       { label: 'Check-in QR di lokasi acara' },
       { label: '10 GB penyimpanan aset' },
       { label: 'Tanpa badge Undangon' },
-      { label: 'Jual template di marketplace' },
+      { label: 'Jual template & blok di marketplace' },
     ],
     isActive: true,
     isPublic: true,

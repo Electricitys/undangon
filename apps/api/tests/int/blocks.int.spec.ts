@@ -1,147 +1,300 @@
 import { Payload } from 'payload'
-import { describe, it, beforeAll, expect, afterAll } from 'vitest'
-import { Block, Tag, User } from '@/payload-types'
+import { describe, it, beforeAll, afterAll, expect } from 'vitest'
+import { Block, Team, User } from '@/payload-types'
 import {
   createTestUser,
   deleteDocs,
-  deleteTagsBySlug,
   deleteUsers,
+  grantTeamPlan,
   initPayload,
   uid,
 } from './helpers'
+import { BLOCK_FRAGMENT_VERSION } from '@repo/editor/blocks'
 
 let payload: Payload
 
-/** Satisfies `blocksDataJSONSchema` (requires id/label/content, no extra keys). */
-const validContent = (label = 'Hero') => ({
-  id: `block-${uid()}`,
-  label,
-  content: '<section><h1>Hello</h1></section>',
-  attributes: { class: 'p-2' },
+/** A fragment shaped the way `serializeBlock` emits one. */
+const fragment = (label = 'Cover') => ({
+  version: BLOCK_FRAGMENT_VERSION,
+  components: [
+    {
+      tagName: 'section',
+      classes: ['blk-1-0'],
+      components: [
+        { tagName: 'h1', type: 'text', components: [{ type: 'textnode', content: label }] },
+      ],
+    },
+  ],
+  styles: [{ selectors: [], selectorsAdd: '.blk-1-0', style: { padding: '48px' } }],
+  fontFamilies: [],
+  assets: [],
 })
 
-describe('Blocks Service', () => {
-  let user: User
-  let block: Block
-  let tag: Tag
-  const created: number[] = []
-  const createdSlugs: string[] = []
+const personalTeamOf = async (userId: number): Promise<Team> => {
+  const found = await payload.find({
+    collection: 'teams',
+    where: { personalKey: { equals: `personal:${userId}` } },
+    limit: 1,
+    overrideAccess: true,
+  })
+  return found.docs[0] as Team
+}
+
+/**
+ * `blocks` — the collection, its access, its quota and **the field gate on
+ * `content`**.
+ *
+ * The gate is the load-bearing assertion here. Collection access lets any signed-in
+ * user read a public block row, which is the shop window; if `content` came with
+ * it, every priced block in the marketplace would be free to anyone with an
+ * account. Both directions are asserted — a stranger gets `undefined`, the owner
+ * and an entitled team get the fragment — because the dangerous failure is not a
+ * leak but a *false negative* that silently breaks a paying customer's editor.
+ */
+describe('Blocks', () => {
+  let designer: User
+  let stranger: User
+  let designerTeam: Team
+  let strangerTeam: Team
+
+  const blocks: number[] = []
+  const plans: number[] = []
+  const subscriptions: number[] = []
+  const licenses: number[] = []
 
   beforeAll(async () => {
     payload = await initPayload()
-    user = await createTestUser(payload, { prefix: 'block', roles: ['designer'] })
-    const slug = `block-tag-${uid()}`
-    createdSlugs.push(slug)
-    tag = await payload.create({
-      collection: 'tags',
-      data: { name: 'Block Tag', slug },
-    })
-  })
-
-  it('creates a block with schema-valid content', async () => {
-    block = await payload.create({
-      collection: 'blocks',
-      data: {
-        title: 'Test Block',
-        description: 'A block for tests',
-        slug: `test-block-${uid()}`,
-        content: validContent(),
-        tags: [tag.id],
-      },
-      user,
-    })
-    created.push(block.id)
-
-    expect(block.id).toBeDefined()
-    expect(block.title).toEqual('Test Block')
-    // `visibility` defaults to private.
-    expect(block.visibility).toEqual('private')
-    expect((block.owner as User)?.id ?? block.owner).toEqual(user.id)
-  })
-
-  it('requires a title', async () => {
-    await expect(
-      // @ts-expect-error — omitting the required `title`
-      payload.create({
-        collection: 'blocks',
-        data: { content: validContent() },
-      }),
-    ).rejects.toThrow()
-  })
-
-  it('rejects content that violates the JSON schema', async () => {
-    // `additionalProperties: false` — an unknown key must be rejected at save time.
-    const invalidContent = { ...validContent(), nope: true } as unknown as Block['content']
-    await expect(
-      payload.create({
-        collection: 'blocks',
-        data: { title: 'Bad content', content: invalidContent },
-      }),
-    ).rejects.toThrow()
-  })
-
-  it('enforces a unique slug', async () => {
-    const slug = `dup-block-${uid()}`
-    const first = await payload.create({
-      collection: 'blocks',
-      data: { title: 'First', slug, content: validContent() },
-    })
-    created.push(first.id)
-
-    await expect(
-      payload.create({
-        collection: 'blocks',
-        data: { title: 'Second', slug, content: validContent() },
-      }),
-    ).rejects.toThrow()
-  })
-
-  it('links tags as a relationship', async () => {
-    const fetched = await payload.findByID({
-      collection: 'blocks',
-      id: block.id,
-      depth: 1,
-    })
-    const tags = (fetched.tags ?? []) as Tag[]
-    expect(tags.some((t) => (typeof t === 'object' ? t.id : t) === tag.id)).toBe(true)
-  })
-
-  it('records versions (maxPerDoc 10)', async () => {
-    await payload.update({
-      collection: 'blocks',
-      id: block.id,
-      data: { title: 'Test Block v2' },
-    })
-    const versions = await payload.findVersions({
-      collection: 'blocks',
-      where: { parent: { equals: block.id } },
-    })
-    expect(versions.totalDocs).toBeGreaterThan(0)
-  })
-
-  it('finds, updates visibility and deletes', async () => {
-    const updated = await payload.update({
-      collection: 'blocks',
-      id: block.id,
-      data: { visibility: 'public' },
-    })
-    expect(updated.visibility).toEqual('public')
-
-    const target = await payload.create({
-      collection: 'blocks',
-      data: { title: 'To delete', content: validContent() },
-    })
-    await payload.delete({ collection: 'blocks', id: target.id })
-    const after = await payload.find({
-      collection: 'blocks',
-      where: { id: { equals: target.id } },
-    })
-    expect(after.totalDocs).toEqual(0)
+    designer = await createTestUser(payload, { prefix: 'blk-des', roles: ['designer'] })
+    stranger = await createTestUser(payload, { prefix: 'blk-str', roles: ['user'] })
+    designerTeam = await personalTeamOf(designer.id)
+    strangerTeam = await personalTeamOf(stranger.id)
   })
 
   afterAll(async () => {
-    await deleteDocs(payload, 'blocks', created)
-    await deleteTagsBySlug(payload, createdSlugs)
-    await deleteUsers(payload, [user?.id])
+    await deleteDocs(payload, 'licenses', licenses)
+    await deleteDocs(payload, 'blocks', blocks)
+    await deleteDocs(payload, 'subscriptions', subscriptions)
+    await deleteDocs(payload, 'plans', plans)
+    await deleteUsers(payload, [designer?.id, stranger?.id])
+  })
+
+  const makeBlock = async (
+    overrides: Partial<Record<string, unknown>> = {},
+    user: User = designer,
+  ): Promise<Block> => {
+    const block = (await payload.create({
+      collection: 'blocks',
+      data: {
+        title: `Block ${uid()}`,
+        role: 'cover',
+        content: fragment(),
+        ...overrides,
+      },
+      user,
+      overrideAccess: false,
+    })) as Block
+    blocks.push(block.id)
+    return block
+  }
+
+  // --- shape -------------------------------------------------------------
+  it('derives a slug, defaults to private and free, and attaches the personal team', async () => {
+    const block = await makeBlock()
+
+    expect(block.slug).toBeTruthy()
+    expect(block.visibility).toBe('private')
+    expect(block.listing?.status).toBe('none')
+    expect(block.listing?.model).toBe('free')
+    expect(typeof block.team === 'object' ? block.team?.id : block.team).toBe(
+      designerTeam.id,
+    )
+  })
+
+  it('rejects a fragment the JSON schema does not allow', async () => {
+    await expect(
+      payload.create({
+        collection: 'blocks',
+        data: {
+          title: `Bad ${uid()}`,
+          // `additionalProperties: false` — a stray key is a stripped key
+          // elsewhere in this codebase, and a rejected one here.
+          content: { ...fragment(), somethingElse: true } as never,
+        },
+        user: designer,
+        overrideAccess: false,
+      }),
+    ).rejects.toThrow()
+  })
+
+  // --- collection access -------------------------------------------------
+  it("hides another team's private block entirely", async () => {
+    const block = await makeBlock()
+
+    const found = await payload.find({
+      collection: 'blocks',
+      where: { id: { equals: block.id } },
+      user: stranger,
+      overrideAccess: false,
+    })
+
+    expect(found.docs).toHaveLength(0)
+  })
+
+  it('shows a public block to any signed-in user', async () => {
+    const block = await makeBlock({ visibility: 'public' })
+
+    const found = await payload.find({
+      collection: 'blocks',
+      where: { id: { equals: block.id } },
+      user: stranger,
+      overrideAccess: false,
+    })
+
+    expect(found.docs).toHaveLength(1)
+  })
+
+  it("refuses a write to another team's block", async () => {
+    const block = await makeBlock({ visibility: 'public' })
+
+    await expect(
+      payload.update({
+        collection: 'blocks',
+        id: block.id,
+        data: { title: 'Stolen' },
+        user: stranger,
+        overrideAccess: false,
+      }),
+    ).rejects.toThrow()
+  })
+
+  // --- the field gate ----------------------------------------------------
+  it('serves the fragment of a free block to anyone who can see it', async () => {
+    const block = await makeBlock({ visibility: 'public' })
+
+    const read = (await payload.findByID({
+      collection: 'blocks',
+      id: block.id,
+      user: stranger,
+      overrideAccess: false,
+    })) as Block
+
+    expect(read.content).toBeTruthy()
+  })
+
+  it('withholds the fragment of a priced block from a stranger — on findByID and on find', async () => {
+    const block = await makeBlock({
+      visibility: 'public',
+      listing: { status: 'listed', model: 'exclusive', priceCents: 2_500_000 },
+    })
+
+    const one = (await payload.findByID({
+      collection: 'blocks',
+      id: block.id,
+      user: stranger,
+      overrideAccess: false,
+    })) as Block
+    expect(one.content).toBeUndefined()
+    // Everything a shop window needs is still there.
+    expect(one.title).toBeTruthy()
+    expect(one.listing?.priceCents).toBe(2_500_000)
+
+    // The list path runs the gate once per row, and is the one that would leak
+    // a whole catalogue at a time.
+    const many = await payload.find({
+      collection: 'blocks',
+      where: { id: { equals: block.id } },
+      user: stranger,
+      overrideAccess: false,
+    })
+    expect((many.docs[0] as Block).content).toBeUndefined()
+  })
+
+  it('serves a priced block’s fragment to its own team', async () => {
+    const block = await makeBlock({
+      visibility: 'public',
+      listing: { status: 'listed', model: 'exclusive', priceCents: 2_500_000 },
+    })
+
+    const read = (await payload.findByID({
+      collection: 'blocks',
+      id: block.id,
+      user: designer,
+      overrideAccess: false,
+    })) as Block
+
+    expect(read.content).toBeTruthy()
+  })
+
+  it('serves a priced block’s fragment to a team holding a licence', async () => {
+    const block = await makeBlock({
+      visibility: 'public',
+      listing: { status: 'listed', model: 'exclusive', priceCents: 2_500_000 },
+    })
+
+    const licence = await payload.create({
+      collection: 'licenses',
+      data: {
+        team: strangerTeam.id,
+        block: block.id,
+        kind: 'purchase',
+        status: 'active',
+      },
+      overrideAccess: true,
+    })
+    licenses.push(licence.id)
+
+    const read = (await payload.findByID({
+      collection: 'blocks',
+      id: block.id,
+      user: stranger,
+      overrideAccess: false,
+    })) as Block
+
+    expect(read.content).toBeTruthy()
+  })
+
+  it('serves an `included` block only to a team whose plan unlocks the marketplace', async () => {
+    const block = await makeBlock({
+      visibility: 'public',
+      listing: { status: 'listed', model: 'included' },
+    })
+
+    const locked = (await payload.findByID({
+      collection: 'blocks',
+      id: block.id,
+      user: stranger,
+      overrideAccess: false,
+    })) as Block
+    expect(locked.content).toBeUndefined()
+
+    const granted = await grantTeamPlan(payload, strangerTeam.id, {
+      marketplaceAccess: true,
+    })
+    plans.push(granted.planId)
+    subscriptions.push(granted.subscriptionId)
+
+    const unlocked = (await payload.findByID({
+      collection: 'blocks',
+      id: block.id,
+      user: stranger,
+      overrideAccess: false,
+    })) as Block
+    expect(unlocked.content).toBeTruthy()
+  })
+
+  // --- quota -------------------------------------------------------------
+  it('caps saved blocks at the plan limit', async () => {
+    const capped = await createTestUser(payload, { prefix: 'blk-cap', roles: ['user'] })
+    const team = await personalTeamOf(capped.id)
+    const granted = await grantTeamPlan(payload, team.id, { maxBlocks: 1 })
+    plans.push(granted.planId)
+    subscriptions.push(granted.subscriptionId)
+
+    const first = await makeBlock({}, capped)
+    expect(first.id).toBeTruthy()
+
+    await expect(makeBlock({}, capped)).rejects.toThrow(/1 saved blocks/)
+
+    await deleteUsers(payload, [capped.id])
   })
 })

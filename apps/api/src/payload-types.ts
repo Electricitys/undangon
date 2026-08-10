@@ -79,11 +79,13 @@ export interface Config {
     guests: Guest;
     wishes: Wish;
     blocks: Block;
+    'block-packs': BlockPack;
     plans: Plan;
     subscriptions: Subscription;
     orders: Order;
     licenses: License;
     'template-usages': TemplateUsage;
+    'block-usages': BlockUsage;
     'team-join-requests': TeamJoinRequest;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
@@ -107,11 +109,13 @@ export interface Config {
     guests: GuestsSelect<false> | GuestsSelect<true>;
     wishes: WishesSelect<false> | WishesSelect<true>;
     blocks: BlocksSelect<false> | BlocksSelect<true>;
+    'block-packs': BlockPacksSelect<false> | BlockPacksSelect<true>;
     plans: PlansSelect<false> | PlansSelect<true>;
     subscriptions: SubscriptionsSelect<false> | SubscriptionsSelect<true>;
     orders: OrdersSelect<false> | OrdersSelect<true>;
     licenses: LicensesSelect<false> | LicensesSelect<true>;
     'template-usages': TemplateUsagesSelect<false> | TemplateUsagesSelect<true>;
+    'block-usages': BlockUsagesSelect<false> | BlockUsagesSelect<true>;
     'team-join-requests': TeamJoinRequestsSelect<false> | TeamJoinRequestsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -341,7 +345,7 @@ export interface Order {
    * Quoted by the customer on their transfer.
    */
   orderNumber?: string | null;
-  type: 'subscription' | 'template_purchase' | 'seat_addon' | 'team_create';
+  type: 'subscription' | 'template_purchase' | 'block_purchase' | 'block_pack_purchase' | 'seat_addon' | 'team_create';
   status: 'pending' | 'paid' | 'canceled' | 'refunded';
   /**
    * The buyer. On a `team_create` order this is the payer’s personal space — the team being bought does not exist until the order is paid.
@@ -358,6 +362,8 @@ export interface Order {
   quantity?: number | null;
   plan?: (number | null) | Plan;
   template?: (number | null) | Template;
+  block?: (number | null) | Block;
+  blockPack?: (number | null) | BlockPack;
   /**
    * The designer's team, on a marketplace purchase.
    */
@@ -412,6 +418,10 @@ export interface Plan {
     maxInvitations?: number | null;
     maxTemplates?: number | null;
     storageMb?: number | null;
+    /**
+     * Reusable sections a space may save. Every customer can save blocks, not just designers, so this is the ceiling on an ordinary editing action.
+     */
+    maxBlocks?: number | null;
     /**
      * Members allowed in a shared team on this plan. Personal spaces are always one seat.
      */
@@ -514,7 +524,7 @@ export interface Template {
     | boolean
     | null;
   /**
-   * Marketplace terms. Reviewed by an operator — `PATCH /templates/listing/:id` is the only writer of `status`.
+   * Marketplace terms. Reviewed by an operator — the template listing endpoint is the only writer of `status`.
    */
   listing?: {
     /**
@@ -577,6 +587,158 @@ export interface MediaThumbnail {
       filename?: string | null;
     };
   };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "blocks".
+ */
+export interface Block {
+  id: number;
+  title: string;
+  description?: string | null;
+  slug?: string | null;
+  visibility?: ('private' | 'public' | 'unlisted') | null;
+  role?:
+    | (
+        | 'cover'
+        | 'header'
+        | 'hero'
+        | 'story'
+        | 'gallery'
+        | 'agenda'
+        | 'location'
+        | 'rsvp'
+        | 'wishes'
+        | 'gift'
+        | 'countdown'
+        | 'quote'
+        | 'footer'
+        | 'divider'
+        | 'other'
+      )
+    | null;
+  coverAsset?: (number | null) | Media;
+  thumbnailAsset?: (number | null) | MediaThumbnail;
+  content?: {
+    version: number;
+    /**
+     * GrapesJS component definition objects. Never an HTML string.
+     */
+    components: {
+      [k: string]: unknown;
+    }[];
+    styles?: {
+      [k: string]: unknown;
+    }[];
+    fontFamilies?: {
+      [k: string]: unknown;
+    }[];
+    assets?: {
+      src?: string;
+      mediaId?: number;
+      [k: string]: unknown;
+    }[];
+  };
+  meta?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  /**
+   * Marketplace terms. Reviewed by an operator — the block listing endpoint is the only writer of `status`.
+   */
+  listing?: {
+    /**
+     * Designers submit; operators approve. Not directly editable.
+     */
+    status?: ('none' | 'pending' | 'listed' | 'rejected' | 'delisted') | null;
+    /**
+     * free = anyone · included = unlocked by a paid plan · exclusive = bought per block
+     */
+    model?: ('free' | 'included' | 'exclusive') | null;
+    /**
+     * Minor units, `exclusive` only. Rp 25.000 is 2500000.
+     */
+    priceCents?: number | null;
+    currency?: string | null;
+    /**
+     * The *platform's* cut, in percent. Admin-only: it is the deal, not a designer preference.
+     */
+    revenueSharePercent?: number | null;
+    submittedAt?: string | null;
+    listedAt?: string | null;
+    /**
+     * Shown to the designer when a submission is rejected or delisted. Say what to fix.
+     */
+    reviewNote?: string | null;
+  };
+  tags?: string[];
+  owner?: (number | null) | User;
+  team?: (number | null) | Team;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "block-packs".
+ */
+export interface BlockPack {
+  id: number;
+  title: string;
+  description?: string | null;
+  slug?: string | null;
+  visibility?: ('private' | 'public' | 'unlisted') | null;
+  coverAsset?: (number | null) | Media;
+  /**
+   * What the buyer gets. Adding a block later gives it to everyone who already bought this pack.
+   */
+  blocks?: (number | Block)[] | null;
+  meta?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  /**
+   * Marketplace terms. Reviewed by an operator — the pack listing endpoint is the only writer of `status`.
+   */
+  listing?: {
+    /**
+     * Designers submit; operators approve. Not directly editable.
+     */
+    status?: ('none' | 'pending' | 'listed' | 'rejected' | 'delisted') | null;
+    /**
+     * free = anyone · included = unlocked by a paid plan · exclusive = bought per pack
+     */
+    model?: ('free' | 'included' | 'exclusive') | null;
+    /**
+     * Minor units, `exclusive` only. Rp 25.000 is 2500000.
+     */
+    priceCents?: number | null;
+    currency?: string | null;
+    /**
+     * The *platform's* cut, in percent. Admin-only: it is the deal, not a designer preference.
+     */
+    revenueSharePercent?: number | null;
+    submittedAt?: string | null;
+    listedAt?: string | null;
+    /**
+     * Shown to the designer when a submission is rejected or delisted. Say what to fix.
+     */
+    reviewNote?: string | null;
+  };
+  tags?: string[];
+  owner?: (number | null) | User;
+  team?: (number | null) | Team;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -768,41 +930,6 @@ export interface Wish {
   createdAt: string;
 }
 /**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "blocks".
- */
-export interface Block {
-  id: number;
-  title: string;
-  description?: string | null;
-  slug?: string | null;
-  visibility?: ('private' | 'public' | 'unlisted') | null;
-  coverAsset?: (number | null) | Media;
-  thumbnailAsset?: (number | null) | Media;
-  content?: {
-    id: string;
-    label: string;
-    content: string;
-    attributes?: {
-      class?: string;
-      [k: string]: unknown;
-    };
-  };
-  meta?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  tags?: (number | Tag)[] | null;
-  owner?: (number | null) | User;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
  * Granted by admins, or provisioned when an order is marked paid.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -845,6 +972,8 @@ export interface License {
   id: number;
   team?: (number | null) | Team;
   template?: (number | null) | Template;
+  block?: (number | null) | Block;
+  blockPack?: (number | null) | BlockPack;
   licenseKey?: string | null;
   kind: 'purchase' | 'grant';
   status: 'active' | 'revoked';
@@ -872,6 +1001,34 @@ export interface TemplateUsage {
    */
   designerTeam?: (number | null) | Team;
   invitation?: (number | null) | Invitation;
+  /**
+   * The team that used it.
+   */
+  team?: (number | null) | Team;
+  via: 'free' | 'plan' | 'purchase';
+  /**
+   * The user's plan at the time — frozen, because plans get renamed.
+   */
+  planSlug?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Attribution ledger for block revenue sharing. Append-only.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "block-usages".
+ */
+export interface BlockUsage {
+  id: number;
+  block?: (number | null) | Block;
+  blockPack?: (number | null) | BlockPack;
+  /**
+   * The block's owning team at the time of use.
+   */
+  designerTeam?: (number | null) | Team;
+  hostInvitation?: (number | null) | Invitation;
+  hostTemplate?: (number | null) | Template;
   /**
    * The team that used it.
    */
@@ -970,6 +1127,10 @@ export interface PayloadLockedDocument {
         value: number | Block;
       } | null)
     | ({
+        relationTo: 'block-packs';
+        value: number | BlockPack;
+      } | null)
+    | ({
         relationTo: 'plans';
         value: number | Plan;
       } | null)
@@ -988,6 +1149,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'template-usages';
         value: number | TemplateUsage;
+      } | null)
+    | ({
+        relationTo: 'block-usages';
+        value: number | BlockUsage;
       } | null)
     | ({
         relationTo: 'team-join-requests';
@@ -1356,12 +1521,56 @@ export interface BlocksSelect<T extends boolean = true> {
   description?: T;
   slug?: T;
   visibility?: T;
+  role?: T;
   coverAsset?: T;
   thumbnailAsset?: T;
   content?: T;
   meta?: T;
+  listing?:
+    | T
+    | {
+        status?: T;
+        model?: T;
+        priceCents?: T;
+        currency?: T;
+        revenueSharePercent?: T;
+        submittedAt?: T;
+        listedAt?: T;
+        reviewNote?: T;
+      };
   tags?: T;
   owner?: T;
+  team?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "block-packs_select".
+ */
+export interface BlockPacksSelect<T extends boolean = true> {
+  title?: T;
+  description?: T;
+  slug?: T;
+  visibility?: T;
+  coverAsset?: T;
+  blocks?: T;
+  meta?: T;
+  listing?:
+    | T
+    | {
+        status?: T;
+        model?: T;
+        priceCents?: T;
+        currency?: T;
+        revenueSharePercent?: T;
+        submittedAt?: T;
+        listedAt?: T;
+        reviewNote?: T;
+      };
+  tags?: T;
+  owner?: T;
+  team?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -1385,6 +1594,7 @@ export interface PlansSelect<T extends boolean = true> {
         maxInvitations?: T;
         maxTemplates?: T;
         storageMb?: T;
+        maxBlocks?: T;
         seats?: T;
         removeWatermark?: T;
         maxGuests?: T;
@@ -1440,6 +1650,8 @@ export interface OrdersSelect<T extends boolean = true> {
   quantity?: T;
   plan?: T;
   template?: T;
+  block?: T;
+  blockPack?: T;
   sellerTeam?: T;
   amountCents?: T;
   currency?: T;
@@ -1459,6 +1671,8 @@ export interface OrdersSelect<T extends boolean = true> {
 export interface LicensesSelect<T extends boolean = true> {
   team?: T;
   template?: T;
+  block?: T;
+  blockPack?: T;
   licenseKey?: T;
   kind?: T;
   status?: T;
@@ -1477,6 +1691,22 @@ export interface TemplateUsagesSelect<T extends boolean = true> {
   template?: T;
   designerTeam?: T;
   invitation?: T;
+  team?: T;
+  via?: T;
+  planSlug?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "block-usages_select".
+ */
+export interface BlockUsagesSelect<T extends boolean = true> {
+  block?: T;
+  blockPack?: T;
+  designerTeam?: T;
+  hostInvitation?: T;
+  hostTemplate?: T;
   team?: T;
   via?: T;
   planSlug?: T;

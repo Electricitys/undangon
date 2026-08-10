@@ -1,7 +1,11 @@
 import Link from "next/link";
 import { AspectRatio } from "@repo/ui/components/ui/aspect-ratio";
 import { Badge } from "@repo/ui/components/ui/badge";
-import { formatPrice, templateCategoryLabel } from "@/components/constants";
+import {
+  blockRoleLabel,
+  formatPrice,
+  templateCategoryLabel,
+} from "@/components/constants";
 import type { MarketplaceListing } from "@/components/pages/public/marketplace-data";
 
 /** How a listing's terms read to a buyer, in one phrase. */
@@ -15,7 +19,29 @@ export const priceLabel = (listing: MarketplaceListing): string => {
 const PLACEHOLDER = "https://placehold.co/384x480.webp?text=No+preview+yet";
 
 /**
- * One template in the shop window.
+ * Where a listing's own page lives.
+ *
+ * Short kind prefixes rather than one flat namespace, because slugs are unique
+ * per collection and a template, a block and a pack could all legitimately be
+ * called "midnight-garden".
+ */
+export const listingHref = (listing: MarketplaceListing): string =>
+  listing.kind === "block"
+    ? `/marketplace/b/${listing.slug}`
+    : listing.kind === "block-pack"
+      ? `/marketplace/p/${listing.slug}`
+      : `/marketplace/${listing.slug}`;
+
+/** The one line under the title, whichever kind this is. */
+export const listingSubtitle = (listing: MarketplaceListing): string =>
+  listing.kind === "block"
+    ? blockRoleLabel(listing.role)
+    : listing.kind === "block-pack"
+      ? `${listing.blockCount ?? 0} blocks`
+      : templateCategoryLabel(listing.category ?? undefined);
+
+/**
+ * One item in the shop window.
  *
  * A server component with no interactivity on purpose — the marketplace index is
  * the page most likely to be crawled and shared, so it should render as HTML and
@@ -24,7 +50,7 @@ const PLACEHOLDER = "https://placehold.co/384x480.webp?text=No+preview+yet";
  * lost on a small screen.
  */
 export function ListingCard({ listing }: { listing: MarketplaceListing }) {
-  const href = `/marketplace/${listing.slug}`;
+  const href = listingHref(listing);
   // The API returns a root-relative upload path, which the browser resolves
   // against this origin — and `/api/*` is proxied here, so no host is needed. The
   // signed-in catalog prefixes `useOrigin()` for the same URLs; it does not have to.
@@ -59,7 +85,7 @@ export function ListingCard({ listing }: { listing: MarketplaceListing }) {
         </div>
 
         <p className="text-muted-foreground mt-1 text-xs">
-          {templateCategoryLabel(listing.category)}
+          {listingSubtitle(listing)}
           {listing.designer && <> · by {listing.designer.displayName}</>}
         </p>
 

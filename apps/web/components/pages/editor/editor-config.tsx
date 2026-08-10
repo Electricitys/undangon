@@ -3,6 +3,7 @@ import { DEFAULT_EDITOR_PLUGINS } from "@repo/editor/components/Editor/index";
 import { PluginContentFields } from "@repo/editor/plugins";
 import { FieldFontPicker } from "@/components/pages/editor/fields/field-font-picker";
 import { PluginAssetManager } from "@/components/pages/editor/plugins/asset-manager";
+import { PluginBlockLibrary } from "@/components/pages/editor/plugins/block-library";
 import { UNDANGON_RUNTIME_PLUGINS } from "@/components/pages/editor/runtime-plugins";
 
 /**
@@ -16,6 +17,7 @@ export const UNDANGON_EDITOR_PLUGINS: Plugin[] = [
   ...DEFAULT_EDITOR_PLUGINS, // Blocks, Layers, DataSources, CanvasViewport, General (editor-only)
   ...UNDANGON_RUNTIME_PLUGINS, // fonts, cover block (editor + preview + production)
   PluginAssetManager, // editor-only
+  PluginBlockLibrary, // editor-only — saved + marketplace blocks
 ];
 
 /**
@@ -35,6 +37,22 @@ export const UNDANGON_TEMPLATE_EDITOR_PLUGINS: Plugin[] = [
 
 export const UNDANGON_INVITATION_EDITOR_PLUGINS: Plugin[] =
   UNDANGON_EDITOR_PLUGINS;
+
+/**
+ * The dedicated block editor.
+ *
+ * Two omissions, both deliberate. **No block library**: a block does not nest a
+ * marketplace block, and letting one designer's work be dropped inside another's
+ * would make provenance — and therefore the royalty split — unanswerable. **No
+ * content fields**: those are a template-level contract between a designer and
+ * the customer filling it in, and a block binds to whatever fields its host
+ * already has rather than contributing its own.
+ */
+export const UNDANGON_BLOCK_EDITOR_PLUGINS: Plugin[] = [
+  ...DEFAULT_EDITOR_PLUGINS,
+  ...UNDANGON_RUNTIME_PLUGINS,
+  PluginAssetManager,
+];
 
 export const UNDANGON_STYLE_MANAGER = {
   customField: {

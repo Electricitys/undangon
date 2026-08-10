@@ -8,6 +8,12 @@
 export type Entitlements = {
   maxInvitations: number | null;
   maxTemplates: number | null;
+  /**
+   * Reusable sections a space may save. Capped for *every* customer, not just
+   * designers — saving a block is an ordinary editing action, so without a
+   * ceiling the free tier is a row per click.
+   */
+  maxBlocks: number | null;
   storageMb: number | null;
   seats: number;
   removeWatermark: boolean;
@@ -19,7 +25,13 @@ export type Entitlements = {
    */
   maxGuests: number | null;
   guestCheckin: boolean;
+  /** Unlocks every `included` marketplace item — templates *and* blocks. */
   marketplaceAccess: boolean;
+  /**
+   * Lets this team list things for sale — templates, blocks and packs alike.
+   * The name predates blocks; renaming a plan feature is a migration under live
+   * subscribers for no behavioural gain.
+   */
   canSellTemplates: boolean;
   planSlug: string;
   planName: string;

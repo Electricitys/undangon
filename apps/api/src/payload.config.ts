@@ -14,6 +14,7 @@ import { Subscriptions } from './collections/Subscriptions'
 import { Orders } from './collections/Orders'
 import { Licenses } from './collections/Licenses'
 import { TemplateUsages } from './collections/TemplateUsages'
+import { BlockUsages } from './collections/BlockUsages'
 import { TeamJoinRequests } from './collections/TeamJoinRequests'
 import { Tags } from './collections/Tags'
 import { Templates } from './collections/Templates'
@@ -26,6 +27,7 @@ import { Config } from './payload-types'
 import { SettingsGlobal } from './collections/Settings.global'
 import { sqliteAdapter } from '@payloadcms/db-sqlite'
 import { Blocks } from './collections/Blocks'
+import { BlockPacks } from './collections/BlockPacks'
 import { seed } from './seeds'
 import packageData from '../package.json' with { type: 'json' }
 import { Keys } from './collections/Keys'
@@ -98,15 +100,24 @@ export default buildConfig({
     // Wishes are the same again, one step further out: written by anyone holding
     // the link, and *published* rather than merely stored.
     Wishes,
+    // Reusable sections. The second sellable unit: anyone may save one, only a
+    // designer may list one, and `blocks.content` is gated at field level so the
+    // shop can advertise a block without giving it away.
     Blocks,
+    // A matching set of blocks sold as one purchase. Holds no design of its own
+    // — membership is resolved live at entitlement time.
+    BlockPacks,
     // Billing. `plans` is the price list; `subscriptions` and `licenses` are the
     // two durable entitlements; `orders` is the ledger and the only thing that
-    // grants either; `template-usages` is the attribution trail for revenue share.
+    // grants either; the two `*-usages` tables are the attribution trail for
+    // revenue share — one per sellable kind, because a royalty report has to be
+    // able to tell a template use from a block use.
     Plans,
     Subscriptions,
     Orders,
     Licenses,
     TemplateUsages,
+    BlockUsages,
     TeamJoinRequests,
   ],
   editor: lexicalEditor(),

@@ -1,7 +1,14 @@
 /**
- * What an order is for. All four are recorded and provisioned identically —
+ * What an order is for. All of them are recorded and provisioned identically —
  * a customer asks, an operator confirms the transfer, and `afterChange` hands
  * out whatever the order bought.
+ *
+ * `template_purchase` and `block_purchase` are the same transaction over
+ * different kinds: both freeze a revenue split at request time and both
+ * provision a `licenses` row. They stay separate values rather than one
+ * `marketplace_purchase` with a kind column because the type is what an operator
+ * reads in the queue, and "what did this person actually buy" should not require
+ * a second lookup.
  *
  * `seat_addon` is the only one that carries a `quantity`, and the only one that
  * modifies an entitlement the team already has rather than granting a new one.
@@ -18,11 +25,23 @@
 export const ORDER_TYPES = [
   'subscription',
   'template_purchase',
+  'block_purchase',
+  'block_pack_purchase',
   'seat_addon',
   'team_create',
 ] as const
 
 export type OrderType = (typeof ORDER_TYPES)[number]
+
+/** Order types that buy one marketplace item and issue one licence. */
+export const PURCHASE_TYPES = [
+  'template_purchase',
+  'block_purchase',
+  'block_pack_purchase',
+] as const
+
+export const isPurchaseType = (type?: string | null): boolean =>
+  (PURCHASE_TYPES as readonly string[]).includes(type ?? '')
 
 /**
  * An order's lifecycle. There is no gateway, so every transition here is an
@@ -36,8 +55,9 @@ export const ORDER_STATUSES = ['pending', 'paid', 'canceled', 'refunded'] as con
 export type OrderStatus = (typeof ORDER_STATUSES)[number]
 
 /**
- * Default platform cut on a marketplace sale, in percent. Overridable per
- * template once listings ship (Phase 2); until then every purchase uses this.
+ * Default platform cut on a marketplace sale, in percent. Overridable per listing
+ * by an admin, on templates and blocks alike; the resolved value is frozen onto
+ * the order at request time so changing the cut never re-prices a past sale.
  */
 export const DEFAULT_PLATFORM_SHARE_PERCENT = 30
 

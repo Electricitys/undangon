@@ -3,7 +3,7 @@ import z, { ZodError, type ZodType } from 'zod'
 import { userCanManageContent } from './content-access'
 import { authNormalize } from './user-normalize'
 
-type PublishableCollection = 'invitations' | 'templates'
+type PublishableCollection = 'invitations' | 'templates' | 'blocks' | 'block-packs'
 
 const paramsSchema = z.object({ id: z.string() })
 

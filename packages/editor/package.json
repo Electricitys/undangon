@@ -7,6 +7,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./render": "./src/render/render-project-data.ts",
+    "./blocks": "./src/blocks/index.ts",
     "./content-fields": "./src/content-fields/index.ts",
     "./guest-fields": "./src/guest-fields/index.ts",
     "./guest-message": "./src/guest-message/index.ts",

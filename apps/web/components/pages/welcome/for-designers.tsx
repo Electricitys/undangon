@@ -7,8 +7,12 @@ import { ArrowRight } from "lucide-react";
  * invitation; without this section a designer has no reason to believe the
  * platform is built for them too.
  *
- * Note the honesty of step 4 — the marketplace is not built yet, and saying so
- * here is cheaper than a designer discovering it after building five templates.
+ * Step 4 used to say the marketplace was not live and that designers were
+ * "building an audience, not an income". It shipped — listings, three sale
+ * models, licences and an earnings report — so that copy was a public page
+ * understating the product, which is the same class of error as one overstating
+ * it. What is still true, and still said plainly here, is that payouts are
+ * reconciled by hand.
  */
 const steps = [
   {
@@ -25,16 +29,15 @@ const steps = [
   },
   {
     number: "03",
-    title: "Publish to the catalog",
+    title: "Sell whole designs, or single sections",
     description:
-      "Set the template public and pick its occasion. It appears in the catalog for customers to start from. Unlisted works too, if you'd rather share a link privately with a client.",
+      "List a full template, or save any section as a block — a cover, a gallery, an RSVP — and sell those on their own or as a matching pack. Customers mix and match them inside the editor.",
   },
   {
     number: "04",
     title: "Earn from your work",
     description:
-      "Paid templates with revenue sharing are the plan, and they are not live yet. Templates published today are free ones — you're building an audience, not an income, until that ships.",
-    upcoming: true,
+      "Set your own price and keep the majority of every sale, or let a paid plan unlock your work and earn from the uses. Listings are reviewed before they go live, and payouts are arranged with us directly.",
   },
 ];
 
@@ -87,11 +90,6 @@ export function ForDesigners() {
                   <h3 className="text-xl font-semibold text-foreground">
                     {step.title}
                   </h3>
-                  {step.upcoming && (
-                    <span className="ml-auto text-xs font-medium uppercase tracking-wider px-2.5 py-1 rounded-full bg-accent text-muted-foreground shrink-0">
-                      Coming
-                    </span>
-                  )}
                 </div>
                 <p className="text-muted-foreground leading-relaxed text-pretty">
                   {step.description}

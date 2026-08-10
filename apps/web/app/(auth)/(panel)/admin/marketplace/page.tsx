@@ -31,8 +31,17 @@ import {
   ListView,
   ListViewHeader,
 } from "@/components/refine-ui/views/list-view";
-import type { Media, Template } from "@/components/providers/payload-types";
-import { formatPrice, templateCategoryLabel } from "@/components/constants";
+import type {
+  Block,
+  BlockPack,
+  Media,
+  Template,
+} from "@/components/providers/payload-types";
+import {
+  blockRoleLabel,
+  formatPrice,
+  templateCategoryLabel,
+} from "@/components/constants";
 import { relationLabelOrDash } from "@/components/pages/panel/relation-label";
 import { useOrigin } from "@/components/hooks/use-hostname";
 
@@ -44,6 +53,22 @@ const TABS = [
   { label: "Rejected", value: "rejected" },
   { label: "Taken down", value: "delisted" },
 ];
+
+/**
+ * The three sellable kinds, reviewed in one queue.
+ *
+ * They share a listing lifecycle, a transition graph and a `PATCH
+ * /<resource>/listing/:id` contract, so splitting them into three pages would
+ * have produced three copies of this file that drift. What genuinely differs is
+ * the one line under the title and whether there is a page to preview.
+ */
+const KINDS = [
+  { label: "Templates", resource: "templates" as const, noun: "template" },
+  { label: "Blocks", resource: "blocks" as const, noun: "block" },
+  { label: "Packs", resource: "block-packs" as const, noun: "pack" },
+];
+
+type ReviewItem = Template & Block & BlockPack;
 
 /**
  * The listing review queue.
@@ -62,24 +87,31 @@ export default function AdminMarketplacePage() {
 
   const origin = useOrigin();
   const [status, setStatus] = useState("pending");
-  const [rejecting, setRejecting] = useState<Template | null>(null);
+  const [kind, setKind] = useState(KINDS[0]!);
+  const [rejecting, setRejecting] = useState<ReviewItem | null>(null);
   const [note, setNote] = useState("");
 
   const {
     result,
     query: { isFetched, refetch },
-  } = useList<Template>({
-    resource: "templates",
+  } = useList<ReviewItem>({
+    resource: kind.resource,
     pagination: { pageSize: 50 },
     sorters: [{ field: "createdAt", order: "desc" }],
     filters: [{ field: "listing.status", operator: "eq", value: status }],
     meta: {
+      // `select` is deliberately a union of all three shapes: Payload ignores a
+      // key the collection does not have, and one map beats three that have to
+      // be kept in step with three collections.
       select: {
         title: true,
         description: true,
         category: true,
+        role: true,
+        blocks: true,
         slug: true,
         visibility: true,
+        coverAsset: true,
         thumbnailAsset: true,
         listing: true,
         team: true,
@@ -91,14 +123,14 @@ export default function AdminMarketplacePage() {
   const { mutateAsync: patch, mutation } = useCustomMutation();
 
   const decide = async (
-    template: Template,
+    template: ReviewItem,
     values: Record<string, unknown>,
     success: string,
   ) => {
     try {
       await patch({
         method: "patch",
-        url: `/templates/listing/${template.id}`,
+        url: `/${kind.resource}/listing/${template.id}`,
         values,
         successNotification: false,
         errorNotification: false,
@@ -117,6 +149,19 @@ export default function AdminMarketplacePage() {
   return (
     <ListView>
       <ListViewHeader title="Marketplace review" />
+
+      <div className="px-11 pb-3 flex flex-wrap items-center gap-2">
+        {KINDS.map((entry) => (
+          <Button
+            key={entry.resource}
+            size="sm"
+            variant={kind.resource === entry.resource ? "secondary" : "ghost"}
+            onClick={() => setKind(entry)}
+          >
+            {entry.label}
+          </Button>
+        ))}
+      </div>
 
       <div className="px-11 pb-4 flex flex-wrap items-center gap-2">
         {TABS.map((tab) => (
@@ -144,16 +189,28 @@ export default function AdminMarketplacePage() {
               <EmptyTitle>Nothing to review</EmptyTitle>
               <EmptyDescription>
                 {status === "pending"
-                  ? "No designers are waiting on a decision."
-                  : `No ${status} listings.`}
+                  ? `No ${kind.noun} listings are waiting on a decision.`
+                  : `No ${status} ${kind.noun} listings.`}
               </EmptyDescription>
             </EmptyHeader>
           </Empty>
         ) : (
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {templates.map((template) => {
-              const thumbnail = template.thumbnailAsset as Media | null;
+              const thumbnail = (template.thumbnailAsset ??
+                template.coverAsset) as Media | null;
+              const thumbnailPath = thumbnail?.thumbnailURL ?? thumbnail?.url;
+              const thumbnailUrl = thumbnailPath ? `${origin}${thumbnailPath}` : null;
               const model = template.listing?.model ?? "free";
+              // The one line that genuinely differs per kind. A block has no
+              // page to open, so its cover above *is* the review — which is
+              // exactly why `blockSubmissionProblems` insists on one.
+              const subtitle =
+                kind.resource === "templates"
+                  ? templateCategoryLabel(template.category)
+                  : kind.resource === "blocks"
+                    ? blockRoleLabel(template.role)
+                    : `${template.blocks?.length ?? 0} blocks`;
               return (
                 <div key={template.id} className="flex flex-col rounded-xl border p-4">
                   <div className="bg-muted overflow-hidden rounded-lg border">
@@ -161,9 +218,8 @@ export default function AdminMarketplacePage() {
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={
-                          thumbnail?.thumbnailURL
-                            ? `${origin}${thumbnail.thumbnailURL}`
-                            : "https://placehold.co/384x288.webp?text=No+preview"
+                          thumbnailUrl ??
+                          "https://placehold.co/384x288.webp?text=No+preview"
                         }
                         alt={template.title}
                         loading="lazy"
@@ -176,8 +232,7 @@ export default function AdminMarketplacePage() {
                   <div className="grow pt-3">
                     <p className="font-medium">{template.title}</p>
                     <p className="text-muted-foreground mt-0.5 text-xs">
-                      {templateCategoryLabel(template.category)} ·{" "}
-                      {relationLabelOrDash(template.team)}
+                      {subtitle} · {relationLabelOrDash(template.team)}
                     </p>
 
                     <div className="mt-2 flex flex-wrap items-center gap-1.5">
@@ -191,7 +246,7 @@ export default function AdminMarketplacePage() {
                             ? "With a plan"
                             : "Free"}
                       </Badge>
-                      {/* A listing only shows while its template is public, so a
+                      {/* A listing only shows while its item is public, so a
                           submission that is not is worth flagging at a glance. */}
                       {template.visibility !== "public" && (
                         <Badge variant="outline" className="text-amber-600">
@@ -218,11 +273,13 @@ export default function AdminMarketplacePage() {
                   </div>
 
                   <div className="mt-4 flex flex-wrap gap-2">
-                    <Button asChild size="sm" variant="outline">
-                      <Link href={`/t/${template.slug}`} target="_blank">
-                        Preview
-                      </Link>
-                    </Button>
+                    {kind.resource === "templates" ? (
+                      <Button asChild size="sm" variant="outline">
+                        <Link href={`/t/${template.slug}`} target="_blank">
+                          Preview
+                        </Link>
+                      </Button>
+                    ) : null}
 
                     {status === "pending" && (
                       <>

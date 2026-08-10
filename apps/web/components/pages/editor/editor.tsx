@@ -16,6 +16,16 @@ import {
 export type EditorSaveResult = {
   previewImage: string;
   projectData: ProjectData;
+  /**
+   * The live editor.
+   *
+   * Carried because one caller cannot work from `projectData` alone: saving a
+   * *block* means serializing a component subtree together with the CSS rules
+   * that target it, and those rules are only reachable through `editor.Css`.
+   * Client-only by construction — every consumer of this type already runs in
+   * the browser.
+   */
+  editor: GjsEditor;
 };
 
 type EditorWrapperProps = {
@@ -121,6 +131,7 @@ export const UserEditor: FC<EditorWrapperProps> = ({
     return {
       projectData: value,
       previewImage: fileBase64,
+      editor,
     };
   };
 

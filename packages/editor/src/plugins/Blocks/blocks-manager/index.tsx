@@ -13,9 +13,16 @@ export default function BlockManager({
   dragStart,
   dragStop,
 }: CustomBlockManagerProps) {
-  const data = Array.from(mapCategoryBlocks).filter(
-    ([key]) => key !== "User Blocks",
-  );
+  /**
+   * `__jit__` holds the throwaway blocks the asset and block-library drag
+   * bridges register for the duration of one drag; they are added and removed
+   * inside a single gesture, so they must never paint as a category here.
+   *
+   * (This filter used to exclude `"User Blocks"`, a category nothing ever
+   * produced. Saved blocks now have a real home — the Library tab — so the dead
+   * name is gone.)
+   */
+  const data = Array.from(mapCategoryBlocks).filter(([key]) => key !== "__jit__");
   return (
     <div className="gjs-custom-block-manager text-left">
       <div className="h-11 border-b flex gap-2 items-center p-2 text-sm font-medium">

@@ -351,12 +351,15 @@ free on both client and server). The split is now behavioural, not just cosmetic
 | `invitations` | Customer product | belongs to a `team`; snapshot-copies `template.data`; `template` back-reference; `contentValues` (customer answers); `description`; drafts + versions |
 | `media` | Assets | belongs to a `team`; `scope: team / platform` (admin-only field); `kind` enum (indexed); randomized filenames |
 | `media-thumbnails` | Derived artefacts | machine-generated canvas thumbnails, written only by the editor-save endpoints |
-| `tags` / `blocks` | Content | global tag vocabulary, reusable editor blocks |
+| `tags` | Content | global tag vocabulary |
+| `blocks` | Designer output, second sellable unit | one reusable **section** (cover / gallery / RSVP / footer); belongs to a `team`; `role` enum (indexed); `content` is a *fragment* — components + namespaced styles + fonts — gated by field access; **anyone may create one, only a designer may sell one**; versioned |
+| `block-packs` | A matching set of blocks | holds no design of its own; membership resolved **live** at entitlement time, so adding a block gives it to everyone who already bought the pack |
 | `plans` | Price list | typed `features` group (the **enforced** limits) + `marketingFeatures` (copy only); `interval`, `isActive` / `isPublic` / `isDefault`; anonymous `GET /plans/public` |
 | `subscriptions` | A team's current plan | admin-write only; unique `activeKey` = one live row per team; lazy expiry on `currentPeriodEnd` |
 | `orders` | Manual billing ledger | `pending → paid` is the **only** thing that grants an entitlement; `POST /orders/request` computes the amount server-side; one open order per team; `PATCH /orders/cancel/:id` lets the buyer withdraw a still-pending one; a `team_create` order carries `teamName` and is billed to the buyer's personal space |
-| `licenses` | Template entitlement | durable grants only (purchase / gift); plan-granted access is evaluated live, never stored |
-| `templates.listing` | Marketplace terms | `status` (`none → pending → listed / rejected / delisted`, admin-only field) + `model` (`free / included / exclusive`), price, platform share; `PATCH /templates/listing/:id` is the only writer |
+| `licenses` | Entitlement to one marketplace item | durable grants only (purchase / gift), for a template, a block **or** a pack — `licenseKey` is `team:<t>:<kind>:<id>`; plan-granted access is evaluated live, never stored |
+| `template-usages` / `block-usages` | Royalty attribution | append-only; record *which* entitlement justified a use, the only moment that is knowable; `block-usages.blockPack` names the bundle when one applied |
+| `listing` (on `templates`, `blocks`, `block-packs`) | Marketplace terms | one shared group: `status` (`none → pending → listed / rejected / delisted`, admin-only field) + `model` (`free / included / exclusive`), price, platform share; each kind's `PATCH /<slug>/listing/:id` is its only writer |
 | `teams.publicProfile` | Designer identity | opt-in `isPublicDesigner` + display name; a listing is unattributed unless the space opts in |
 | `teams.joinCode` + `seatGrace*` | Sharing & seats | random share code (personal spaces get none); the grace window and the allowance it borrows, stamped when a plan lapses |
 | `team-join-requests` | Consent for the share link | one pending row per person per team (`requestKey`); holds **no seat** until approved |
@@ -394,12 +397,13 @@ edits still don't propagate. There is now a `template` relationship, but it is *
 | Automated tests | ✅ Built | 308 Payload integration tests (vitest) across 25 specs, 59 editor unit tests, and 22 Playwright journeys in `apps/web` |
 | Customer/designer differentiation | ✅ Built | role enum, server-side route guards, role-aware grouped nav, per-resource editor plugin sets, customer catalog vs. designer authoring |
 | Public legal & trust surface | ✅ Built | 9 documents + `/legal` index under `app/(public)/(legal)/`, generated from one registry; UU PDP-first, GDPR-structured. Sitemap + robots exclude `/i/` |
-| Billing & plans (manually operated) | ✅ Built | typed plans + `subscriptions`/`orders`; team-scoped entitlement resolver; **five enforced limits** (invitations, templates, storage, seats, watermark); real `/billing`; data-driven `/pricing`; admin order queue + grant screens |
+| Billing & plans (manually operated) | ✅ Built | typed plans + `subscriptions`/`orders`; team-scoped entitlement resolver; **six enforced limits** (invitations, templates, saved blocks, storage, seats, watermark) plus guests and check-in; real `/billing`; data-driven `/pricing`; admin order queue + grant screens |
 | Team seats | ✅ Built | per-seat add-on priced from the plan; share link with owner approval (`team-join-requests`); 14-day grace then **read-only** for members beyond the count — enforced by a second team scope (`getWritableTeamIds`), never by removing anyone |
 | AI template generation | 🔭 Planned | no code or AI dependencies yet — [plan](./docs/features/ai-template-seeding.md) |
 | Editor specification (machine-readable) | 🔭 Planned | knowledge exists across registries; no generated spec — [plan](./docs/features/editor-specification.md) |
 | ISO 27001 / 27701 alignment | 🔭 Planned | gap analysis written, no controls implemented — [plan](./docs/compliance/iso-27001-27701-roadmap.md) |
-| Designer marketplace | ✅ Built | listing lifecycle with admin review; three sale models behind **one** entitlement check; `templates.data` gated by field access; **copy-on-use moved server-side**; public indexable `/marketplace`; purchase → licence; designer earnings report. Payouts are still a manual reconciliation, and royalties for plan-included uses are counted but not priced |
+| Designer marketplace | ✅ Built | listing lifecycle with admin review; three sale models behind **one** entitlement check per kind; the thing being sold gated by field access; **copy-on-use moved server-side**; public indexable `/marketplace` with a type facet; purchase → licence; designer earnings report. Payouts are still a manual reconciliation, and royalties for plan-included uses are counted but not priced |
+| Sellable blocks & packs | ✅ Built | a second sellable unit: save any section as a block, drop it into anything, sell it alone or in a matching pack. Anyone may save; selling needs the designer role **and** a plan that allows it. `blocks.content` gated by field access, and `POST /blocks/use/:id` is the only way to obtain a fragment — there is deliberately no anonymous by-slug route. Buying happens **inside the canvas**. A pack licence is resolved live, so growing a pack grows what past buyers hold — [detail](./docs/features/block-marketplace.md) |
 | Payment gateway | 🔭 Planned | deliberately absent — upgrades are requested in-app, transferred by bank and confirmed by an operator |
 
 ---
@@ -413,11 +417,12 @@ edits still don't propagate. There is now a `template` relationship, but it is *
 > summary. Do not duplicate its detail here — a second copy is a second thing to
 > keep true.
 
-Four things are sold, all through one ledger and one provisioning path:
+Four things are sold, all through one ledger and one provisioning path — and the
+fourth now has three kinds inside it:
 
 - **Plans** — a tier with enforced limits, billed to a **team**. Three seeded tiers
-  (Free · Personal one-off · Studio monthly). Five limits are real:
-  invitations, templates, storage, seats and the published-page badge.
+  (Free · Personal one-off · Studio monthly). Six limits are real:
+  invitations, templates, saved blocks, storage, seats and the published-page badge.
 - **Teams** — a shared space itself. The order carries the name, and paying it is what
   creates the team; direct creation is closed to customers, so a shared space that
   nobody paid for cannot exist.
@@ -425,9 +430,12 @@ Four things are sold, all through one ledger and one provisioning path:
   `seatPriceCents`. Seats ride the plan term. A team that ends up over its seats
   gets a 14-day grace, after which members beyond the count become **read-only**;
   nobody is ever removed, so restoring is instant.
-- **Marketplace** — designers sell templates `free`, `included` (unlocked by a plan)
-  or `exclusive` (bought once, platform takes 30% by default). All three collapse to
-  one entitlement check.
+- **Marketplace** — designers sell three kinds of thing: whole **templates**, single
+  **blocks** (one section — a cover, a gallery, an RSVP), and **block packs** (a
+  matching set, bought once). Each on the same three terms: `free`, `included`
+  (unlocked by a plan) or `exclusive` (bought once, platform takes 30% by default).
+  Every combination collapses to one entitlement check per kind, and blocks are
+  bought **inside the editor**, where they are used.
 
 **Payment is manual by design.** No gateway, no card on file, nothing recurring: a
 customer requests, transfers by bank quoting an order number, and an operator marks
@@ -510,12 +518,25 @@ generally: the current binding is scalar-only.
    copy into `POST /invitations/from-template`, so the only way to obtain a template's design is to
    be entitled to it.
    *Still missing, and deliberately named:* **payouts** (the earnings page is a report, not a
-   wallet), **per-use royalty pricing** for `included` templates (uses are counted, not valued), and
+   wallet), **per-use royalty pricing** for `included` items (uses are counted, not valued), and
    a **public designer profile** — `teams.publicProfile` holds the identity but there is no page at
    `/designers/[slug]` yet, so attribution is a name rather than a link.
 
+   ~~**Sellable blocks and packs.**~~ **Done.** A second sellable unit on the same rails: save any
+   section from the canvas as a block, drop it into anything, and sell it alone or in a matching
+   pack. Anyone may save a block (capped by `plan.features.maxBlocks`); selling needs the designer
+   role **and** a plan that allows it. Two things carry the design safety: `blocks.content` is
+   gated by field access, and `POST /blocks/use/:id` is the only route that returns a fragment —
+   there is deliberately no anonymous by-slug equivalent of `/templates/public/:slug`, so the one
+   accepted leak in the template marketplace is not reproduced. Buying happens inside the editor,
+   next to the work, rather than on a page the designer has to leave the canvas for.
+   *The one decision worth re-reading before changing it:* a pack purchase writes **one** licence
+   against the pack, and `licensedBlockSources` unions membership live — so a designer adding a
+   block to a pack gives it to everyone who already bought it.
+   → [`docs/features/block-marketplace.md`](./docs/features/block-marketplace.md)
+
 3. ~~**Subscriptions for customers & teams.**~~ **Done, manually operated.** Plans, entitlements
-   and the four enforced limits ship; a payment gateway is the only piece deliberately left out.
+   and the enforced limits ship; a payment gateway is the only piece deliberately left out.
    *What a gateway would change:* `POST /orders/request` and the `→ paid` transition are already the
    two seams, so integrating one means calling the second from a webhook instead of an admin button.
    Recurring billing would additionally need renewal notices and dunning — neither exists, because
@@ -608,8 +629,15 @@ generally: the current binding is scalar-only.
   Node — so a block renders fine in the editor and 500s on `/i/[slug]` the moment somebody actually
   places it. **Both runtime blocks now use component definitions**; the cover block was converted
   after the fact, having shipped as a guaranteed 500 that nothing caught because no test had ever
-  put a cover on a page (`cover-block.e2e.spec.ts` now does). Apply the same rule to the next
-  runtime block — and note the sibling trap: `[data-env]` is *absent* on the editor canvas, so a
+  put a cover on a page (`cover-block.e2e.spec.ts` now does). The block marketplace turned this
+  from a rule reviewers must remember into one the system enforces: `assertNoHtmlStrings` in
+  `@repo/editor/blocks` walks the whole tree, the save endpoint's zod schema rejects a bare
+  string, and the column's JSON schema types `components` as an array of objects — and the unit
+  suite round-trips a serialized block through a **headless** render, which is the call that
+  fails when the rule is broken. The remaining exposure is the *built-in* grid/header/button
+  blocks in `packages/editor`, whose `content` is still an HTML string; they happen to be plain
+  markup GrapesJS can also parse, but they are the ones to convert next. Apply the same rule to
+  any new runtime block — and note the sibling trap: `[data-env]` is *absent* on the editor canvas, so a
   script that defaults it to `"production"` silently takes the wrong branch there. That one default
   hid the RSVP form and disabled the cover's "hold open" trait for as long as both existed.
 - **[API] A string relationship id fails validation, and only on write.** Payload rejects
@@ -686,10 +714,13 @@ generally: the current binding is scalar-only.
   (`…_billing_plans_subscriptions`, then `…_plans_drop_drafts`) rather than one.
 - **[Security] Access control is still missing on some collections.** `media` and `media-thumbnails`
   are now scoped, `tags` got an explicit rule, and the five billing collections declare a full CRUD set
-  (`plans` previously had `read` only, and its check omitted `system-admin`) — but `blocks` and `keys` still declare none — so
-  Payload's default (`Boolean(user)`) applies and any authenticated user can read and mutate every
-  row, including other users' API-key records in `keys`. `users` likewise has no `update`/`delete`
-  access. Same fix as `media`: a small `access.ts` per collection.
+  (`plans` previously had `read` only, and its check omitted `system-admin`). `blocks` was rewritten
+  for the marketplace and now declares a full set plus a **field-level** gate on `content` — but
+  **`keys` still declares none**, so Payload's default (`Boolean(user)`) applies and any
+  authenticated user can read and mutate every row, including other users' API-key records.
+  `users` likewise has no `update`/`delete` access. Same fix as `media` and `blocks`: a small
+  `access.ts` per collection. This is the last one, and it is the worst of the three that
+  existed.
 - **[Editor] Field renaming is blocked, not solved.** A field's `name` is immutable after creation
   in both the Content Fields and Data Sources panels, because a rename would orphan every
   `<source>.<record>.<field>` resolver already placed on the canvas. Supporting it properly means
@@ -713,15 +744,19 @@ generally: the current binding is scalar-only.
 ## Key files reference
 
 - **Backend config:** `apps/api/src/payload.config.ts`
-- **Data models:** `apps/api/src/collections/` (`Users`, `Templates`, `Invitations`, `Teams`, `Blocks`, `Media`, `MediaThumbnails`, `Tags`, `Keys`, plus billing: `Plans`, `Subscriptions`, `Orders`, `Licenses`, `TemplateUsages`)
+- **Data models:** `apps/api/src/collections/` (`Users`, `Templates`, `Invitations`, `Teams`, `Blocks`, `BlockPacks`, `Media`, `MediaThumbnails`, `Tags`, `Keys`, plus billing: `Plans`, `Subscriptions`, `Orders`, `Licenses`, `TemplateUsages`, `BlockUsages`)
 - **Access / RBAC:** `apps/api/src/collections/*/access.ts`, `apps/api/src/utils/check-rbac.ts`
 - **Editor package:** `packages/editor/src/` (core: `components/Editor/{index,provider}.tsx`; plugin contract: `types/plugin.ts`; env selector: `helper/plugins-for-env.ts`)
 - **Content fields:** contract + control registry + merge helpers `packages/editor/src/content-fields/` (+ `content-fields.test.ts`, run with `pnpm --filter @repo/editor test`); designer panel `packages/editor/src/plugins/ContentFields/`; bind UI `packages/editor/src/components/Editor/components/ContentBinding/`; customer form `apps/web/components/pages/panel/invitation-content-form.tsx`; catalog `apps/web/app/(auth)/(panel)/catalog/page.tsx`; deep dive `docs/features/content-fields.md`
 - **Data sources panel:** `packages/editor/src/plugins/DataSources/data-source-manager/` — record editor (`data-source-item-details-list.tsx`), field dialog (`data-source-item-field-dialog.tsx`), renderers `fields/` keyed by control via `fields/registry.tsx`, shared two-way binding `fields/use-record-field.ts`
 - **Assets:** collection `apps/api/src/collections/Media/{index,access,hooks,kinds}.ts`; shared UI `apps/web/components/asset-library/{asset-browser,asset-grid,asset-upload-zone,asset-edit-dialog,use-asset-library,to-gjs-asset,types}.tsx`; editor surfaces `apps/web/components/pages/editor/plugins/asset-manager/{sidebar,drawer,asset-provider}`; library page `apps/web/app/(auth)/(panel)/media/page.tsx`
 - **Seeds:** `apps/api/src/seeds/{index,first-users,user-test,ensure-user}.ts` — platform accounts (`admin`, `sys-admin`) and fixture users, all find-or-create via `ensureSeedUser`. Credentials override with `SEED_{ADMIN,SYSADMIN}_{USERNAME,EMAIL,PASSWORD}`; default-password accounts are refused outside dev/test. Seeds run from `onInit`, and the integration suite boots one Payload per vitest worker, so `ensureSeedUser` has to survive racing itself — it lets the `username` unique index arbitrate and re-reads the winner, the same shape as `ensurePersonalTeam`.
-- **Role split:** `apps/web/components/providers/server-auth.ts` (`requireRole`), `apps/web/components/constants.ts` (`DESIGNER_ROLES` / `ADMIN_ROLES` / `TEMPLATE_CATEGORY_OPTIONS`), route guards at `app/(auth)/(panel)/{templates,users}/layout.tsx` and `app/(auth)/(panel-editor)/templates/layout.tsx`, nav `components/pages/panel/nav-main.tsx`
-- **Marketplace:** listing rules `apps/api/src/collections/Templates/listing.ts` (status/model enums, transition graph, submission validation); fields + admin-only access `Templates/listing-fields.ts`; **the data gate** `Templates/data-access.ts`; **the one entitlement question** `apps/api/src/utils/template-access.ts` (`resolveTemplateAccess`, `licensedTemplateIds`); endpoints `Templates/endpoints/{template-listing,templates-marketplace,template-marketplace-detail,marketplace-projection}.ts` and **`Invitations/endpoints/invitation-from-template.ts`** (server-side copy-on-use — the change that makes any of it sellable); web: `app/(public)/marketplace/{page,[slug]/page}.tsx`, `components/pages/marketplace/listing-card.tsx`, `components/pages/public/marketplace-data.ts`, `components/pages/panel/{use-template-dialog,marketplace-listing-card}.tsx`, `app/(auth)/(panel)/studio/earnings/page.tsx`, `app/(auth)/(panel)/admin/marketplace/page.tsx`
+- **Role split:** `apps/web/components/providers/server-auth.ts` (`requireRole`), `apps/web/components/constants.ts` (`DESIGNER_ROLES` / `ADMIN_ROLES` / `TEMPLATE_CATEGORY_OPTIONS`), route guards at `app/(auth)/(panel)/{templates,users}/layout.tsx` and `app/(auth)/(panel-editor)/{templates,blocks}/layout.tsx`, nav `components/pages/panel/nav-main.tsx`. Note the asymmetry blocks introduce: **saving** a block is ungated, **selling** one needs the designer role (`isDesigner` in `utils/content-access.ts`) *and* `plan.features.canSellTemplates`
+- **Marketplace (shared across all three kinds):** `apps/api/src/marketplace/` — `listing.ts` (status/model enums + transition graphs), `listing-fields.ts` (`makeListingField`, admin-only field access), `projection.ts` (the anonymous whitelist + `marketplaceWhere`), `visibility.ts`, `kinds.ts`. Templates/blocks/packs re-export these under their own names so a reader lands on the vocabulary beside the rule.
+- **Marketplace — templates:** submission rules `Templates/listing.ts`; **the data gate** `Templates/data-access.ts`; **the entitlement question** `apps/api/src/utils/template-access.ts`; endpoints `Templates/endpoints/{template-listing,templates-marketplace,template-marketplace-detail}.ts` and **`Invitations/endpoints/invitation-from-template.ts`** (server-side copy-on-use — the change that makes any of it sellable)
+- **Marketplace — blocks & packs:** `apps/api/src/collections/Blocks/` (`roles.ts`, **`fragment-schema.ts`** — why an HTML string is fatal, **`content-access.ts`** — the field gate, `listing.ts`, and `endpoints/{blocks-update,block-publish,block-listing,blocks-library,block-use,blocks-marketplace}.ts`); **the entitlement question** `apps/api/src/utils/block-access.ts` (`resolveBlockAccess`, `licensedBlockSources` — where a pack licence is unioned live); `collections/BlockPacks/`, `collections/BlockUsages/`; quota `enforceBlockQuota`; deep dive `docs/features/block-marketplace.md`
+- **Block fragment (shared):** `packages/editor/src/blocks/{types,validate,serialize,deserialize}.ts` (+ `blocks.test.ts`, which round-trips through a **headless** render — the assertion that catches the DOMParser trap); the "Save as block" command lives in `packages/editor/src/plugins/General/grapesjs-plugin.tsx`
+- **Marketplace — web:** `app/(public)/marketplace/{page,[slug]/page,b/[slug]/page,p/[slug]/page}.tsx`, `components/pages/marketplace/listing-card.tsx`, `components/pages/public/marketplace-data.ts`, `components/pages/panel/{use-template-dialog,marketplace-listing-card}.tsx` (one card drives all three kinds — and **the one file that converts rupiah ↔ minor units**), `components/pages/editor/plugins/block-library/`, `app/(auth)/(panel)/blocks/`, `app/(auth)/(panel-editor)/blocks/`, `app/(auth)/(panel)/studio/earnings/page.tsx`, `app/(auth)/(panel)/admin/marketplace/page.tsx`
 - **Guests / RSVP / check-in:** collection `apps/api/src/collections/Guests/{index,access,hooks,code,messages}.ts`; endpoints `Guests/endpoints/{guest-public,guests-bulk,checkin}.ts` (mounted on `Invitations`); quota `enforceGuestQuota` + `apps/api/src/utils/rate-limit.ts`; pure modules `packages/editor/src/{guest-fields,guest-message}/` and `packages/editor/src/data-sources/reserved.ts` (the reserved-source lock, checked in three panel places); panel `apps/web/components/pages/panel/guests/`; public `app/(public)/i/[slug]/{page.tsx,qr/[code]/route.ts}` and `app/(public)/checkin/[code]/`; editor block `components/pages/editor/plugins/rsvp-block.tsx`; deep dive `docs/features/rsvp-guests.md`
 - **Wishes / *Ucapan & Doa*:** collection `apps/api/src/collections/Wishes/{index,access,hooks,statuses}.ts`; endpoints `Wishes/endpoints/wishes-public.ts` (mounted on `Invitations`); moderation is plain REST, guarded by collection + **field-level** access rather than a custom writer; block `apps/web/components/pages/editor/plugins/wishes-block.tsx`; panel `components/pages/panel/wishes/wishes-panel.tsx`; deep dive `docs/features/guestbook-wishes.md`
 - **Web E2E:** `apps/web/playwright.config.ts` + `apps/web/tests/e2e/` (`global-setup.ts` seeds two teams over the API and saves `storageState`; five journeys). Replaced the starter scaffolding that sat in `apps/api` asserting the Payload welcome page.

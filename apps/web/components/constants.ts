@@ -107,6 +107,44 @@ export const SUBSCRIPTION_STATUS_LABELS: Record<string, string> = {
 export const isLiveSubscriptionStatus = (status?: string | null): boolean =>
   status === "active" || status === "trialing";
 
+/**
+ * Display labels for `blocks.role` — mirrors `BLOCK_ROLES` in
+ * `apps/api/src/collections/Blocks/roles.ts`, **in the same order**, because
+ * that order is the reading order of an invitation and it is what groups the
+ * editor's library panel. A role missing here would render as its raw slug.
+ */
+export const BLOCK_ROLE_LABELS: Record<string, string> = {
+  cover: "Cover",
+  header: "Header",
+  hero: "Hero",
+  story: "Our story",
+  gallery: "Gallery",
+  agenda: "Agenda",
+  location: "Location",
+  rsvp: "RSVP",
+  wishes: "Wishes",
+  gift: "Gift",
+  countdown: "Countdown",
+  quote: "Quote",
+  footer: "Footer",
+  divider: "Divider",
+  other: "Other",
+};
+
+export const blockRoleLabel = (role?: string | null): string =>
+  BLOCK_ROLE_LABELS[role ?? "other"] ?? role ?? "Other";
+
+/**
+ * Display labels for `listing.model`, shared by the shop, the catalog and the
+ * editor's block panel. `included` reads as a plan benefit rather than a price
+ * because that is what a buyer is deciding about.
+ */
+export const LISTING_MODEL_LABELS: Record<string, string> = {
+  free: "Free",
+  included: "With a plan",
+  exclusive: "Paid",
+};
+
 /** Display labels for `orders.status`. */
 export const ORDER_STATUS_LABELS: Record<string, string> = {
   pending: "Awaiting payment",

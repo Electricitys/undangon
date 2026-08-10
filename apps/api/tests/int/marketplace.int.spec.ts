@@ -467,16 +467,28 @@ describe('Marketplace', () => {
       expect(ids).toContain(paidTemplate.id)
 
       const row = body.docs.find((d: { id: number }) => d.id === paidTemplate.id)
+      // An **exact** key set, not a subset — this assertion exists so that
+      // widening what a stranger can see is a deliberate act with a diff, rather
+      // than a field quietly riding along on the next `select`. The four keys
+      // beyond the original twelve arrived when the projection became shared
+      // across templates, blocks and packs: `kind` discriminates, `role` and
+      // `blockCount` are the block/pack equivalents of `category` (null here),
+      // and `coverUrl` is the designer-chosen shop image — the same class of
+      // public upload path `thumbnailUrl` already was.
       expect(Object.keys(row).sort()).toEqual(
         [
+          'blockCount',
           'category',
+          'coverUrl',
           'currency',
           'description',
           'designer',
           'id',
+          'kind',
           'listedAt',
           'model',
           'priceCents',
+          'role',
           'slug',
           'thumbnailUrl',
           'title',
@@ -485,6 +497,10 @@ describe('Marketplace', () => {
       )
       expect(row.data).toBeUndefined()
       expect(row.team).toBeUndefined()
+      expect(row.kind).toEqual('template')
+      // Block-only and pack-only fields are present but empty on a template.
+      expect(row.role).toBeNull()
+      expect(row.blockCount).toBeNull()
       expect(row.designer.displayName).toEqual('Studio Mawar')
     })
 

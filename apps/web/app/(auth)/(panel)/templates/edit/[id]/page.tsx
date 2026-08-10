@@ -59,7 +59,7 @@ import { DeleteButton } from "@/components/refine-ui/buttons/delete";
 import { PublishCard } from "@/components/pages/panel/publish-card";
 import {
   MarketplaceListingCard,
-  type TemplateListing,
+  type MarketplaceListingTerms,
 } from "@/components/pages/panel/marketplace-listing-card";
 import type { EntitlementsResponse } from "@/components/pages/panel/billing/types";
 import { RecordMetaCard } from "@/components/pages/panel/record-meta-card";
@@ -450,8 +450,10 @@ export default function TemplateEditPage() {
             </PublishCard>
 
             <MarketplaceListingCard
-              templateId={id as string}
-              listing={record?.listing as TemplateListing | null}
+              itemId={id as string}
+              resource="templates"
+              noun="template"
+              listing={record?.listing as MarketplaceListingTerms | null}
               isPublic={record?.visibility === "public"}
               // Resolved from the team's plan; the endpoint is the authority, this
               // only explains the disabled button before a round trip.

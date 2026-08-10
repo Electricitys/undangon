@@ -67,6 +67,26 @@ export default function RootLayout({
                 create: "/invitations/create",
               },
               {
+                // No `create` route: a block is *captured*, not authored from a
+                // blank page — either from a selection on the canvas ("Save as
+                // block") or by duplicating one you already have. A create form
+                // would produce an empty block, which is the one thing
+                // `blockSubmissionProblems` refuses to list.
+                name: "blocks",
+                list: "/blocks",
+                edit: "/blocks/edit/:id",
+                meta: { label: "Blocks" },
+              },
+              {
+                // Packs *are* authored from a blank page: a pack is a list of
+                // blocks and a price, with no design of its own.
+                name: "block-packs",
+                list: "/blocks/packs",
+                edit: "/blocks/packs/edit/:id",
+                create: "/blocks/packs/create",
+                meta: { label: "Block packs" },
+              },
+              {
                 // No routes of its own: a guest only ever exists in the context
                 // of one invitation, so the list, the form and the composer all
                 // live on that invitation's Guests tab. Registered so
@@ -114,6 +134,7 @@ export default function RootLayout({
               // its own — it is read by the studio earnings report.
               { name: "licenses", meta: { label: "Licenses" } },
               { name: "template-usages", meta: { label: "Template usage" } },
+              { name: "block-usages", meta: { label: "Block usage" } },
             ]}
           >
             {children}

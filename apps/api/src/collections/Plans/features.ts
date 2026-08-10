@@ -34,19 +34,26 @@ export const INTERVAL_MONTHS: Record<PlanInterval, number | null> = {
  * control that does not exist: adding a bullet is free, adding an entitlement
  * means writing the check.
  *
- * **Seven of these nine are enforced today** — the three content limits, `seats`,
+ * **All ten are enforced today** — the four content limits, `seats`,
  * `removeWatermark`, `maxGuests` and `guestCheckin`, by the quota hooks,
- * `resolveWatermark` and the check-in endpoints. `marketplaceAccess` and
- * `canSellTemplates` are read only by display code (`/billing`, `/pricing`)
- * until the marketplace ships; they are here now so a plan's shape does not
- * change under existing subscribers later. Do not put either on a public page as
- * a promise before its gate exists.
+ * `resolveWatermark` and the check-in endpoints; `marketplaceAccess` and
+ * `canSellTemplates` by the entitlement resolvers in `utils/template-access.ts`
+ * and `utils/block-access.ts` and by the two listing endpoints. Anything a plan
+ * wants to advertise without enforcing still belongs in `marketingFeatures`.
  *
  * `null` on a numeric limit means unlimited, not zero.
  */
 export type PlanEntitlements = {
   maxInvitations: number | null
   maxTemplates: number | null
+  /**
+   * Saved blocks per team.
+   *
+   * Unlike the two above, this caps something *every* customer does, not just
+   * designers: saving a section for reuse is an ordinary editing action, so
+   * without a ceiling the free tier is a row-per-click write surface.
+   */
+  maxBlocks: number | null
   storageMb: number | null
   seats: number
   removeWatermark: boolean
@@ -65,9 +72,23 @@ export type PlanEntitlements = {
   maxGuests: number | null
   /** QR check-in at the door: minting an usher link, and scanning through it. */
   guestCheckin: boolean
-  /** Phase 2 — unlocks `listing.model: 'included'` marketplace templates. */
+  /**
+   * Unlocks every `listing.model: 'included'` item — templates *and* blocks.
+   *
+   * Deliberately one flag for both kinds. "Marketplace access" is what the
+   * customer is buying, and a plan that included one kind but not the other
+   * would be two entitlements wearing one name.
+   */
   marketplaceAccess: boolean
-  /** Phase 2 — lets a designer list templates for sale. */
+  /**
+   * Lets this team list things for sale — templates, blocks and packs alike.
+   *
+   * The name predates blocks and is kept because renaming a plan feature is a
+   * migration under live subscribers for no behavioural gain. If pricing ever
+   * wants a blocks-only designer tier, split it then; today one gate is the
+   * honest model, because one review queue and one revenue share govern both.
+   * Note this is only half the selling gate — `isDesigner` is the other half.
+   */
   canSellTemplates: boolean
 }
 
@@ -83,6 +104,7 @@ export type PlanEntitlements = {
 export const FREE_FALLBACK: PlanEntitlements = {
   maxInvitations: 3,
   maxTemplates: 3,
+  maxBlocks: 10,
   storageMb: 50,
   seats: 1,
   removeWatermark: false,
@@ -131,6 +153,18 @@ export const PlanFeaturesField: Field = {
           admin: { width: '33%', placeholder: 'Unlimited' },
         },
       ],
+    },
+    {
+      name: 'maxBlocks',
+      type: 'number',
+      min: 0,
+      label: 'Saved blocks',
+      admin: {
+        placeholder: 'Unlimited',
+        description:
+          'Reusable sections a space may save. Every customer can save blocks, not just ' +
+          'designers, so this is the ceiling on an ordinary editing action.',
+      },
     },
     {
       name: 'seats',
@@ -220,6 +254,7 @@ export const planEntitlements = (
 ): PlanEntitlements => ({
   maxInvitations: features?.maxInvitations ?? null,
   maxTemplates: features?.maxTemplates ?? null,
+  maxBlocks: features?.maxBlocks ?? null,
   storageMb: features?.storageMb ?? null,
   seats: features?.seats ?? 1,
   removeWatermark: Boolean(features?.removeWatermark),

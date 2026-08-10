@@ -6,3 +6,8 @@ export const PluginGeneral: Plugin = {
   name: "General",
   plugin: GjsGeneralPlugin,
 };
+
+export {
+  BLOCK_SAVE_REQUEST_EVENT,
+  SAVE_AS_BLOCK_COMMAND,
+} from "./grapesjs-plugin";

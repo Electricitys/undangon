@@ -7,7 +7,8 @@ import {
   type PlanInterval,
 } from '@/collections/Plans/features'
 import { findLiveSubscription } from '@/collections/Subscriptions/live'
-import { licenseKey } from '@/collections/Licenses'
+import { licensedItem, licenseKey } from '@/collections/Licenses'
+import { isPurchaseType } from './statuses'
 
 /** `currentPeriodEnd` for a plan bought now, or extended from an existing end. */
 const nextPeriodEnd = (interval: PlanInterval, from?: string | null): string | null => {
@@ -159,9 +160,13 @@ const provisionTeam = async (
 }
 
 /**
- * Issues the template license a marketplace order paid for. Idempotent through
- * the unique `licenseKey`: a template already licensed to this team is left
- * alone rather than duplicated.
+ * Issues the license a marketplace order paid for — a template or a block.
+ *
+ * One function for both kinds, because they are the same transaction: the only
+ * difference is which column on the order names the item, and which column on the
+ * licence records it. Idempotent through the unique `licenseKey`, so an item
+ * already licensed to this team is left alone rather than duplicated — which is
+ * what makes two operators clicking "mark paid" at the same instant safe.
  */
 const provisionLicense = async (
   payload: Payload,
@@ -169,12 +174,12 @@ const provisionLicense = async (
   req: PayloadRequest,
 ): Promise<void> => {
   const teamId = relId(order.team)
-  const templateId = relId(order.template)
-  if (!teamId || !templateId) return
+  const item = licensedItem(order)
+  if (!teamId || !item) return
 
   const existing = await payload.find({
     collection: 'licenses',
-    where: { licenseKey: { equals: licenseKey(teamId, templateId, 'active') } },
+    where: { licenseKey: { equals: licenseKey(teamId, item.kind, item.id, 'active') } },
     limit: 1,
     depth: 0,
     overrideAccess: true,
@@ -186,7 +191,11 @@ const provisionLicense = async (
     collection: 'licenses',
     data: {
       team: teamId,
-      template: templateId,
+      ...(item.kind === 'template'
+        ? { template: item.id }
+        : item.kind === 'block'
+          ? { block: item.id }
+          : { blockPack: item.id }),
       kind: 'purchase',
       status: 'active',
       order: order.id,
@@ -299,7 +308,7 @@ export const provisionOnPaid: CollectionAfterChangeHook<Order> = async ({
       await provisionSubscription(req.payload, doc, relId(doc.team), req)
     } else if (doc.type === 'team_create') {
       await provisionTeam(req.payload, doc, req)
-    } else if (doc.type === 'template_purchase') {
+    } else if (isPurchaseType(doc.type)) {
       await provisionLicense(req.payload, doc, req)
     } else if (doc.type === 'seat_addon') {
       await provisionSeats(req.payload, doc, req)

@@ -8,6 +8,22 @@ import { effectiveSeats, seatedMemberIds } from './team-seats'
 export const isAdmin = (roles?: (string | null)[] | null): boolean =>
   checkRBAC((roles as string[]) || [], ['system-admin', 'admin'])
 
+/**
+ * May this user *sell* things — list a template, a block or a pack.
+ *
+ * Two gates guard selling and they answer different questions: this one asks
+ * "is this account a designer account", and `entitlements.canSellTemplates` asks
+ * "does their plan include selling". Both must pass. The role is what
+ * `apps/web`'s `requireRole(DESIGNER_ROLES)` guards the studio routes with, and
+ * the two lists have to agree — mirrored in `apps/web/components/constants.ts`.
+ *
+ * `system-admin` is deliberately absent, matching the web constant: it is an
+ * infrastructure role, and operators who genuinely need to act on a listing go
+ * through the admin branch of the review endpoints instead.
+ */
+export const isDesigner = (roles?: (string | null)[] | null): boolean =>
+  checkRBAC((roles as string[]) || [], ['designer', 'admin'])
+
 const relId = (value: unknown): number | undefined => {
   if (value == null) return undefined
   if (typeof value === 'object') return (value as { id?: number }).id

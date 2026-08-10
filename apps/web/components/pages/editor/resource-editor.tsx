@@ -8,24 +8,34 @@ import { Plugin } from "@repo/editor";
 import { withoutContentValues } from "@repo/editor/content-fields";
 import { withoutGuestValues } from "@repo/editor/guest-fields";
 import { ProjectData } from "@repo/editor/components/Editor/provider";
+import {
+  emptyFragment,
+  serializeBlock,
+  type BlockFragment,
+} from "@repo/editor/blocks";
 import { EditorSaveResult, UserEditor } from "@/components/pages/editor/editor";
 import {
+  UNDANGON_BLOCK_EDITOR_PLUGINS,
   UNDANGON_INVITATION_EDITOR_PLUGINS,
   UNDANGON_TEMPLATE_EDITOR_PLUGINS,
 } from "@/components/pages/editor/editor-config";
+import { BlockHostContext } from "@/components/pages/editor/plugins/block-library/context";
+import type { BlockHost } from "@/components/pages/editor/plugins/block-library/types";
 
-export type EditorResource = "invitations" | "templates";
+export type EditorResource = "invitations" | "templates" | "blocks";
 
-/** Minimal shape both `Invitation` and `Template` satisfy for the editor. */
+/** Minimal shape `Invitation`, `Template` and `Block` all satisfy. */
 export type EditorRecord = {
   id: string | number;
   title: string;
   slug?: string | null;
   data?: unknown;
-  /** Templates only: the authority on whether the template is published. */
+  /** Templates and blocks: the authority on whether the record is published. */
   visibility?: string | null;
   /** Invitations only: the customer's content-field answers. */
   contentValues?: unknown;
+  /** Blocks only: the stored fragment. */
+  content?: unknown;
 };
 
 type ResourceEditorConfig = {
@@ -39,8 +49,12 @@ type ResourceEditorConfig = {
    * stored `data.state` is decoration and must not be trusted.
    */
   initialState?: (record: EditorRecord) => ProjectData["state"];
-  /** Public preview route for the record's slug. */
-  previewPath: (slug: string) => string;
+  /**
+   * Public preview route for the record's slug. Absent for blocks, which have
+   * no page of their own — a block is a section, and the thing worth previewing
+   * is whatever it was dropped into.
+   */
+  previewPath?: (slug: string) => string;
   /** Where the editor returns to on exit. */
   exitPath: (id: string | number) => string;
   /** Human label used in toasts, e.g. "invitation". */
@@ -53,6 +67,35 @@ type ResourceEditorConfig = {
    * divergent copy of what `contentValues` owns.
    */
   mergesContentValues?: boolean;
+  /**
+   * Blocks only. The record stores a **fragment**, not a project, so the editor
+   * has to be seeded from one and saved back into one — which is why this pair
+   * exists rather than the resource simply reading and writing `data`.
+   */
+  toProjectData?: (record: EditorRecord) => Partial<ProjectData>;
+  fromEditor?: (result: EditorSaveResult, record: EditorRecord) => BlockFragment;
+  /** The key the fragment or project is PATCHed under. */
+  payloadKey?: "data" | "content";
+  /** Identifies this canvas to the block library, for the usage ledger. */
+  host?: (record: EditorRecord) => BlockHost;
+};
+
+/**
+ * The one page of a block editor: a wrapper holding the block, and nothing else.
+ *
+ * A block has no page manager and no second artboard — it is a section, and
+ * offering "add a page" inside one would produce something that cannot be
+ * inserted anywhere. Styles and fonts ride along so the section looks in the
+ * block editor exactly as it will on a customer's invitation.
+ */
+const blockProjectData = (record: EditorRecord): Partial<ProjectData> => {
+  const fragment = (record.content as BlockFragment | null) ?? emptyFragment();
+  return {
+    pages: [{ name: "Block", component: fragment.components ?? [] }],
+    styles: fragment.styles ?? [],
+    fontFamilies: fragment.fontFamilies ?? [],
+    dataSources: [],
+  };
 };
 
 const CONFIGS: Record<EditorResource, ResourceEditorConfig> = {
@@ -66,6 +109,7 @@ const CONFIGS: Record<EditorResource, ResourceEditorConfig> = {
     label: "invitation",
     plugins: UNDANGON_INVITATION_EDITOR_PLUGINS,
     mergesContentValues: true,
+    host: (record) => ({ type: "invitation", id: record.id }),
   },
   templates: {
     updateUrl: (id) => `/templates/update-template/${id}`,
@@ -78,6 +122,31 @@ const CONFIGS: Record<EditorResource, ResourceEditorConfig> = {
     exitPath: (id) => `/templates/edit/${id}`,
     label: "template",
     plugins: UNDANGON_TEMPLATE_EDITOR_PLUGINS,
+    host: (record) => ({ type: "template", id: record.id }),
+  },
+  blocks: {
+    updateUrl: (id) => `/blocks/update-block/${id}`,
+    publishUrl: (id) => `/blocks/publish/${id}`,
+    initialState: (record) =>
+      record.visibility && record.visibility !== "private" ? "production" : "draft",
+    // No `previewPath`: see the note on the config type.
+    exitPath: (id) => `/blocks/edit/${id}`,
+    label: "block",
+    plugins: UNDANGON_BLOCK_EDITOR_PLUGINS,
+    toProjectData: blockProjectData,
+    payloadKey: "content",
+    fromEditor: (result, record) => {
+      const editor = result.editor;
+      const wrapper = editor.Pages.getSelected()?.getMainComponent();
+      const root = wrapper?.components().at(0);
+      // An empty canvas saves an empty fragment rather than throwing: a designer
+      // who deletes everything and hits save meant to empty the block, and
+      // `blockSubmissionProblems` is what stops an empty one being listed.
+      if (!root) return emptyFragment();
+      return serializeBlock(editor, root, {
+        namespace: String(record.slug || record.id),
+      });
+    },
   },
 };
 
@@ -104,6 +173,24 @@ export const ResourceEditor: FC<ResourceEditorProps> = ({
 
   const persist = useCallback(
     async (value: EditorSaveResult) => {
+      // A block stores a *fragment* — a component subtree plus the rules that
+      // target it — not a project, so it never goes down the project path below.
+      // Serializing here rather than sending the whole canvas is what keeps a
+      // saved block droppable into somebody else's page without dragging that
+      // page's stylesheet along.
+      if (config.fromEditor) {
+        await mutateAsync({
+          method: "patch",
+          url: config.updateUrl(record.id),
+          values: {
+            title: value.projectData.title,
+            [config.payloadKey ?? "data"]: config.fromEditor(value, record),
+            thumbnailAsset: value.previewImage,
+          },
+        });
+        return;
+      }
+
       // `getProjectData()` serializes whatever is loaded, including the merged
       // customer answers. Strip them back to the designer's placeholders so the
       // authoritative copy stays in `contentValues` alone.
@@ -130,7 +217,7 @@ export const ResourceEditor: FC<ResourceEditorProps> = ({
         },
       });
     },
-    [config, record.id, mutateAsync],
+    [config, record, mutateAsync],
   );
 
   /**
@@ -149,13 +236,15 @@ export const ResourceEditor: FC<ResourceEditorProps> = ({
     [config, record.id, mutateAsync],
   );
 
-  return (
+  const editor = (
     <UserEditor
       title={record.title}
       slug={record.slug as string}
       projectData={
         {
-          ...(record.data as ProjectData),
+          ...((config.toProjectData
+            ? config.toProjectData(record)
+            : (record.data as ProjectData)) as ProjectData),
           ...(config.initialState && { state: config.initialState(record) }),
         } as ProjectData
       }
@@ -205,11 +294,31 @@ export const ResourceEditor: FC<ResourceEditorProps> = ({
           },
         );
       }}
-      onPreview={() => route.push(config.previewPath(record.slug as string))}
+      onPreview={() => {
+        // A block has no public page. Saying so beats a dead route, and beats
+        // hiding the button in a top bar shared by three resources.
+        if (!config.previewPath) {
+          toast.info("Blocks have no preview of their own", {
+            description:
+              "Drop this block into an invitation to see it on a real page.",
+          });
+          return;
+        }
+        route.push(config.previewPath(record.slug as string));
+      }}
       onExit={async (value) => {
         if (value) await persist(value);
         route.replace(config.exitPath(record.id));
       }}
     />
+  );
+
+  // The library plugin records which document a block was inserted into — the
+  // only moment that fact is knowable, and the basis of the royalty ledger.
+  const host = config.host?.(record);
+  return host ? (
+    <BlockHostContext.Provider value={host}>{editor}</BlockHostContext.Provider>
+  ) : (
+    editor
   );
 };

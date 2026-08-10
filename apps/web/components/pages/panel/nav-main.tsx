@@ -8,6 +8,8 @@ import {
   ReceiptTextIcon,
   StoreIcon,
   ImageIcon,
+  PackageIcon,
+  ShapesIcon,
   LayoutTemplateIcon,
   PaletteIcon,
   Settings2Icon,
@@ -96,6 +98,12 @@ const navGroups: Group[] = [
         title: "My Templates",
         url: "/templates",
         icon: PaletteIcon,
+        can: isDesigner,
+      },
+      {
+        title: "Block Packs",
+        url: "/blocks/packs",
+        icon: PackageIcon,
         can: isDesigner,
       },
       {

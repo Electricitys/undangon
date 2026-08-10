@@ -16,13 +16,13 @@ export type TemplateUsageVia = (typeof TEMPLATE_USAGE_VIA)[number]
  * provenance but not whether the customer was on a paid plan at the time). Miss
  * a month of these and that month's royalties are unknowable.
  *
- * **Nothing writes this yet**, and that is deliberate rather than an oversight:
- * the writer is the server-side copy-on-use endpoint that the marketplace needs
- * (see the marketplace item in `PROJECT_BRIEF.md` §9b.2), and today's copy-on-use
- * still happens in the browser. The table ships early because it is cheap and the
- * data cannot be backfilled — but until that endpoint lands, this collection is
- * empty by design. Create is admin-only over HTTP so only a server-side caller
- * running with `overrideAccess` can append.
+ * Written by `POST /invitations/from-template` — the server-side copy-on-use
+ * endpoint — and by nothing else. Create is admin-only over HTTP so only a
+ * server-side caller running with `overrideAccess` can append.
+ *
+ * `block-usages` is the same table for the other sellable unit, and is separate
+ * rather than polymorphic because a royalty report has to be able to tell a whole
+ * template's use from one section of one.
  */
 export const TemplateUsages: CollectionConfig = {
   slug: 'template-usages',

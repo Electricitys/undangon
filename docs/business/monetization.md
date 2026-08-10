@@ -15,14 +15,22 @@
 
 ## 1. The model in one page
 
-Undangon makes money two ways, and both run through one ledger.
+Undangon makes money four ways, and all of them run through one ledger.
 
 | Stream | What is sold | Who pays | Who is paid |
 |---|---|---|---|
 | **Plans** | A tier with enforced limits, per team | The team owner | The platform |
 | **Teams** | A shared space, created by the purchase itself | Its buyer | The platform |
 | **Seats** | One extra person on a team's plan | The team owner | The platform |
-| **Marketplace** | A template, or plan-included access to many | A customer | The designer, minus a platform cut |
+| **Marketplace** | A **template**, a **block** (one section), a **block pack** (a matching set), or plan-included access to many | A customer | The designer, minus a platform cut |
+
+**The marketplace sells three kinds of thing on one set of rails.** Templates,
+blocks and packs share the `listing` group, the three sale models, the review
+lifecycle, the revenue split, the `orders → licenses` provisioning path and the
+append-only usage ledger. What differs is the *unit* and where it is bought: a
+template is chosen before you start (`/catalog`), a block is bought **inside the
+editor** at the moment you drag it in. Detail:
+[`../features/block-marketplace.md`](../features/block-marketplace.md).
 
 **There is no payment gateway.** Every purchase is a *request* recorded in-app, a
 bank transfer made out of band, and an operator confirming it. That is a
@@ -112,7 +120,7 @@ trialing ─┐
 - **Expiry is lazy.** There is no scheduler. `resolveTeamEntitlements` treats a
   past `currentPeriodEnd` as expired *on read* and best-effort flips the row.
 
-### `templates.listing.status` — the shop
+### `listing.status` — the shop (templates, blocks and packs alike)
 ```
 none ──► pending ──┬─► listed ──┬─► delisted ──┐
   ▲                │            └─► none       │
@@ -215,11 +223,49 @@ thing that decides whether there is room.
    entitlement *before* reading the design, copies server-side, and appends a
    `template-usages` row recording **which** entitlement applied.
 
-### 4f. Listing a template
-Designer sets terms and submits (`PATCH /templates/listing/:id`) → validated for
-completeness (description, preview image, published, priced if exclusive) and for
-`plan.features.canSellTemplates` → operator approves in `/admin/marketplace` →
-it appears in the shop. Rejection carries a note the designer sees.
+### 4e-bis. Buying and using a block
+Same transaction, different moment. A block is bought where it is used.
+
+1. In the editor's **Library** panel every listed block is visible, with its cover
+   and price; the locked ones are badged rather than hidden. That is safe because
+   `blocks.content` is withheld by field access — the panel advertises the block
+   without shipping the design.
+2. Dragging an unlocked one calls `POST /blocks/use/:id`, which resolves the
+   entitlement, returns the fragment and appends a `block-usages` row. It is the
+   **only** route that returns a fragment; there is deliberately no anonymous
+   by-slug equivalent of `/templates/public/:slug`.
+3. A locked one opens a dialog **in the canvas**: `needs_purchase` records a
+   `block_purchase` order and shows the same transfer instructions `/billing`
+   uses; `needs_plan` saves the canvas first, then links to `/billing/upgrade`.
+4. Paid → the same `provisionLicense`, writing `licenses.block`.
+
+A **pack** works identically with `type: 'block_pack_purchase'`, except that the
+licence is written against the *pack* and membership is resolved live at
+entitlement time (`licensedBlockSources`). One consequence is a feature, not an
+accident: **a designer who adds a block to a pack gives it to everyone who already
+bought that pack.**
+
+### 4f. Listing a template, block or pack
+Designer sets terms and submits (`PATCH /<templates|blocks|block-packs>/listing/:id`)
+→ validated for completeness → operator approves in `/admin/marketplace` (one queue,
+three tabs) → it appears in the shop. Rejection carries a note the designer sees.
+
+Completeness differs by kind, because what a buyer can see differs:
+
+| Kind | Must have |
+|---|---|
+| Template | description · generated preview · published · price if exclusive |
+| Block | description · a **role** that is not "other" · a **cover** (there is no page to preview) · a non-empty fragment · published · price if exclusive |
+| Pack | description · cover · **≥2 blocks** · every member owned by the seller · **no member priced at or above the pack** · published · price if exclusive |
+
+The last pack rule is about the offer rather than the artefact: a bundle dearer
+than its parts is a strictly worse deal that the buyer only discovers after paying,
+and the resulting ticket lands on the platform.
+
+Two gates guard submission, and they are different questions. The **role**
+(`isDesigner`) says this is a designer account — necessary because *anyone* may
+save a block for their own reuse. The **plan** (`canSellTemplates`, whose name
+predates blocks) says their subscription includes selling.
 
 ### 4g. Lapse → grace → read-only → recovery
 1. `currentPeriodEnd` passes. The next entitlement read flips the subscription to

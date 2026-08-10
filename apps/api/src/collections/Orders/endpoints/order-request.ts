@@ -1,6 +1,6 @@
 import { NotFound, type PayloadHandler } from 'payload'
 import z, { ZodError } from 'zod'
-import type { Plan, Template } from '@/payload-types'
+import type { Block, BlockPack, Plan, Template } from '@/payload-types'
 import { authNormalize } from '@/utils/user-normalize'
 import { relId } from '@/utils/rel-id'
 import { ensurePersonalTeam } from '@/utils/ensure-personal-team'
@@ -9,13 +9,39 @@ import { splitRevenue } from '../statuses'
 import { badRequest, forbidden, notFound } from '@/utils/endpoint-responses'
 import { findOpenOrder, ORDER_ALREADY_OPEN, orderSummary } from '../open-order'
 import { findLiveSubscription } from '@/collections/Subscriptions/live'
-import { isListed, isPriced } from '@/collections/Templates/listing'
+import { isListed, isPriced } from '@/marketplace/listing'
+import type { StoredListing } from '@/marketplace/listing-fields'
 import { isTeamPlan } from '@/collections/Plans/features'
 
+/**
+ * Why this marketplace item cannot be bought, or `null` if it can.
+ *
+ * Only a listed, priced item can be. Anything else would produce an order for
+ * something the buyer either already has for free or cannot legitimately obtain —
+ * and a zero-amount order an operator has to guess at.
+ */
+const purchaseProblem = (noun: string, listing?: StoredListing | null): string | null => {
+  if (!isListed(listing?.status)) return `That ${noun} is not for sale.`
+  if (!isPriced(listing?.model)) {
+    return `That ${noun} does not need buying — it is free, or included with a plan.`
+  }
+  if ((listing?.priceCents ?? 0) <= 0) return `That ${noun} has no price set.`
+  return null
+}
+
 const bodySchema = z.object({
-  type: z.enum(['subscription', 'template_purchase', 'seat_addon', 'team_create']),
+  type: z.enum([
+    'subscription',
+    'template_purchase',
+    'block_purchase',
+    'block_pack_purchase',
+    'seat_addon',
+    'team_create',
+  ]),
   planId: z.union([z.string(), z.number()]).optional(),
   templateId: z.union([z.string(), z.number()]).optional(),
+  blockId: z.union([z.string(), z.number()]).optional(),
+  blockPackId: z.union([z.string(), z.number()]).optional(),
   teamId: z.union([z.string(), z.number()]).optional(),
   // Seat orders only. Bounded because this is a quantity a person types.
   quantity: z.number().int().min(1).max(500).optional(),
@@ -73,6 +99,8 @@ export const OrderRequestHandler: PayloadHandler = async (req) => {
     let currency = 'IDR'
     let planId: number | undefined
     let templateId: number | undefined
+    let blockId: number | undefined
+    let blockPackId: number | undefined
     let sellerTeam: number | undefined
     let platformFeeCents = 0
     let sellerNetCents = 0
@@ -175,39 +203,48 @@ export const OrderRequestHandler: PayloadHandler = async (req) => {
       amountCents = plan.priceCents ?? 0
       currency = plan.currency ?? 'IDR'
     } else {
-      if (!body.templateId) return badRequest('A template is required.')
-      const template = (await payload.findByID({
-        collection: 'templates',
-        id: Number(body.templateId),
+      // The three marketplace kinds. Identical transactions over different
+      // tables: read the item, refuse anything that is not listed-and-priced,
+      // freeze the split. The lookup table keeps the shared shape shared while
+      // leaving each kind's own id column an explicit assignment, which is what
+      // an operator reading the resulting order row needs.
+      const KINDS = {
+        template_purchase: { noun: 'template', collection: 'templates' },
+        block_purchase: { noun: 'block', collection: 'blocks' },
+        block_pack_purchase: { noun: 'pack', collection: 'block-packs' },
+      } as const
+
+      const kind = KINDS[body.type]
+      const idInput =
+        body.type === 'block_purchase'
+          ? body.blockId
+          : body.type === 'block_pack_purchase'
+            ? body.blockPackId
+            : body.templateId
+      if (!idInput) return badRequest(`A ${kind.noun} is required.`)
+
+      const item = (await payload.findByID({
+        collection: kind.collection,
+        id: Number(idInput),
         depth: 0,
         overrideAccess: true,
         req,
-      })) as Template
+      })) as Template | Block | BlockPack
 
-      // Only a listed, priced template can be bought. Anything else would produce
-      // an order for something the buyer either already has for free or cannot
-      // legitimately obtain — and a zero-amount order an operator has to guess at.
-      if (!isListed(template.listing?.status)) {
-        return badRequest('That template is not for sale.')
-      }
-      if (!isPriced(template.listing?.model)) {
-        return badRequest(
-          'That template does not need buying — it is free, or included with a plan.',
-        )
-      }
+      const problem = purchaseProblem(kind.noun, item.listing)
+      if (problem) return badRequest(problem)
 
-      const price = template.listing?.priceCents ?? 0
-      if (price <= 0) return badRequest('That template has no price set.')
-
-      templateId = template.id
-      sellerTeam = relId(template.team)
-      amountCents = price
-      currency = template.listing?.currency ?? 'IDR'
+      if (body.type === 'block_purchase') blockId = item.id
+      else if (body.type === 'block_pack_purchase') blockPackId = item.id
+      else templateId = item.id
+      sellerTeam = relId(item.team)
+      amountCents = item.listing?.priceCents ?? 0
+      currency = item.listing?.currency ?? 'IDR'
 
       // The split is frozen onto the order at request time, from the share agreed
       // on the listing. Recomputing it at payout would silently re-price sales
       // already made whenever the platform's cut changed.
-      const split = splitRevenue(amountCents, template.listing?.revenueSharePercent ?? undefined)
+      const split = splitRevenue(amountCents, item.listing?.revenueSharePercent ?? undefined)
       platformFeeCents = split.platformFeeCents
       sellerNetCents = split.sellerNetCents
     }
@@ -237,7 +274,13 @@ export const OrderRequestHandler: PayloadHandler = async (req) => {
               // can say "you already requested this" rather than "you have another".
               isSameRequest:
                 open.type === body.type &&
-                (planId ? relId(open.plan) === planId : relId(open.template) === templateId),
+                (planId
+                  ? relId(open.plan) === planId
+                  : blockId
+                    ? relId(open.block) === blockId
+                    : blockPackId
+                      ? relId(open.blockPack) === blockPackId
+                      : relId(open.template) === templateId),
             },
           ],
         },
@@ -253,6 +296,8 @@ export const OrderRequestHandler: PayloadHandler = async (req) => {
         requestedBy: currentUser.id,
         ...(planId ? { plan: planId } : {}),
         ...(templateId ? { template: templateId } : {}),
+        ...(blockId ? { block: blockId } : {}),
+        ...(blockPackId ? { blockPack: blockPackId } : {}),
         ...(sellerTeam ? { sellerTeam } : {}),
         ...(seatQuantity ? { quantity: seatQuantity } : {}),
         ...(teamName ? { teamName } : {}),

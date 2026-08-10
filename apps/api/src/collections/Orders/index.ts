@@ -141,7 +141,12 @@ export const Orders: CollectionConfig = {
       },
     },
     { name: 'plan', type: 'relationship', relationTo: 'plans', index: true },
+    // The item bought, on a marketplace order. Exactly one is ever set, matching
+    // the same pair on `licenses` — see `licensedItem` there for why these are
+    // two nullable columns rather than one polymorphic relationship.
     { name: 'template', type: 'relationship', relationTo: 'templates', index: true },
+    { name: 'block', type: 'relationship', relationTo: 'blocks', index: true },
+    { name: 'blockPack', type: 'relationship', relationTo: 'block-packs', index: true },
     {
       name: 'sellerTeam',
       type: 'relationship',

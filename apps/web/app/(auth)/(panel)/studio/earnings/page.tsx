@@ -67,8 +67,14 @@ const VIA_LABEL: Record<string, string> = {
  * Sales come from `orders` where this space is the seller; the amount owed is the
  * `sellerNetCents` frozen onto each order at purchase time, so changing the
  * platform's share never re-prices a sale already made. Usage comes from
- * `template-usages`, which is the only record of *which* entitlement justified a
- * use and therefore the only basis for royalties on plan-included templates.
+ * `template-usages` and `block-usages`, which are the only record of *which*
+ * entitlement justified a use and therefore the only basis for royalties on
+ * plan-included items.
+ *
+ * All three sellable kinds land in the same two ledgers, so this page does not
+ * fork by kind — it filters `orders` on the purchase types and unions the two
+ * usage tables. That is deliberate: a designer wants to know what they earned,
+ * not which table it came out of.
  */
 export default function StudioEarningsPage() {
   useDocumentTitle("Earnings · Studio");
@@ -82,7 +88,11 @@ export default function StudioEarningsPage() {
     filters: activeTeamId
       ? [
           { field: "sellerTeam", operator: "eq", value: activeTeamId },
-          { field: "type", operator: "eq", value: "template_purchase" },
+          {
+            field: "type",
+            operator: "in",
+            value: ["template_purchase", "block_purchase", "block_pack_purchase"],
+          },
         ]
       : [],
     queryOptions: { enabled: activeTeamId != null },
@@ -100,8 +110,25 @@ export default function StudioEarningsPage() {
     meta: { depth: 1 },
   });
 
+  const { result: blockUsageResult } = useList<Usage>({
+    resource: "block-usages",
+    pagination: { pageSize: 100 },
+    sorters: [{ field: "createdAt", order: "desc" }],
+    filters: activeTeamId
+      ? [{ field: "designerTeam", operator: "eq", value: activeTeamId }]
+      : [],
+    queryOptions: { enabled: activeTeamId != null },
+    meta: { depth: 1 },
+  });
+
   const sales = salesResult?.data ?? [];
-  const usages = usageResult?.data ?? [];
+  // Unioned rather than shown separately: both tables record the same fact — a
+  // plan-included use that a royalty is owed on — and splitting them would ask a
+  // designer to add two numbers the platform should have added.
+  const usages = useMemo(
+    () => [...(usageResult?.data ?? []), ...(blockUsageResult?.data ?? [])],
+    [usageResult?.data, blockUsageResult?.data],
+  );
 
   const totals = useMemo(() => {
     const paid = sales.filter((sale) => sale.status === "paid");

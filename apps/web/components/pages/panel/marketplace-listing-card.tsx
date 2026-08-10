@@ -26,8 +26,8 @@ import {
 import { Separator } from "@repo/ui/components/ui/separator";
 import { formatPrice } from "@/components/constants";
 
-/** Mirrors `templates.listing`. */
-export type TemplateListing = {
+/** Mirrors the shared `listing` group on templates, blocks and packs. */
+export type MarketplaceListingTerms = {
   status?: string | null;
   model?: string | null;
   priceCents?: number | null;
@@ -38,10 +38,10 @@ export type TemplateListing = {
   reviewNote?: string | null;
 };
 
-const STATUS_COPY: Record<string, { label: string; help: string }> = {
+const statusCopy = (noun: string): Record<string, { label: string; help: string }> => ({
   none: {
     label: "Not listed",
-    help: "Only people you share it with can use this template.",
+    help: `Only people you share it with can use this ${noun}.`,
   },
   pending: {
     label: "In review",
@@ -56,7 +56,7 @@ const STATUS_COPY: Record<string, { label: string; help: string }> = {
     label: "Taken down",
     help: "We removed this listing. The note below says why.",
   },
-};
+});
 
 const MODEL_COPY: Record<string, string> = {
   free: "Anyone with an account can use it. No earnings.",
@@ -78,15 +78,34 @@ const MODEL_COPY: Record<string, string> = {
  * and the server validates the pair.
  */
 export const MarketplaceListingCard: FC<{
-  templateId: number | string;
-  listing?: TemplateListing | null;
+  itemId: number | string;
+  /**
+   * The collection slug the listing endpoint lives under — `templates`,
+   * `blocks` or `block-packs`. Every kind exposes the same
+   * `PATCH /<slug>/listing/:id` contract, which is what lets one card drive all
+   * three: the review lifecycle, the three sale models and the revenue split are
+   * the same deal whatever is being sold.
+   */
+  resource?: "templates" | "blocks" | "block-packs";
+  /** What to call the thing in copy. */
+  noun?: string;
+  listing?: MarketplaceListingTerms | null;
   /** Blocks submission with the real reason, before a round trip. */
   isPublic: boolean;
   canSell: boolean;
   onChanged?: () => void;
-}> = ({ templateId, listing, isPublic, canSell, onChanged }) => {
+}> = ({
+  itemId,
+  resource = "templates",
+  noun = "template",
+  listing,
+  isPublic,
+  canSell,
+  onChanged,
+}) => {
   const status = listing?.status ?? "none";
-  const copy = STATUS_COPY[status] ?? STATUS_COPY.none!;
+  const copyMap = statusCopy(noun);
+  const copy = copyMap[status] ?? copyMap.none!;
 
   const [model, setModel] = useState(listing?.model ?? "free");
   const [price, setPrice] = useState(
@@ -106,7 +125,7 @@ export const MarketplaceListingCard: FC<{
     try {
       await patch({
         method: "patch",
-        url: `/templates/listing/${templateId}`,
+        url: `/${resource}/listing/${itemId}`,
         values,
         successNotification: false,
         errorNotification: false,
@@ -165,7 +184,7 @@ export const MarketplaceListingCard: FC<{
         {!canSell && (
           <p className="flex items-start gap-2 text-sm text-amber-600 dark:text-amber-500">
             <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" />
-            Selling templates needs a plan that allows it — see Billing.
+            Selling in the marketplace needs a plan that allows it — see Billing.
           </p>
         )}
 
@@ -233,7 +252,7 @@ export const MarketplaceListingCard: FC<{
 
             {!isPublic && (
               <p className="text-muted-foreground text-xs">
-                Publish the template first — a listing only shows while it is public.
+                Publish the {noun} first — a listing only shows while it is public.
               </p>
             )}
           </>

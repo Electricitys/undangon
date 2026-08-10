@@ -54,25 +54,32 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   // team has no share link until somebody happens to rename it — and the owner
   // opens the new UI to find a blank where the link should be. Personal spaces are
   // skipped deliberately: a code there would be a link into someone's private
-  // workspace. Done in JS rather than SQL so it uses the same generator as the
-  // hook, alphabet and all.
-  const { docs: teams } = await payload.find({
-    collection: 'teams',
-    where: { and: [{ isPersonal: { not_equals: true } }, { joinCode: { exists: false } }] },
-    limit: 1000,
-    depth: 0,
-    overrideAccess: true,
-    req,
-  })
+  // workspace. The *code* is still generated in JS so it uses the same generator
+  // as the hook, alphabet and all.
+  //
+  // **Raw SQL, not `payload.find`/`payload.update` — and this is not a style
+  // choice.** The Payload query builder emits SQL from *today's* config, so it
+  // selects every column `teams` has now, including ones a **later** migration
+  // adds (`origin_order_id`, from `20260809_044540_team_purchase_required`). On a
+  // database built by dev push those columns already exist and it works; on a
+  // fresh database migrating in order they do not, and this backfill fails with
+  // `column teams.origin_order_id does not exist` — which broke
+  // `pnpm payload migrate` from scratch entirely, while leaving every push-built
+  // dev machine green.
+  //
+  // The rule that follows: **a migration may only touch columns that exist at its
+  // own point in the timeline.** Raw SQL naming those columns explicitly is the
+  // only form that stays true as the config moves on.
+  const { rows } = await db.execute<{ id: number }>(sql`
+    SELECT "id" FROM "teams"
+    WHERE ("is_personal" IS NULL OR "is_personal" = false) AND "join_code" IS NULL
+    LIMIT 1000;
+  `)
 
-  for (const team of teams) {
-    await payload.update({
-      collection: 'teams',
-      id: team.id,
-      data: { joinCode: generateJoinCode() },
-      overrideAccess: true,
-      req,
-    })
+  for (const row of rows) {
+    await db.execute(sql`
+      UPDATE "teams" SET "join_code" = ${generateJoinCode()} WHERE "id" = ${row.id};
+    `)
   }
 }
 

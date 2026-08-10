@@ -24,8 +24,9 @@ Refine 5**. It's a **Turborepo monorepo** (pnpm).
 - `apps/font-source` — Express font microservice.
 - `packages/editor` — shared GrapesJS editor + plugin system (core feature). Plugin contract: `packages/editor/src/types/plugin.ts`.
 - `packages/ui` — shadcn/ui + Radix component library.
-- `docs/` — deep dives. `features/` (content fields, and the AI-seeding + editor-spec **plans**),
-  `compliance/` (the ISO 27001/27701 roadmap), `auth/`, `refactors/`.
+- `docs/` — deep dives. `business/` (monetization — the source of truth for money),
+  `features/` (content fields, RSVP, wishes, the block marketplace, and the AI-seeding +
+  editor-spec **plans**), `compliance/` (the ISO 27001/27701 roadmap), `auth/`, `refactors/`.
 
 ## Conventions & gotchas
 
@@ -36,9 +37,18 @@ Refine 5**. It's a **Turborepo monorepo** (pnpm).
 - **Editor state** = GrapesJS project JSON saved to the `data` field on `invitations` / `templates`
   (with drafts + versions). Published pages render that JSON headless server-side.
 - **Customer vs. designer** is a `roles` enum on a single `users` table — not separate tables.
-- **Not yet built:** AI template generation, marketplace/revenue-share, payments/subscriptions.
-  Don't assume these exist — see the "Built vs. planned" matrix in the brief. The first of these
-  has a written plan (`docs/features/ai-template-seeding.md`); a plan is not an implementation.
+- **Three things are sold**, on one set of rails: whole `templates`, single `blocks` (a reusable
+  section — cover, gallery, RSVP), and `block-packs` (a matching set of blocks). All three carry
+  the same `listing` group, the same three sale models (`free` / `included` / `exclusive`), and
+  resolve to one entitlement question each (`utils/template-access.ts`, `utils/block-access.ts`).
+- **A block's `components` must be definition objects, never an HTML string.** GrapesJS parses a
+  string through `DOMParser`, which does not exist in Node — so an HTML-string block renders in
+  the editor and **500s the published page**. Enforced in `@repo/editor/blocks`'s validator, the
+  save endpoint's zod schema, and the column's JSON schema.
+- **Not yet built:** AI template generation, a payment gateway, and payouts. Billing, plans, team
+  seats and the marketplace *are* built — see the "Built vs. planned" matrix in the brief. AI
+  seeding has a written plan (`docs/features/ai-template-seeding.md`); a plan is not an
+  implementation.
 
 ## Legal & compliance surface
 
