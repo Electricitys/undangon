@@ -1,5 +1,6 @@
 import type { Plugin } from "grapesjs";
 import type { Plugin as EditorPlugin } from "@repo/editor/types/plugin";
+import { lockDefinitions, SRG_GROUP_PROP } from "@repo/editor/blocks";
 
 type CoverBlockOptions = {
   category?: string;
@@ -68,6 +69,7 @@ export const GjsPluginCoverBlock: Plugin<CoverBlockOptions> = (
     model: {
       defaults: {
         name: "Cover",
+        [SRG_GROUP_PROP]: true,
         script,
         "script-props": ["forceOpen", "initialValue"],
         attributes: {
@@ -88,7 +90,7 @@ export const GjsPluginCoverBlock: Plugin<CoverBlockOptions> = (
           ],
           "data-open": "false", // ⬅️ controlled by initialValue
         },
-        components: [
+        components: lockDefinitions([
           {
             tagName: "div",
             name: "Container",
@@ -198,7 +200,7 @@ export const GjsPluginCoverBlock: Plugin<CoverBlockOptions> = (
               },
             ],
           },
-        ],
+        ]),
         traits: [
           "name",
           {

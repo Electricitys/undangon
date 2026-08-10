@@ -32,3 +32,14 @@ export {
   fragmentProblem,
   InvalidFragmentError,
 } from "./validate";
+
+export {
+  closestGroupBoundary,
+  groupChildren,
+  isGroupBoundary,
+  isSubtreeLocked,
+  lockDefinitions,
+  LOCK_PROPS,
+  setSubtreeLocked,
+  SRG_GROUP_PROP,
+} from "./lock";

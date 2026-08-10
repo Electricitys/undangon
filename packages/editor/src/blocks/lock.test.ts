@@ -1,0 +1,237 @@
+import { describe, expect, it } from "vitest";
+import type { ComponentDefinition } from "./types";
+import { assertNoHtmlStrings } from "./validate";
+import {
+  closestGroupBoundary,
+  groupChildren,
+  isGroupBoundary,
+  isSubtreeLocked,
+  lockDefinitions,
+  setSubtreeLocked,
+  SRG_GROUP_PROP,
+} from "./lock";
+
+type Fake = {
+  props: Record<string, unknown>;
+  get: (key: string) => unknown;
+  set: (next: Record<string, unknown>) => void;
+  parent: () => Fake | undefined;
+  components: () => Fake[];
+};
+
+/** A stand-in for a live GrapesJS component: `get`/`set`/`parent`/`components()`. */
+const cmp = (props: Record<string, unknown>, children: Fake[] = []): Fake => {
+  const node: Fake = {
+    props,
+    get: (key) => node.props[key],
+    set: (next) => Object.assign(node.props, next),
+    parent: () => node.props.__parent as Fake | undefined,
+    components: () => children,
+  };
+  for (const child of children) child.props.__parent = node;
+  return node;
+};
+
+/** Reads back the `name` of whatever `groupChildren` returned. */
+const nameOf = (c: unknown) => (c as ReturnType<typeof cmp>).get("name");
+
+describe("isGroupBoundary", () => {
+  it("reads a plain definition by key and a component through get()", () => {
+    expect(isGroupBoundary({ [SRG_GROUP_PROP]: true })).toBe(true);
+    expect(isGroupBoundary(cmp({ [SRG_GROUP_PROP]: true }))).toBe(true);
+  });
+
+  it("is false for anything that has not opted in", () => {
+    expect(isGroupBoundary({ tagName: "div" })).toBe(false);
+    expect(isGroupBoundary(cmp({}))).toBe(false);
+    // Truthiness is not enough — only `true` counts, so a stray string cannot
+    // silently make an arbitrary component uneditable.
+    expect(isGroupBoundary({ [SRG_GROUP_PROP]: "yes" })).toBe(false);
+    expect(isGroupBoundary(null)).toBe(false);
+    expect(isGroupBoundary(undefined)).toBe(false);
+  });
+});
+
+describe("lockDefinitions", () => {
+  const tree: ComponentDefinition[] = [
+    {
+      tagName: "div",
+      name: "Container",
+      components: [
+        { tagName: "h3", type: "text", components: [{ type: "textnode", content: "Hi" }] },
+        {
+          tagName: "div",
+          name: "Accounts",
+          components: [
+            { type: "srg-comp-gift-account-1", [SRG_GROUP_PROP]: true },
+            { type: "srg-comp-gift-account-1", [SRG_GROUP_PROP]: true },
+          ],
+        },
+      ],
+    },
+  ];
+
+  const locked = lockDefinitions(tree);
+
+  it("locks every structural node, at every depth", () => {
+    const container = locked[0]!;
+    expect(container).toMatchObject({
+      draggable: false,
+      removable: false,
+      copyable: false,
+    });
+
+    const [heading, accounts] = container.components as ComponentDefinition[];
+    expect(heading).toMatchObject({ draggable: false, removable: false });
+    expect(accounts).toMatchObject({ draggable: false, removable: false });
+
+    // The deepest node too — a textnode is still a component GrapesJS can move.
+    const textnode = (heading!.components as ComponentDefinition[])[0]!;
+    expect(textnode).toMatchObject({ draggable: false, removable: false });
+  });
+
+  it("stops at a nested group boundary, leaving it fully mobile", () => {
+    const accounts = (locked[0]!.components as ComponentDefinition[])[1]!;
+    for (const card of accounts.components as ComponentDefinition[]) {
+      // This is the assertion that keeps "add a third rekening" working. If the
+      // walk ever descends into a nested block, the gift block silently loses the
+      // ability to gain or reorder account cards.
+      expect(card.draggable).toBeUndefined();
+      expect(card.removable).toBeUndefined();
+      expect(card.copyable).toBeUndefined();
+    }
+  });
+
+  it("lets a node keep an explicit value of its own", () => {
+    const [out] = lockDefinitions([{ tagName: "div", draggable: true }]);
+    expect(out!.draggable).toBe(true);
+  });
+
+  it("does not mutate its input", () => {
+    expect(tree[0]!.draggable).toBeUndefined();
+    expect(locked[0]).not.toBe(tree[0]);
+  });
+
+  it("leaves the tree valid — no HTML strings introduced", () => {
+    expect(() => assertNoHtmlStrings(locked)).not.toThrow();
+  });
+
+  it("survives a components value that is not an array", () => {
+    // `components` may legitimately be absent, and a malformed block must degrade
+    // rather than throw on the way into the editor.
+    const [out] = lockDefinitions([{ tagName: "div", components: undefined }]);
+    expect(out).toMatchObject({ draggable: false });
+    expect(out!.components).toBeUndefined();
+  });
+});
+
+describe("groupChildren", () => {
+  const card = (name: string) => cmp({ [SRG_GROUP_PROP]: true, name });
+
+  const giftBlock = cmp({ [SRG_GROUP_PROP]: true, name: "Kado Digital" }, [
+    cmp({ name: "Container" }, [
+      cmp({ name: "Heading" }),
+      cmp({ name: "Accounts" }, [card("Rekening A"), card("Rekening B")]),
+      cmp({ name: "QRIS" }, [cmp({ name: "QRIS image" })]),
+    ]),
+  ]);
+
+  it("returns the nearest group descendants, skipping the wrappers between", () => {
+    const children = groupChildren<unknown>(giftBlock, ["fallback"]);
+    expect(children).toHaveLength(2);
+    expect(children.map(nameOf)).toEqual(["Rekening A", "Rekening B"]);
+  });
+
+  it("gives a block with no nested blocks a single leaf row", () => {
+    const rsvp = cmp({ [SRG_GROUP_PROP]: true }, [
+      cmp({ name: "Container" }, [cmp({ name: "Form" }), cmp({ name: "Status" })]),
+    ]);
+    expect(groupChildren<unknown>(rsvp, ["fallback"])).toEqual([]);
+  });
+
+  it("leaves an ordinary component's children exactly as GrapesJS computed them", () => {
+    // The fallback carries GrapesJS's own `layerable` filtering and
+    // `delegate.layer` redirection, so passing it through untouched matters.
+    const fallback = ["a", "b"];
+    expect(groupChildren<string>(cmp({ name: "div" }, [card("X")]), fallback)).toBe(
+      fallback,
+    );
+  });
+
+  it("does not descend past a nested group into its internals", () => {
+    const nested = cmp({ [SRG_GROUP_PROP]: true, name: "Outer" }, [
+      cmp({ [SRG_GROUP_PROP]: true, name: "Inner" }, [card("Deepest")]),
+    ]);
+    const children = groupChildren<unknown>(nested, []);
+    expect(children).toHaveLength(1);
+    expect(nameOf(children[0])).toBe("Inner");
+  });
+});
+
+describe("the live-component side: closest / isSubtreeLocked / setSubtreeLocked", () => {
+  /** A gift block: heading + two account cards, each with a locked child of its own. */
+  const build = () => {
+    const cardChild = () => cmp({ name: "Nomor", draggable: false });
+    const cardA = cmp({ [SRG_GROUP_PROP]: true, name: "Rekening A" }, [cardChild()]);
+    const cardB = cmp({ [SRG_GROUP_PROP]: true, name: "Rekening B" }, [cardChild()]);
+    const heading = cmp({ name: "Heading", draggable: false, removable: false });
+    const accounts = cmp({ name: "Accounts", draggable: false }, [cardA, cardB]);
+    const container = cmp({ name: "Container", draggable: false }, [heading, accounts]);
+    const block = cmp({ [SRG_GROUP_PROP]: true, name: "Kado Digital" }, [container]);
+    const page = cmp({ name: "wrapper" }, [block]);
+    return { page, block, container, heading, accounts, cardA, cardB };
+  };
+
+  it("resolves upward from any node inside a block to the block itself", () => {
+    const { block, heading, cardA } = build();
+    // The point of resolving upward: the user selects the heading they cannot
+    // move, and the unlock button acts on the block holding it.
+    expect(closestGroupBoundary(heading)).toBe(block);
+    expect(closestGroupBoundary(block)).toBe(block);
+    // A nested block resolves to *itself*, not to its parent block.
+    expect(closestGroupBoundary(cardA)).toBe(cardA);
+  });
+
+  it("returns null outside any block, so the button never appears there", () => {
+    expect(closestGroupBoundary(cmp({ name: "wrapper" }))).toBeNull();
+  });
+
+  it("reads the lock state off the internals, not off a second flag", () => {
+    const { block } = build();
+    expect(isSubtreeLocked(block)).toBe(true);
+  });
+
+  it("unlocks the internals and leaves nested blocks alone", () => {
+    const { block, container, heading, cardA } = build();
+    const nestedChildBefore = cardA.components()[0]!.props.draggable;
+
+    setSubtreeLocked(block, false);
+
+    expect(container.props).toMatchObject({ draggable: true, removable: true });
+    expect(heading.props).toMatchObject({ draggable: true, removable: true });
+    expect(isSubtreeLocked(block)).toBe(false);
+
+    // The account card is a block of its own: its internals stay locked, and
+    // unlocking the gift block must not reach through it.
+    expect(cardA.props.draggable).toBeUndefined();
+    expect(cardA.components()[0]!.props.draggable).toBe(nestedChildBefore);
+  });
+
+  it("round-trips back to locked", () => {
+    const { block, heading } = build();
+    setSubtreeLocked(block, false);
+    setSubtreeLocked(block, true);
+    expect(heading.props).toMatchObject({
+      draggable: false,
+      removable: false,
+      copyable: false,
+    });
+    expect(isSubtreeLocked(block)).toBe(true);
+  });
+
+  it("treats a block with no structural children as locked", () => {
+    // Otherwise the toggle would open in the wrong state for an empty block.
+    const empty = cmp({ [SRG_GROUP_PROP]: true });
+    expect(isSubtreeLocked(empty)).toBe(true);
+  });
+});

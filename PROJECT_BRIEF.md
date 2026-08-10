@@ -106,6 +106,18 @@ Registered plugins:
   a block that only works on the canvas.
 - Template editor only: `ContentFields` (see below).
 
+**A block behaves like one thing.** Its internals are `draggable`/`removable`/`copyable: false`
+and it shows as a single Layers row, while staying selectable, stylable and text-editable — so a
+customer reaching in to retype a line cannot drag it out of the block, which was the commonest
+way to break a page. The predicate is one property (`srgGroup`) shared by the lock and the Layers
+collapse; walks stop at nested blocks, which is what keeps the gift block's rekening cards
+addable and reorderable. A toolbar key (`core:toggle-block-lock`) unlocks a block's structure for
+a designer, and that unlock **persists** — it is an authoring decision, and it is what carries a
+lock through the marketplace to whoever buys the block. Note the two flags that look right and
+are not: `locked` is `pointer-events: none` (kills text editing) and `layerable: false` removes a
+node's whole subtree from the tree (kills the nested cards).
+→ [`docs/features/block-locking.md`](./docs/features/block-locking.md)
+
 Plugin sets are **per resource**, chosen through `ResourceEditorConfig` in `resource-editor.tsx`
 (`UNDANGON_TEMPLATE_EDITOR_PLUGINS` vs. `UNDANGON_INVITATION_EDITOR_PLUGINS`) — this is where the
 customer/designer split reaches inside the editor.

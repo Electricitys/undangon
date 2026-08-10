@@ -3,6 +3,7 @@ import { useEditor } from "@grapesjs/react";
 import type { Component } from "grapesjs";
 import { MouseEvent, useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@repo/ui/lib/utils";
+import { groupChildren } from "../../../blocks/lock";
 import {
   Item,
   ItemContent,
@@ -44,7 +45,35 @@ export default function LayerItem({
   const { Layers } = editor;
   const layerRef = useRef<HTMLDivElement>(null);
   const [layerData, setLayerData] = useState(Layers.getLayerData(component));
-  const { open, selected, hovered, components, visible, name } = layerData;
+  const {
+    open,
+    selected,
+    hovered,
+    components: layerComponents,
+    visible,
+    name,
+  } = layerData;
+
+  /**
+   * A block shows as **one row**, not as the forty nodes it is made of.
+   *
+   * `groupChildren` passes an ordinary component's children straight through —
+   * so GrapesJS's own `layerable` filtering and `delegate.layer` redirection are
+   * preserved — and for a group boundary returns only the nearest nested
+   * boundaries, skipping the wrapper divs in between. The gift block therefore
+   * reads as "Kado Digital → Rekening, Rekening" rather than fifteen rows.
+   *
+   * Done here rather than with `layerable: false` on the block's internals
+   * because `LayerManager.getComponents` filters on that flag *without recursing
+   * past a rejected node* — hiding the wrappers would take the account cards
+   * inside them out of the tree too. This is a pure read; nothing is written, so
+   * it cannot reach the undo stack or the saved project.
+   */
+  const components = useMemo(
+    () => groupChildren(component, layerComponents),
+    [component, layerComponents],
+  );
+
   const componentsIds = components.map((cmp) => cmp.getId());
   const isDragging = draggingCmp === component;
   const cmpHash = componentsIds.join("-");

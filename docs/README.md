@@ -25,6 +25,9 @@ Supplementary docs. The high-level source of truth is [`../PROJECT_BRIEF.md`](..
   and QR check-in at the door.
 - [features/guestbook-wishes.md](./features/guestbook-wishes.md) — the public wishes wall: the
   system's first anonymous write with no capability in front of it, and the controls around it.
+- [features/block-locking.md](./features/block-locking.md) — why a block behaves like one thing:
+  internals fixed in place but still selectable and editable, one Layers row per block, and the
+  two GrapesJS flags that look like they do this and don't.
 - [features/digital-gift.md](./features/digital-gift.md) — *kado digital*: bank and e-wallet
   accounts with copy-to-clipboard plus a QRIS image, and why authored N needs no repeater even
   though customer-data N still does.

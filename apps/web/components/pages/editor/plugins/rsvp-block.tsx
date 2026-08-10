@@ -1,5 +1,6 @@
 import type { Plugin } from "grapesjs";
 import type { Plugin as EditorPlugin } from "@repo/editor/types/plugin";
+import { lockDefinitions, SRG_GROUP_PROP } from "@repo/editor/blocks";
 
 type RsvpBlockOptions = {
   category?: string;
@@ -54,6 +55,7 @@ export const GjsPluginRsvpBlock: Plugin<RsvpBlockOptions> = (editor, config) => 
     model: {
       defaults: {
         name: "RSVP",
+        [SRG_GROUP_PROP]: true,
         script,
         "script-props": [
           "successMessage",
@@ -69,7 +71,7 @@ export const GjsPluginRsvpBlock: Plugin<RsvpBlockOptions> = (editor, config) => 
         // block is actually placed*, because nothing parses a type that is never
         // instantiated. Definitions skip the parser entirely and behave
         // identically on all three surfaces.
-        components: [
+        components: lockDefinitions([
           {
             tagName: "div",
             name: "Container",
@@ -184,7 +186,7 @@ export const GjsPluginRsvpBlock: Plugin<RsvpBlockOptions> = (editor, config) => 
               },
             ],
           },
-        ],
+        ]),
         traits: [
           "name",
           {

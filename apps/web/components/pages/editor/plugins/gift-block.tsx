@@ -1,5 +1,6 @@
 import type { Plugin } from "grapesjs";
 import type { Plugin as EditorPlugin } from "@repo/editor/types/plugin";
+import { lockDefinitions, SRG_GROUP_PROP } from "@repo/editor/blocks";
 
 type GiftBlockOptions = {
   category?: string;
@@ -30,11 +31,19 @@ const account = (bank: string, number: string, holder: string) => ({
   components: giftAccountChildren(bank, number, holder),
 });
 
+/**
+ * The card's insides, locked.
+ *
+ * Locked *here* rather than at the two call sites — the type's `defaults` and the
+ * `account()` seed helper both route through this function, and a lock applied to
+ * only one of them would produce two kinds of account card that look identical
+ * and behave differently.
+ */
 const giftAccountChildren = (
   bank = "Bank BCA",
   number = "1234567890",
   holder = "a.n. Nama Lengkap",
-) => [
+) => lockDefinitions([
   text("span", bank, { "data-gift-field": "bank", class: "text-sm opacity-70" }, "Bank"),
   text(
     "span",
@@ -72,7 +81,7 @@ const giftAccountChildren = (
     },
     "Copied notice",
   ),
-];
+]);
 
 /**
  * *Kado Digital* — bank and e-wallet accounts with copy-to-clipboard, plus a QRIS
@@ -113,6 +122,10 @@ export const GjsPluginGiftBlock: Plugin<GiftBlockOptions> = (editor, config) => 
     model: {
       defaults: {
         name: "Rekening",
+        // A group boundary in its own right: one Layers row, insides fixed — but
+        // the card itself stays draggable, removable and clonable, because adding
+        // a third rekening by dragging one in is the whole design.
+        [SRG_GROUP_PROP]: true,
         script: accountScript,
         "script-props": ["copyValue"],
         attributes: {
@@ -152,12 +165,13 @@ export const GjsPluginGiftBlock: Plugin<GiftBlockOptions> = (editor, config) => 
     model: {
       defaults: {
         name: "Kado Digital",
+        [SRG_GROUP_PROP]: true,
         script,
         "script-props": ["showQris", "previewState"],
         attributes: {
           class: ["srg-gift", "w-full", "max-w-sm", "mx-auto", "p-4"],
         },
-        components: [
+        components: lockDefinitions([
           {
             tagName: "div",
             name: "Container",
@@ -219,7 +233,7 @@ export const GjsPluginGiftBlock: Plugin<GiftBlockOptions> = (editor, config) => 
               },
             ],
           },
-        ],
+        ]),
         traits: [
           "name",
           {

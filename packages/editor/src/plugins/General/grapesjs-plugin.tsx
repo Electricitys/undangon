@@ -1,7 +1,15 @@
 import type { Component, Plugin } from "grapesjs";
+import {
+  closestGroupBoundary,
+  isSubtreeLocked,
+  setSubtreeLocked,
+} from "../../blocks/lock";
 
 /** Opens the "save this selection as a block" flow. */
 export const SAVE_AS_BLOCK_COMMAND = "core:save-as-block";
+
+/** Flips a block's internals between fixed-in-place and freely editable. */
+export const TOGGLE_BLOCK_LOCK_COMMAND = "core:toggle-block-lock";
 
 /**
  * Fired with `{ component }` when the command runs.
@@ -17,6 +25,9 @@ export const BLOCK_SAVE_REQUEST_EVENT = "block:save-request";
 /** Inline SVG, because a GrapesJS toolbar item's `label` is an HTML string. */
 const SAVE_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M17.5 14v7M14 17.5h7"/></svg>`;
 
+/** A closed padlock. The button is the key, so it reads the same in both states. */
+const LOCK_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>`;
+
 type ToolbarItem = { command?: unknown; label?: string; attributes?: Record<string, unknown> };
 
 export const GjsGeneralPlugin: Plugin = (editor) => {
@@ -28,6 +39,27 @@ export const GjsGeneralPlugin: Plugin = (editor) => {
       const component = options?.component ?? em.getSelected();
       if (component) em.trigger(BLOCK_SAVE_REQUEST_EVENT, { component });
       em.Commands.stop(SAVE_AS_BLOCK_COMMAND);
+    },
+    stop() {},
+  });
+
+  /**
+   * The key to the lock.
+   *
+   * A block's internals are fixed in place so a customer editing a line of text
+   * cannot drag it out of the block — but a designer sometimes genuinely needs to
+   * restructure one, and a lock with no key is a trap. This is that key.
+   *
+   * It resolves **upward**: run it on any node inside a block and it acts on the
+   * block, so the button can sit on the very element the user just found they
+   * could not move.
+   */
+  editor.Commands.add(TOGGLE_BLOCK_LOCK_COMMAND, {
+    run(em, _sender, options?: { component?: Component }) {
+      const selected = options?.component ?? em.getSelected();
+      const block = selected ? closestGroupBoundary(selected) : null;
+      if (block) setSubtreeLocked(block, !isSubtreeLocked(block));
+      em.Commands.stop(TOGGLE_BLOCK_LOCK_COMMAND);
     },
     stop() {},
   });
@@ -46,20 +78,34 @@ export const GjsGeneralPlugin: Plugin = (editor) => {
     if (component.get("type") === "wrapper" || !component.parent()) return;
 
     const toolbar = (component.get("toolbar") ?? []) as ToolbarItem[];
-    if (toolbar.some((item) => item.command === SAVE_AS_BLOCK_COMMAND)) return;
+    const has = (command: string) =>
+      toolbar.some((item) => item.command === command);
+
+    const added: ToolbarItem[] = [];
+
+    if (!has(SAVE_AS_BLOCK_COMMAND)) {
+      added.push({
+        command: SAVE_AS_BLOCK_COMMAND,
+        label: SAVE_ICON,
+        attributes: { title: "Save as block" },
+      });
+    }
+
+    // Only inside a block — everywhere else there is no lock to undo, and a
+    // button that does nothing is worse than no button.
+    const block = closestGroupBoundary(component);
+    if (block && !has(TOGGLE_BLOCK_LOCK_COMMAND)) {
+      added.push({
+        command: TOGGLE_BLOCK_LOCK_COMMAND,
+        label: LOCK_ICON,
+        attributes: { title: "Lock / unlock block structure" },
+      });
+    }
+
+    if (!added.length) return;
 
     // `set` is typed for known component properties only; `toolbar` is one of
     // GrapesJS's own but is not in the public `ComponentProperties` map.
-    component.set(
-      "toolbar" as never,
-      [
-        ...toolbar,
-        {
-          command: SAVE_AS_BLOCK_COMMAND,
-          label: SAVE_ICON,
-          attributes: { title: "Save as block" },
-        },
-      ] as never,
-    );
+    component.set("toolbar" as never, [...toolbar, ...added] as never);
   });
 };

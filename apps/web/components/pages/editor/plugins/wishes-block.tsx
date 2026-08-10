@@ -1,5 +1,6 @@
 import type { Plugin } from "grapesjs";
 import type { Plugin as EditorPlugin } from "@repo/editor/types/plugin";
+import { lockDefinitions, SRG_GROUP_PROP } from "@repo/editor/blocks";
 
 type WishesBlockOptions = {
   category?: string;
@@ -66,6 +67,7 @@ export const GjsPluginWishesBlock: Plugin<WishesBlockOptions> = (
     model: {
       defaults: {
         name: "Ucapan & Doa",
+        [SRG_GROUP_PROP]: true,
         script,
         "script-props": [
           "successMessage",
@@ -79,7 +81,7 @@ export const GjsPluginWishesBlock: Plugin<WishesBlockOptions> = (
         // Component definitions, never an HTML string: GrapesJS parses a string
         // `components` through `DOMParser`, which does not exist in Node, so a
         // string block 500s the published page the moment it is placed.
-        components: [
+        components: lockDefinitions([
           {
             tagName: "div",
             name: "Container",
@@ -304,7 +306,7 @@ export const GjsPluginWishesBlock: Plugin<WishesBlockOptions> = (
               },
             ],
           },
-        ],
+        ]),
         traits: [
           "name",
           {
