@@ -186,9 +186,14 @@ Adding a field kind:
 3. Add the matching case to `apps/web/components/pages/panel/form-input/` for the customer form,
    and map it in `CONTROL_TO_INPUT` in `invitation-content-form.tsx`.
 
-**Repeatable fields (galleries, gift accounts, an agenda) are not supported.** Binding is
-scalar-only; a repeater needs GrapesJS data collections (`getCollectionId`,
-`resolvesFromCollection`). This blocks several roadmap items — see `PROJECT_BRIEF.md` §9a.
+**Repeatable fields (galleries, an agenda) are not supported.** Binding is scalar-only; a
+repeater needs GrapesJS data collections (`getCollectionId`, `resolvesFromCollection`). This
+blocks photo galleries — see `PROJECT_BRIEF.md` §9a.
+
+Note what it does *not* block. The constraint is N of a **record**, not N of a component:
+gift accounts read like a repeatable field and are not one, because the N is authored by the
+designer on the canvas rather than supplied as customer data. See
+[digital-gift.md](./digital-gift.md), which draws the line.
 
 ## Tests
 

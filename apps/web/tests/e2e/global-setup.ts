@@ -76,6 +76,11 @@ export type E2EFixtures = {
     invitationId: number;
     slug: string;
   };
+  /** A published invitation carrying the **kado digital** section. */
+  gift: {
+    invitationId: number;
+    slug: string;
+  };
 };
 
 const json = async (res: Awaited<ReturnType<APIRequestContext["post"]>>) => {
@@ -219,6 +224,14 @@ const projectWithCover = () =>
  */
 const projectWithWishes = () => projectWith([{ type: "srg-comp-wishes-1" }]);
 
+/**
+ * The digital gift section, placed by component type with no children — so the
+ * type's own defaults (two account cards, a QRIS slot) are what gets rendered.
+ * That is the point: the spec asserts the *shipped* block survives a headless
+ * render, which is the only thing that catches an HTML-string `components`.
+ */
+const projectWithGift = () => projectWith([{ type: "srg-comp-gift-1" }]);
+
 /** An invitation that is already live, so `/i/[slug]` renders it. */
 const seedInvitation = async (
   ctx: APIRequestContext,
@@ -303,6 +316,13 @@ async function globalSetup() {
     projectWithWishes(),
   );
 
+  // --- The kado digital section, on its own page ----------------------------
+  const giftInvitation = await seedInvitation(
+    paid.ctx,
+    `E2E Gift ${stamp()}`,
+    projectWithGift(),
+  );
+
   // --- The free fixture: no saved list, unlimited quick send -----------------
   const free = await seedUser(admin, { maxGuests: 0, guestCheckin: false });
   const freeInvitation = await seedInvitation(free.ctx, `E2E Free ${stamp()}`);
@@ -328,6 +348,10 @@ async function globalSetup() {
     wishes: {
       invitationId: wishesInvitation.id,
       slug: wishesInvitation.slug,
+    },
+    gift: {
+      invitationId: giftInvitation.id,
+      slug: giftInvitation.slug,
     },
   };
 

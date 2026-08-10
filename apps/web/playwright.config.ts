@@ -9,9 +9,9 @@ import "dotenv/config";
  * It asserted "Welcome to your new project" and would have failed the moment
  * anyone ran it — a suite in the wrong package is a suite nobody notices rotting.
  *
- * **Deliberately few specs.** The safety net is `apps/api`'s 284 integration
- * tests; these cover the handful of journeys that only exist once the browser,
- * the proxy, the panel and the published page are all in play. Exhaustive UI
+ * **Deliberately few specs.** The safety net is `apps/api`'s integration tests;
+ * these cover the handful of journeys that only exist once the browser, the
+ * proxy, the panel and the published page are all in play. Exhaustive UI
  * coverage in Playwright gets brittle faster than it catches anything.
  */
 export default defineConfig({
@@ -19,7 +19,7 @@ export default defineConfig({
   globalSetup: "./tests/e2e/global-setup.ts",
   // Serial by default: the specs share one seeded invitation and one guest list,
   // and a parallel RSVP spec racing the panel spec would assert on a moving
-  // target. These are journeys, not units — there are five of them.
+  // target. These are journeys, not units.
   workers: 1,
   fullyParallel: false,
   forbidOnly: !!process.env.CI,

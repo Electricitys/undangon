@@ -255,4 +255,5 @@ pnpm --filter web test:e2e        # five journeys, real browser
   lands.
 - **Offline check-in.** The idempotent endpoint is the groundwork.
 - **Repeatable content fields.** Still scalar-only; unrelated to this work but
-  still the blocker for galleries and gift accounts.
+  still the blocker for galleries. Not for gift accounts — that N is authored on
+  the canvas, not bound from data ([digital-gift.md](./digital-gift.md)).

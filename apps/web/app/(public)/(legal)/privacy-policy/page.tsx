@@ -90,6 +90,17 @@ export default function PrivacyPolicyPage() {
                 venue, or photographs of people. We store it because storing it
                 is the service.
               </p>
+              <p>
+                If you add a gift section (<em>kado digital</em>), that content
+                includes the <strong>bank or e-wallet account details you type
+                into it</strong>. Two things follow, and both are worth being
+                blunt about: they are <strong>published</strong>, not merely
+                stored — anyone who opens your invitation can read and copy them,
+                which is the entire point of the feature — and we treat them like
+                any other text on your page. We do not verify them, we cannot
+                correct them, and putting the wrong number there means guests
+                send money to the wrong account.
+              </p>
 
               <h3>Guest lists and RSVP replies</h3>
               <p>
@@ -171,6 +182,15 @@ export default function PrivacyPolicyPage() {
                 processor, and we will receive only the outcome of a transaction
                 — never your full card number. This policy will be updated
                 before that goes live.
+              </p>
+              <p>
+                <strong>A gift section is not a payment.</strong> It displays
+                account details you chose to publish; a guest who sends you money
+                does so directly, from their bank or wallet to yours. Undangon
+                does not sit in the middle of that transfer, and never receives,
+                holds, routes or learns the amount of it — so there is no
+                transaction record here to give you, and nothing for us to
+                refund or reverse if something goes wrong.
               </p>
             </>
           ),

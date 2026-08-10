@@ -398,7 +398,7 @@
         <p>Every plugin can contribute up to three things: a <strong>GrapesJS init</strong> (blocks, components, traits, commands), a <strong>sidebar panel</strong>, and a <strong>canvas overlay</strong> — all through one <code>Plugin</code> type. Each declares an <code>environments</code> list (<code>editor</code> / <code>preview</code> / <code>production</code>) gating where its init runs, so runtime plugins wire up the same behaviour on every surface.</p>
         <ul class="clean">
           <li><b>Package defaults</b> — Blocks (grids, headers, text, image, link, video, map), Layers, DataSources, CanvasViewport, General</li>
-          <li><b>App-added</b> — AssetManager, FontPicker, Cover/Audio block, RSVP block, Wishes block</li>
+          <li><b>App-added</b> — AssetManager, FontPicker, Cover/Audio block, RSVP block, Wishes block, Digital Gift block</li>
         </ul>
         <p style="margin-top:.8rem;">The <b>interactive</b> runtime blocks — Cover, RSVP and Wishes — carry a serialized <code>script</code>, which is the only mechanism GrapesJS offers for behaviour that survives a headless render. Two rules apply to both: declare markup as component <b>definitions</b> (a string is parsed with <code>DOMParser</code>, which does not exist in Node, so it 500s the published page once placed), and treat a missing <code>[data-env]</code> as <b>the editor</b> — defaulting it to production makes each block take a rendered page’s branch on the canvas, where it cannot be styled.</p>
         <ul class="clean">
@@ -675,7 +675,8 @@
           <tr><td>Teams / spaces</td><td><span class="status s-good">Built</span></td><td>personal + shared spaces, switcher, <code>/teams</code> member management, team-scoped content &amp; access control; a shared team is <b>bought</b>, not created</td></tr>
           <tr><td>Wishes / guestbook (<i>Ucapan &amp; Doa</i>)</td><td><span class="status s-good">Built</span></td><td>a <code>wishes</code> collection, an open anonymous write guarded by honeypot + link quarantine + duplicate suppression + a per-invitation ceiling, a moderation tab, and an editor block that renders its list by cloning a designer-styled template item</td></tr>
           <tr><td>RSVP + unique guest codes</td><td><span class="status s-good">Built</span></td><td><code>guests</code> collection, per-guest capability code, <code>/i/[slug]?to=</code> personalised render through a reserved <code>guest</code> data source, an RSVP block a designer places, a <code>{{token}}</code> WhatsApp composer, and QR check-in on an account-free usher link</td></tr>
-          <tr><td>Automated tests</td><td><span class="status s-good">Built</span></td><td>308 Payload integration tests (vitest) across 25 specs, 59 editor unit tests, and 22 Playwright journeys in <code>apps/web</code></td></tr>
+          <tr><td>Digital gift (<i>Kado Digital</i>)</td><td><span class="status s-good">Built</span></td><td>bank + e-wallet accounts with copy-to-clipboard and a QRIS image, as two component types a designer composes on the canvas. <b>No new data anywhere</b> — no collection, no endpoint, no migration — and no payment gateway: the platform does not stand between guest and couple</td></tr>
+          <tr><td>Automated tests</td><td><span class="status s-good">Built</span></td><td>308 Payload integration tests (vitest) across 25 specs, 59 editor unit tests, and 25 Playwright journeys in <code>apps/web</code></td></tr>
           <tr><td>Customer/designer differentiation</td><td><span class="status s-good">Built</span></td><td>role enum, server-side route guards, role-aware grouped nav, per-resource editor plugin sets, customer catalog vs. designer authoring</td></tr>
           <tr><td>Public legal &amp; trust surface</td><td><span class="status s-good">Built</span></td><td>9 documents + <code>/legal</code> index under <code>app/(public)/(legal)/</code>, generated from one registry; UU PDP-first, GDPR-structured. Sitemap + robots exclude <code>/i/</code></td></tr>
           <tr><td>Billing &amp; plans (manually operated)</td><td><span class="status s-good">Built</span></td><td>typed plans + <code>subscriptions</code>/<code>orders</code>; team-scoped entitlement resolver; <b>five enforced limits</b>; real <code>/billing</code>; data-driven <code>/pricing</code>; admin order queue + grant screens</td></tr>
@@ -734,8 +735,9 @@
       <p>The stated priorities, sequenced with the groundwork each one depends on.</p>
       <h3 class="subhead">Event features — the near-term product bets</h3>
       <p>What makes a digital invitation useful <em>as an event tool</em> rather than a pretty page,
-        and what the Indonesian market expects. Three of the four are now <b>built</b>; only the digital
-        gift remains, and it is the one waiting on a repeater.</p>
+        and what the Indonesian market expects. <b>All four are now built</b>, and none of them
+        needed an external service — no email adapter, no WhatsApp gateway, no payment gateway.
+        That is what kept them cheap, and it is worth preserving in whatever comes next.</p>
     </div>
     <div class="timeline">
       <div class="phase done">
@@ -746,12 +748,12 @@
           <p class="need"><b>Delivery is a <code>wa.me</code> deep link from the host&rsquo;s own phone</b> — no gateway, no Meta verification, no per-message cost, nothing that can get a number banned. Deliberately not built: email (there is no email adapter in the codebase at all), automated WhatsApp, and offline check-in.</p>
         </div>
       </div>
-      <div class="phase future">
+      <div class="phase done">
         <div class="num">2</div>
         <div class="phase-body">
-          <h3>Digital gift / cashless (kado digital)</h3>
-          <p>Bank and e-wallet accounts with copy-to-clipboard, plus a QRIS image. Near-universal in Indonesian wedding invitations.</p>
-          <p class="need"><b>Needs:</b> a <em>repeatable</em> content field type, which today&rsquo;s scalar-only binding does not support — so a repeater block comes first. No external service for the display itself; a payment gateway only if the platform intermediates the money.</p>
+          <h3>Digital gift / cashless (<i>Kado Digital</i>) <span class="status s-good">Built</span></h3>
+          <p>Bank and e-wallet accounts with copy-to-clipboard, plus a QRIS image. Near-universal in Indonesian wedding invitations. It shipped as <b>two component types and no new data at all</b> — no collection, no endpoint, no migration, no panel tab. Each account is its own block a designer drags in, and the values are ordinary inline-editable text nodes; the QRIS rides the existing <code>type: "image"</code> node, which already carries the asset picker and the bind-to-content-field button.</p>
+          <p class="need"><b>It did not need the repeater this entry used to name as its prerequisite.</b> A repeater is for N of a <em>record</em>; a gift section needs N of a <em>component</em>, which GrapesJS has always had. Check which of the two a &ldquo;repeatable&rdquo; request actually is before pricing the repeater into it. And no payment gateway: the platform does not stand between guest and couple, so nothing here receives, holds or processes money.</p>
         </div>
       </div>
       <div class="phase done">
@@ -759,7 +761,7 @@
         <div class="phase-body">
           <h3>Wishes — <i>Ucapan &amp; Doa</i> <span class="status s-good">Built</span></h3>
           <p>A public wall on the published page: anyone with the link writes a name, a message and an optional self-declared attendance; the host hides, deletes or closes submissions. <b>Free on every plan</b>, deliberately — the RSVP block is inert on a free team (<code>maxGuests: 0</code> ⇒ no codes ⇒ every visitor sees &ldquo;open this from your personal link&rdquo;), so this is the free tier&rsquo;s only channel back from its readers.</p>
-          <p class="need"><b>Never called &ldquo;buku tamu&rdquo;</b> — in an Indonesian venue that is the book at the door, and <i>that</i> is already built here as QR check-in. The list renders <b>client-side from a styled template item</b>, so it did not wait on the repeater that still blocks the digital gift. And it is the first anonymous write with <b>no capability in front of it</b>, which turned the rate limiter from a backstop into a primary control — <code>/security</code> and the limiter&rsquo;s own docstring were rewritten to stop claiming otherwise.</p>
+          <p class="need"><b>Never called &ldquo;buku tamu&rdquo;</b> — in an Indonesian venue that is the book at the door, and <i>that</i> is already built here as QR check-in. The list renders <b>client-side from a styled template item</b>, so it did not wait on the repeater that still blocks photo galleries. And it is the first anonymous write with <b>no capability in front of it</b>, which turned the rate limiter from a backstop into a primary control — <code>/security</code> and the limiter&rsquo;s own docstring were rewritten to stop claiming otherwise.</p>
         </div>
       </div>
       <div class="phase done">
@@ -772,7 +774,7 @@
       </div>
     </div>
     <div class="col">
-      <p style="margin-top:.4rem; font-size:.92rem;">Gallery and repeatable content fields are a shared prerequisite for the digital gift and for photo galleries generally: the current binding is scalar-only.</p>
+      <p style="margin-top:.4rem; font-size:.92rem;">Repeatable content fields remain unbuilt and remain the prerequisite for <b>photo galleries</b>: the current binding is scalar-only. They are no longer a prerequisite for the digital gift — see the note there on why N-of-a-component and N-of-a-record are different problems.</p>
       <h3 class="subhead">Platform roadmap</h3>
     </div>
     <div class="timeline">
@@ -889,7 +891,7 @@
         <span class="sev med">Editor</span>
         <div>
           <span class="rk-t">Content fields are scalar-only</span>
-          <p>Repeatable fields (galleries, gift accounts, an agenda) need a GrapesJS data-collection repeater. This blocks the digital-gift roadmap item and photo galleries, and is the most-requested shape.</p>
+          <p>Repeatable fields (galleries, an agenda) need a GrapesJS data-collection repeater. This blocks photo galleries, and is the most-requested shape. It used to be recorded as blocking the digital gift too; it never did — the constraint is N of a <em>record</em>, and gift accounts are N of a <em>component</em>, authored on the canvas.</p>
         </div>
       </div>
       <div class="risk">

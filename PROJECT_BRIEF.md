@@ -91,7 +91,7 @@ Every plugin can contribute up to three things through one `Plugin` type
 
 Each plugin also declares an **`environments`** list (`editor` / `preview` / `production`) that
 gates *where its GrapesJS init runs*. Editing plugins default to editor-only; runtime/styling
-plugins (fonts, cover block) opt into all three so preview and production wire up the same
+plugins (fonts, cover, RSVP, wishes, gift) opt into all three so preview and production wire up the same
 behavior the editor shows. Registered once in a single app registry
 (`apps/web/components/pages/editor/editor-config.tsx`), with the render-time subset kept in a
 server-safe `runtime-plugins.ts`.
@@ -100,8 +100,10 @@ Registered plugins:
 
 - Package defaults: `Blocks` (grids, headers, text, image, link, video, map), `Layers`,
   `DataSources`, `CanvasViewport` (auto-fit), `General`.
-- App-added: `AssetManager`, `FontPicker`, `Cover/Audio` block (wedding cover screen +
-  background audio) — the cover block now runs on every surface via `environments`.
+- App-added: `AssetManager`, `FontPicker`, and the four runtime blocks — `Cover/Audio` (wedding
+  cover screen + background audio), `RSVP`, `Wishes`, `Digital Gift` — each of which runs on every
+  surface via `environments`, because a block whose script never wires up on the published page is
+  a block that only works on the canvas.
 - Template editor only: `ContentFields` (see below).
 
 Plugin sets are **per resource**, chosen through `ResourceEditorConfig` in `resource-editor.tsx`
@@ -394,7 +396,8 @@ edits still don't propagate. There is now a `template` relationship, but it is *
 | Teams / spaces | ✅ Built | personal + shared spaces, switcher, `/teams` member management, team-scoped content & access control; a shared team is **bought**, not created — direct `POST /teams` is closed to customers |
 | Wishes / guestbook (*Ucapan & Doa*) | ✅ Built | `wishes` collection, an open anonymous write with honeypot + link quarantine + duplicate suppression + per-invitation cap, a moderation tab, and an editor block that renders its list by cloning a styled template item — [deep dive](./docs/features/guestbook-wishes.md) |
 | RSVP + unique guest codes | ✅ Built | `guests` collection, per-guest capability code, `/i/[slug]?to=` personalised render through a reserved `guest` data source, an RSVP block a designer places, a `{{token}}` WhatsApp composer, and QR check-in on an account-free usher link — [deep dive](./docs/features/rsvp-guests.md) |
-| Automated tests | ✅ Built | 308 Payload integration tests (vitest) across 25 specs, 59 editor unit tests, and 22 Playwright journeys in `apps/web` |
+| Digital gift (*Kado Digital*) | ✅ Built | bank + e-wallet accounts with copy-to-clipboard and a QRIS image, as two component types a designer composes on the canvas. **No new data anywhere** — no collection, no endpoint, no migration — and no payment gateway: the platform does not stand between guest and couple — [deep dive](./docs/features/digital-gift.md) |
+| Automated tests | ✅ Built | 308 Payload integration tests (vitest) across 25 specs, 59 editor unit tests, and 25 Playwright journeys in `apps/web` |
 | Customer/designer differentiation | ✅ Built | role enum, server-side route guards, role-aware grouped nav, per-resource editor plugin sets, customer catalog vs. designer authoring |
 | Public legal & trust surface | ✅ Built | 9 documents + `/legal` index under `app/(public)/(legal)/`, generated from one registry; UU PDP-first, GDPR-structured. Sitemap + robots exclude `/i/` |
 | Billing & plans (manually operated) | ✅ Built | typed plans + `subscriptions`/`orders`; team-scoped entitlement resolver; **six enforced limits** (invitations, templates, saved blocks, storage, seats, watermark) plus guests and check-in; real `/billing`; data-driven `/pricing`; admin order queue + grant screens |
@@ -448,9 +451,9 @@ named plainly in the monetization doc, and the two biggest are **payouts** and
 ### 9a. Event features — the near-term product bets
 
 These are the features that make a digital invitation useful *as an event tool* rather than a
-pretty page, and they are what the Indonesian market expects. The first is now **built**; the
-remaining three still need an external service or a new public write path — call that out in any
-estimate.
+pretty page, and they are what the Indonesian market expects. **All four are now built.** None of
+them needed an external service in the end — no email adapter, no WhatsApp gateway, no payment
+gateway — which is what kept them cheap and is worth preserving in whatever comes next.
 
 1. ~~**RSVP + unique guest codes.**~~ **Done.** A `guests` collection, a per-guest capability code
    reached via `/i/[slug]?to=CODE`, and a reserved `guest` data source injected at render beside
@@ -464,11 +467,19 @@ estimate.
    *Deliberately not built:* email (there is no email adapter in the codebase at all), automated
    WhatsApp, and offline check-in.
    → [`docs/features/rsvp-guests.md`](./docs/features/rsvp-guests.md)
-2. **Digital gift / cashless (kado digital).** Bank and e-wallet accounts with copy-to-clipboard,
-   plus a QRIS image. Near-universal in Indonesian wedding invitations. Cheap once content fields
-   support a **repeatable** field type — which today's scalar-only binding does not, so this needs a
-   repeater block (GrapesJS data collections) first. *Needs:* no external service for the display
-   itself; a payment gateway only if the platform wants to intermediate the money.
+2. ~~**Digital gift / cashless (kado digital).**~~ **Done.** Bank and e-wallet accounts with
+   copy-to-clipboard, plus a QRIS image. It shipped **without** the repeater this entry used to
+   name as its prerequisite, because that prerequisite did not apply: a repeater is needed for N of
+   a *record*, and a gift section needs N of a *component* — which GrapesJS has always had. Each
+   account is its own component type with its own entry in the Blocks panel, so a designer adds a
+   third rekening by dragging one in, and the values are ordinary inline-editable text nodes rather
+   than traits. The QRIS rides the existing `type: "image"` node, which already carries the asset
+   picker and the bind-to-content-field button. **No collection, no endpoint, no migration, no
+   panel tab** — and no payment gateway: the platform does not stand between guest and couple, so
+   nothing here receives, holds or processes money.
+   *Deliberately not built:* a "confirm you sent a gift" log, bank logos, and the collapsed
+   "Kirim Hadiah" reveal (a wrapper around the block, not part of it).
+   → [`docs/features/digital-gift.md`](./docs/features/digital-gift.md)
 3. ~~**Wishes / guestbook.**~~ **Done, and called *Ucapan & Doa* — never "buku tamu",** because in an
    Indonesian venue that is the book at the door and *that* is already built here as QR check-in.
    A public wall on the published page: anyone with the link writes a name, a message and an
@@ -486,8 +497,9 @@ estimate.
    is not in every browser and venues are dark — and the scan endpoint is idempotent, which is what
    would make an offline queue cheap to add. **Offline tolerance is still not built.**
 
-Gallery/repeatable content fields are a shared prerequisite for (2) and for photo galleries
-generally: the current binding is scalar-only.
+Repeatable content fields remain unbuilt and remain the prerequisite for **photo galleries**: the
+current binding is scalar-only. They are no longer a prerequisite for (2) — see the note there on
+why N-of-a-component and N-of-a-record are different problems.
 
 ### 9b. Platform roadmap
 
@@ -649,9 +661,12 @@ generally: the current binding is scalar-only.
 - **[Product] Designer identity is still thin.** The split is now enforced (route guards, nav,
   editor surfaces), but `designer` is a role flag, not an identity: no public profile, no portfolio,
   no payout details. A marketplace needs all three.
-- **[Editor] Content fields are scalar-only.** Repeatable fields (galleries, gift accounts, an
-  agenda) need a GrapesJS data-collection repeater. This blocks two roadmap items (§9a.2 and photo
-  galleries), and is the most-requested shape.
+- **[Editor] Content fields are scalar-only.** Repeatable fields (galleries, an agenda) need a
+  GrapesJS data-collection repeater. This blocks photo galleries, and is the most-requested shape.
+  It used to be recorded as blocking digital gift too; it never did. The constraint is N of a
+  *record*, and gift accounts are N of a *component*, authored on the canvas — so they shipped as
+  two component types and no new data at all. Check which of the two a "repeatable" request
+  actually is before pricing the repeater into it.
 - **[Seats] The read/write split is powerful and therefore dangerous.** `contentManage`,
   `userCanManageContent`, `canManageMedia`, `attachTeamBeforeChange` and
   `POST /invitations/from-template` all now scope writes to *seated* members, while reads stay
@@ -759,7 +774,8 @@ generally: the current binding is scalar-only.
 - **Marketplace — web:** `app/(public)/marketplace/{page,[slug]/page,b/[slug]/page,p/[slug]/page}.tsx`, `components/pages/marketplace/listing-card.tsx`, `components/pages/public/marketplace-data.ts`, `components/pages/panel/{use-template-dialog,marketplace-listing-card}.tsx` (one card drives all three kinds — and **the one file that converts rupiah ↔ minor units**), `components/pages/editor/plugins/block-library/`, `app/(auth)/(panel)/blocks/`, `app/(auth)/(panel-editor)/blocks/`, `app/(auth)/(panel)/studio/earnings/page.tsx`, `app/(auth)/(panel)/admin/marketplace/page.tsx`
 - **Guests / RSVP / check-in:** collection `apps/api/src/collections/Guests/{index,access,hooks,code,messages}.ts`; endpoints `Guests/endpoints/{guest-public,guests-bulk,checkin}.ts` (mounted on `Invitations`); quota `enforceGuestQuota` + `apps/api/src/utils/rate-limit.ts`; pure modules `packages/editor/src/{guest-fields,guest-message}/` and `packages/editor/src/data-sources/reserved.ts` (the reserved-source lock, checked in three panel places); panel `apps/web/components/pages/panel/guests/`; public `app/(public)/i/[slug]/{page.tsx,qr/[code]/route.ts}` and `app/(public)/checkin/[code]/`; editor block `components/pages/editor/plugins/rsvp-block.tsx`; deep dive `docs/features/rsvp-guests.md`
 - **Wishes / *Ucapan & Doa*:** collection `apps/api/src/collections/Wishes/{index,access,hooks,statuses}.ts`; endpoints `Wishes/endpoints/wishes-public.ts` (mounted on `Invitations`); moderation is plain REST, guarded by collection + **field-level** access rather than a custom writer; block `apps/web/components/pages/editor/plugins/wishes-block.tsx`; panel `components/pages/panel/wishes/wishes-panel.tsx`; deep dive `docs/features/guestbook-wishes.md`
-- **Web E2E:** `apps/web/playwright.config.ts` + `apps/web/tests/e2e/` (`global-setup.ts` seeds two teams over the API and saves `storageState`; five journeys). Replaced the starter scaffolding that sat in `apps/api` asserting the Payload welcome page.
+- **Digital gift / *Kado Digital*:** block `apps/web/components/pages/editor/plugins/gift-block.tsx` — two component types (`srg-comp-gift-1` the section, `srg-comp-gift-account-1` one rekening, each with its own Blocks-panel entry, which is what replaces the repeater); **no collection, no endpoint, no migration, no panel tab** — the accounts live in the project JSON like any other canvas content; deep dive `docs/features/digital-gift.md`
+- **Web E2E:** `apps/web/playwright.config.ts` + `apps/web/tests/e2e/` (`global-setup.ts` seeds two teams over the API and saves `storageState`; eight specs, 25 journeys). Replaced the starter scaffolding that sat in `apps/api` asserting the Payload welcome page.
 - **Seats:** cutoff + grace maths `apps/api/src/utils/team-seats.ts` (`effectiveSeats`, `seatedMemberIds`); **the write scope** `getWritableTeamIds` in `apps/api/src/utils/content-access.ts` — read stays team-wide, write narrows to seated; join flow `apps/api/src/collections/Teams/endpoints/team-join.ts` + `collections/TeamJoinRequests/`; web `components/pages/panel/teams/{buy-seats-dialog,join-link-card,join-team-flow}.tsx`, `app/(auth)/(focus)/join/[code]/`
 - **Billing & entitlements:** resolver `apps/api/src/utils/entitlements.ts` (`resolveTeamEntitlements`, `quotaError`) — **the only place anything asks what a team may do**; limits `apps/api/src/utils/quota-hooks.ts` (registered *after* `attachTeamBeforeChange`, which is what resolves `data.team`); plan shape `apps/api/src/collections/Plans/features.ts` (`PlanEntitlements`, `FREE_FALLBACK`, `INTERVAL_MONTHS`); provisioning `apps/api/src/collections/Orders/provisioning.ts`; endpoints `Orders/endpoints/order-request.ts`, `Plans/endpoints/plans-public.ts`, `Teams/endpoints/team-entitlements.ts`; seed `apps/api/src/seeds/plans.ts`; web `app/(auth)/(panel)/billing/page.tsx`, `components/pages/panel/billing/`, `app/(auth)/(panel)/admin/{orders,subscriptions}/`, `components/pages/public/public-plans.ts`, `components/pages/public/watermark.tsx`
 - **Shared headless renderer:** `packages/editor/src/render/render-project-data.ts` (`renderProjectData`)
