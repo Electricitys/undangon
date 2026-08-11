@@ -1,0 +1,18 @@
+{
+  // For the `tsx`-run generator CLIs, which is the only place this app's code is
+  // executed outside Next.
+  //
+  // The app's own config sets `"jsx": "preserve"`, because Next does the JSX
+  // transform itself. `tsx` has no such downstream step: it hands "preserve" to
+  // esbuild, which falls back to the *classic* runtime and emits
+  // `React.createElement` — so importing any component from a script dies with
+  // `ReferenceError: React is not defined`.
+  //
+  // The generator's render gate imports the runtime editor plugins, and those
+  // plugins carry a JSX `icon`, so this is on the path of every `gen:template`
+  // run rather than an edge case.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+  },
+}

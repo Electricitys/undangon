@@ -35,3 +35,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# `gen:template` output — a candidate to judge, not a source file. It becomes a
+# template by being reviewed and persisted, never by being committed.
+generated-*.json

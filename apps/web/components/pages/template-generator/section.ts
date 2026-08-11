@@ -1,4 +1,3 @@
-import Anthropic from "@anthropic-ai/sdk";
 import {
   assembleTemplate,
   EDITOR_SPEC,
@@ -9,6 +8,12 @@ import {
 import type { ComponentDefinition } from "@repo/editor/blocks";
 import type { ContentFieldDef } from "@repo/editor/content-fields";
 import type { DesignTokens, PlannedSection } from "./brief";
+import {
+  resolveBackend,
+  type ModelBackend,
+  type SystemBlock,
+  type Turn,
+} from "./model";
 
 /**
  * Stage ③ — the markup for one section.
@@ -34,23 +39,17 @@ import type { DesignTokens, PlannedSection } from "./brief";
  * answer: a generated imitation of the RSVP form would be a dead form.
  */
 
-const MODEL = "claude-opus-5";
-
-const client = () => new Anthropic();
-
 /**
  * The spec is the cached prefix. It is identical on every section call, so the
  * first section pays for it and the rest read it — which is most of why
  * per-section generation is affordable.
  */
-const systemFor = (tokens: DesignTokens) => [
+const systemFor = (tokens: DesignTokens): SystemBlock[] => [
   {
-    type: "text" as const,
     text: EDITOR_SPEC,
-    cache_control: { type: "ephemeral" as const },
+    cache: true,
   },
   {
-    type: "text" as const,
     text: `You are writing **one section** of an invitation page — a single component
 definition object, not a whole project. Return only that object as JSON.
 
@@ -71,7 +70,7 @@ ${tokens.contentFields.map((f) => `  content.values.${f.name} — ${f.label}`).j
 
 Bind anything a couple would change. A bound node has \`editable: false\`, no
 children, and a \`content\` of \`{ "type": "data-variable", "path": "…", "defaultValue": "" }\`.`,
-    cache_control: { type: "ephemeral" as const },
+    cache: true,
   },
 ];
 
@@ -101,13 +100,16 @@ export const generateSection = async (
   planned: PlannedSection,
   tokens: DesignTokens,
   contentFields: ContentFieldDef[],
-  { maxAttempts = 3 }: { maxAttempts?: number } = {},
+  {
+    maxAttempts = 3,
+    backend = resolveBackend(),
+  }: { maxAttempts?: number; backend?: ModelBackend } = {},
 ): Promise<SectionResult> => {
   // Interactive roles are placed, never authored — no model call at all.
   const runtimeType = runtimeBlockForRole(planned.kind);
   if (runtimeType) return { section: { type: runtimeType }, attempts: 0 };
 
-  const messages: Anthropic.MessageParam[] = [
+  const messages: Turn[] = [
     {
       role: "user",
       content: `Section: ${planned.kind}
@@ -121,17 +123,11 @@ Return one component definition object as JSON.`,
   let lastProblems: ProjectProblem[] = [];
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    const response = await client().messages.create({
-      model: MODEL,
-      max_tokens: 8000,
+    const text = await backend.converse({
       system: systemFor(tokens),
       messages,
+      maxTokens: 8000,
     });
-
-    const text = response.content
-      .filter((block): block is Anthropic.TextBlock => block.type === "text")
-      .map((block) => block.text)
-      .join("");
 
     let section: ComponentDefinition;
     try {
@@ -192,9 +188,12 @@ export const generateSections = async (
   plan: PlannedSection[],
   tokens: DesignTokens,
   contentFields: ContentFieldDef[],
+  backend: ModelBackend = resolveBackend(),
 ): Promise<{ sections: ComponentDefinition[]; failures: string[] }> => {
   const settled = await Promise.allSettled(
-    plan.map((planned) => generateSection(planned, tokens, contentFields)),
+    plan.map((planned) =>
+      generateSection(planned, tokens, contentFields, { backend }),
+    ),
   );
 
   const sections: ComponentDefinition[] = [];

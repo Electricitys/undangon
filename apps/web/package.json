@@ -11,8 +11,8 @@
     "check-types": "tsc --noEmit",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
-    "gen:brief": "tsx components/pages/template-generator/cli.ts",
-    "gen:template": "tsx components/pages/template-generator/cli-template.ts"
+    "gen:brief": "tsx --tsconfig tsconfig.scripts.json components/pages/template-generator/cli.ts",
+    "gen:template": "tsx --tsconfig tsconfig.scripts.json components/pages/template-generator/cli-template.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.72.0",

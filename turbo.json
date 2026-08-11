@@ -2,6 +2,14 @@
   "$schema": "https://turborepo.com/schema.json",
   "ui": "tui",
   "globalEnv": ["NODE_ENV"],
+  // Read by the template generator to choose a model transport. Pass-through
+  // rather than `globalEnv` because they are credentials and a switch between two
+  // equivalent transports — neither belongs in a cache key.
+  "globalPassThroughEnv": [
+    "ANTHROPIC_API_KEY",
+    "ANTHROPIC_AUTH_TOKEN",
+    "GEN_BACKEND"
+  ],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],

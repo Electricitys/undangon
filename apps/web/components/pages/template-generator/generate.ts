@@ -1,5 +1,3 @@
-import Anthropic from "@anthropic-ai/sdk";
-import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import {
   paletteProblems,
   runtimeBlockForRole,
@@ -13,6 +11,7 @@ import {
   type GenerationPrompt,
   type SectionPlan,
 } from "./brief";
+import { resolveBackend, type ModelBackend } from "./model";
 
 /**
  * Stages ① and ② of the template generator: design tokens, then a section plan.
@@ -28,9 +27,6 @@ import {
  * it, because `/accessibility` commits to AA publicly and a low-contrast palette
  * propagates into every section downstream.
  */
-
-/** The model. Not configurable by accident — a downgrade here is a quality cliff. */
-const MODEL = "claude-opus-5";
 
 /**
  * Shared across both calls so the second one reads the first's cache.
@@ -54,12 +50,6 @@ const controlTable = CONTENT_FIELD_CONTROLS.map(
   (c) => `  ${c.value} → ${c.type}`,
 ).join("\n");
 
-const client = () =>
-  new Anthropic({
-    // Resolves ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN, or an `ant auth login`
-    // profile — so a zero-arg construction is correct and a key is never inlined.
-  });
-
 const userTurn = ({ look, mood, description }: GenerationPrompt) =>
   `Look: ${look}\nMood: ${mood}\nDescription: ${description}`;
 
@@ -79,6 +69,7 @@ export type TokensResult = {
  */
 export const generateDesignTokens = async (
   prompt: GenerationPrompt,
+  backend: ModelBackend = resolveBackend(),
 ): Promise<TokensResult> => {
   const system = `${HOUSE_STYLE}
 
@@ -101,20 +92,12 @@ editor — declare one for everything a couple would change (names, dates, times
 venue, cover photo). \`control\` and \`type\` must pair exactly:
 ${controlTable}`;
 
-  const response = await client().messages.parse({
-    model: MODEL,
-    max_tokens: 8000,
-    // `thinking` is deliberately absent. On Claude Opus 5 adaptive thinking is
-    // the default, so omitting it is equivalent to asking for it — and the SDK's
-    // non-beta typings still only admit the older `enabled`/`disabled` literals,
-    // so spelling it out would not compile.
-    system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
-    messages: [{ role: "user", content: userTurn(prompt) }],
-    output_config: { format: zodOutputFormat(DesignTokensSchema) },
+  const tokens = await backend.structured({
+    system,
+    user: userTurn(prompt),
+    maxTokens: 8000,
+    schema: DesignTokensSchema,
   });
-
-  const tokens = response.parsed_output;
-  if (!tokens) throw new Error("Model returned no parseable design tokens.");
 
   // The control/type pairing is fixed, and a schema union would report it as a
   // shape error rather than as the specific, fixable mistake it is.
@@ -152,6 +135,7 @@ export type PlanResult = {
 export const generateSectionPlan = async (
   prompt: GenerationPrompt,
   tokens: DesignTokens,
+  backend: ModelBackend = resolveBackend(),
 ): Promise<PlanResult> => {
   const system = `${HOUSE_STYLE}
 
@@ -166,27 +150,17 @@ insides.
 A \`cover\` belongs first when the invitation has one. Six to nine sections is
 usually right — an invitation is scrolled on a phone, not explored.`;
 
-  const response = await client().messages.parse({
-    model: MODEL,
-    max_tokens: 4000,
-    // Adaptive by default — see the note in `generateDesignTokens`.
-    system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
-    messages: [
-      {
-        role: "user",
-        content: `${userTurn(prompt)}
+  const plan = await backend.structured({
+    system,
+    user: `${userTurn(prompt)}
 
 The design system already chosen (for tone, not for you to restate):
 ${tokens.rationale}
 Title: ${tokens.title} · Category: ${tokens.category}
 Fields the customer will fill: ${tokens.contentFields.map((f) => f.name).join(", ")}`,
-      },
-    ],
-    output_config: { format: zodOutputFormat(SectionPlanSchema) },
+    maxTokens: 4000,
+    schema: SectionPlanSchema,
   });
-
-  const plan = response.parsed_output;
-  if (!plan) throw new Error("Model returned no parseable section plan.");
 
   const runtimeBlocks = plan.sections.flatMap((section) => {
     const type = runtimeBlockForRole(section.kind);

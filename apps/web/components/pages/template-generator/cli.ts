@@ -22,6 +22,7 @@ import {
 } from "./generate";
 import { runtimeBlockForRole } from "@repo/editor/spec";
 import type { GenerationPrompt } from "./brief";
+import { resolveBackend } from "./model";
 
 const DEFAULT_PROMPT: GenerationPrompt = {
   look: "airy, lots of whitespace, thin serif headings, muted sage and cream",
@@ -50,14 +51,20 @@ const main = async () => {
     console.log(dim("No arguments given — using the reference brief.\n"));
   }
 
+  const backend = resolveBackend();
+
   console.log(bold("Brief"));
   console.log(`  look:        ${prompt.look}`);
   console.log(`  mood:        ${prompt.mood}`);
-  console.log(`  description: ${prompt.description}\n`);
+  console.log(`  description: ${prompt.description}`);
+  console.log(`  ${dim(`via ${backend.name}`)}\n`);
 
   // ── Stage ① ──────────────────────────────────────────────────────────────
   console.log(dim("① design tokens…"));
-  const { tokens, contrast, fieldProblems } = await generateDesignTokens(prompt);
+  const { tokens, contrast, fieldProblems } = await generateDesignTokens(
+    prompt,
+    backend,
+  );
 
   console.log(`\n${bold(tokens.title)} ${dim(`(${tokens.category})`)}`);
   console.log(dim(`  ${tokens.rationale}\n`));
@@ -101,7 +108,11 @@ const main = async () => {
 
   // ── Stage ② ──────────────────────────────────────────────────────────────
   console.log(dim("\n② section plan…\n"));
-  const { plan, runtimeBlocks } = await generateSectionPlan(prompt, tokens);
+  const { plan, runtimeBlocks } = await generateSectionPlan(
+    prompt,
+    tokens,
+    backend,
+  );
 
   console.log(bold("  Running order"));
   plan.sections.forEach((section, index) => {
@@ -118,9 +129,12 @@ const main = async () => {
   console.log(
     `\n${green("  ✓")} ${runtimeBlocks.length} of ${plan.sections.length} sections are existing blocks — placed, not generated.`,
   );
+  const spent = backend.cost();
   console.log(
     dim(
-      `\nNothing was persisted. Stage ③ (per-section markup) is not built yet.\n`,
+      `\nNothing was persisted. Run \`gen:template\` for the whole pipeline.${
+        spent === null ? "" : ` Cost: $${spent.toFixed(3)}.`
+      }\n`,
     ),
   );
 };
@@ -128,10 +142,10 @@ const main = async () => {
 main().catch((error: unknown) => {
   const message = error instanceof Error ? error.message : String(error);
   console.error(red(`\n${message}`));
-  if (/api[_ ]?key|authentication/i.test(message)) {
+  if (/api[_ ]?key|authentication|not on PATH/i.test(message)) {
     console.error(
       dim(
-        "\nSet ANTHROPIC_API_KEY, or run `ant auth login` — the client picks up either.",
+        "\nEither set ANTHROPIC_API_KEY (or `ant auth login`) to use the SDK, or\ninstall the `claude` CLI to run on a Claude Code subscription.",
       ),
     );
   }

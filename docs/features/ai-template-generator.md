@@ -34,8 +34,34 @@ pnpm --filter web gen:template   # all four — writes generated-<ts>.json
 ```
 
 Both take `"<look>" "<mood>" "<description>"`, or fall back to a reference brief.
-Needs `ANTHROPIC_API_KEY` or an `ant auth login` profile — the client resolves
-either, so no key is ever inlined.
+
+### Two transports
+
+The prompts, the schemas and every gate are identical across both; the only thing
+that varies is how the bytes reach the model (`model.ts`).
+
+| | when | structured output |
+|---|---|---|
+| **`sdk`** | `ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN` is set | `output_config.format` |
+| **`claude-cli`** | otherwise, if `claude` is on `PATH` | `--json-schema` |
+
+`GEN_BACKEND=sdk\|cli` forces one. The key wins by default because exporting one
+is an explicit choice, and the SDK is the transport a server-side generator would
+eventually use.
+
+**The CLI path exists because most people hold a Claude Code subscription rather
+than an API key** — and that, not any design problem, is why the generated output
+went unjudged for as long as it did. It runs `claude -p` with `--tools ""` (this
+is a model call, not an agent: a section writer that went off to read the repo
+would be generating from the wrong context), `--safe-mode` (the operator's local
+skills and hooks must not change what a template looks like), and a temp `cwd` —
+run from the repo, the CLI discovers `CLAUDE.md` and would hand the model this
+project's contributor guidance as context for designing a wedding invitation.
+
+Two things the CLI cannot express: `max_tokens` (its defaults are well above what
+any stage asks for) and `cache_control` (it manages its own caching). Neither
+affects correctness. It does report `total_cost_usd`, which the SDK path has no
+equivalent for, so a run prints its cost only on the CLI transport.
 
 **Nothing is persisted.** Creating the template row is deliberately absent: that
 is where the provenance rules bite (`private` first, owned by the platform space,
@@ -138,20 +164,36 @@ font actually loading. That holds with no API credentials, which is the point.
 
 Also verified by running: module resolution, the zod schemas, `zodOutputFormat`
 against **zod 4** (the SDK's helper calls `z.toJSONSchema`, so v4 is what it
-targets — the open risk in the plan), prompt assembly, and the client reaching the
-auth boundary.
+targets — the open risk in the plan), and prompt assembly.
 
-**Not verified: anything a model produces.** There were no credentials in the
-environment when this was written, so neither CLI has been run past the first API
-call. The question the whole design turns on is still open:
+### The question the design turned on, answered
 
 > Given *"elegant Javanese, sage and cream"*, does the model produce a palette
 > that passes AA, a running order a human would ship, and sections that survive
 > the gauntlet?
 
-Run `gen:brief` first — it is a few thousand tokens and answers most of it.
+Yes, on all three, first attempt, on the `claude-cli` transport:
 
-## Two typings notes
+- **Palette** passed AA with no repair, and every `control`/`type` pairing was
+  legal across 15 content fields — named and labelled in Indonesian, in the
+  register the house style asks for.
+- **Plan** came back as ten sections with `cover`, `rsvp`, `wishes` and `gift`
+  correctly identified as placed rather than authored, and notes carrying real
+  design discipline ("air is the motif… the calm has to come from spacing, not
+  ornament").
+- **Sections** — 9 of 9 passed the gauntlet. **Zero hex literals reached a node**:
+  all six colours appear only in the `:root` rule, with 65 `var(--…)` references
+  and 16 `data-variable` bindings across the tree. That is the single discipline
+  the whole recolour-by-one-rule design depends on, and it held unprompted.
+
+Stages ①② cost **$0.20**; all four cost **$0.65**. Run `gen:brief` first anyway —
+it is the cheap half and it is where a bad brief shows up.
+
+**Still not verified:** the SDK transport past its auth boundary, and whether a
+*failing* palette repairs — no run has produced one, so stage ①'s repair path is
+still unexercised (it does not exist yet; see *Not built*).
+
+## Three notes on the toolchain
 
 - **`thinking` is deliberately absent.** Adaptive thinking is the default on
   Claude Opus 5, so omitting it is equivalent to asking for it — and the SDK's
@@ -160,6 +202,13 @@ Run `gen:brief` first — it is a few thousand tokens and answers most of it.
 - **`output_config.format` is the key `.parse()` infers from.** Get it wrong and
   `parsed_output` types as `never` rather than erroring at the call site, which is
   a confusing five minutes.
+- **The CLIs run under `tsconfig.scripts.json`, not the app's config.** The app
+  sets `"jsx": "preserve"` because Next does the transform itself; `tsx` has no
+  such downstream step, so it hands "preserve" to esbuild, which falls back to the
+  *classic* runtime and emits `React.createElement`. The gauntlet imports the
+  runtime editor plugins and those carry a JSX `icon`, so without the override
+  every `gen:template` run dies on `ReferenceError: React is not defined` — at
+  import time, before stage ①, which is at least the cheap place to fail.
 
 ## Why it lives in `apps/web`
 
@@ -179,6 +228,7 @@ would change.
 ## Where things are
 
 - **Pure half:** `packages/editor/src/spec/{assemble,validate-project,palette,component-types}.ts`
+- **Transports:** `apps/web/components/pages/template-generator/model.ts`
 - **Model calls:** `apps/web/components/pages/template-generator/{generate,section}.ts`
 - **Render gate:** `.../gauntlet.ts` · **CLIs:** `.../cli.ts`, `.../cli-template.ts`
 - **The contract stage ③ is given:** [`editor-spec.md`](./editor-spec.md)

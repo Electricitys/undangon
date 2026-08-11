@@ -19,6 +19,7 @@ import { generateDesignTokens, generateSectionPlan } from "./generate";
 import { generateSections } from "./section";
 import { runGauntlet } from "./gauntlet";
 import type { GenerationPrompt } from "./brief";
+import { resolveBackend } from "./model";
 
 const DEFAULT_PROMPT: GenerationPrompt = {
   look: "airy, lots of whitespace, thin serif headings, muted sage and cream",
@@ -37,8 +38,14 @@ const main = async () => {
   const prompt: GenerationPrompt =
     look && mood && description ? { look, mood, description } : DEFAULT_PROMPT;
 
+  const backend = resolveBackend();
+  console.log(dim(`via ${backend.name}\n`));
+
   console.log(dim("① design tokens…"));
-  const { tokens, contrast, fieldProblems } = await generateDesignTokens(prompt);
+  const { tokens, contrast, fieldProblems } = await generateDesignTokens(
+    prompt,
+    backend,
+  );
 
   // Both are hard gates. Contrast especially: `/accessibility` commits to AA
   // publicly, and a bad palette propagates into every section below.
@@ -53,7 +60,11 @@ const main = async () => {
   console.log(green(`  ✓ ${tokens.title} — palette passes AA`));
 
   console.log(dim("\n② section plan…"));
-  const { plan, runtimeBlocks } = await generateSectionPlan(prompt, tokens);
+  const { plan, runtimeBlocks } = await generateSectionPlan(
+    prompt,
+    tokens,
+    backend,
+  );
   console.log(
     green(
       `  ✓ ${plan.sections.length} sections, ${runtimeBlocks.length} of them existing blocks`,
@@ -67,6 +78,7 @@ const main = async () => {
     plan.sections,
     tokens,
     contentFields,
+    backend,
   );
 
   if (failures.length) {
@@ -102,10 +114,13 @@ const main = async () => {
 
   const out = `generated-${Date.now()}.json`;
   writeFileSync(out, JSON.stringify(project, null, 2));
+  const spent = backend.cost();
   console.log(`\n${bold("Wrote")} ${out}`);
   console.log(
     dim(
-      "Nothing persisted. Load it in the editor and judge it before wiring up a template row.\n",
+      `Nothing persisted. Load it in the editor and judge it before wiring up a template row.${
+        spent === null ? "" : `\nCost: $${spent.toFixed(2)}.`
+      }\n`,
     ),
   );
 };
@@ -113,9 +128,11 @@ const main = async () => {
 main().catch((error: unknown) => {
   const message = error instanceof Error ? error.message : String(error);
   console.error(red(`\n${message}`));
-  if (/api[_ ]?key|authentication/i.test(message)) {
+  if (/api[_ ]?key|authentication|not on PATH/i.test(message)) {
     console.error(
-      dim("\nSet ANTHROPIC_API_KEY, or run `ant auth login`."),
+      dim(
+        "\nEither set ANTHROPIC_API_KEY (or `ant auth login`) to use the SDK, or\ninstall the `claude` CLI to run on a Claude Code subscription.",
+      ),
     );
   }
   process.exitCode = 1;
