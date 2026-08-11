@@ -2,6 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { request, type APIRequestContext } from "@playwright/test";
+import { EDITOR_SPEC } from "@repo/editor/spec";
 
 // `apps/web` is an ESM package (`"type": "module"` upstream), so `__dirname`
 // does not exist here. Derived rather than hardcoded so the path survives the
@@ -78,6 +79,16 @@ export type E2EFixtures = {
   };
   /** A published invitation carrying the **kado digital** section. */
   gift: {
+    invitationId: number;
+    slug: string;
+  };
+  /** A published invitation styled with classes the Tailwind scanner cannot see. */
+  utilities: {
+    invitationId: number;
+    slug: string;
+  };
+  /** The worked example from `EDITOR_SPEC`, published. */
+  specExample: {
     invitationId: number;
     slug: string;
   };
@@ -232,6 +243,65 @@ const projectWithWishes = () => projectWith([{ type: "srg-comp-wishes-1" }]);
  */
 const projectWithGift = () => projectWith([{ type: "srg-comp-gift-1" }]);
 
+/**
+ * Utility classes that appear **nowhere in the codebase** — the whole point.
+ *
+ * Tailwind's build-time scanner reads source files. A class a designer typed into
+ * the canvas, or a generator produced, exists only in the database, so the
+ * scanner never sees it: the page rendered correctly on the canvas (which runs
+ * the browser JIT) and published unstyled. `tailwind-runtime.ts` compiles these
+ * on the server at render time.
+ *
+ * If any of these ever gets hard-coded into a component, the test still passes
+ * and stops proving anything. Pick values no designer would type by hand.
+ */
+export const UNSCANNED_CLASSES = {
+  tracking: "tracking-[0.47em]",
+  bg: "bg-[#a3b18a]",
+  rotate: "rotate-[7deg]",
+} as const;
+
+/**
+ * The worked example out of `EDITOR_SPEC`, parsed straight from the prompt text.
+ *
+ * That example teaches a model more than all the prose around it, because a model
+ * copies its shape exactly. So it is the worst possible place for a mistake — and
+ * asserting it "looks right" is not enough. Seeding it as a real invitation and
+ * publishing it proves the thing that actually matters: **the example in the
+ * prompt renders.**
+ *
+ * `spec.test.ts` already checks it statically (seven keys, no HTML strings, only
+ * renderable types, legal control/type pairs). This is the other half — the
+ * headless renderer, the runtime plugins, and the Tailwind compiler, on the real
+ * published route.
+ */
+const projectFromSpecExample = () => {
+  const blocks = [...EDITOR_SPEC.matchAll(/```json\n([\s\S]*?)```/g)].map(
+    (match) => match[1]!,
+  );
+  const largest = blocks.sort((a, b) => b.length - a.length)[0]!;
+  return JSON.parse(largest) as Record<string, unknown>;
+};
+
+/** An invitation styled entirely with classes the Tailwind scanner cannot see. */
+const projectWithUnscannedUtilities = () =>
+  projectWith([
+    {
+      tagName: "div",
+      attributes: {
+        class: `${UNSCANNED_CLASSES.bg} ${UNSCANNED_CLASSES.rotate} p-6`,
+      },
+      components: [
+        {
+          tagName: "h1",
+          type: "text",
+          attributes: { class: `${UNSCANNED_CLASSES.tracking} text-[13px]` },
+          components: [{ type: "textnode", content: "Unscanned Utilities" }],
+        },
+      ],
+    },
+  ]);
+
 /** An invitation that is already live, so `/i/[slug]` renders it. */
 const seedInvitation = async (
   ctx: APIRequestContext,
@@ -323,6 +393,20 @@ async function globalSetup() {
     projectWithGift(),
   );
 
+  // --- Tailwind parity: classes that exist only in the database --------------
+  const utilitiesInvitation = await seedInvitation(
+    paid.ctx,
+    `E2E Utilities ${stamp()}`,
+    projectWithUnscannedUtilities(),
+  );
+
+  // --- The spec's own worked example, published -----------------------------
+  const specExampleInvitation = await seedInvitation(
+    paid.ctx,
+    `E2E Spec Example ${stamp()}`,
+    projectFromSpecExample(),
+  );
+
   // --- The free fixture: no saved list, unlimited quick send -----------------
   const free = await seedUser(admin, { maxGuests: 0, guestCheckin: false });
   const freeInvitation = await seedInvitation(free.ctx, `E2E Free ${stamp()}`);
@@ -352,6 +436,14 @@ async function globalSetup() {
     gift: {
       invitationId: giftInvitation.id,
       slug: giftInvitation.slug,
+    },
+    utilities: {
+      invitationId: utilitiesInvitation.id,
+      slug: utilitiesInvitation.slug,
+    },
+    specExample: {
+      invitationId: specExampleInvitation.id,
+      slug: specExampleInvitation.slug,
     },
   };
 

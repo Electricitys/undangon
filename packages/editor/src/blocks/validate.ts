@@ -57,6 +57,78 @@ export const assertNoHtmlStrings = (
   });
 };
 
+/** A page, in either shape GrapesJS round-trips. */
+type PageLike = {
+  /** Input shape: `{ name, component }`, where `component` may be a whole tree. */
+  component?: unknown;
+  /** Serialized shape: `{ id, name, frames: [{ id, component }] }`. */
+  frames?: unknown;
+  [key: string]: unknown;
+};
+
+/**
+ * The same invariant, applied to a whole **project** rather than a block fragment.
+ *
+ * Blocks have been guarded since the marketplace shipped; templates and invitations
+ * never were, which left the identical landmine armed on the bigger surface — and
+ * the one a generator writes to. Verified rather than assumed: rendering each of the
+ * three shapes below through `renderProjectData` at `production` throws
+ * `DOMParser is not defined`.
+ *
+ * Both page shapes have to be walked, because GrapesJS accepts both and only ever
+ * emits the second:
+ *
+ * - `{ name, component: "<section>…</section>" }` — the *input* shape. The editor's
+ *   own bootstrap default is written this way, so it looks idiomatic and is fatal
+ *   the moment it reaches the server.
+ * - `{ id, name, frames: [{ id, component: { type: "wrapper", components: [...] } }] }`
+ *   — what a save produces.
+ *
+ * Tolerant of anything malformed: a page that is not an object, or frames that are
+ * not an array, is skipped rather than thrown on. This runs on a write path, and its
+ * job is to catch the one failure it knows how to name — not to become a second,
+ * stricter schema that rejects documents the editor would have loaded fine.
+ */
+export const assertNoHtmlStringsInPages = (
+  pages: unknown,
+  path = "data.pages",
+): void => {
+  if (!Array.isArray(pages)) return;
+
+  pages.forEach((page, index) => {
+    if (!page || typeof page !== "object") return;
+    const node = page as PageLike;
+    const at = `${path}[${index}]`;
+
+    // The input shape. A string here is a whole page of markup.
+    if ("component" in node) {
+      assertNoHtmlStrings(node.component, `${at}.component`);
+      if (node.component && typeof node.component === "object") {
+        assertNoHtmlStrings(
+          (node.component as ComponentDefinition).components,
+          `${at}.component.components`,
+        );
+      }
+    }
+
+    if (!Array.isArray(node.frames)) return;
+
+    node.frames.forEach((frame, frameIndex) => {
+      if (!frame || typeof frame !== "object") return;
+      const component = (frame as { component?: unknown }).component;
+      const frameAt = `${at}.frames[${frameIndex}].component`;
+
+      assertNoHtmlStrings(component, frameAt);
+      if (component && typeof component === "object") {
+        assertNoHtmlStrings(
+          (component as ComponentDefinition).components,
+          `${frameAt}.components`,
+        );
+      }
+    });
+  });
+};
+
 /**
  * Structural check with a readable message, used by the API and the serializer.
  *

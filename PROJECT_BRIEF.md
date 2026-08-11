@@ -414,8 +414,8 @@ edits still don't propagate. There is now a `template` relationship, but it is *
 | Public legal & trust surface | ✅ Built | 9 documents + `/legal` index under `app/(public)/(legal)/`, generated from one registry; UU PDP-first, GDPR-structured. Sitemap + robots exclude `/i/` |
 | Billing & plans (manually operated) | ✅ Built | typed plans + `subscriptions`/`orders`; team-scoped entitlement resolver; **six enforced limits** (invitations, templates, saved blocks, storage, seats, watermark) plus guests and check-in; real `/billing`; data-driven `/pricing`; admin order queue + grant screens |
 | Team seats | ✅ Built | per-seat add-on priced from the plan; share link with owner approval (`team-join-requests`); 14-day grace then **read-only** for members beyond the count — enforced by a second team scope (`getWritableTeamIds`), never by removing anyone |
-| AI template generation | 🔭 Planned | no code or AI dependencies yet — [plan](./docs/features/ai-template-seeding.md) |
-| Editor specification (machine-readable) | 🔭 Planned | knowledge exists across registries; no generated spec — [plan](./docs/features/editor-specification.md) |
+| AI template generation | 🔶 Partial | stages ① and ② built (`pnpm --filter web gen:brief`): design tokens + section plan, enforced by structured outputs, palette gated on WCAG AA. Markup generation, assembly and persistence are not built — and the falsification run has not been done — [deep dive](./docs/features/ai-template-generator.md) |
+| Editor specification (machine-readable) | ✅ Built | `EDITOR_SPEC` in `packages/editor/src/spec/` — the contract a model is handed. Prose hand-written, every enumeration interpolated from the live registries, so it cannot drift silently. Its worked example is tested twice: statically, and by publishing it — [deep dive](./docs/features/editor-spec.md) |
 | ISO 27001 / 27701 alignment | 🔭 Planned | gap analysis written, no controls implemented — [plan](./docs/compliance/iso-27001-27701-roadmap.md) |
 | Designer marketplace | ✅ Built | listing lifecycle with admin review; three sale models behind **one** entitlement check per kind; the thing being sold gated by field access; **copy-on-use moved server-side**; public indexable `/marketplace` with a type facet; purchase → licence; designer earnings report. Payouts are still a manual reconciliation, and royalties for plan-included uses are counted but not priced |
 | Sellable blocks & packs | ✅ Built | a second sellable unit: save any section as a block, drop it into anything, sell it alone or in a matching pack. Anyone may save; selling needs the designer role **and** a plan that allows it. `blocks.content` gated by field access, and `POST /blocks/use/:id` is the only way to obtain a fragment — there is deliberately no anonymous by-slug route. Buying happens **inside the canvas**. A pack licence is resolved live, so growing a pack grows what past buyers hold — [detail](./docs/features/block-marketplace.md) |
@@ -515,15 +515,21 @@ why N-of-a-component and N-of-a-record are different problems.
 
 ### 9b. Platform roadmap
 
-0. **Editor specification — a generated, machine-readable contract.** One artifact
-   (`editor-spec.json` + a Markdown rendering) stating exactly what the editor accepts:
-   component vocabulary and which plugin `environments` gate each one, traits, the style
-   vocabulary the style manager can display, the `content` binding path and the full control
-   registry, and the **font catalogue** available to the SaaS (curated by mood, from the
-   Fontsource-backed service). Generated from the same registries the editor reads, with a CI
-   check that it cannot drift.
-   *Needs:* a `pnpm gen:spec` script in `packages/editor`. **Prerequisite for (1).**
-   → [`docs/features/editor-specification.md`](./docs/features/editor-specification.md)
+0. ~~**Editor specification — a machine-readable contract.**~~ **Done**, and smaller than this
+   entry planned. `EDITOR_SPEC` in `packages/editor/src/spec/` is the contract a model is handed:
+   the seven-key envelope, a **closed** component vocabulary, the three invariants that break a
+   published page, both reserved data sources, the control↔type pairing table, design tokens, and
+   one worked example. Shipped as an importable string rather than a JSON file, because it is a
+   prompt and has to be in the request.
+   The prose is hand-written — *why* a rule exists is the part a generator script could not produce
+   — while **every enumeration is interpolated from the live registries**, so adding a content-field
+   control grows the spec on its own and `spec.test.ts` fails if one goes missing. That is the half
+   of "generated, never hand-written" worth having, without the six-registry walker that kept this
+   unbuilt for months. It was also **not** blocking (1): the full vocabulary was only needed by the
+   brief-plus-composer design; a pipeline that emits `ProjectData` directly needs about a fifth of it.
+   *Deliberately excluded:* the style-manager property list (the spec teaches Tailwind classes, not
+   `styles[]` rules) and a mood-curated font catalogue (the picker is still the raw Fontsource list).
+   → [`docs/features/editor-spec.md`](./docs/features/editor-spec.md)
 1. **AI template seeding — filling the catalog before launch.** A two-sided marketplace launches
    empty; this is the pre-production measure that gives it stock. An operator supplies **look,
    mood and a description**; a model emits a strongly-typed *design brief* (palette, type, copy,
@@ -532,10 +538,23 @@ why N-of-a-component and N-of-a-record are different problems.
    validity holds by construction. Output is persisted `private` and published only after a human
    opens it in the editor. Seeded templates are labelled as platform templates, never attributed
    to invented designers.
-   *Needs:* the editor spec (0), a skeleton library, the brief schema + composer, and an
-   admin-only endpoint. *Later:* customer-facing prompt→template generation is the same pipeline
-   with the operator step removed.
-   → [`docs/features/ai-template-seeding.md`](./docs/features/ai-template-seeding.md)
+   **Stages ① and ② are built** — `pnpm --filter web gen:brief` turns a look/mood/description into
+   design tokens and a section plan, both enforced by structured outputs, with the palette gated on
+   WCAG AA because `/accessibility` commits to it publicly. Section kinds are `blocks.role`, so a
+   generated plan and a designer's block library speak one vocabulary, and the four interactive
+   roles (`cover`, `rsvp`, `wishes`, `gift`) are *placed* as existing components rather than
+   authored — a generated imitation of the RSVP form would be a dead form.
+   **The architecture above is superseded.** Skeleton-plus-composer was the right call before
+   Tailwind reached published pages; now that it does, the target is HTML-plus-Tailwind in a thin
+   envelope — a format models are strong at — so stage ③ generates markup per section against the
+   tokens and validates, rather than filling hand-authored skeletons. Structured outputs cannot
+   enforce it (`components` is recursive), which is exactly why the enforceable half shipped first.
+   *Still needed:* stage ③ (per-section markup), stage ④ (assembly + the validator gauntlet ending
+   in a headless render), persistence, and the operator UI. **And the falsification run itself —
+   there were no API credentials in the environment, so whether the output is any good is still an
+   open question.**
+   → [`docs/features/ai-template-generator.md`](./docs/features/ai-template-generator.md),
+   [`docs/features/ai-template-seeding.md`](./docs/features/ai-template-seeding.md)
 2. ~~**Designer marketplace.**~~ **Done.** Listing lifecycle with admin review, three sale models
    behind one entitlement check, an indexable public shop, purchase → licence, and a designer
    earnings report. The blocking prerequisite — client-side copy-on-use — was resolved by moving the
@@ -631,6 +650,18 @@ why N-of-a-component and N-of-a-record are different problems.
   same change — the limiter's docstring used to open "every anonymous route this guards is reached
   by an unguessable code", which stopped being true. Shared-storage rate limiting is the highest-value
   hardening item on the list.
+- **[Editor] Tailwind reaches the published page only because the server now compiles it.** The
+  canvas runs the Tailwind browser JIT, so every utility class works there; the published page used
+  to carry only what Next compiled by **scanning source files**, and a class a designer typed lives
+  in the database, which nothing scans. The four runtime blocks survived by accident — their classes
+  are hard-coded in `apps/web` source. Everything else published unstyled, discovered only after a
+  customer hit publish. `components/pages/public/tailwind-runtime.ts` now compiles the page's own
+  classes server-side (~1 KB, utilities only, ordered so a Style Manager edit still wins). Two things
+  to remember: the guard test's fixture uses classes that appear nowhere in the repo *on purpose* —
+  hard-code one and the test silently stops proving anything — and `@tailwindcss/node` must stay in
+  `serverExternalPackages`, because Turbopack cannot trace its native `lightningcss` binding and the
+  failure mode is a **500 on every published invitation**, not a build error.
+  → [`docs/refactors/editor-render-consistency.md`](./docs/refactors/editor-render-consistency.md)
 - **[Wishes] A wish is published third-party data with no writer-side takedown.** The customer can
   hide or delete; the person who *wrote* it can only ask them, or `privacy@`. The privacy policy says
   exactly that rather than implying self-service. Nothing sweeps an old wall either — same missing

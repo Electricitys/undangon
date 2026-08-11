@@ -28,6 +28,7 @@ export {
 
 export {
   assertNoHtmlStrings,
+  assertNoHtmlStringsInPages,
   assertValidFragment,
   fragmentProblem,
   InvalidFragmentError,

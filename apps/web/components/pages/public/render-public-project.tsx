@@ -14,6 +14,7 @@ import {
   requestOrigin,
 } from "@/components/pages/public/request-origin";
 import { UNDANGON_RUNTIME_PLUGINS } from "@/components/pages/editor/runtime-plugins";
+import { compileTailwindFor } from "@/components/pages/public/tailwind-runtime";
 import { Watermark } from "@/components/pages/public/watermark";
 import type { GuestValues } from "@repo/editor/guest-fields";
 
@@ -61,13 +62,27 @@ export async function renderPublicProject({
     guest,
   });
 
+  /**
+   * The utility classes the design uses, compiled here because nothing scans the
+   * database — see `tailwind-runtime.ts` for the whole story.
+   *
+   * Emitted **before** `css`, and that order is load-bearing: the utilities land
+   * in `@layer utilities` while the project's own rules are unlayered, so an
+   * explicit Style Manager edit always beats a utility class. Getting this
+   * backwards would make a designer's edit silently lose to a class they cannot
+   * see.
+   */
+  const utilities = await compileTailwindFor(html);
+
   return (
     <>
       <div
         data-env={env}
         data-guest-code={guest?.code || undefined}
         suppressHydrationWarning
-        dangerouslySetInnerHTML={{ __html: `<style>${css}</style>${html}` }}
+        dangerouslySetInnerHTML={{
+          __html: `<style>${utilities}${css}</style>${html}`,
+        }}
       />
       {loaded.watermark && <Watermark />}
     </>

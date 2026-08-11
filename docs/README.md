@@ -25,6 +25,13 @@ Supplementary docs. The high-level source of truth is [`../PROJECT_BRIEF.md`](..
   and QR check-in at the door.
 - [features/guestbook-wishes.md](./features/guestbook-wishes.md) — the public wishes wall: the
   system's first anonymous write with no capability in front of it, and the controls around it.
+- [features/ai-template-generator.md](./features/ai-template-generator.md) — stages ① and ② of the
+  generator: design tokens and a section plan, the half a model's output can actually be *enforced*
+  for. Includes what is verified and what is still an open question.
+- [features/editor-spec.md](./features/editor-spec.md) — the contract handed to a model that has to
+  emit a valid `ProjectData`: the seven-key envelope, a closed component vocabulary, the three
+  invariants that break a published page, and why the prose is hand-written while every enumeration
+  is interpolated from the live registries.
 - [features/block-locking.md](./features/block-locking.md) — why a block behaves like one thing:
   internals fixed in place but still selectable and editable, one Layers row per block, and the
   two GrapesJS flags that look like they do this and don't.

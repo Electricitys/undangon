@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { ComponentDefinition } from "./types";
-import { assertNoHtmlStrings } from "./validate";
+import {
+  assertNoHtmlStrings,
+  assertNoHtmlStringsInPages,
+  InvalidFragmentError,
+} from "./validate";
 import {
   closestGroupBoundary,
   groupChildren,
@@ -233,5 +237,72 @@ describe("the live-component side: closest / isSubtreeLocked / setSubtreeLocked"
     // Otherwise the toggle would open in the wrong state for an empty block.
     const empty = cmp({ [SRG_GROUP_PROP]: true });
     expect(isSubtreeLocked(empty)).toBe(true);
+  });
+});
+
+describe("assertNoHtmlStringsInPages", () => {
+  const frames = (component: unknown) => [
+    { id: "home", name: "Home", frames: [{ id: "frame", component }] },
+  ];
+
+  it("accepts a well-formed serialized project", () => {
+    expect(() =>
+      assertNoHtmlStringsInPages(
+        frames({
+          type: "wrapper",
+          components: [
+            { tagName: "h1", type: "text", components: [{ type: "textnode", content: "Hi" }] },
+          ],
+        }),
+      ),
+    ).not.toThrow();
+  });
+
+  it("rejects a string page component — the editor's own bootstrap shape", () => {
+    // `{ name, component: "<section>…" }` is what the editor seeds a new canvas
+    // with, so it reads as idiomatic. Rendering it headlessly throws
+    // `DOMParser is not defined`.
+    expect(() =>
+      assertNoHtmlStringsInPages([{ name: "Home", component: "<section><h1>Hi</h1></section>" }]),
+    ).toThrow(InvalidFragmentError);
+  });
+
+  it("rejects a string components inside a frame", () => {
+    expect(() =>
+      assertNoHtmlStringsInPages(frames({ type: "wrapper", components: "<div>Hi</div>" })),
+    ).toThrow(InvalidFragmentError);
+  });
+
+  it("rejects a string buried deep in the tree", () => {
+    expect(() =>
+      assertNoHtmlStringsInPages(
+        frames({
+          type: "wrapper",
+          components: [
+            { tagName: "div", components: [{ tagName: "section", components: "<p>deep</p>" }] },
+          ],
+        }),
+      ),
+    ).toThrow(InvalidFragmentError);
+  });
+
+  it("names the offending node so it can be found", () => {
+    try {
+      assertNoHtmlStringsInPages(frames({ type: "wrapper", components: "<div/>" }));
+      throw new Error("should have thrown");
+    } catch (error) {
+      expect((error as InvalidFragmentError).path).toBe(
+        "data.pages[0].frames[0].component.components",
+      );
+    }
+  });
+
+  it("degrades rather than throwing on a malformed project", () => {
+    // This runs on a write path. Its job is to catch the one failure it knows
+    // how to name, not to become a second and stricter schema.
+    expect(() => assertNoHtmlStringsInPages(undefined)).not.toThrow();
+    expect(() => assertNoHtmlStringsInPages([])).not.toThrow();
+    expect(() => assertNoHtmlStringsInPages([null, 42, "nope"])).not.toThrow();
+    expect(() => assertNoHtmlStringsInPages([{ name: "Home", frames: "nope" }])).not.toThrow();
   });
 });

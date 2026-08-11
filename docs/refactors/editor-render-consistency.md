@@ -55,13 +55,50 @@ imports `renderProjectData` from the server-safe `@repo/editor/render` subpath a
 plugins from `runtime-plugins.ts` (kept free of React hooks / `"use client"`), never the full
 `UNDANGON_EDITOR_PLUGINS` registry.
 
+## Tailwind runtime parity — **done**, and it was worse than this doc said
+
+This was listed as a follow-up ("utility-class fidelity isn't guaranteed"). That undersold it. The
+canvas loads the Tailwind **browser JIT**, so *any* utility class compiles there. The published
+page had only what Next compiled by scanning **source files** — and a class a designer typed lives
+in the database, which nothing scans. The four runtime blocks survived purely because their classes
+are hard-coded in `apps/web` source. Everything else published unstyled, and only after the
+customer hit publish. `@source inline("size-full")` in `globals.css` was somebody hitting this and
+patching one class by hand.
+
+Fixed by compiling on the server instead:
+`apps/web/components/pages/public/tailwind-runtime.ts` extracts every class token from the rendered
+HTML and runs `@tailwindcss/node`'s `compile().build()` over it, emitting ~1 KB of exactly the
+utilities the page uses. `renderPublicProject` prepends that to `getCss()` output.
+
+Three decisions worth keeping:
+
+- **Server-compiled, not the browser JIT.** Shipping `@tailwindcss/browser` would have reached
+  parity in ten lines and put a CSS compiler plus a CDN request in front of a wedding invitation
+  opened on mobile data — with a guaranteed flash of unstyled content, full-screen whenever a cover
+  block is present.
+- **Utilities only** (`@reference "tailwindcss"; @import "tailwindcss/utilities.css"`). The page
+  already carries the app's theme and preflight; the full import was 5× the bytes to say it twice.
+  Generated rules inline their own fallbacks, so the stylesheet stands alone anyway.
+- **Utilities emit before the project's own CSS**, and land in `@layer utilities` while project
+  rules are unlayered — so an explicit Style Manager edit always beats a utility class.
+
+**The trap that cost an hour:** `@tailwindcss/node` reaches native `.node` bindings through
+`lightningcss` via a computed `require()`. Turbopack cannot trace that, and the failure is not a
+build error — it is a **500 on every published invitation**, because the module sits in the import
+graph of `app/(public)/i/[slug]/page.tsx`. `serverExternalPackages` in `next.config.js` is what
+keeps it a plain Node require. Anything else pulled into that graph needs the same treatment.
+
+Guarded by `apps/web/tests/e2e/tailwind-parity.e2e.spec.ts`, whose fixture is styled entirely with
+classes that appear nowhere in the repo (`tracking-[0.47em]`, `bg-[#a3b18a]`, `rotate-[7deg]`). If
+one of them is ever hard-coded into a component, the test keeps passing and stops proving anything.
+
 ## Follow-ups (not done)
 
-- **Tailwind runtime parity on public pages** — public output omits the editor's Tailwind CDN, so
-  utility-class fidelity isn't guaranteed. Inject `@tailwindcss/browser` + `editor-style.css`, or
-  precompile invitation CSS at publish time.
 - **DataSources at render** — currently editor-only. If data-bound text/image doesn't resolve in
   preview/production, add `preview`/`production` to its `environments`.
+- **Compile cost is per render, not per publish.** `build()` is ~0 ms warm and `compile()` ~27 ms
+  once per process, so this is cheap today. If invitation traffic ever makes it not, the answer is
+  to cache the compiled CSS on the row at publish time — not to move it back to the browser.
 
 ## Verify
 

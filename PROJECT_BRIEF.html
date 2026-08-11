@@ -682,8 +682,8 @@
           <tr><td>Public legal &amp; trust surface</td><td><span class="status s-good">Built</span></td><td>9 documents + <code>/legal</code> index under <code>app/(public)/(legal)/</code>, generated from one registry; UU PDP-first, GDPR-structured. Sitemap + robots exclude <code>/i/</code></td></tr>
           <tr><td>Billing &amp; plans (manually operated)</td><td><span class="status s-good">Built</span></td><td>typed plans + <code>subscriptions</code>/<code>orders</code>; team-scoped entitlement resolver; <b>five enforced limits</b>; real <code>/billing</code>; data-driven <code>/pricing</code>; admin order queue + grant screens</td></tr>
           <tr><td>Team seats</td><td><span class="status s-good">Built</span></td><td>per-seat add-on priced from the plan; share link with owner approval; 14-day grace then <b>read-only</b> for members beyond the count — never removal</td></tr>
-          <tr><td>AI template generation</td><td><span class="status s-plan">Planned</span></td><td>no code or AI dependencies yet — plan in <code>docs/features/ai-template-seeding.md</code></td></tr>
-          <tr><td>Editor specification (machine-readable)</td><td><span class="status s-plan">Planned</span></td><td>knowledge exists across registries; no generated spec — plan in <code>docs/features/editor-specification.md</code></td></tr>
+          <tr><td>AI template generation</td><td><span class="status s-plan">Partial</span></td><td>stages ① and ② built (<code>pnpm --filter web gen:brief</code>): design tokens + section plan, enforced by structured outputs, palette gated on WCAG AA. Markup generation, assembly and persistence are not built — and the falsification run has not been done</td></tr>
+          <tr><td>Editor specification (machine-readable)</td><td><span class="status s-good">Built</span></td><td><code>EDITOR_SPEC</code> in <code>packages/editor/src/spec/</code> — the contract a model is handed. Prose hand-written, every enumeration interpolated from the live registries, so it cannot drift silently. Its worked example is tested twice: statically, and by publishing it</td></tr>
           <tr><td>ISO 27001 / 27701 alignment</td><td><span class="status s-plan">Planned</span></td><td>gap analysis written, no controls implemented — plan in <code>docs/compliance/iso-27001-27701-roadmap.md</code></td></tr>
           <tr><td>Designer marketplace</td><td><span class="status s-good">Built</span></td><td>listing lifecycle with admin review; three sale models behind <b>one</b> entitlement check per kind; the thing being sold gated by field access; <b>copy-on-use moved server-side</b>; public indexable <code>/marketplace</code> with a type facet; purchase → licence; earnings report. Payouts remain a manual reconciliation</td></tr>
           <tr><td>Sellable blocks &amp; packs</td><td><span class="status s-good">Built</span></td><td>a second sellable unit: save any section as a block, drop it into anything, sell it alone or in a matching pack. Anyone may save; selling needs the designer role <b>and</b> a plan that allows it. <code>blocks.content</code> gated by field access, and <code>POST /blocks/use/:id</code> is the only way to obtain a fragment — no anonymous by-slug route. Buying happens <b>inside the canvas</b></td></tr>
@@ -779,12 +779,12 @@
       <h3 class="subhead">Platform roadmap</h3>
     </div>
     <div class="timeline">
-      <div class="phase">
+      <div class="phase done">
         <div class="num">0</div>
         <div class="phase-body">
-          <h3>Editor specification — a generated, machine-readable contract</h3>
-          <p>One artifact (<code>editor-spec.json</code> + a Markdown rendering) stating exactly what the editor accepts: the component vocabulary and which plugin <code>environments</code> gate each one, traits, the style vocabulary the style manager can actually display, the <code>content</code> binding path and the full control registry, and the <strong>font catalogue</strong> available to the SaaS — curated by mood, from the Fontsource-backed service. Generated from the same registries the editor reads, with a CI check that it cannot drift.</p>
-          <p class="need"><b>Needs:</b> a <code>pnpm gen:spec</code> script in <code>packages/editor</code>. <b>Prerequisite for the next item.</b></p>
+          <h3>Editor specification — a machine-readable contract <span class="status s-good">Built</span></h3>
+          <p><code>EDITOR_SPEC</code> in <code>packages/editor/src/spec/</code> is the contract a model is handed: the seven-key envelope, a <b>closed</b> component vocabulary, the three invariants that break a published page, both reserved data sources, the control↔type pairing table, design tokens, and one worked example. Shipped as an importable string rather than a JSON file, because it is a prompt and has to be in the request.</p>
+          <p class="need">The prose is hand-written — <em>why</em> a rule exists is the part a generator script could not produce — while <b>every enumeration is interpolated from the live registries</b>, so adding a content-field control grows the spec on its own and the test fails if one goes missing. That is the half of &ldquo;generated, never hand-written&rdquo; worth having, without the six-registry walker that kept this unbuilt for months. It was also <b>not</b> blocking the next item: the full vocabulary was only needed by the brief-plus-composer design. <em>Deliberately excluded:</em> the style-manager property list (the spec teaches Tailwind classes, not <code>styles[]</code> rules) and a mood-curated font catalogue.</p>
         </div>
       </div>
       <div class="phase">
@@ -886,6 +886,13 @@
         <div>
           <span class="rk-t">Designer identity is still thin</span>
           <p>The split is now enforced (route guards, nav, editor surfaces), but <code>designer</code> is a role flag, not an identity: no public profile, no portfolio, no payout details. A marketplace needs all three.</p>
+        </div>
+      </div>
+      <div class="risk">
+        <span class="sev med">Editor</span>
+        <div>
+          <span class="rk-t">Tailwind reaches the published page only because the server now compiles it</span>
+          <p>The canvas runs the Tailwind browser JIT, so every utility class works there; the published page used to carry only what Next compiled by <b>scanning source files</b>, and a class a designer typed lives in the database, which nothing scans. The four runtime blocks survived by accident — their classes are hard-coded in <code>apps/web</code> source. Everything else published unstyled, discovered only after a customer hit publish. <code>tailwind-runtime.ts</code> now compiles the page's own classes server-side (~1&nbsp;KB, utilities only, ordered so a Style Manager edit still wins). Two things to remember: the guard test's fixture uses classes that appear nowhere in the repo <em>on purpose</em> — hard-code one and the test silently stops proving anything — and <code>@tailwindcss/node</code> must stay in <code>serverExternalPackages</code>, because Turbopack cannot trace its native <code>lightningcss</code> binding and the failure mode is a <b>500 on every published invitation</b>, not a build error.</p>
         </div>
       </div>
       <div class="risk">

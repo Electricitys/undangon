@@ -11,6 +11,7 @@
     "./content-fields": "./src/content-fields/index.ts",
     "./guest-fields": "./src/guest-fields/index.ts",
     "./guest-message": "./src/guest-message/index.ts",
+    "./spec": "./src/spec/index.ts",
     "./globals.css": "./src/globals.css",
     "./components/*": [
       "./src/components/*.tsx",

@@ -5,6 +5,8 @@ import { userCanManageContent } from '@/utils/content-access'
 import { authNormalize } from '@/utils/user-normalize'
 import { NotFound, PayloadHandler } from 'payload'
 import z, { ZodError } from 'zod'
+import { assertNoHtmlStringsInPages, InvalidFragmentError } from '@repo/editor/blocks'
+import { badRequest } from '@/utils/endpoint-responses'
 
 const paramsSchema = z.object({
   id: z.string(),
@@ -51,6 +53,13 @@ export const TemplatesUpdateByIdHandler: PayloadHandler = async (req) => {
     const raw = await json?.()
     const params = paramsSchema.parse(routeParams)
     const data = dataSchema.parse(raw)
+
+    // A string `components` anywhere in the tree renders fine on the canvas and
+    // 500s the published page, because GrapesJS parses it with `DOMParser` and
+    // Node has none. Blocks have been guarded since the marketplace shipped;
+    // templates never were, which left the same landmine armed on the larger
+    // surface. Cheap to check, and the error names the offending node.
+    if (data.data) assertNoHtmlStringsInPages(data.data.pages)
 
     const template = await payload.findByID({
       collection: 'templates',
@@ -132,6 +141,12 @@ export const TemplatesUpdateByIdHandler: PayloadHandler = async (req) => {
     })
   } catch (err) {
     console.error(err)
+    if (err instanceof InvalidFragmentError) {
+      // 400 with the path: this is a fixable authoring mistake, and whoever
+      // wrote the tree — a designer, a script, or a generator — needs to know
+      // which node to look at.
+      return badRequest(err.message)
+    }
     if (err instanceof ZodError) {
       return Response.json(
         {
