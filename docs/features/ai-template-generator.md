@@ -1,49 +1,78 @@
-# AI template generator — stages ① and ②
+# AI template generator
 
-> Design tokens and a section plan from a mood, a look and a description. No
-> markup yet, on purpose — this is the half that can be *enforced*, and the step
-> that decides whether the rest is worth building.
+> A mood, a look and a description in; a `ProjectData` out. Four stages, of which
+> the two that need no model call are fully verified and the two that do are
+> built but unexercised.
 
-## Why only half
+## The pipeline
 
-A model cannot be constrained to emit a valid page tree. Structured outputs do
-not support recursive schemas, and `components` contains components — so the
-markup stage is necessarily validate-and-repair, and expensive to get wrong.
+```
+prompt ─► ① design tokens ─► ② section plan ─► ③ per-section markup ─► ④ assemble
+          enforced             enforced          validate + repair       + gauntlet
+          (structured out)     (structured out)  (parallel)              (deterministic)
+```
 
-Tokens and a running order are flat and enum-constrained. The API can enforce
-their shape, which makes a malformed one a retry rather than a parse. Building
-that half first means the premise can be falsified for a few thousand tokens:
+**① and ② are enforced by the API.** Both artifacts are flat and enum-constrained,
+so structured outputs can guarantee their shape — a malformed one is a retry, not
+a parse.
 
-> Given *"elegant Javanese, sage and cream"*, does the model produce a palette
-> that passes AA and a running order a human would ship?
+**③ cannot be.** A component tree is recursive (`components` contains components)
+and recursive schemas are unsupported, so there is no schema to enforce. The only
+honest design is generate → validate → repair, which is exactly what it does.
 
-If yes, stage ③ is engineering. If no, stop.
+**④ is deterministic and has no model in it at all.** That is the point: a model
+is good at "what should this section look like" and bad at remembering that the
+envelope takes seven keys, that `assets` is forbidden, or that the content
+record's id is `values`. Those are fixed facts, so a bug there is fixed once for
+every template ever generated.
 
 ## Running it
 
 ```bash
-pnpm --filter web gen:brief                       # the reference brief
-pnpm --filter web gen:brief "<look>" "<mood>" "<description>"
+pnpm --filter web gen:brief      # stages ① and ② — the cheap falsification
+pnpm --filter web gen:template   # all four — writes generated-<ts>.json
 ```
 
+Both take `"<look>" "<mood>" "<description>"`, or fall back to a reference brief.
 Needs `ANTHROPIC_API_KEY` or an `ant auth login` profile — the client resolves
-either, so no key is ever inlined. Nothing is persisted; it prints and exits.
+either, so no key is ever inlined.
 
-A CLI rather than a panel screen deliberately. This is an experiment an operator
-runs a handful of times while judging output. Wiring it into the UI before
-knowing whether the output is any good would be building the second thing first.
+**Nothing is persisted.** Creating the template row is deliberately absent: that
+is where the provenance rules bite (`private` first, owned by the platform space,
+labelled a platform template, human review before publish), and wiring it up
+before anyone has judged the output would be doing them in the wrong order.
 
-## The two stages
+CLIs rather than a panel screen for the same reason. This is an experiment an
+operator runs a handful of times while looking at what comes back.
+
+## The stages
 
 **① Design tokens** — six colour tokens, two Fontsource families, and the content
 fields the customer will fill. Named by role (`ink`, not `darkBrown`) so the model
 commits to what each is *for* before picking a value.
 
-**② Section plan** — the running order, as a flat list. This is the human review
-point: confirming the shape of a page is instant and cheap, and far better than
-regenerating eight sections because the order was wrong.
+**② Section plan** — the running order, as a flat list. The human review point:
+confirming the shape of a page is instant, and far better than regenerating eight
+sections because the order was wrong.
 
-Both share one cached system prefix, so the second call reads the first's cache.
+**③ Section markup** — one call per section, in parallel, against the tokens.
+
+Per-section rather than whole-page because a whole page fails as a whole page. A
+smaller tree validates better, a bad section retries alone, and — the one that
+decides the product — a later *"make the cover warmer"* regenerates one section
+instead of the document.
+
+A generated section is validated by **assembling a throwaway single-section
+project and running the real gates over it**, rather than inventing a second,
+weaker rule set for fragments. The section that passes is checked the way the
+finished document will be.
+
+**④ Assembly + gauntlet** — `assembleTemplate` builds the envelope, the `:root`
+palette rule, the content source and the page; then every gate runs.
+
+Both CLIs share one cached system prefix, and stage ③ caches `EDITOR_SPEC`, so the
+first section pays for the spec and the rest read it. That is most of why
+per-section generation is affordable.
 
 ## Three decisions worth keeping
 
@@ -72,19 +101,55 @@ looks tasteful in a swatch and is unreadable on a phone in daylight. So
 running text. Holding it to 4.5 rejects most usable palettes and pushes the model
 toward muddy colours.
 
+## The gauntlet
+
+Ordered cheapest-first, and every gate exists because the failure it catches is
+**silent** — the project looks correct in the editor and misbehaves only once a
+customer publishes.
+
+| Gate | Catches | Where |
+|---|---|---|
+| Envelope | An eighth top-level key; `assets`; a non-draft `state` | pure |
+| Fonts | A family with no Fontsource `id` — no `@font-face`, silent fallback | pure |
+| Content fields | An illegal `control`/`type` pair; a name that is not an identifier; no fields at all | pure |
+| HTML strings | A string `components` at any depth — a 500 on the published page | pure |
+| Component types | A type that degrades to a bare div, losing styling and behaviour | pure |
+| **Headless render** | **Everything else** | `apps/web` |
+
+The render gate is the one that matters. `TemplateDataSchema` types `pages` as
+`array<object>`, so "it validates" says almost nothing; most of what makes a
+project correct is invariant, not shape. Running the real renderer at
+`production` and requiring non-empty HTML **and** CSS catches the whole class at
+once. Empty CSS is a failure, not a curiosity — it is the Tailwind-parity bug in
+a different costume.
+
+Problems are returned as a list, never thrown one at a time: a generator repairs a
+whole document per round-trip, so surfacing one failure at a time would cost a
+model call each. Each message is written to be handed straight back — *"`muted` on
+`bg` is 2.8:1, needs 4.5:1"* is actionable; *"palette failed contrast"* is not.
+
 ## What is verified, and what is not
 
-Verified by running it: module resolution, the zod schemas, `zodOutputFormat`
-against **zod 4** (the SDK's helper calls `z.toJSONSchema`, so v4 is what it
-targets — this was the open risk in the plan), prompt assembly, and the client
-reaching the auth boundary. The pure logic — contrast maths against the WCAG
-reference values, the control/type pairing, the role→block mapping — is covered by
-13 unit tests.
+**Verified, and tested:** the whole deterministic half. `assembleTemplate` and the
+pure gates have 34 unit tests, and `assembled-template.e2e.spec.ts` publishes an
+assembled template and proves it renders — palette tokens resolving, a content
+binding showing its placeholder, a runtime block placed by type alone, and its
+font actually loading. That holds with no API credentials, which is the point.
 
-**Not verified: the model output itself.** There were no credentials in the
-environment when this was written, so the falsification run has not happened. The
-question at the top of this document is still open. Run the CLI before building
-stage ③.
+Also verified by running: module resolution, the zod schemas, `zodOutputFormat`
+against **zod 4** (the SDK's helper calls `z.toJSONSchema`, so v4 is what it
+targets — the open risk in the plan), prompt assembly, and the client reaching the
+auth boundary.
+
+**Not verified: anything a model produces.** There were no credentials in the
+environment when this was written, so neither CLI has been run past the first API
+call. The question the whole design turns on is still open:
+
+> Given *"elegant Javanese, sage and cream"*, does the model produce a palette
+> that passes AA, a running order a human would ship, and sections that survive
+> the gauntlet?
+
+Run `gen:brief` first — it is a few thousand tokens and answers most of it.
 
 ## Two typings notes
 
@@ -96,22 +161,41 @@ stage ③.
   `parsed_output` types as `never` rather than erroring at the call site, which is
   a confusing five minutes.
 
+## Why it lives in `apps/web`
+
+The plan left this open. The render gate needs `renderProjectData` *and* the
+runtime plugins, and those live in `apps/web` behind `@/` path aliases that do not
+resolve elsewhere — `apps/api` also imports only the pure `@repo/editor`
+submodules today, so the render path would drag `grapesjs` into the server bundle
+for the first time.
+
+So the deterministic, reusable half (`assembleTemplate`, the pure gates, contrast,
+the role→block mapping) sits in `packages/editor/src/spec/` where it is testable
+and importable anywhere, and only the model calls, the render gate and the CLIs
+sit in `apps/web`. Moving to a `system-admin` Payload endpoint later means moving
+the four block plugins into `packages/editor` first; nothing else in the split
+would change.
+
 ## Where things are
 
-- **Schemas:** `apps/web/components/pages/template-generator/brief.ts`
-- **Calls:** `.../generate.ts` · **CLI:** `.../cli.ts`
-- **Contrast + role mapping:** `packages/editor/src/spec/{palette,component-types}.ts`
-- **The contract for stage ③:** [`editor-spec.md`](./editor-spec.md)
+- **Pure half:** `packages/editor/src/spec/{assemble,validate-project,palette,component-types}.ts`
+- **Model calls:** `apps/web/components/pages/template-generator/{generate,section}.ts`
+- **Render gate:** `.../gauntlet.ts` · **CLIs:** `.../cli.ts`, `.../cli-template.ts`
+- **The contract stage ③ is given:** [`editor-spec.md`](./editor-spec.md)
+- **Tests:** `packages/editor/src/spec/{assemble,palette,spec}.test.ts`,
+  `apps/web/tests/e2e/assembled-template.e2e.spec.ts`
 
 ## Not built
 
-- **Stage ③** — per-section markup, generated in parallel against the tokens.
-- **Stage ④** — assembly and the validator gauntlet, ending in a headless render.
-  Note the placement constraint: `renderProjectData` needs the runtime plugins,
-  which live in `apps/web` behind `@/` aliases, so either the generator stays here
-  or those plugins move into `packages/editor` first.
 - **Persistence.** Nothing writes a template row. When it does, the rules from
   `ai-template-seeding.md` §Provenance carry over unchanged: `private` first,
   owned by the platform space, labelled a platform template, human review before
   publish, and placeholder names that are obviously fictional.
-- **A repair loop.** Contrast and field problems are reported, not fed back.
+- **A repair loop for stage ①.** Sections repair themselves; a failing palette
+  just reports and exits. Feeding contrast numbers back would be a small addition,
+  and the messages are already written for it.
+- **Chat refinement** — the thing that makes this feel like a product rather than
+  a one-shot generator. Cheap by construction: a token edit needs no generation at
+  all, and a section swap regenerates one section, *because* tokens are
+  centralised and sections are independent.
+- **The operator UI.** Deliberately last.

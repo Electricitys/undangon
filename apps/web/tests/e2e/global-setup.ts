@@ -2,7 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { request, type APIRequestContext } from "@playwright/test";
-import { EDITOR_SPEC } from "@repo/editor/spec";
+import { assembleTemplate, EDITOR_SPEC } from "@repo/editor/spec";
 
 // `apps/web` is an ESM package (`"type": "module"` upstream), so `__dirname`
 // does not exist here. Derived rather than hardcoded so the path survives the
@@ -89,6 +89,11 @@ export type E2EFixtures = {
   };
   /** The worked example from `EDITOR_SPEC`, published. */
   specExample: {
+    invitationId: number;
+    slug: string;
+  };
+  /** Stage ④ output — `assembleTemplate`, published. */
+  assembled: {
     invitationId: number;
     slug: string;
   };
@@ -283,6 +288,72 @@ const projectFromSpecExample = () => {
   return JSON.parse(largest) as Record<string, unknown>;
 };
 
+/**
+ * Stage ④ of the generator, exercised without a model.
+ *
+ * `assembleTemplate` is the deterministic half — sections in, `ProjectData` out —
+ * and a bug in it would be reproduced in every template ever generated. Its unit
+ * tests cover the shape; this covers the thing that actually matters, which is
+ * that the shape it produces **publishes**.
+ *
+ * The sections here stand in for stage ③'s output: one authored section using
+ * palette tokens and a content binding, and one interactive block placed by
+ * reference. That is the mix every real plan produces.
+ */
+const projectFromAssembler = () =>
+  assembleTemplate({
+    title: "Assembled Fixture",
+    palette: {
+      bg: "#F5F1E8",
+      surface: "#FFFDF8",
+      ink: "#2E2A25",
+      muted: "#5C554C",
+      accent: "#4A5A3D",
+      onAccent: "#FFFFFF",
+    },
+    fonts: [
+      { id: "cormorant-garamond", family: "Cormorant Garamond", category: "serif" },
+    ],
+    contentFields: [
+      {
+        name: "brideName",
+        label: "Bride's name",
+        control: "text",
+        type: "string",
+        default: "Ayu",
+        group: "Couple",
+      },
+    ],
+    sections: [
+      {
+        tagName: "section",
+        attributes: {
+          class: "bg-[var(--bg)] text-[var(--ink)] px-6 py-16 text-center",
+        },
+        components: [
+          {
+            tagName: "p",
+            type: "text",
+            attributes: { class: "text-[var(--muted)] tracking-[0.29em]" },
+            components: [{ type: "textnode", content: "Assembled Section" }],
+          },
+          {
+            tagName: "h1",
+            type: "text",
+            editable: false,
+            attributes: { class: "text-4xl" },
+            content: {
+              type: "data-variable",
+              path: "content.values.brideName",
+              defaultValue: "",
+            },
+          },
+        ],
+      },
+      { type: "srg-comp-gift-1" },
+    ],
+  });
+
 /** An invitation styled entirely with classes the Tailwind scanner cannot see. */
 const projectWithUnscannedUtilities = () =>
   projectWith([
@@ -407,6 +478,13 @@ async function globalSetup() {
     projectFromSpecExample(),
   );
 
+  // --- Stage 4 of the generator, without a model ----------------------------
+  const assembledInvitation = await seedInvitation(
+    paid.ctx,
+    `E2E Assembled ${stamp()}`,
+    projectFromAssembler(),
+  );
+
   // --- The free fixture: no saved list, unlimited quick send -----------------
   const free = await seedUser(admin, { maxGuests: 0, guestCheckin: false });
   const freeInvitation = await seedInvitation(free.ctx, `E2E Free ${stamp()}`);
@@ -444,6 +522,10 @@ async function globalSetup() {
     specExample: {
       invitationId: specExampleInvitation.id,
       slug: specExampleInvitation.slug,
+    },
+    assembled: {
+      invitationId: assembledInvitation.id,
+      slug: assembledInvitation.slug,
     },
   };
 

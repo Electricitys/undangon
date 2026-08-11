@@ -96,7 +96,8 @@ describe("paletteProblems", () => {
   });
 
   it("reports a missing colour rather than silently passing", () => {
-    const { accent: _omitted, ...withoutAccent } = good;
+    const withoutAccent: Partial<Palette> = { ...good };
+    delete withoutAccent.accent;
     expect(paletteProblems(withoutAccent).length).toBeGreaterThan(0);
   });
 });

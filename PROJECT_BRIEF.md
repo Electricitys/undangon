@@ -414,7 +414,7 @@ edits still don't propagate. There is now a `template` relationship, but it is *
 | Public legal & trust surface | ✅ Built | 9 documents + `/legal` index under `app/(public)/(legal)/`, generated from one registry; UU PDP-first, GDPR-structured. Sitemap + robots exclude `/i/` |
 | Billing & plans (manually operated) | ✅ Built | typed plans + `subscriptions`/`orders`; team-scoped entitlement resolver; **six enforced limits** (invitations, templates, saved blocks, storage, seats, watermark) plus guests and check-in; real `/billing`; data-driven `/pricing`; admin order queue + grant screens |
 | Team seats | ✅ Built | per-seat add-on priced from the plan; share link with owner approval (`team-join-requests`); 14-day grace then **read-only** for members beyond the count — enforced by a second team scope (`getWritableTeamIds`), never by removing anyone |
-| AI template generation | 🔶 Partial | stages ① and ② built (`pnpm --filter web gen:brief`): design tokens + section plan, enforced by structured outputs, palette gated on WCAG AA. Markup generation, assembly and persistence are not built — and the falsification run has not been done — [deep dive](./docs/features/ai-template-generator.md) |
+| AI template generation | 🔶 Partial | all four stages built (`gen:brief`, `gen:template`): tokens + plan enforced by structured outputs, per-section markup with a repair loop, deterministic assembly, and a gauntlet ending in a headless render. The deterministic half is fully tested; **nothing a model produces has been run**, and persistence is deliberately absent — [deep dive](./docs/features/ai-template-generator.md) |
 | Editor specification (machine-readable) | ✅ Built | `EDITOR_SPEC` in `packages/editor/src/spec/` — the contract a model is handed. Prose hand-written, every enumeration interpolated from the live registries, so it cannot drift silently. Its worked example is tested twice: statically, and by publishing it — [deep dive](./docs/features/editor-spec.md) |
 | ISO 27001 / 27701 alignment | 🔭 Planned | gap analysis written, no controls implemented — [plan](./docs/compliance/iso-27001-27701-roadmap.md) |
 | Designer marketplace | ✅ Built | listing lifecycle with admin review; three sale models behind **one** entitlement check per kind; the thing being sold gated by field access; **copy-on-use moved server-side**; public indexable `/marketplace` with a type facet; purchase → licence; designer earnings report. Payouts are still a manual reconciliation, and royalties for plan-included uses are counted but not priced |
@@ -538,21 +538,28 @@ why N-of-a-component and N-of-a-record are different problems.
    validity holds by construction. Output is persisted `private` and published only after a human
    opens it in the editor. Seeded templates are labelled as platform templates, never attributed
    to invented designers.
-   **Stages ① and ② are built** — `pnpm --filter web gen:brief` turns a look/mood/description into
-   design tokens and a section plan, both enforced by structured outputs, with the palette gated on
-   WCAG AA because `/accessibility` commits to it publicly. Section kinds are `blocks.role`, so a
-   generated plan and a designer's block library speak one vocabulary, and the four interactive
-   roles (`cover`, `rsvp`, `wishes`, `gift`) are *placed* as existing components rather than
-   authored — a generated imitation of the RSVP form would be a dead form.
+   **All four stages are built.** `gen:brief` turns a look/mood/description into design tokens and
+   a section plan (both enforced by structured outputs, palette gated on WCAG AA because
+   `/accessibility` commits to it publicly); `gen:template` adds per-section markup with a repair
+   loop, deterministic assembly, and a gauntlet ending in a headless render. Section kinds are
+   `blocks.role`, so a generated plan and a designer's block library speak one vocabulary, and the
+   four interactive roles (`cover`, `rsvp`, `wishes`, `gift`) are *placed* as existing components
+   rather than authored — a generated imitation of the RSVP form would be a dead form.
+   The split that matters: everything deterministic (`assembleTemplate`, the pure gates, contrast)
+   lives in `packages/editor/src/spec/` where it is testable, so a bug there is fixed once for every
+   template ever generated. Only the model calls and the render gate sit in `apps/web`, and only
+   because the render gate needs the runtime plugins that live there.
    **The architecture above is superseded.** Skeleton-plus-composer was the right call before
    Tailwind reached published pages; now that it does, the target is HTML-plus-Tailwind in a thin
    envelope — a format models are strong at — so stage ③ generates markup per section against the
    tokens and validates, rather than filling hand-authored skeletons. Structured outputs cannot
    enforce it (`components` is recursive), which is exactly why the enforceable half shipped first.
-   *Still needed:* stage ③ (per-section markup), stage ④ (assembly + the validator gauntlet ending
-   in a headless render), persistence, and the operator UI. **And the falsification run itself —
-   there were no API credentials in the environment, so whether the output is any good is still an
-   open question.**
+   *Still needed:* persistence (deliberately absent — that is where the provenance rules bite),
+   chat refinement, and the operator UI. **And the run itself: there were no API credentials in the
+   environment, so nothing a model produces has ever been executed. The deterministic half is
+   verified end to end — an assembled template publishes and renders — but whether the generated
+   output is any good remains an open question.** Start with `gen:brief`; it is a few thousand
+   tokens and answers most of it.
    → [`docs/features/ai-template-generator.md`](./docs/features/ai-template-generator.md),
    [`docs/features/ai-template-seeding.md`](./docs/features/ai-template-seeding.md)
 2. ~~**Designer marketplace.**~~ **Done.** Listing lifecycle with admin review, three sale models

@@ -32,3 +32,16 @@ export {
   type Palette,
   type PaletteProblem,
 } from "./palette";
+
+export {
+  assembleTemplate,
+  type AssembledProject,
+  type AssembleFont,
+  type AssembleInput,
+} from "./assemble";
+
+export {
+  PROJECT_KEYS,
+  validateProject,
+  type ProjectProblem,
+} from "./validate-project";
