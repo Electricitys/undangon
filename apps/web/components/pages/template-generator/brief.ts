@@ -1,5 +1,8 @@
 import { z } from "zod";
-import { BLOCK_ROLE_LABELS } from "@/components/constants";
+import {
+  BLOCK_ROLE_LABELS,
+  TEMPLATE_CATEGORY_OPTIONS,
+} from "@/components/constants";
 
 /**
  * The two artifacts a model produces *before* any markup exists.
@@ -30,6 +33,19 @@ export const SECTION_KINDS = Object.keys(BLOCK_ROLE_LABELS) as [
   string,
   ...string[],
 ];
+
+/**
+ * Categories are `templates.category`, for the same reason — and now with teeth.
+ *
+ * Once a generated template is persisted, this value goes straight into a
+ * Postgres enum column. Hand-copying the list would put a third copy beside
+ * `TEMPLATE_CATEGORIES` and its web mirror, and the copy that drifts is always
+ * the one nobody is looking at; the failure would be a 500 at write time, long
+ * after the tokens looked fine.
+ */
+export const TEMPLATE_CATEGORIES = TEMPLATE_CATEGORY_OPTIONS.map(
+  (option) => option.value,
+) as [string, ...string[]];
 
 /** Hex, because everything downstream measures contrast on it. */
 const hexColour = z
@@ -105,16 +121,7 @@ export const ContentFieldSchema = z.object({
 /** Stage ① — the design system, before any markup exists. */
 export const DesignTokensSchema = z.object({
   title: z.string().describe("A short name for the template, not the couple."),
-  category: z.enum([
-    "wedding",
-    "engagement",
-    "birthday",
-    "baby",
-    "graduation",
-    "thanksgiving",
-    "corporate",
-    "other",
-  ]),
+  category: z.enum(TEMPLATE_CATEGORIES),
   rationale: z
     .string()
     .describe("One or two sentences on why this palette and pairing fit the brief."),

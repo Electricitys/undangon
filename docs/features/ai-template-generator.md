@@ -29,8 +29,9 @@ every template ever generated.
 ## Running it
 
 ```bash
-pnpm --filter web gen:brief      # stages ① and ② — the cheap falsification
-pnpm --filter web gen:template   # all four — writes generated-<ts>.json
+pnpm --filter web gen:brief                # stages ① and ② — the cheap falsification
+pnpm --filter web gen:template             # all four — writes generated-<ts>.json
+pnpm --filter web gen:template -- --persist  # …and creates a private platform template
 ```
 
 Both take `"<look>" "<mood>" "<description>"`, or fall back to a reference brief.
@@ -63,13 +64,52 @@ any stage asks for) and `cache_control` (it manages its own caching). Neither
 affects correctness. It does report `total_cost_usd`, which the SDK path has no
 equivalent for, so a run prints its cost only on the CLI transport.
 
-**Nothing is persisted.** Creating the template row is deliberately absent: that
-is where the provenance rules bite (`private` first, owned by the platform space,
-labelled a platform template, human review before publish), and wiring it up
-before anyone has judged the output would be doing them in the wrong order.
+CLIs rather than a panel screen: this is an experiment an operator runs a handful
+of times while looking at what comes back.
 
-CLIs rather than a panel screen for the same reason. This is an experiment an
-operator runs a handful of times while looking at what comes back.
+## Persisting
+
+**Opt-in, via `--persist`.** The default still writes a file and stops, because a
+generator that writes rows before anyone has looked at its output builds a catalog
+nobody vetted. Needs `GEN_API_KEY` (a Payload API key) and `GEN_API_URL`.
+
+`GEN_API_KEY` is its own variable rather than the web app's `SERVER_API_KEY`,
+because a Payload API key *is* the user it belongs to — so this one decides which
+account owns every generated template. That is a provenance decision, and
+conflating it with the web app's service credential would make it an accident of
+configuration. **It should be the platform operator account (`sys-admin`).**
+
+The provenance rules from `ai-template-seeding.md` §Provenance, and where each is
+actually enforced:
+
+| rule | how |
+|---|---|
+| `private` first | `visibility` is never sent; the column defaults to it |
+| owned by the platform space | whoever `GEN_API_KEY` is — `attachTeamBeforeChange` files it in that account's personal team |
+| labelled a platform template | the `ai-generated` and `platform` tags, plus `meta.generator` |
+| human review before publish | nothing here can publish; `PATCH /templates/publish/:id` is the only writer of `visibility` and is never called |
+| obviously fictional names | stage ①'s house style — placeholders live in `contentFields`, not prose |
+
+### Why two requests
+
+The row is created first, then the project JSON goes through
+`PATCH /update-template/:id` — because **that endpoint is where
+`assertNoHtmlStringsInPages` lives.** A plain `POST /api/templates` writes `data`
+with no such check.
+
+That is not a hypothetical. Posting a tree whose `components` is an HTML string
+to the create path returns **201 and stores the string**; the same tree through
+the update endpoint returns **400** naming the exact node. The gauntlet already
+ran locally, so this is belt-and-braces — but a generator that reached the
+database by a route the editor cannot use would be a second write path to keep
+honest, and the first to rot.
+
+> **Known gap, wider than this feature.** `assertNoHtmlStringsInPages` is wired
+> into the *update* endpoints for templates and blocks and nowhere else, so any
+> authenticated user can still plant an unrenderable tree via a plain create on
+> `templates` or `invitations`. The generator routes around it rather than
+> relying on it. Closing it properly means a collection-level `beforeChange`
+> hook on all three, which is its own change.
 
 ## The stages
 
@@ -229,6 +269,7 @@ would change.
 
 - **Pure half:** `packages/editor/src/spec/{assemble,validate-project,palette,component-types}.ts`
 - **Transports:** `apps/web/components/pages/template-generator/model.ts`
+- **Persistence:** `.../persist.ts`
 - **Model calls:** `apps/web/components/pages/template-generator/{generate,section}.ts`
 - **Render gate:** `.../gauntlet.ts` · **CLIs:** `.../cli.ts`, `.../cli-template.ts`
 - **The contract stage ③ is given:** [`editor-spec.md`](./editor-spec.md)
@@ -237,10 +278,9 @@ would change.
 
 ## Not built
 
-- **Persistence.** Nothing writes a template row. When it does, the rules from
-  `ai-template-seeding.md` §Provenance carry over unchanged: `private` first,
-  owned by the platform space, labelled a platform template, human review before
-  publish, and placeholder names that are obviously fictional.
+- **A thumbnail.** A persisted template has no `coverAsset` or `thumbnailAsset`,
+  so it will look empty anywhere the catalog renders a card. Not a problem while
+  everything is `private`, and the first thing to hit when one is published.
 - **A repair loop for stage ①.** Sections repair themselves; a failing palette
   just reports and exits. Feeding contrast numbers back would be a small addition,
   and the messages are already written for it.

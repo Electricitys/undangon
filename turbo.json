@@ -8,7 +8,10 @@
   "globalPassThroughEnv": [
     "ANTHROPIC_API_KEY",
     "ANTHROPIC_AUTH_TOKEN",
-    "GEN_BACKEND"
+    "GEN_BACKEND",
+    "GEN_API_URL",
+    "GEN_API_KEY",
+    "SERVER_URL"
   ],
   "tasks": {
     "build": {

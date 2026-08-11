@@ -5,11 +5,11 @@
  * then deterministic assembly and the gauntlet. Writes the resulting
  * `ProjectData` to a file and stops.
  *
- * **Nothing is persisted.** Creating the template row is deliberately not here:
- * that is where the provenance rules bite (`private` first, owned by the platform
- * space, labelled a platform template, human review before publish), and wiring
- * it up before anyone has looked at the output would be doing them in the wrong
- * order. Load the JSON into the editor and judge it first.
+ * **Persisting is opt-in.** Without `--persist` a run writes the `ProjectData` to
+ * a file and stops, which is still the right default: a generator that writes
+ * rows before anyone has looked at its output builds a catalog nobody vetted.
+ * With `--persist` it creates a `private` platform template — see `persist.ts`
+ * for how each provenance rule is enforced. Nothing here can publish.
  */
 
 import { writeFileSync } from "node:fs";
@@ -19,7 +19,8 @@ import { generateDesignTokens, generateSectionPlan } from "./generate";
 import { generateSections } from "./section";
 import { runGauntlet } from "./gauntlet";
 import type { GenerationPrompt } from "./brief";
-import { resolveBackend } from "./model";
+import { MODEL, resolveBackend } from "./model";
+import { persistTemplate } from "./persist";
 
 const DEFAULT_PROMPT: GenerationPrompt = {
   look: "airy, lots of whitespace, thin serif headings, muted sage and cream",
@@ -34,7 +35,9 @@ const red = (s: string) => `\x1b[31m${s}\x1b[0m`;
 const green = (s: string) => `\x1b[32m${s}\x1b[0m`;
 
 const main = async () => {
-  const [look, mood, description] = process.argv.slice(2);
+  const argv = process.argv.slice(2);
+  const persist = argv.includes("--persist");
+  const [look, mood, description] = argv.filter((arg) => !arg.startsWith("--"));
   const prompt: GenerationPrompt =
     look && mood && description ? { look, mood, description } : DEFAULT_PROMPT;
 
@@ -112,23 +115,54 @@ const main = async () => {
     ),
   );
 
+  // Always written, even when persisting: the file is what an operator opens to
+  // judge the output, and a failed write to the API should not lose the run.
   const out = `generated-${Date.now()}.json`;
   writeFileSync(out, JSON.stringify(project, null, 2));
-  const spent = backend.cost();
   console.log(`\n${bold("Wrote")} ${out}`);
-  console.log(
-    dim(
-      `Nothing persisted. Load it in the editor and judge it before wiring up a template row.${
-        spent === null ? "" : `\nCost: $${spent.toFixed(2)}.`
-      }\n`,
-    ),
-  );
+
+  if (persist) {
+    console.log(dim("\n⑤ persisting…"));
+    const row = await persistTemplate({
+      project,
+      tokens,
+      prompt,
+      transport: backend.name,
+      model: MODEL,
+    });
+    console.log(
+      green(
+        `  ✓ template #${row.id} — ${row.title} ${dim(`(${row.slug}, ${row.visibility})`)}`,
+      ),
+    );
+    console.log(
+      dim(
+        "\nPlatform template, private, unreviewed. It is not in the catalog and\n" +
+          "nothing here can put it there — publishing is a human decision.",
+      ),
+    );
+  } else {
+    console.log(
+      dim(
+        "Nothing persisted. Load it in the editor and judge it, or re-run with --persist.",
+      ),
+    );
+  }
+
+  const spent = backend.cost();
+  if (spent !== null) console.log(dim(`\nCost: $${spent.toFixed(2)}.`));
+  console.log();
 };
 
 main().catch((error: unknown) => {
   const message = error instanceof Error ? error.message : String(error);
   console.error(red(`\n${message}`));
-  if (/api[_ ]?key|authentication|not on PATH/i.test(message)) {
+  // GEN_API_KEY has its own instructions in the thrown message, so don't bury it
+  // under advice about a model transport it has nothing to do with.
+  if (
+    !/GEN_API/.test(message) &&
+    /api[_ ]?key|authentication|not on PATH/i.test(message)
+  ) {
     console.error(
       dim(
         "\nEither set ANTHROPIC_API_KEY (or `ant auth login`) to use the SDK, or\ninstall the `claude` CLI to run on a Claude Code subscription.",
