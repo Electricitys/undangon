@@ -4,6 +4,7 @@ import { canCreateMedia, canManageMedia, canReadMedia, isAdminField } from './ac
 import { attachMediaTeam, deriveAudioKind, randomizeUploadFilename } from './hooks'
 import { MEDIA_KINDS, MEDIA_SCOPES } from './kinds'
 import { enforceStorageQuota } from '@/utils/quota-hooks'
+import { OwnerField } from '@/fields/owner-field'
 
 export const Media: CollectionConfig = {
   slug: 'media',
@@ -49,16 +50,7 @@ export const Media: CollectionConfig = {
       type: 'text',
       required: true,
     },
-    {
-      name: 'owner',
-      type: 'relationship',
-      relationTo: 'users',
-      required: false,
-      defaultValue: (props) => {
-        const { user, req } = props
-        return req.user?.id || user?.id
-      },
-    },
+    OwnerField({ required: false }),
     {
       // The space this asset belongs to. A personal team makes it private to its
       // uploader; a shared team makes it visible to every member. Null only for

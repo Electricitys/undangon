@@ -17,7 +17,7 @@ import type { DesignTokens, GenerationPrompt } from "./brief";
  * | rule | how |
  * |---|---|
  * | `private` first | `visibility` is never sent; the column defaults to `private` |
- * | owned by the platform space | whoever `GEN_API_KEY` belongs to — `attachTeamBeforeChange` files it in that account's personal space |
+ * | owned by the platform space | the `keys` row's `owner` — `attachTeamBeforeChange` files it in that account's personal space |
  * | labelled a platform template | the `ai-generated` and `platform` tags, and `meta.generator` |
  * | human review before publish | nothing here can publish. `PATCH /templates/publish/:id` is the only writer of `visibility`, and it is not called |
  * | obviously fictional names | stage ①'s house style; the placeholders live in `contentFields`, not in prose |
@@ -67,18 +67,24 @@ const baseUrl = () => {
 /**
  * The credential is its own variable, not the web app's `SERVER_API_KEY`.
  *
- * They authenticate as different accounts on purpose. A Payload API key *is* the
- * user it belongs to, so this one decides which account ends up owning every
- * generated template — that is a provenance decision, and conflating it with the
- * web app's service credential would make it an accident of configuration.
+ * They authenticate as different accounts on purpose. A key resolves to the user
+ * that owns it, so this one decides which account ends up owning every generated
+ * template — that is a provenance decision, and conflating it with the web app's
+ * service credential would make it an accident of configuration.
+ *
+ * It is a row in the platform's own `keys` collection, not `users.apiKey`: a key
+ * there is named, owned and independently revocable, so the generator's
+ * credential can be withdrawn without touching the operator account it acts as.
+ * `apps/api/src/seeds/keys.ts` provisions one for `sys-admin` at boot.
  */
 const apiKey = () => {
   const key = process.env.GEN_API_KEY;
   if (!key) {
     throw new Error(
-      "Set GEN_API_KEY to the Payload API key of the account that should own generated templates.\n" +
-        "That should be the platform operator account (`sys-admin`), not a designer:\n" +
-        "generated templates are platform templates and must never be attributed to a designer.",
+      "Set GEN_API_KEY to a key from the `keys` collection.\n" +
+        "It must be owned by the platform operator account (`sys-admin`), not a designer:\n" +
+        "generated templates are platform templates and must never be attributed to a designer.\n" +
+        "The API seeds one at boot — see SEED_GENERATOR_API_KEY in apps/api/.env.example.",
     );
   }
   return key;
@@ -89,7 +95,9 @@ const request = async (path: string, init: RequestInit) => {
     ...init,
     headers: {
       "Content-Type": "application/json",
-      Authorization: `users API-Key ${apiKey()}`,
+      // `keys`, not `users`: the collection slug picks the auth strategy, and
+      // this credential lives in the platform's own key collection.
+      Authorization: `keys API-Key ${apiKey()}`,
       ...init.headers,
     },
   });

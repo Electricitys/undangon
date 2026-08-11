@@ -71,13 +71,26 @@ of times while looking at what comes back.
 
 **Opt-in, via `--persist`.** The default still writes a file and stops, because a
 generator that writes rows before anyone has looked at its output builds a catalog
-nobody vetted. Needs `GEN_API_KEY` (a Payload API key) and `GEN_API_URL`.
+nobody vetted. Needs `GEN_API_KEY` and `GEN_API_URL`.
 
-`GEN_API_KEY` is its own variable rather than the web app's `SERVER_API_KEY`,
-because a Payload API key *is* the user it belongs to — so this one decides which
-account owns every generated template. That is a provenance decision, and
-conflating it with the web app's service credential would make it an accident of
-configuration. **It should be the platform operator account (`sys-admin`).**
+`GEN_API_KEY` is a row in the platform's own **`keys`** collection, not
+`users.apiKey`: a key there is named, owned and independently revocable, so the
+generator's credential can be withdrawn without touching the operator account it
+acts as. `authNormalize` resolves it back to its `owner`, which is what makes
+`keys API-Key …` authenticate as that user.
+
+It is its own variable rather than the web app's `SERVER_API_KEY` because the key
+resolves to the user that owns it — so this one decides which account owns every
+generated template. That is a provenance decision, and conflating it with the web
+app's service credential would make it an accident of configuration. **It must be
+owned by the platform operator account (`sys-admin`).**
+
+`apps/api/src/seeds/keys.ts` provisions one at boot. In development it takes an
+obvious placeholder value; outside development it is not created at all unless
+`SEED_GENERATOR_API_KEY` is set, on the same reasoning `seedFirstUser` refuses to
+create default-password superusers there. It is skipped in tests, where one
+Payload boots per vitest worker and `keys` has no unique index to arbitrate a
+race.
 
 The provenance rules from `ai-template-seeding.md` §Provenance, and where each is
 actually enforced:
@@ -85,7 +98,7 @@ actually enforced:
 | rule | how |
 |---|---|
 | `private` first | `visibility` is never sent; the column defaults to it |
-| owned by the platform space | whoever `GEN_API_KEY` is — `attachTeamBeforeChange` files it in that account's personal team |
+| owned by the platform space | the key's `owner` — `attachTeamBeforeChange` files it in that account's personal team |
 | labelled a platform template | the `ai-generated` and `platform` tags, plus `meta.generator` |
 | human review before publish | nothing here can publish; `PATCH /templates/publish/:id` is the only writer of `visibility` and is never called |
 | obviously fictional names | stage ①'s house style — placeholders live in `contentFields`, not prose |
@@ -103,6 +116,31 @@ the update endpoint returns **400** naming the exact node. The gauntlet already
 ran locally, so this is belt-and-braces — but a generator that reached the
 database by a route the editor cannot use would be a second write path to keep
 honest, and the first to rot.
+
+### A bug this surfaced
+
+Every `owner` field — on `templates`, `invitations`, `blocks`, `block-packs`,
+`media` and `media-thumbnails` — defaulted to `req.user?.id`, hand-copied six
+times. Under API-key auth `req.user` is a document from the `keys` collection, so
+that is the **key's** id, and the row was filed against a user that does not
+exist:
+
+```
+insert or update on table "templates" violates foreign key constraint
+"templates_owner_id_users_id_fk"   Key (owner_id)=(18) is not present in "users"
+```
+
+A 500 was the lucky outcome — it only failed loudly because `keys.id` and
+`users.id` are separate sequences; where the numbers collided it would have
+silently filed content under an unrelated user. Latent until now only because
+nothing used a key: the seed that creates one was commented out.
+
+The six copies are now one `OwnerField` (`apps/api/src/fields/owner-field.ts`)
+that routes the default through `authNormalize` — the one place that knows a
+credential may be a key. `attachTeamBeforeChange` always went through it, which
+is why `team` resolved correctly on the very request whose `owner` did not.
+Regression test in `keys.int.spec.ts`; it reproduces the foreign-key violation
+when reverted.
 
 > **Known gap, wider than this feature.** `assertNoHtmlStringsInPages` is wired
 > into the *update* endpoints for templates and blocks and nowhere else, so any

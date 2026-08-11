@@ -6,10 +6,19 @@ import { createTestUser, deleteDocs, deleteUsers, initPayload, uid } from './hel
 
 let payload: Payload
 
+/** A relationship may come back populated or as a bare id, depending on depth. */
+const relId = (value: unknown): number | undefined =>
+  value == null
+    ? undefined
+    : typeof value === 'object'
+      ? (value as { id?: number }).id
+      : (value as number)
+
 describe('Keys Service', () => {
   let user: User
   let key: Key
   const created: number[] = []
+  const templates: number[] = []
 
   beforeAll(async () => {
     payload = await initPayload()
@@ -72,6 +81,32 @@ describe('Keys Service', () => {
     expect(normalized?.key).toBeNull()
   })
 
+  it('files content under the key owner, not under the key itself', async () => {
+    // The regression this locks down. Every `owner` field used to default to
+    // `req.user?.id`, which under API-key auth is the *key's* id — so content
+    // created with a key was filed against a user that does not exist, and
+    // Postgres rejected the insert with a foreign-key violation on
+    // `templates_owner_id_users_id_fk`. A 500 was the lucky outcome; where the
+    // two sequences happened to collide it would have silently filed the row
+    // under an unrelated user. `OwnerField` routes the default through
+    // `authNormalize`, which is the only thing that knows a credential may be a
+    // key.
+    const credential = await payload.findByID({ collection: 'keys', id: key.id, depth: 1 })
+
+    const template = await payload.create({
+      collection: 'templates',
+      data: { title: `Key-owned template ${uid()}` },
+      req: { user: credential } as never,
+    })
+    templates.push(template.id)
+
+    expect(relId(template.owner)).toEqual(user.id)
+    // `team` came from `attachTeamBeforeChange`, which always went through
+    // `authNormalize` — it resolving correctly while `owner` did not is exactly
+    // what made the bug legible.
+    expect(relId(template.team)).toBeDefined()
+  })
+
   it('finds, updates and deletes', async () => {
     const list = await payload.find({
       collection: 'keys',
@@ -99,6 +134,7 @@ describe('Keys Service', () => {
   })
 
   afterAll(async () => {
+    await deleteDocs(payload, 'templates', templates)
     await deleteDocs(payload, 'keys', created)
     await deleteUsers(payload, [user?.id])
   })

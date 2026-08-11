@@ -15,6 +15,7 @@ import {
   BlockPackMarketplaceDetailHandler,
   BlockPacksMarketplaceHandler,
 } from './endpoints/block-packs-marketplace'
+import { OwnerField } from '@/fields/owner-field'
 
 /**
  * A **block pack**: a matching set of blocks sold as one purchase.
@@ -100,15 +101,7 @@ export const BlockPacks: CollectionConfig = {
     { name: 'meta', type: 'json', defaultValue: {} },
     makeListingField({ itemLabel: 'pack' }),
     TagsField({ defaultValue: ['block-pack'] }),
-    {
-      name: 'owner',
-      type: 'relationship',
-      relationTo: 'users',
-      defaultValue: (props) => {
-        const { user, req } = props
-        return req.user?.id || user?.id
-      },
-    },
+    OwnerField(),
     { name: 'team', type: 'relationship', relationTo: 'teams', index: true },
   ],
   endpoints: [

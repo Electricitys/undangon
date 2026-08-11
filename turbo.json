@@ -11,7 +11,9 @@
     "GEN_BACKEND",
     "GEN_API_URL",
     "GEN_API_KEY",
-    "SERVER_URL"
+    "SERVER_URL",
+    "SEED_GENERATOR_API_KEY",
+    "SEED_SYSADMIN_USERNAME"
   ],
   "tasks": {
     "build": {

@@ -30,6 +30,7 @@ import {
   WishCreateHandler,
   WishesListHandler,
 } from '@/collections/Wishes/endpoints/wishes-public'
+import { OwnerField } from '@/fields/owner-field'
 
 export const Invitations: CollectionConfig = {
   slug: 'invitations',
@@ -139,15 +140,7 @@ export const Invitations: CollectionConfig = {
       },
     },
     TagsField({ defaultValue: ['invitation'] }),
-    {
-      name: 'owner',
-      type: 'relationship',
-      relationTo: 'users',
-      defaultValue: (props) => {
-        const { user, req } = props
-        return req.user?.id || user?.id
-      },
-    },
+    OwnerField(),
     {
       name: 'team',
       type: 'relationship',

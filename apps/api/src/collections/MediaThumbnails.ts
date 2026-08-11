@@ -2,6 +2,7 @@ import type { Access, CollectionConfig } from 'payload'
 import { TagsField } from '@/fields/tags-field'
 import { isAdmin } from '@/utils/content-access'
 import { authNormalize } from '@/utils/user-normalize'
+import { OwnerField } from '@/fields/owner-field'
 
 /**
  * Machine-generated canvas thumbnails for templates and invitations — written by
@@ -52,16 +53,7 @@ export const MediaThumbnails: CollectionConfig = {
       type: 'text',
       required: true,
     },
-    {
-      name: 'owner',
-      type: 'relationship',
-      relationTo: 'users',
-      required: false,
-      defaultValue: (props) => {
-        const { user, req } = props
-        return req.user?.id || user?.id
-      },
-    },
+    OwnerField({ required: false }),
     TagsField(),
   ],
 }

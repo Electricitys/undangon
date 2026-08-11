@@ -18,6 +18,7 @@ import {
   BlockMarketplaceDetailHandler,
   BlocksMarketplaceHandler,
 } from './endpoints/blocks-marketplace'
+import { OwnerField } from '@/fields/owner-field'
 
 /**
  * A **block**: one ready-to-drop section of an invitation — a cover, a gallery, an
@@ -129,15 +130,7 @@ export const Blocks: CollectionConfig = {
     },
     makeListingField({ itemLabel: 'block' }),
     TagsField({ defaultValue: ['block'] }),
-    {
-      name: 'owner',
-      type: 'relationship',
-      relationTo: 'users',
-      defaultValue: (props) => {
-        const { user, req } = props
-        return req.user?.id || user?.id
-      },
-    },
+    OwnerField(),
     {
       name: 'team',
       type: 'relationship',

@@ -15,6 +15,7 @@ import { canReadTemplateData } from './data-access'
 import { TemplateListingHandler } from './endpoints/template-listing'
 import { TemplatesMarketplaceHandler } from './endpoints/templates-marketplace'
 import { TemplateMarketplaceDetailHandler } from './endpoints/template-marketplace-detail'
+import { OwnerField } from '@/fields/owner-field'
 
 export const Templates: CollectionConfig = {
   slug: 'templates',
@@ -103,15 +104,7 @@ export const Templates: CollectionConfig = {
     },
     ListingField,
     TagsField({ defaultValue: ['template'] }),
-    {
-      name: 'owner',
-      type: 'relationship',
-      relationTo: 'users',
-      defaultValue: (props) => {
-        const { user, req } = props
-        return req.user?.id || user?.id
-      },
-    },
+    OwnerField(),
     {
       name: 'team',
       type: 'relationship',
