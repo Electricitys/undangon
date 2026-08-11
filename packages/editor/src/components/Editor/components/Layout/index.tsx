@@ -7,7 +7,7 @@ import EditorSidebarContent from "../SideBar/content";
 import BlockDetailsSidebar from "../SideBar/block-details";
 import { EditorTopBar } from "../TopBar";
 import { EditorOverlayTarget } from "./editor-overlay-portal";
-import { useEditor } from "../../provider";
+import { useEditor, WithEditor } from "../../provider";
 
 export const Layout: FC<PropsWithChildren> = () => {
   const editor = useEditor();
@@ -25,7 +25,27 @@ export const Layout: FC<PropsWithChildren> = () => {
     <div className="undangon">
       <SidebarProvider open={false}>
         <EditorSidebarContextProvider>
-          <PluginRendererToCanvas />
+          {/*
+           * Guarded, because `renderToCanvas` runs on the first render — before
+           * GrapesJS has initialised and therefore before there is an editor
+           * instance at all.
+           *
+           * A plugin rendering to the canvas is, by definition, about the
+           * canvas, so most of these components reach for `useEditor()` from
+           * `@grapesjs/react` — which *throws* when the instance is missing
+           * rather than returning null. One plugin doing that (`block-library`
+           * mounts `SaveBlockDialog` here) took down the entire editor with
+           * "useEditor used before the load of the editor instance", on every
+           * route that mounts it.
+           *
+           * `WithEditor` renders nothing until the instance exists, which is the
+           * fix the error message itself asks for. Guarding here rather than in
+           * each dialog is deliberate: it makes the contract true for every
+           * plugin, instead of leaving the same trap armed for the next one.
+           */}
+          <WithEditor>
+            <PluginRendererToCanvas />
+          </WithEditor>
           <EditorSidebar />
           <SidebarInset>
             <EditorTopBar />

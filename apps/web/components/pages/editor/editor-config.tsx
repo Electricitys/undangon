@@ -21,6 +21,23 @@ export const UNDANGON_EDITOR_PLUGINS: Plugin[] = [
 ];
 
 /**
+ * The editor with nothing that needs the panel around it.
+ *
+ * `PluginAssetManager` and `PluginBlockLibrary` reach for context that only
+ * exists inside `(auth)`: the active space (`useSpace`) and Refine's data
+ * provider. Mounting them anywhere else throws — `useSpace() must be used within
+ * <SpaceProvider/>` — and because both render into the canvas, that throw takes
+ * the whole editor down rather than just disabling a panel.
+ *
+ * This is the set for a standalone editor surface with no session behind it,
+ * such as `/testing-editor`.
+ */
+export const UNDANGON_STANDALONE_EDITOR_PLUGINS: Plugin[] = [
+  ...DEFAULT_EDITOR_PLUGINS,
+  ...UNDANGON_RUNTIME_PLUGINS,
+];
+
+/**
  * Per-resource plugin sets — the behavioural half of the customer/designer
  * split inside the editor itself.
  *

@@ -4,7 +4,7 @@ import { FC, useMemo } from "react";
 import { Editor } from "@repo/editor";
 import { ProjectData } from "@repo/editor/components/Editor/provider";
 import {
-  UNDANGON_EDITOR_PLUGINS,
+  UNDANGON_STANDALONE_EDITOR_PLUGINS,
   UNDANGON_STYLE_MANAGER,
 } from "@/components/pages/editor/editor-config";
 
@@ -49,7 +49,9 @@ export const EditorWrapper: FC = () => {
         console.log("publish", data);
       }}
       styleManager={UNDANGON_STYLE_MANAGER}
-      plugins={UNDANGON_EDITOR_PLUGINS}
+      // Not the panel's set: this route is public, so the asset manager and
+      // block library have no space and no session to work against.
+      plugins={UNDANGON_STANDALONE_EDITOR_PLUGINS}
     />
   );
 };
