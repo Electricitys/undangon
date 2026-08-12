@@ -16,6 +16,7 @@ import { Licenses } from './collections/Licenses'
 import { TemplateUsages } from './collections/TemplateUsages'
 import { BlockUsages } from './collections/BlockUsages'
 import { TeamJoinRequests } from './collections/TeamJoinRequests'
+import { Notifications } from './collections/Notifications'
 import { Tags } from './collections/Tags'
 import { Templates } from './collections/Templates'
 import { Invitations } from './collections/Invitations'
@@ -119,8 +120,22 @@ export default buildConfig({
     TemplateUsages,
     BlockUsages,
     TeamJoinRequests,
+    // The only collection here whose rows belong to a *person* rather than a
+    // space, which is why it carries its own access rule instead of reusing one —
+    // and the only one an admin cannot read (see `Notifications/access.ts`).
+    Notifications,
   ],
   editor: lexicalEditor(),
+  // NOTE: there is deliberately **no `email` adapter here**, and nothing in the
+  // product pretends otherwise. `notifications` are in-app only; the toggle on
+  // `/settings` records a preference that `utils/notify.ts` really reads and then
+  // calls `utils/notify-email.ts`, which is a typed no-op whose return type is the
+  // literal `{ sent: false }`. Read that file before adding an adapter here — it
+  // states what else has to land in the same change (the delivery columns, bounce
+  // handling, and a *separate* marketing-consent flag).
+  //
+  // Payload's built-in `forgotPassword` / `verify` endpoints also have no
+  // transport, and so also do not work. That is pre-existing, not introduced here.
   secret: process.env.PAYLOAD_SECRET || '',
   typescript: {
     outputFile: path.resolve(dirname, 'payload-types.ts'),

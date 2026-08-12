@@ -17,6 +17,8 @@ import * as migration_20260809_112155_wishes_wall from './20260809_112155_wishes
 import * as migration_20260809_132924_blocks_marketplace from './20260809_132924_blocks_marketplace';
 import * as migration_20260809_135935_block_packs from './20260809_135935_block_packs';
 import * as migration_20260812_062758_plan_kind from './20260812_062758_plan_kind';
+import * as migration_20260812_124649_notifications from './20260812_124649_notifications';
+import * as migration_20260812_124844_user_notification_prefs from './20260812_124844_user_notification_prefs';
 
 export const migrations = [
   {
@@ -112,6 +114,16 @@ export const migrations = [
   {
     up: migration_20260812_062758_plan_kind.up,
     down: migration_20260812_062758_plan_kind.down,
-    name: '20260812_062758_plan_kind'
+    name: '20260812_062758_plan_kind',
+  },
+  {
+    up: migration_20260812_124649_notifications.up,
+    down: migration_20260812_124649_notifications.down,
+    name: '20260812_124649_notifications',
+  },
+  {
+    up: migration_20260812_124844_user_notification_prefs.up,
+    down: migration_20260812_124844_user_notification_prefs.down,
+    name: '20260812_124844_user_notification_prefs'
   },
 ];

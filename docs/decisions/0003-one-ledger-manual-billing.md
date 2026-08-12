@@ -29,3 +29,9 @@ team's live subscription on read (`resolveTeamEntitlements`), never stored per-c
 - The operator is load-bearing: nothing notifies them an order arrived. → [RISKS: manual-money](../RISKS.md#manual-money)
 - `plans.priceCents` is minor units platform-wide while IDR has no subunit — Rp 49.000 is stored as
   `4_900_000`. Mis-reading that is a 100× error.
+
+> **Update, 2026-08-12** — the two consequences above about nothing being *told* are partly
+> superseded by [ADR 0008](./0008-notifications-per-recipient-out-of-transaction.md): operators are
+> now notified in-app when an order arrives, and buyers when it is settled. The decision recorded
+> here is unchanged, and the rest still holds — expiry is still lazy, nothing is still emailed, and
+> the operator is still load-bearing because the alert only reaches somebody already signed in.

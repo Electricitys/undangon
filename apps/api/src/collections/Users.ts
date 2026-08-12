@@ -7,6 +7,7 @@ import {
   canWriteRoles,
 } from './Users.access'
 import { ensurePersonalTeam, personalTeamKey } from '@/utils/ensure-personal-team'
+import { deleteUserNotifications } from './Notifications/hooks'
 
 export const Users: CollectionConfig = {
   slug: 'users',
@@ -32,6 +33,12 @@ export const Users: CollectionConfig = {
         return doc
       },
     ],
+    // Notifications are addressed to this user and to nobody else, so they go
+    // with the account. `beforeDelete`, unlike the personal team below, because
+    // `notifications.recipient` carries no key that survives the FK nulling — once
+    // it is null the row is unreachable by any query in the product, while still
+    // holding the order numbers and amounts of a deleted account.
+    beforeDelete: [deleteUserNotifications],
     // Tear the personal team down with its owner. The `owner` FK is ON DELETE
     // SET NULL, so without this the team is stranded — and, because it keeps
     // holding `personal:<id>`, it would block that id from ever being reused.
@@ -107,6 +114,46 @@ export const Users: CollectionConfig = {
     {
       name: 'meta',
       type: 'json',
+    },
+    {
+      /**
+       * How this person wants to be told things.
+       *
+       * A typed group rather than a key in `meta` above: `meta` is an untyped json
+       * bag, and a real user-visible preference needs a generated type, a column,
+       * and something `notify()` can query — none of which json gives.
+       *
+       * No field-level `access` block, deliberately, and the reasoning is the
+       * inverse of `roles` below: `canUpdateUser` already lets somebody edit their
+       * own record (that is what `/account` is), and this genuinely *is* theirs to
+       * set. Only a field a self-editing user must **not** control needs a rule.
+       */
+      name: 'notifications',
+      type: 'group',
+      label: 'Notification preferences',
+      admin: {
+        description:
+          'In-app notifications are always on — there is no per-user switch, so ' +
+          'there is no toggle for them here.',
+      },
+      fields: [
+        {
+          name: 'emailEnabled',
+          type: 'checkbox',
+          defaultValue: false,
+          label: 'Email activity notifications',
+          admin: {
+            description:
+              'Read by `utils/notify.ts` on every notification, after which ' +
+              'nothing happens: this deployment has no mail transport (see ' +
+              '`utils/notify-email.ts`). Stored as a genuine preference so that ' +
+              'enabling delivery later needs no data migration and no re-consent. ' +
+              'This is a transactional/activity preference — NOT marketing ' +
+              'consent, which the privacy policy treats separately and which ' +
+              'needs its own flag.',
+          },
+        },
+      ],
     },
     {
       name: 'isDeleted',

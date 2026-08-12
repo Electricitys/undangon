@@ -6,6 +6,7 @@ import { personalTeamKey } from '@/utils/ensure-personal-team'
 import { generateJoinCode } from './join-code'
 import { TeamsMineHandler } from './endpoints/teams-mine'
 import { enforceSeatQuota } from '@/utils/quota-hooks'
+import { notifyOnMemberAdded } from './notifications'
 import { TeamEntitlementsHandler } from './endpoints/team-entitlements'
 import {
   TeamJoinDecideHandler,
@@ -62,6 +63,10 @@ export const Teams: CollectionConfig = {
       // Seats, after the hook above has normalized `members`.
       enforceSeatQuota,
     ],
+    // Tell anyone who was just added to this space. Diffs `previousDoc.members`,
+    // so it covers every path that writes membership rather than each of them
+    // having to remember.
+    afterChange: [notifyOnMemberAdded],
     // A user's canonical personal team is their private space and cannot be
     // deleted. Duplicates created by the old race ARE deletable, so they can be
     // cleaned up from /teams.

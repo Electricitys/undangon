@@ -1,59 +1,50 @@
 "use client";
 
-import { LoadingOverlay } from "@/components/refine-ui/layout/loading-overlay";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { Form } from "@repo/ui/components/ui/form";
-import * as z from "zod";
-import { Button } from "@repo/ui/components/ui/button";
-import { Separator } from "@repo/ui/components/ui/separator";
 import { useRouter } from "next/navigation";
-import { SidebarTrigger } from "@repo/ui/components/ui/sidebar";
+import Link from "next/link";
+import { ArrowLeftIcon, HomeIcon } from "lucide-react";
 import {
   Breadcrumb,
   BreadcrumbItem,
   BreadcrumbList,
   BreadcrumbSeparator,
 } from "@repo/ui/components/ui/breadcrumb";
-import { ArrowLeftIcon, HomeIcon } from "lucide-react";
-import Link from "next/link";
+import { Button } from "@repo/ui/components/ui/button";
+import { Separator } from "@repo/ui/components/ui/separator";
 import { RefreshButton } from "@/components/refine-ui/buttons/refresh";
 import { ApplicationSettings } from "@/components/pages/panel/settings/application-settings";
+import { NotificationSettings } from "@/components/pages/panel/settings/notification-settings";
+import { PanelHeader } from "@/components/refine-ui/layout/panel-header";
 
+/**
+ * Per-user settings.
+ *
+ * This page used to wrap everything in a `<Form>` whose `onSubmit` was
+ * `() => {}` — a save button that saved nothing, which is the same class of defect
+ * as the dead menu items in `nav-user.tsx` and sat on the very page that now
+ * explains why email notifications do not send. It is gone: **each card owns its
+ * own persistence.** `ApplicationSettings` writes the theme to localStorage;
+ * `NotificationSettings` writes to the `users` record on toggle.
+ */
 export default function SettingsPage() {
   const router = useRouter();
 
-  const form = useForm({
-    defaultValues: {
-      email: "",
-      username: "",
-    },
-  });
-
-  const handleSubmit = () => {};
-
   return (
-    <div className="flex flex-col gap-4">
-      <header className="flex h-16 shrink-0 items-center gap-2 transition-[width,height] border-b ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12">
-        <div className="flex items-center gap-2 px-4">
-          <SidebarTrigger className="-ml-1" />
-          <Separator
-            orientation="vertical"
-            className="mr-2 data-[orientation=vertical]:h-4"
-          />
-          <Breadcrumb>
-            <BreadcrumbList>
-              <BreadcrumbItem>
-                <Link href="/">
-                  <HomeIcon className="size-4" />
-                </Link>
-              </BreadcrumbItem>
-              <BreadcrumbSeparator />
-              <BreadcrumbItem>Settings</BreadcrumbItem>
-            </BreadcrumbList>
-          </Breadcrumb>
-        </div>
-      </header>
+    <div className="flex flex-col gap-4 pb-12">
+      <PanelHeader>
+        <Breadcrumb>
+          <BreadcrumbList>
+            <BreadcrumbItem>
+              <Link href="/dashboard">
+                <HomeIcon className="size-4" />
+              </Link>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator />
+            <BreadcrumbItem>Settings</BreadcrumbItem>
+          </BreadcrumbList>
+        </Breadcrumb>
+      </PanelHeader>
+
       <div className={"flex gap-1 items-center justify-between -ml-2.5 px-11"}>
         <div className="flex items-center gap-1">
           <Button variant="ghost" size="icon" onClick={router.back}>
@@ -66,18 +57,13 @@ export default function SettingsPage() {
           <RefreshButton variant="outline" />
         </div>
       </div>
-      <LoadingOverlay loading={form.formState.isSubmitting}>
-        <Form {...form}>
-          <form
-            onSubmit={form.handleSubmit(handleSubmit)}
-            className="px-11 flex flex-col gap-5"
-          >
-            <Separator />
 
-            <ApplicationSettings />
-          </form>
-        </Form>
-      </LoadingOverlay>
+      <div className="px-11 flex flex-col gap-6">
+        <Separator />
+        <ApplicationSettings />
+        <Separator />
+        <NotificationSettings />
+      </div>
     </div>
   );
 }

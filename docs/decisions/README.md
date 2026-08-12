@@ -18,7 +18,7 @@ An ADR is distinct from the other docs:
 
 ## Convention
 
-- **Numbered, four digits, never reused.** `0008-...` is next.
+- **Numbered, four digits, never reused.** `0009-...` is next.
 - **Immutable once merged.** A decision that changes gets a *new* ADR that supersedes the old one
   (note it in both). You do not rewrite history; you append to it.
 - **One decision per file.** Use [`0000-template.md`](./0000-template.md).
@@ -37,3 +37,4 @@ An ADR is distinct from the other docs:
 | [0005](./0005-shared-headless-renderer.md) | One shared headless renderer across all surfaces | Accepted |
 | [0006](./0006-content-fields-reserved-source.md) | Content fields hang off one reserved data source | Accepted |
 | [0007](./0007-block-fragments-no-html-strings.md) | Block fragments are component objects, never HTML strings | Accepted |
+| [0008](./0008-notifications-per-recipient-out-of-transaction.md) | Notifications are per-recipient rows, written outside the caller's transaction | Accepted |

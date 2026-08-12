@@ -4,6 +4,7 @@ import { authNormalize } from '@/utils/user-normalize'
 import { canManageOrder, canReadOrder } from './access'
 import { ORDER_STATUSES, ORDER_TYPES } from './statuses'
 import { provisionOnPaid } from './provisioning'
+import { notifyOnOrderCreated, notifyOnOrderSettled } from './notifications'
 import { OrderRequestHandler } from './endpoints/order-request'
 import { OrderCancelHandler } from './endpoints/order-cancel'
 
@@ -62,7 +63,10 @@ export const Orders: CollectionConfig = {
         return data
       },
     ],
-    afterChange: [provisionOnPaid],
+    // Provisioning first, then the alerts. Order matters: the customer is told
+    // their access is active only after it actually is, and `notify` cannot throw,
+    // so nothing here can cost a provisioning that already succeeded.
+    afterChange: [provisionOnPaid, notifyOnOrderCreated, notifyOnOrderSettled],
   },
   fields: [
     {

@@ -231,9 +231,10 @@ decision by the customer, not three royalty rows.
 - **Payment gateway.** Every purchase ends at bank-transfer instructions plus an operator
   marking the order paid.
 - **Content fields inside blocks.** See §2. Revisit only if repeatable content fields land.
-- **Notifications.** There is still no email adapter anywhere in the repo, so nobody is told
-  a block order arrived; someone must watch `/admin/orders`. Pre-existing — this makes the
-  queue busier.
+- **Seller notifications.** Operators *are* now told in-app when a block order arrives, and the
+  buyer when it is settled — but **the designer whose block sold is told nothing**, and there is
+  still no mail transport, so nobody is reached who is not signed in. Someone must be watching
+  `/admin/orders`. Pre-existing — this makes the queue busier.
 
 ---
 

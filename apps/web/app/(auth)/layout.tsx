@@ -135,6 +135,15 @@ export default function RootLayout({
               { name: "licenses", meta: { label: "Licenses" } },
               { name: "template-usages", meta: { label: "Template usage" } },
               { name: "block-usages", meta: { label: "Block usage" } },
+              // In-app notifications. Reached from the bell in `PanelHeader`, not
+              // from the sidebar — a nav row would duplicate the bell and add a
+              // `can()` predicate that has to agree with a route guard that does
+              // not exist, since `requireAuth()` is the only gate this needs.
+              {
+                name: "notifications",
+                list: "/notifications",
+                meta: { label: "Notifications" },
+              },
             ]}
           >
             {children}

@@ -53,7 +53,10 @@ These are not blockers, but deploy with eyes open — each is in [`../RISKS.md`]
 - **`keys` has no access control** ([keys-access](../RISKS.md#keys-access)) — the top open item.
 - **Rate limiting is per-process** ([wishes](../RISKS.md#wishes-rate-limit),
   [guests](../RISKS.md#guests-rate-limit)) — revisit before running more than one API instance.
-- **No notification when an order arrives** ([manual-money](../RISKS.md#manual-money)) — someone must
-  watch `/admin/orders`.
+- **An order arriving notifies operators in-app only** ([manual-money](../RISKS.md#manual-money)) —
+  nothing emails or pages anyone, so somebody must be signed in and watching `/admin/orders`. Decide
+  who owns the queue.
+- **Notifications are never pruned** ([notification-retention](../RISKS.md#notification-retention)) —
+  they hold order numbers and amounts; age-based expiry needs a scheduler.
 - **No retention sweep** for guest lists or wishes ([retention-sweep](../RISKS.md#retention-sweep)) —
   needs a scheduler that does not exist yet.

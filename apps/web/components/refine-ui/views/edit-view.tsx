@@ -8,11 +8,10 @@ import {
 } from "@refinedev/core";
 import type { PropsWithChildren } from "react";
 import { Breadcrumb } from "@/components/refine-ui/layout/breadcrumb";
-import { Separator } from "@repo/ui/components/ui/separator";
 import { Button } from "@repo/ui/components/ui/button";
 import { RefreshButton } from "@/components/refine-ui/buttons/refresh";
 import { ArrowLeftIcon } from "lucide-react";
-import { SidebarTrigger } from "@repo/ui/components/ui/sidebar";
+import { PanelHeader } from "@/components/refine-ui/layout/panel-header";
 
 type EditViewProps = PropsWithChildren<{
   className?: string;
@@ -59,16 +58,9 @@ export const EditViewHeader = ({
 
   return (
     <div className={cn("flex flex-col", "gap-4", wrapperClassName)}>
-      <header className="flex h-16 shrink-0 items-center gap-2 transition-[width,height] border-b ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12">
-        <div className="flex items-center gap-2 px-4">
-          <SidebarTrigger className="-ml-1" />
-          <Separator
-            orientation="vertical"
-            className="mr-2 data-[orientation=vertical]:h-4"
-          />
-          <Breadcrumb />
-        </div>
-      </header>
+      <PanelHeader>
+        <Breadcrumb />
+      </PanelHeader>
       <div
         className={cn(
           "flex",

@@ -35,8 +35,9 @@ sell them — for customers to reuse.
 
 The editor, template library, publishing flow, customer/designer roles, teams, billing, the
 marketplace, and the event features (RSVP, wishes, digital gift, check-in) are **built and
-working**. AI template generation is **partially built** (runs end to end via CLI); payouts,
-notifications and a payment gateway are **planned**. The live line between built and planned is
+working**. AI template generation is **partially built** (runs end to end via CLI), as are
+notifications (in-app works; email delivery does not); payouts and a payment gateway are
+**planned**. The live line between built and planned is
 [`docs/STATUS.md`](./docs/STATUS.md).
 
 | | |
@@ -172,8 +173,8 @@ collection detail and the Key Files map are in [`docs/architecture.md`](./docs/a
 
 The single, live matrix — with test counts and current focus — is
 [`docs/STATUS.md`](./docs/STATUS.md). In one line: the product is a **working MVP**; AI template
-generation is the one partially-built capability; payouts, notifications and a payment gateway are
-the notable planned ones.
+generation and notifications (in-app ships, email does not send) are the partially-built
+capabilities; payouts and a payment gateway are the notable planned ones.
 
 ---
 
@@ -201,13 +202,15 @@ Four things are sold, all through one ledger and one provisioning path
 
 **Payment is manual by design.** No gateway, nothing recurring: a customer transfers by bank
 quoting an order number, and an operator marks the order paid — the single act that grants anything.
-The biggest missing pieces are **payouts** and **notifications** ([`docs/ROADMAP.md`](./docs/ROADMAP.md)).
+An operator is notified in-app when an order arrives, but nothing emails or pages anyone. The
+biggest missing pieces are **payouts** and **email delivery**
+([`docs/ROADMAP.md`](./docs/ROADMAP.md)).
 
 ---
 
 ## 9. Roadmap & journey
 
-Forward-looking work — AI seeding polish, payouts, notifications, storage quota, ISO alignment and
+Forward-looking work — AI seeding polish, payouts, email delivery, the storage-quota basis, ISO alignment and
 the rest — lives in [`docs/ROADMAP.md`](./docs/ROADMAP.md), ordered Now / Next / Later. How the
 built product got here, milestone by milestone, is in [`docs/journey.md`](./docs/journey.md). The
 gaps and traps to weigh before scaling — the top one being the `keys` collection's missing access

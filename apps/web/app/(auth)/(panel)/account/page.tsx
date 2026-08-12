@@ -36,12 +36,11 @@ import {
   FormMessage,
 } from "@repo/ui/components/ui/form";
 import { Input } from "@repo/ui/components/ui/input";
-import { Separator } from "@repo/ui/components/ui/separator";
-import { SidebarTrigger } from "@repo/ui/components/ui/sidebar";
 import type { User } from "@/components/providers/payload-types";
 import { roleBadgeVariant, roleLabel } from "@/components/constants";
 import { useUser } from "@/components/pages/panel/auth-route";
 import { UserAvatar } from "@/components/pages/panel/user-avatar";
+import { PanelHeader } from "@/components/refine-ui/layout/panel-header";
 
 const profileSchema = z.object({
   name: z.string().max(120).optional(),
@@ -159,14 +158,8 @@ export default function AccountPage() {
 
   return (
     <div className="flex flex-col gap-4 pb-12">
-      <header className="flex h-16 shrink-0 items-center gap-2 border-b transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12">
-        <div className="flex items-center gap-2 px-4">
-          <SidebarTrigger className="-ml-1" />
-          <Separator
-            orientation="vertical"
-            className="mr-2 data-[orientation=vertical]:h-4"
-          />
-          <Breadcrumb>
+      <PanelHeader>
+        <Breadcrumb>
             <BreadcrumbList>
               <BreadcrumbItem>
                 <Link href="/dashboard">
@@ -177,8 +170,7 @@ export default function AccountPage() {
               <BreadcrumbItem>Account</BreadcrumbItem>
             </BreadcrumbList>
           </Breadcrumb>
-        </div>
-      </header>
+      </PanelHeader>
 
       <div className="mx-auto w-full max-w-2xl space-y-6 px-4">
         <div className="flex items-center gap-4">

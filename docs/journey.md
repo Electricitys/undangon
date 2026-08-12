@@ -104,3 +104,28 @@ any customer could PATCH themselves to `admin` or take over another account — 
 matched pair of collection rules plus a field-lock on `roles`, and a regression spec that fails
 without the fix.
 → [ADR 0004](./decisions/0004-plans-individual-vs-team.md)
+
+## 2026-08-12 · In-app notifications, and an honest half-built email channel
+
+The product could not tell anyone that anything had happened: an order request sat unseen until an
+operator opened `/admin/orders`. Now a `notifications` collection, one `notify()` seam and five
+triggers put an unread badge in a shared `PanelHeader` — extracted from the same header markup that
+had been copy-pasted seven times, which is why there had been nowhere to put it. Email is
+deliberately **partial**: a typed no-op whose return type is the literal `{ sent: false }`, a stored
+preference `notify()` genuinely reads, and no per-row delivery column anywhere, so nothing can claim
+a send. Two designs were built and thrown away on the way — event rows plus read receipts (Payload's
+`Where` has no anti-join) and an in-transaction write (which deadlocked against the `teams` FK).
+Three dead menu items in `nav-user.tsx` and a no-op submit button on `/settings` went with it.
+→ [ADR 0008](./decisions/0008-notifications-per-recipient-out-of-transaction.md)
+
+## 2026-08-12 · Storage quota: the gate held on upload but not on replacement
+
+The per-team storage quota turned out to be **already built** — the `STATUS.md` row calling it
+unbuilt was stale — but `enforceStorageQuota` returned early on anything that was not a `create`,
+and Payload lets an upload collection swap its file on a `PATCH`. So a customer just under their
+allowance could replace a 5 KB file with a 3 MB one and land arbitrarily past it, with `/billing`
+then reporting the overage as fact. Closed, with the two assertions that pin both directions: a
+replacement past the cap is refused, and an `alt` rename at the cap still works. Also measured and
+recorded what the meter does *not* count — derived image variants and `media-thumbnails`, together
+2.1× the metered bytes on the dev library — as a pricing decision rather than a bug.
+→ [RISKS: storage-understates-disk](./RISKS.md#storage-understates-disk)

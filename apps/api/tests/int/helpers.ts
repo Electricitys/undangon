@@ -64,6 +64,7 @@ export type CleanableCollection =
   | 'licenses'
   | 'template-usages'
   | 'team-join-requests'
+  | 'notifications'
 
 export const deleteDocs = async (
   payload: Payload,

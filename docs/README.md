@@ -37,6 +37,9 @@ AI-assistant guidance is in [`../CLAUDE.md`](../CLAUDE.md). This index routes th
   fragment format and its two load-bearing invariants (no HTML strings; namespaced, collision-free
   CSS), who may save versus sell, the two locked doors that keep a paid block paid, and why a pack
   licence is resolved live rather than fanned out.
+- [features/notifications.md](./features/notifications.md) — in-app notifications end to end, and
+  the deliberately non-functional email channel: what is wired, what is not, and the two designs
+  that were built and thrown away.
 - [features/rsvp-guests.md](./features/rsvp-guests.md) — the guest list, personalised links, RSVP
   and QR check-in at the door.
 - [features/guestbook-wishes.md](./features/guestbook-wishes.md) — the public wishes wall: the

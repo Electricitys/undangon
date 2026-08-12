@@ -5,8 +5,20 @@ import { authNormalize } from './user-normalize'
 import { resolveTeamEntitlements } from './entitlements'
 import { effectiveSeats, seatedMemberIds } from './team-seats'
 
+/**
+ * The operator roles.
+ *
+ * Named rather than inlined because `isAdmin` is no longer the only thing that
+ * needs the list: `notify({ to: { admins: true } })` has to *find* the operators
+ * in order to tell them an order arrived, and a second hand-typed copy of
+ * `['system-admin', 'admin']` is exactly the drift `adminOnly`'s note below says
+ * went wrong the tenth time. Mirrored in `apps/web/components/constants.ts` for
+ * the route guards.
+ */
+export const ADMIN_ROLES = ['system-admin', 'admin'] as const
+
 export const isAdmin = (roles?: (string | null)[] | null): boolean =>
-  checkRBAC((roles as string[]) || [], ['system-admin', 'admin'])
+  checkRBAC((roles as string[]) || [], [...ADMIN_ROLES])
 
 /**
  * May this user *sell* things — list a template, a block or a pack.

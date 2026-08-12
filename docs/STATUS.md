@@ -32,28 +32,27 @@ kinds + the user privilege-escalation fix (`5ec695b`, `e80c2d3`).
 | Digital gift (*Kado Digital*) | bank + e-wallet accounts with copy + QRIS, as two component types. No collection, no endpoint, no gateway |
 | Customer/designer differentiation | role enum, server-side route guards, role-aware grouped nav, per-resource editor plugin sets |
 | Public legal & trust surface | 9 documents + `/legal` index, generated from one registry; UU PDP-first, GDPR-structured; sitemap + robots exclude `/i/`, `/t/` |
-| Billing & plans (manually operated) | typed plans + `subscriptions`/`orders`; team-scoped entitlement resolver; six enforced limits (invitations, templates, saved blocks, storage, seats, watermark) + guests + check-in; `/billing`; data-driven `/pricing`; admin order queue; plans typed **individual/team** and enforced per space |
+| Billing & plans (manually operated) | typed plans + `subscriptions`/`orders`; team-scoped entitlement resolver; six enforced limits (invitations, templates, saved blocks, storage — on upload **and** file replacement, seats, watermark) + guests + check-in; `/billing`; data-driven `/pricing`; admin order queue; plans typed **individual/team** and enforced per space |
 | Team seats | per-seat add-on; share link with owner approval; 14-day grace then read-only for members beyond the count |
 | Designer marketplace | listing lifecycle with admin review; three sale models behind one entitlement check per kind; server-side copy-on-use; indexable `/marketplace`; purchase → licence; earnings report |
 | Sellable blocks & packs | save any section as a block, sell alone or in a pack; anyone saves, only a designer sells; bought inside the canvas; pack membership resolved live |
 | Editor specification | `EDITOR_SPEC` — enumerations interpolated from live registries, worked example tested twice |
-| Automated tests | 339 API integration · 150 editor unit · 38 Playwright |
+| Automated tests | 370 API integration · 150 editor unit · 38 Playwright |
 
 ## Partial
 
 | Capability | State |
 |---|---|
 | AI template generation | All four stages built and **run end to end** on either an API key or the `claude` CLI. `--persist` writes a private, unreviewed platform template. Still open: a repair loop for stage ①, thumbnails, closing the `assertNoHtmlStrings` create-path gap, chat refinement, and the operator UI — see [`ROADMAP.md`](./ROADMAP.md) |
+| Notifications | **In-app works end to end**: `notifications` collection, one `notify()` seam, five triggers (order arrived → operators; order paid/canceled → buyer; join request received/decided; member added), a bell with an unread badge on every panel screen, `/notifications`, mark-read / mark-all-read / dismiss. **Email does not send** — there is no mail transport; the `/settings` toggle records a real preference that `notify()` reads and is labelled *Not sending yet*. No realtime (60s poll). RSVP/wish notices and term-expiry warnings need a digest + a scheduler — see [`ROADMAP.md`](./ROADMAP.md) |
 
 ## Planned (no supporting code)
 
 | Capability | Note |
 |---|---|
 | Payouts | earnings is a report, not a wallet; plan-included uses are counted, not priced |
-| Notifications | no email adapter anywhere; no alert when an order arrives |
 | Payment gateway | deliberately absent — upgrades transferred by bank, confirmed by an operator |
 | ISO 27001 / 27701 alignment | gap analysis written, no controls implemented — [roadmap](./compliance/iso-27001-27701-roadmap.md) |
-| Per-team storage quota | `media.filesize` is stored; a summing `beforeChange` is most of the work |
 | Premium platform assets | sequenced after subscriptions — a premium flag needs an entitlement to check |
 | Repeatable content fields | scalar-only today; blocks photo galleries |
 | Public designer profile | `teams.publicProfile` holds the identity; no `/designers/[slug]` page |

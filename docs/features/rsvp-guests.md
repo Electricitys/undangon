@@ -248,8 +248,13 @@ pnpm --filter web test:e2e        # five journeys, real browser
 
 ## Not built, deliberately
 
-- **Email.** There is no email adapter in the codebase at all. Adding one is a
-  provider, a sending domain, DKIM, bounce handling and a retry queue.
+- **Email.** There is still no mail transport in the codebase. (In-app notifications
+  now exist — see [features/notifications.md](./notifications.md) — but they reach the
+  *host*, not their guests, and nothing is emailed to anyone.) Adding one is a provider,
+  a sending domain, DKIM, bounce handling and a retry queue.
+- **A notification per RSVP.** Deliberately not wired even now that the channel exists:
+  one row per recipient per event means a 300-guest list would write 300 × N rows and
+  produce a bell nobody reads. That wants a digest, and a digest wants a scheduler.
 - **Automated WhatsApp.** Needs Meta business verification and approved templates;
   unofficial gateways risk number bans. The delivery layer is the seam if it ever
   lands.

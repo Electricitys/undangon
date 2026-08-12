@@ -87,6 +87,7 @@ export interface Config {
     'template-usages': TemplateUsage;
     'block-usages': BlockUsage;
     'team-join-requests': TeamJoinRequest;
+    notifications: Notification;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -117,6 +118,7 @@ export interface Config {
     'template-usages': TemplateUsagesSelect<false> | TemplateUsagesSelect<true>;
     'block-usages': BlockUsagesSelect<false> | BlockUsagesSelect<true>;
     'team-join-requests': TeamJoinRequestsSelect<false> | TeamJoinRequestsSelect<true>;
+    notifications: NotificationsSelect<false> | NotificationsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -207,6 +209,15 @@ export interface User {
     | number
     | boolean
     | null;
+  /**
+   * In-app notifications are always on — there is no per-user switch, so there is no toggle for them here.
+   */
+  notifications?: {
+    /**
+     * Read by `utils/notify.ts` on every notification, after which nothing happens: this deployment has no mail transport (see `utils/notify-email.ts`). Stored as a genuine preference so that enabling delivery later needs no data migration and no re-consent. This is a transactional/activity preference — NOT marketing consent, which the privacy policy treats separately and which needs its own flag.
+     */
+    emailEnabled?: boolean | null;
+  };
   isDeleted?: boolean | null;
   roles?: ('system-admin' | 'admin' | 'user' | 'designer')[] | null;
   deletedAt?: string | null;
@@ -1066,6 +1077,25 @@ export interface TeamJoinRequest {
   createdAt: string;
 }
 /**
+ * In-app notifications. One row per recipient; nothing here is emailed.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "notifications".
+ */
+export interface Notification {
+  id: number;
+  recipient?: (number | null) | User;
+  event?: string | null;
+  title: string;
+  body?: string | null;
+  url?: string | null;
+  status: 'unread' | 'read';
+  readAt?: string | null;
+  dedupeKey?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
@@ -1164,6 +1194,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'team-join-requests';
         value: number | TeamJoinRequest;
+      } | null)
+    | ({
+        relationTo: 'notifications';
+        value: number | Notification;
       } | null);
   globalSlug?: string | null;
   user:
@@ -1225,6 +1259,11 @@ export interface UsersSelect<T extends boolean = true> {
   name?: T;
   avatarAsset?: T;
   meta?: T;
+  notifications?:
+    | T
+    | {
+        emailEnabled?: T;
+      };
   isDeleted?: T;
   roles?: T;
   deletedAt?: T;
@@ -1732,6 +1771,22 @@ export interface TeamJoinRequestsSelect<T extends boolean = true> {
   status?: T;
   decidedBy?: T;
   decidedAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "notifications_select".
+ */
+export interface NotificationsSelect<T extends boolean = true> {
+  recipient?: T;
+  event?: T;
+  title?: T;
+  body?: T;
+  url?: T;
+  status?: T;
+  readAt?: T;
+  dedupeKey?: T;
   updatedAt?: T;
   createdAt?: T;
 }

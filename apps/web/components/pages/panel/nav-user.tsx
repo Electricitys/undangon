@@ -6,7 +6,6 @@ import {
   CreditCard,
   EllipsisVerticalIcon,
   LogOut,
-  Sparkles,
 } from "lucide-react";
 
 import {
@@ -91,13 +90,16 @@ export function NavUser({
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuItem>
-                <Sparkles />
-                Upgrade to Pro
-              </DropdownMenuItem>
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
+            {/*
+             * "Upgrade to Pro" used to sit here with no handler and no href —
+             * leftover shadcn boilerplate that promised a plan change this menu
+             * could not make. Deleted rather than pointed at `/billing`, because
+             * "Billing" below already goes there and two entries for one flow is
+             * how the dead one came to be ignored in the first place.
+             *
+             * The other two were dead the same way. They now have destinations:
+             * the routes existed all along.
+             */}
             <DropdownMenuGroup>
               <DropdownMenuItem asChild>
                 <Link href={"/account"}>
@@ -105,13 +107,22 @@ export function NavUser({
                   Account
                 </Link>
               </DropdownMenuItem>
-              <DropdownMenuItem>
-                <CreditCard />
-                Billing
+              <DropdownMenuItem asChild>
+                <Link href={"/billing"}>
+                  <CreditCard />
+                  Billing
+                </Link>
               </DropdownMenuItem>
-              <DropdownMenuItem>
-                <Bell />
-                Notifications
+              {/*
+               * A second door to the same page. The bell in `PanelHeader` is the
+               * primary one, because that is where the unread count can actually
+               * be seen without opening a menu.
+               */}
+              <DropdownMenuItem asChild>
+                <Link href={"/notifications"}>
+                  <Bell />
+                  Notifications
+                </Link>
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />

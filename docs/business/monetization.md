@@ -382,12 +382,17 @@ subscription, remove seats, or revoke a licence. Deliberate: withdrawing seats c
 lock a colleague out mid-edit, and revoking a template someone has already built on
 is rarely what a refund means. An operator undoes it explicitly.
 
-**No notifications of any kind.** There is no email adapter in the repository
-(`nodemailer`, `@payloadcms/email*` — zero hits). Therefore:
-- Operators discover new orders only by opening `/admin/orders`.
-- Nobody is warned before a term ends, so the whole 14-day seat grace is carried
-  by in-app banners alone. This is the most acute gap.
-- A join request's outcome is visible only next time the person opens the app.
+**In-app notifications only; nothing is emailed.** There is still no mail
+transport in the repository (`nodemailer`, `@payloadcms/email*` — zero hits), so
+`utils/notify-email.ts` is a typed no-op and the per-user toggle records a
+preference rather than enabling delivery. What that leaves:
+- Operators **are** told in-app the moment an order arrives, and buyers when it is
+  settled — but only while somebody is signed in and looking. Nothing pages anyone.
+- A join request's outcome now reaches the requester in-app.
+- **Nobody is warned before a term ends.** A dated warning has to fire when nobody
+  is necessarily looking, which needs a scheduler rather than a channel, so the
+  14-day seat grace is still carried by in-app banners alone. This remains the most
+  acute gap.
 
 **No payouts.** `/studio/earnings` is a report, not a wallet — it says so on the
 page. Royalties for plan-included uses are **counted, not priced**: there is no

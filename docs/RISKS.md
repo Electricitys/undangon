@@ -155,9 +155,11 @@ so list views do not resolve per row.
 
 No jobs infrastructure, so `resolveTeamEntitlements` treats a past `currentPeriodEnd` as expired *on
 read* and best-effort flips the row. Correct for every entitlement check, but a lapsed subscription
-can sit showing `active` in the admin list until something reads it, and **nobody is emailed before
-a term ends**. `/i/[slug]` also sets `revalidate = 120`, so a free-plan watermark can linger up to
-two minutes after an upgrade. A scheduler fixes both.
+can sit showing `active` in the admin list until something reads it, and **nobody is warned before a
+term ends** — in-app notifications exist now, but a warning has to fire on a date nobody is
+necessarily looking at, which is a scheduler problem rather than a channel one. `/i/[slug]` also sets
+`revalidate = 120`, so a free-plan watermark can linger up to two minutes after an upgrade. A
+scheduler fixes both.
 
 ### Purchased seats are never re-charged {#seats-recharge}
 
@@ -177,14 +179,58 @@ whatever else changes.
 ### Money moves by hand {#manual-money}
 
 Plans, entitlements, quotas, orders and the operator screens all ship. What remains is operational:
-someone has to watch `/admin/orders`, and there is **no notification when an order arrives**. Add an
-alert on order creation and decide who owns the queue before this is load-bearing. Note also
+an operator is now **notified in-app** when an order arrives (`notifyOnOrderCreated` → every
+`system-admin`/`admin`), and the buyer is told when it is settled — but nothing emails or pages
+anyone, so the queue still needs somebody signed in and looking. **Decide who owns the queue**
+before this is load-bearing; the alert removed the "nobody knew" failure, not the "nobody is on
+duty" one. Note also
 `plans.priceCents` is in minor units platform-wide while IDR has no circulating subunit — Rp 49.000
 is stored as `4_900_000`, and mis-reading that is a 100× pricing error.
 
 ---
 
 ## API
+
+### The storage meter charges for originals, not for disk {#storage-understates-disk}
+
+`teamUsage` and `enforceStorageQuota` both sum `media.filesize`, which is the **uploaded original
+only**. Payload also writes a `thumbnail`/`card`/`tablet` variant per image, and `media-thumbnails`
+rows (one derived canvas snapshot per invitation, template and block, replaced in place) carry no
+`team` and are not metered at all. Measured on the dev library, actual bytes on disk were **2.1×** the
+metered figure — and for a small image the 400×300 thumbnail can be *larger* than the original.
+
+So a team on a 1 MB allowance may be costing several times that. This is deliberately **not** "fixed"
+by widening the sum: doing so would retroactively push existing teams past limits they are already
+inside and break uploads for paying customers, which makes it a **pricing decision** rather than a
+bug — decide the basis (originals, or all bytes written) and, if it changes, migrate limits with it.
+Whatever is chosen, `teamUsage` must stay the one function both the meter and the gate call, or
+`/billing` and the hook will disagree.
+
+### Notifications are written outside the caller's transaction {#notify-out-of-transaction}
+
+`notify()` calls `payload.create` **without** `req`, deliberately, so a failed notification cannot
+poison the transaction of the order or team update that triggered it — on Postgres a failed INSERT
+aborts the whole transaction and a `try/catch` around it changes nothing. The cost is the converse: a
+notification can survive a primary write that rolled back, leaving a row whose link points at
+something that never existed. A stale link on an error path, traded against a failed notification
+killing a paid order. The real fix is an after-commit queue, which needs a scheduler.
+
+**The constraint this puts on the schema is the part that will bite.** `notifications` may not hold a
+foreign key to a table a trigger's transaction might have locked: a `team` relationship was built and
+removed because `notifyOnMemberAdded` fires from inside an open `teams` UPDATE and the FK check
+deadlocked against it. The surviving `recipient` → `users` FK is safe only because no trigger
+currently fires from inside a transaction that writes that user's row — check that before adding
+one. See [ADR 0008](./decisions/0008-notifications-per-recipient-out-of-transaction.md).
+
+### Nothing prunes notifications {#notification-retention}
+
+One row per recipient per event, and no retention window. The bodies quote order numbers and amounts
+today, and would quote guest names and wish text once the deferred RSVP/wish triggers land — personal
+data accumulating with nothing to sweep it, which is exactly the gap
+[`compliance/iso-27001-27701-roadmap.md`](./compliance/iso-27001-27701-roadmap.md) tracks. They are
+deleted with their recipient (`deleteUserNotifications` on `Users.beforeDelete`), so account deletion
+is clean; what is missing is age-based expiry, and that needs a scheduler. A user can dismiss their
+own in the meantime.
 
 ### A string relationship id fails validation, and only on write {#string-relationship-id}
 

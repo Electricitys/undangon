@@ -8,8 +8,9 @@ Two standing constraints shape everything below:
 
 - **No scheduler / jobs infrastructure.** Anything needing "sweep on a timer" (retention,
   renewal notices, lapsed-subscription cleanup) needs this first, or has to run lazily on read.
-- **No email adapter.** There is no way to send a message to a user from the codebase at all.
-  Several items below silently depend on this.
+- **No mail transport.** There is still no way to send a *message* to a user from the codebase.
+  In-app notifications now exist, so several items below no longer depend on this — but anything
+  that has to reach somebody who is not signed in still does.
 
 ---
 
@@ -36,11 +37,17 @@ it an operator tool rather than a CLI experiment:
 - **Provenance on persist** stays as specified: `private` first, owned by the platform space,
   labelled a platform template, human review before publish, obviously-fictional placeholder names.
 
-### Per-team storage quota
+### Decide what the storage quota actually charges for
 
-Probably the better near-term monetization lever than premium clip-art, and cheaper:
-`media.filesize` is already stored, so a `beforeChange` that sums a team's usage against
-`plans.features` is most of the work. Easier to sell than a stock library.
+The quota itself **ships** — `enforceStorageQuota` gates both upload and file replacement, and
+`teamUsage` feeds the same numbers to the meter on `/billing`. What is undecided is the *basis*: it
+sums `media.filesize`, the uploaded original only, while the platform also pays for the
+`thumbnail`/`card`/`tablet` variant of every image and for the `media-thumbnails` snapshots, which
+carry no team at all. On the dev library that was **2.1×** the metered bytes.
+
+Widening the sum is not a bug fix — it would retroactively push teams past limits they are currently
+inside — so it needs a decision and, if the basis changes, a matching move of the published limits.
+→ [RISKS: storage-understates-disk](./RISKS.md#storage-understates-disk)
 
 ---
 
@@ -53,12 +60,27 @@ plainly there is no balance to withdraw. Nothing computes a royalty for a plan-`
 those are counted, not valued. Before onboarding designers who expect income, decide the royalty
 basis and who runs the payout, or the honest report becomes an unkept promise.
 
-### Notifications
+### Notifications — the two halves that are left
 
-There is **no alert when an order arrives** — a request sits unseen until an operator looks at
-`/admin/orders`, and nothing emails a customer before a term ends. This blocks manual billing
-from being genuinely load-bearing. Needs the email adapter (or a webhook/push channel) that the
-codebase does not yet have.
+In-app notifications ship (see [`STATUS.md`](./STATUS.md) and
+[ADR 0008](./decisions/0008-notifications-per-recipient-out-of-transaction.md)): an operator is now
+told in-app the moment an order arrives, and a buyer is told when it is settled. Two things remain,
+and they have **different** blockers — which is worth stating, because both used to be filed under
+"needs the email adapter" and only one of them does:
+
+- **Reaching somebody who is not signed in.** The bell only works for a person looking at it;
+  nothing pages or emails anyone, so the order queue still needs an operator logged in. This needs
+  a **mail transport** (plus a sending domain, DKIM, bounce handling), or a push/webhook channel.
+  The seam is one function — `utils/notify-email.ts`, which today is a typed no-op — and the
+  per-user preference is already stored and read. Marketing email needs a *separate* consent flag;
+  see the ADR.
+- **RSVP, wishes, and term expiry.** These need a **scheduler**, not email. One notification per
+  RSVP would write 300 × N rows for a 300-guest event and produce a bell nobody reads, so what they
+  want is a digest — and "sweep on a timer" is the standing constraint above. Term-expiry and
+  renewal notices are the same shape.
+
+Also unbuilt: retention. Nothing prunes notification rows, and they quote order numbers and amounts
+— see [RISKS: notification-retention](./RISKS.md#notification-retention).
 
 ### Public designer profile
 

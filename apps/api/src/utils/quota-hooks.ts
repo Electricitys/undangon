@@ -1,4 +1,4 @@
-import type { CollectionBeforeChangeHook, Payload, PayloadRequest } from 'payload'
+import type { CollectionBeforeChangeHook, Payload, PayloadRequest, Where } from 'payload'
 import { relId } from './rel-id'
 import { isAdmin } from './content-access'
 import { authNormalize } from './user-normalize'
@@ -180,29 +180,78 @@ export const enforceGuestQuota: CollectionBeforeChangeHook = async ({
  *
  * Platform-library rows are excluded: they carry no team, and they are the
  * platform's cost, not a customer's.
+ *
+ * ## This runs on replacement as well as upload, and it has to
+ *
+ * Payload lets an upload collection **swap its file on an update** — that is how
+ * `media-thumbnails` rows are replaced in place by the editor save endpoints. So a
+ * create-only gate was not a quota at all: a customer sitting just under their
+ * allowance could `PATCH` a 3 MB file over a 5 KB one and land arbitrarily far
+ * past it, with the meter on `/billing` then reporting the overage as fact. A
+ * regression test in `quotas.int.spec.ts` covers the replacement path, and a
+ * second one covers the case that must keep working — editing `alt` while already
+ * at the cap.
+ *
+ * Two things make the update path different from the create path, and both matter:
+ *
+ * - **A metadata-only update must be free.** It stores nothing new, so it returns
+ *   before doing any counting at all — no entitlement resolution, no query.
+ * - **The row being replaced must not be counted against itself.** Swapping a
+ *   500 KB file for a 400 KB one at the cap has to succeed, so the existing sum
+ *   excludes this document and the new size replaces the old one rather than
+ *   adding to it.
  */
 export const enforceStorageQuota: CollectionBeforeChangeHook = async ({
   data,
   req,
   operation,
+  originalDoc,
   context,
 }) => {
-  if (operation !== 'create' || skipsQuota(context)) return data
+  if (skipsQuota(context)) return data
+  if (operation !== 'create' && operation !== 'update') return data
 
   const user = authNormalize(req.user)?.user
   if (!user || isAdmin(user.roles)) return data
 
-  const teamId = relId(data.team)
-  if (!teamId || data.scope === 'platform') return data
+  // `data.filesize` is already populated here — Payload runs `generateFileData`
+  // before the collection's `beforeChange` hooks. Reading it rather than
+  // `req.file.size` also covers the local API, where `payload.create({ file })`
+  // never populates `req.file` and the incoming upload would count as zero.
+  const incomingBytes = (data.filesize as number | undefined) ?? req.file?.size ?? 0
+  const previousBytes = (originalDoc?.filesize as number | undefined) ?? 0
+
+  // Nothing new is being stored: no file arrived, or the same one is being
+  // re-saved alongside a metadata edit. Return before any counting — an `alt`
+  // rename must not cost a query, let alone be refusable.
+  if (operation === 'update' && (!incomingBytes || incomingBytes === previousBytes)) {
+    return data
+  }
+
+  // On a partial update the client need not resend either field, so fall back to
+  // the stored row for both.
+  const teamId = relId(data.team) ?? relId(originalDoc?.team)
+  const scope = data.scope ?? originalDoc?.scope
+  if (!teamId || scope === 'platform') return data
 
   const entitlements = await resolveTeamEntitlements(req.payload, teamId, req)
   if (entitlements.storageMb == null) return data
+
+  const where: Where[] = [
+    { team: { equals: teamId } },
+    { scope: { not_equals: 'platform' } },
+  ]
+  // Exclude the row being replaced, so its old bytes are not charged twice —
+  // otherwise swapping a file for a smaller one could still be refused.
+  if (operation === 'update' && originalDoc?.id) {
+    where.push({ id: { not_equals: originalDoc.id } })
+  }
 
   // Only `filesize` is read, so `select` keeps the upload `sizes` blob and the
   // per-doc URL wiring out of the result set.
   const existing = await req.payload.find({
     collection: 'media',
-    where: { and: [{ team: { equals: teamId } }, { scope: { not_equals: 'platform' } }] },
+    where: { and: where },
     limit: 0,
     depth: 0,
     select: { filesize: true },
@@ -211,11 +260,6 @@ export const enforceStorageQuota: CollectionBeforeChangeHook = async ({
   })
 
   const usedBytes = existing.docs.reduce((sum, doc) => sum + (doc.filesize ?? 0), 0)
-  // `data.filesize` is already populated here — Payload runs `generateFileData`
-  // before the collection's `beforeChange` hooks. Reading it rather than
-  // `req.file.size` also covers the local API, where `payload.create({ file })`
-  // never populates `req.file` and the incoming upload would count as zero.
-  const incomingBytes = (data.filesize as number | undefined) ?? req.file?.size ?? 0
 
   if (usedBytes + incomingBytes > entitlements.storageMb * MB) {
     throw quotaError(

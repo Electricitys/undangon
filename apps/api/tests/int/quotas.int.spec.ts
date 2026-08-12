@@ -155,6 +155,51 @@ describe('Plan quotas', () => {
     ).rejects.toThrow(/storage/i)
   })
 
+  it('refuses a file *replacement* that would exceed the storage quota', async () => {
+    // The gate has to hold on `update` as well as `create`. Payload lets an upload
+    // collection swap its file on a PATCH — that is how `media-thumbnails` rows are
+    // replaced in place — so a customer sitting just under their allowance could
+    // otherwise PATCH a 3 MB file over a 5 KB one and land arbitrarily far past it.
+    const small = await payload.create({
+      collection: 'media',
+      data: { alt: 'replace me' },
+      file: await imageFile(),
+      user,
+    })
+    mediaIds.push(small.id)
+
+    await expect(
+      payload.update({
+        collection: 'media',
+        id: small.id,
+        data: { alt: 'replaced' },
+        file: await bulkyImageFile(),
+        user,
+      }),
+    ).rejects.toThrow(/storage/i)
+  })
+
+  it('allows a metadata-only update at the storage cap', async () => {
+    // The counterpart the fix must not break: `alt` is not a file, and editing it
+    // must stay possible for somebody already at their limit — the same positive
+    // assertion the invitation-cap test above makes.
+    const asset = await payload.create({
+      collection: 'media',
+      data: { alt: 'metadata only' },
+      file: await imageFile(),
+      user,
+    })
+    mediaIds.push(asset.id)
+
+    const updated = await payload.update({
+      collection: 'media',
+      id: asset.id,
+      data: { alt: 'renamed at the cap' },
+      user,
+    })
+    expect(updated.alt).toEqual('renamed at the cap')
+  })
+
   it('refuses a member beyond the seat count on a shared team', async () => {
     const colleague = await createTestUser(payload, { prefix: 'quota-mate' })
     const third = await createTestUser(payload, { prefix: 'quota-third' })

@@ -58,9 +58,11 @@ Refine 5**. It's a **Turborepo monorepo** (pnpm).
   string through `DOMParser`, which does not exist in Node — so an HTML-string block renders in
   the editor and **500s the published page**. Enforced in `@repo/editor/blocks`'s validator, the
   save endpoint's zod schema, and the column's JSON schema.
-- **Not yet built:** a payment gateway, payouts, and notifications. AI template generation is
-  *partially* built (runs end to end via CLI). Billing, plans, team seats and the marketplace
-  *are* built — see the live matrix in [`docs/STATUS.md`](./docs/STATUS.md), and
+- **Not yet built:** a payment gateway and payouts. **In-app notifications are built**; email
+  delivery is *not* — there is no mail transport, so `utils/notify-email.ts` is a deliberate typed
+  no-op and the `/settings` toggle records a preference labelled *Not sending yet*. Do not make it
+  look like it sends. AI template generation is *partially* built (runs end to end via CLI).
+  Billing, plans, team seats and the marketplace *are* built — see the live matrix in [`docs/STATUS.md`](./docs/STATUS.md), and
   [`docs/ROADMAP.md`](./docs/ROADMAP.md) for what remains.
 
 ## Legal & compliance surface
