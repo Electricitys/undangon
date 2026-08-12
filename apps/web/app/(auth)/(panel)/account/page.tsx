@@ -1,107 +1,165 @@
 "use client";
 
-import { LoadingOverlay } from "@/components/refine-ui/layout/loading-overlay";
-import { useApiUrl, useForm as useFormDispatch } from "@refinedev/core";
+import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useForm } from "react-hook-form";
-import { User } from "@/components/providers/payload-types";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Form } from "@repo/ui/components/ui/form";
 import * as z from "zod";
-import { Button } from "@repo/ui/components/ui/button";
-import { Separator } from "@repo/ui/components/ui/separator";
-import { useRouter } from "next/navigation";
-import { SidebarTrigger } from "@repo/ui/components/ui/sidebar";
+import { useGetIdentity, useOne, useUpdate } from "@refinedev/core";
+import { useDocumentTitle } from "@refinedev/nextjs-router/pages";
+import dayjs from "dayjs";
+import { toast } from "sonner";
+import { HomeIcon } from "lucide-react";
+import { Badge } from "@repo/ui/components/ui/badge";
 import {
   Breadcrumb,
   BreadcrumbItem,
   BreadcrumbList,
   BreadcrumbSeparator,
 } from "@repo/ui/components/ui/breadcrumb";
-import { ArrowLeftIcon, HomeIcon } from "lucide-react";
-import Link from "next/link";
-import { RefreshButton } from "@/components/refine-ui/buttons/refresh";
-import { FormInput } from "@/components/pages/panel/form-input";
-import { ROLE_OPTIONS } from "@/components/constants";
+import { Button } from "@repo/ui/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@repo/ui/components/ui/card";
+import {
+  Form,
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@repo/ui/components/ui/form";
+import { Input } from "@repo/ui/components/ui/input";
+import { Separator } from "@repo/ui/components/ui/separator";
+import { SidebarTrigger } from "@repo/ui/components/ui/sidebar";
+import type { User } from "@/components/providers/payload-types";
+import { roleBadgeVariant, roleLabel } from "@/components/constants";
 import { useUser } from "@/components/pages/panel/auth-route";
-import { useEffect } from "react";
+import { UserAvatar } from "@/components/pages/panel/user-avatar";
 
-const accountSchema = z.object({
-  avatarAsset: z.string().optional(),
-  name: z.string(),
-  email: z.email(),
-  username: z.string().min(3),
-  roles: z
-    .array(z.union([z.number(), z.string()]))
-    .min(1)
-    .optional(),
-});
-const passwordSchema = z.object({
-  password: z.string().optional(),
-  confirm_password: z.string(),
+const profileSchema = z.object({
+  name: z.string().max(120).optional(),
+  username: z.string().min(3, "At least 3 characters."),
+  email: z.string().email("That does not look like an email address."),
 });
 
-type AccountFormData = z.infer<typeof accountSchema>;
-type PasswordFormData = z.infer<typeof passwordSchema>;
+/**
+ * The confirm field is checked here, which it previously was not.
+ *
+ * The old form declared `confirm_password` in its schema and rendered an input
+ * named `password_confirm`, so the field was never registered: it accepted
+ * anything, matched nothing, and `password` was `.optional()` — submitting the
+ * form empty sent `{ password: undefined }` and reported success. Two different
+ * ways to think you had changed your password without changing it.
+ */
+const passwordSchema = z
+  .object({
+    password: z.string().min(8, "Use at least 8 characters."),
+    confirmPassword: z.string(),
+  })
+  .refine((values) => values.password === values.confirmPassword, {
+    message: "These do not match.",
+    path: ["confirmPassword"],
+  });
+
+type ProfileForm = z.infer<typeof profileSchema>;
+type PasswordForm = z.infer<typeof passwordSchema>;
 
 export default function AccountPage() {
-  const router = useRouter();
-  const { user: userCtx } = useUser();
-  const apiUrl = useApiUrl();
+  useDocumentTitle("Account");
 
-  const {
-    onFinish,
-    formLoading,
-    mutation: { isPending },
-    query,
-  } = useFormDispatch<AccountFormData>({
-    redirect: false,
+  const { user: identity } = useUser();
+  const { refetch: refetchIdentity } = useGetIdentity<User>();
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [savingPassword, setSavingPassword] = useState(false);
+
+  const { result: user, query } = useOne<User>({
     resource: "users",
-    action: "edit",
-    id: userCtx?.id as number,
-    meta: {
-      depth: 1,
-    },
+    id: identity?.id,
+    queryOptions: { enabled: identity?.id != null },
+    meta: { depth: 1 },
+  });
+  const { mutateAsync: update } = useUpdate<User>();
+
+  const profileForm = useForm<ProfileForm>({
+    resolver: zodResolver(profileSchema),
+    defaultValues: { name: "", username: "", email: "" },
   });
 
-  const defaultValues = query?.data?.data as unknown as User;
-
-  const form = useForm<AccountFormData>({
-    resolver: zodResolver(accountSchema),
-  });
-
-  const passwordForm = useForm<PasswordFormData>({
+  const passwordForm = useForm<PasswordForm>({
     resolver: zodResolver(passwordSchema),
+    defaultValues: { password: "", confirmPassword: "" },
   });
-
-  const handleSubmit = (values: AccountFormData) => {
-    onFinish({
-      email: values.email,
-      username: values.username,
-      name: values.name,
-      roles: values.roles,
-    });
-  };
-
-  const handleSubmitPassword = (values: PasswordFormData) => {
-    onFinish({
-      password: values.password,
-    });
-  };
 
   useEffect(() => {
-    // if (form.formState.isDirty) return;
-    if (!defaultValues) return;
-    form.reset({
-      email: defaultValues.email || "",
-      name: defaultValues.name || "",
-      username: defaultValues.username || "",
-      roles: (defaultValues.roles || []) as any[],
+    if (!user) return;
+    profileForm.reset({
+      name: user.name ?? "",
+      username: user.username ?? "",
+      email: user.email ?? "",
     });
-  }, [defaultValues]);
+  }, [user, profileForm]);
+
+  const saveProfile = async (values: ProfileForm) => {
+    if (!identity?.id) return;
+    setSavingProfile(true);
+    try {
+      await update({
+        resource: "users",
+        id: identity.id,
+        values,
+        successNotification: false,
+        errorNotification: false,
+      });
+      toast.success("Profile saved.");
+      // Refetch the identity too, not just this page's copy: the sidebar reads
+      // the same query, and leaving it showing the old name is the kind of stale
+      // that reads as "it did not save".
+      await Promise.all([query.refetch(), refetchIdentity()]);
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Could not save your profile.",
+      );
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  const savePassword = async (values: PasswordForm) => {
+    if (!identity?.id) return;
+    setSavingPassword(true);
+    try {
+      await update({
+        resource: "users",
+        id: identity.id,
+        values: { password: values.password },
+        successNotification: false,
+        errorNotification: false,
+      });
+      toast.success("Password changed.");
+      passwordForm.reset({ password: "", confirmPassword: "" });
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Could not change your password.",
+      );
+    } finally {
+      setSavingPassword(false);
+    }
+  };
+
+  const roles = (user?.roles ?? identity?.roles ?? []) as string[];
 
   return (
-    <div className="flex flex-col gap-4">
-      <header className="flex h-16 shrink-0 items-center gap-2 transition-[width,height] border-b ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12">
+    <div className="flex flex-col gap-4 pb-12">
+      <header className="flex h-16 shrink-0 items-center gap-2 border-b transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12">
         <div className="flex items-center gap-2 px-4">
           <SidebarTrigger className="-ml-1" />
           <Separator
@@ -121,95 +179,202 @@ export default function AccountPage() {
           </Breadcrumb>
         </div>
       </header>
-      <div className={"flex gap-1 items-center justify-between -ml-2.5 px-4"}>
-        <div className="flex items-center gap-1">
-          <Button variant="ghost" size="icon" onClick={router.back}>
-            <ArrowLeftIcon className="h-4 w-4" />
-          </Button>
-          <h2 className="text-2xl font-bold">Account</h2>
+
+      <div className="mx-auto w-full max-w-2xl space-y-6 px-4">
+        <div className="flex items-center gap-4">
+          <UserAvatar user={user ?? identity} className="size-14" />
+          <div>
+            <h1 className="text-2xl font-bold">
+              {user?.name || user?.username || "Account"}
+            </h1>
+            <p className="text-muted-foreground text-sm">{user?.email}</p>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <RefreshButton variant="outline" />
-        </div>
-      </div>
-      <LoadingOverlay loading={isPending}>
-        <Form {...form}>
-          <form
-            onSubmit={form.handleSubmit(handleSubmit)}
-            className="px-12 flex flex-col gap-5"
-          >
-            <FormInput
-              control={form.control}
-              name="email"
-              type="input"
-              label="Email"
-              placeholder="Enter your email"
-            />
-            <FormInput
-              control={form.control}
-              name="username"
-              type="input"
-              label="Username"
-              placeholder="Enter your username"
-            />
-            <FormInput
-              control={form.control}
-              name="name"
-              type="input"
-              label="Name"
-              placeholder="Enter your Name"
-            />
-
-            <FormInput
-              control={form.control}
-              type="tags"
-              name="roles"
-              label="Roles"
-              placeholder="Select some roles"
-              loading={!defaultValues || formLoading}
-              options={ROLE_OPTIONS}
-            />
-
-            <div className="flex space-x-2">
-              <Button type="button" variant="outline">
-                Cancel
-              </Button>
-              <Button type="submit" disabled={isPending}>
-                {isPending ? "Updating..." : "Update User"}
-              </Button>
-            </div>
-          </form>
-
-          <Separator className="my-6" />
-
-          <form
-            onSubmit={passwordForm.handleSubmit(handleSubmitPassword)}
-            className="px-12 flex flex-col gap-5"
-          >
-            <h2 className="text-xl font-medium">Change password</h2>
-            <FormInput
-              control={passwordForm.control}
-              name="password"
-              type="input"
-              label="New Password"
-              placeholder="Enter your Password"
-            />
-            <FormInput
-              control={passwordForm.control}
-              name="password_confirm"
-              type="input"
-              label="Confirm Password"
-              placeholder="Enter your Confirm Password"
-            />
-            <div className="flex space-x-2">
-              <Button type="submit" disabled={isPending}>
-                {isPending ? "Updating..." : "Update password"}
-              </Button>
-            </div>
+        {/* Profile ------------------------------------------------------- */}
+        <Form {...profileForm}>
+          <form onSubmit={profileForm.handleSubmit(saveProfile)}>
+            <Card>
+              <CardHeader>
+                <CardTitle>Profile</CardTitle>
+                <CardDescription>
+                  How you appear across the app. Your username is part of how
+                  you sign in.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <FormField
+                  control={profileForm.control}
+                  name="name"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Name</FormLabel>
+                      <FormControl>
+                        <Input
+                          {...field}
+                          value={field.value ?? ""}
+                          placeholder="Your name"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={profileForm.control}
+                  name="username"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Username</FormLabel>
+                      <FormControl>
+                        <Input {...field} value={field.value ?? ""} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={profileForm.control}
+                  name="email"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Email</FormLabel>
+                      <FormControl>
+                        <Input
+                          {...field}
+                          value={field.value ?? ""}
+                          type="email"
+                        />
+                      </FormControl>
+                      <FormDescription>
+                        Used to sign in and to reach you about your account.
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </CardContent>
+              <CardFooter className="justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() =>
+                    profileForm.reset({
+                      name: user?.name ?? "",
+                      username: user?.username ?? "",
+                      email: user?.email ?? "",
+                    })
+                  }
+                  disabled={!profileForm.formState.isDirty || savingProfile}
+                >
+                  Reset
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={savingProfile || !profileForm.formState.isDirty}
+                >
+                  {savingProfile ? "Saving…" : "Save profile"}
+                </Button>
+              </CardFooter>
+            </Card>
           </form>
         </Form>
-      </LoadingOverlay>
+
+        {/* Password ------------------------------------------------------ */}
+        <Form {...passwordForm}>
+          <form onSubmit={passwordForm.handleSubmit(savePassword)}>
+            <Card>
+              <CardHeader>
+                <CardTitle>Password</CardTitle>
+                <CardDescription>
+                  Changing this does not sign your other sessions out.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <FormField
+                  control={passwordForm.control}
+                  name="password"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>New password</FormLabel>
+                      <FormControl>
+                        <Input
+                          {...field}
+                          type="password"
+                          autoComplete="new-password"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={passwordForm.control}
+                  name="confirmPassword"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Confirm new password</FormLabel>
+                      <FormControl>
+                        <Input
+                          {...field}
+                          type="password"
+                          autoComplete="new-password"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </CardContent>
+              <CardFooter className="justify-end">
+                <Button type="submit" disabled={savingPassword}>
+                  {savingPassword ? "Changing…" : "Change password"}
+                </Button>
+              </CardFooter>
+            </Card>
+          </form>
+        </Form>
+
+        {/* Roles --------------------------------------------------------- */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Roles &amp; access</CardTitle>
+            <CardDescription>
+              What this account may do. Read-only here — only a platform
+              operator can change a role, including their own.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {/*
+              This used to be an editable roles field. The API now refuses a
+              self-assigned role outright (`canWriteRoles`), so leaving the
+              control would have been a form that silently discarded what you
+              typed — worse than not offering it.
+            */}
+            <div className="flex flex-wrap gap-1">
+              {roles.length === 0 ? (
+                <span className="text-muted-foreground text-sm">None</span>
+              ) : (
+                roles.map((role) => (
+                  <Badge key={role} variant={roleBadgeVariant(role)}>
+                    {roleLabel(role)}
+                  </Badge>
+                ))
+              )}
+            </div>
+            <dl className="text-muted-foreground grid grid-cols-2 gap-2 text-sm">
+              <dt>Member since</dt>
+              <dd className="text-foreground">
+                {user?.createdAt
+                  ? dayjs(user.createdAt).format("D MMMM YYYY")
+                  : "—"}
+              </dd>
+              <dt>Account ID</dt>
+              <dd className="text-foreground">{user?.id ?? "—"}</dd>
+            </dl>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }

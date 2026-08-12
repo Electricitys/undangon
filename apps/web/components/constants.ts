@@ -33,6 +33,24 @@ export const ROLE_OPTIONS = [
   { label: "Designer", value: "designer" },
 ];
 
+export const roleLabel = (value: string): string =>
+  ROLE_OPTIONS.find((role) => role.value === value)?.label ?? value;
+
+/**
+ * Badge styling per role, so privilege reads at a glance in a long list.
+ *
+ * The two operator roles are the ones worth spotting from across the table;
+ * `user` is the default and deliberately quiet.
+ */
+export const roleBadgeVariant = (
+  value: string,
+): "default" | "secondary" | "outline" | "destructive" => {
+  if (value === "system-admin") return "destructive";
+  if (value === "admin") return "default";
+  if (value === "designer") return "secondary";
+  return "outline";
+};
+
 /**
  * Display labels for `templates.category`. Mirrors `TEMPLATE_CATEGORIES` in
  * `apps/api/src/collections/Templates/categories.ts` — the same hand-mirroring

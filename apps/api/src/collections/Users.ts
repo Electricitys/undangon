@@ -1,5 +1,11 @@
 import type { CollectionConfig } from 'payload'
-import { canCreatePage, canReadPage } from './Users.access'
+import {
+  canCreatePage,
+  canDeleteUser,
+  canReadPage,
+  canUpdateUser,
+  canWriteRoles,
+} from './Users.access'
 import { ensurePersonalTeam, personalTeamKey } from '@/utils/ensure-personal-team'
 
 export const Users: CollectionConfig = {
@@ -72,6 +78,10 @@ export const Users: CollectionConfig = {
   access: {
     read: canReadPage,
     create: canCreatePage,
+    // Both were missing, and Payload's default for an unspecified rule is
+    // "any authenticated user" — see the note on `canUpdateUser`.
+    update: canUpdateUser,
+    delete: canDeleteUser,
   },
   fields: [
     // Email added by default
@@ -114,6 +124,11 @@ export const Users: CollectionConfig = {
       ],
       hasMany: true,
       defaultValue: ['user'],
+      // Operators only. `canUpdateUser` deliberately lets someone edit their own
+      // record — that is what `/account` is — so without this a customer could
+      // PATCH themselves to `['admin']`, which is exactly what they could do
+      // before this pair of rules existed.
+      access: { create: canWriteRoles, update: canWriteRoles },
     },
     {
       name: 'deletedAt',
