@@ -118,12 +118,25 @@ export const grantTeamSeats = async (
  *
  * Unspecified numeric limits default to `null` (unlimited) so a spec about guests
  * cannot fail because of an invitation cap it never mentioned.
+ *
+ * `kind` is derived from the target team rather than passed in, for the same
+ * reason: a shared team may only hold a team plan, and a spec about media scopes
+ * should not have to know that either. A shared team implies at least two seats,
+ * since a one-seat team plan is refused at the schema.
  */
 export const grantTeamPlan = async (
   payload: Payload,
   teamId: number,
   features: Record<string, unknown>,
 ): Promise<{ planId: number; subscriptionId: number }> => {
+  const team = await payload.findByID({
+    collection: 'teams',
+    id: teamId,
+    depth: 0,
+    overrideAccess: true,
+  })
+  const shared = !team.isPersonal
+
   const plan = await payload.create({
     collection: 'plans',
     data: {
@@ -131,11 +144,13 @@ export const grantTeamPlan = async (
       name: 'Plan Fixture',
       priceCents: 1000,
       isPublic: false,
+      ...(shared ? { kind: 'team' as const } : {}),
       features: {
         maxInvitations: null,
         maxTemplates: null,
         maxBlocks: null,
         storageMb: null,
+        ...(shared ? { seats: 2 } : {}),
         ...features,
       },
     },

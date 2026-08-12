@@ -1,13 +1,20 @@
 import type { CollectionConfig } from 'payload'
 import { canManagePlan, canReadPlan } from './access'
-import { PLAN_AUDIENCES, PLAN_INTERVALS, PlanFeaturesField } from './features'
+import {
+  PLAN_AUDIENCES,
+  PLAN_INTERVALS,
+  PLAN_KINDS,
+  PlanFeaturesField,
+  planEntitlements,
+  type StoredPlanFeatures,
+} from './features'
 import { PlansPublicHandler } from './endpoints/plans-public'
 
 export const Plans: CollectionConfig = {
   slug: 'plans',
   admin: {
     useAsTitle: 'name',
-    defaultColumns: ['name', 'audience', 'interval', 'priceCents', 'isActive', 'isPublic'],
+    defaultColumns: ['name', 'kind', 'interval', 'priceCents', 'isActive', 'isPublic'],
     description:
       'The price list. `features` is enforced in code; `marketingFeatures` is copy only.',
   },
@@ -87,18 +94,54 @@ export const Plans: CollectionConfig = {
       type: 'row',
       fields: [
         {
+          // The enforced axis. `audience` beside it is presentation only — see
+          // the note on `PLAN_KINDS`.
+          name: 'kind',
+          type: 'select',
+          options: [...PLAN_KINDS],
+          defaultValue: 'individual',
+          // Not `required`. The default fills every insert and `planKind()` reads
+          // an unset value as `individual` by design, so the only thing `required`
+          // would add is a NOT NULL constraint — bought by forcing `kind` into the
+          // create-data type at every call site, including a dozen fixtures whose
+          // subject is something else entirely.
+          admin: {
+            width: '33%',
+            description:
+              'Which space may hold this plan. A personal space takes an individual ' +
+              'plan; a shared team takes a team plan.',
+          },
+          validate: (value: unknown, { siblingData }: { siblingData?: unknown }) => {
+            // Payload merges the stored document into `siblingData` before
+            // validating, so this still sees `features.seats` on a partial update
+            // naming only `kind` — and it runs on every write, so lowering the
+            // seat count on an existing team plan is caught too. That pairing is
+            // the whole reason an explicit label is safe: it cannot outlive the
+            // number it claims.
+            const features = (siblingData as { features?: StoredPlanFeatures } | undefined)
+              ?.features
+            if (value === 'team' && planEntitlements(features).seats <= 1) {
+              return 'A team plan must include more than one seat. Raise “Seats” above 1, or set this to Individual.'
+            }
+            return true
+          },
+        },
+        {
           name: 'audience',
           type: 'select',
           options: [...PLAN_AUDIENCES],
           defaultValue: 'customer',
-          admin: { width: '50%' },
+          admin: {
+            width: '33%',
+            description: 'Which pricing-page column. Presentation only.',
+          },
         },
         {
           name: 'interval',
           type: 'select',
           options: [...PLAN_INTERVALS],
           defaultValue: 'free',
-          admin: { width: '50%' },
+          admin: { width: '33%' },
         },
       ],
     },

@@ -9,7 +9,7 @@
 > The public [legal pages](../../apps/web/app/(public)/(legal)/) are what customers
 > are *promised*; nothing here may contradict them.
 >
-> **Last verified against the code:** 9 August 2026.
+> **Last verified against the code:** 12 August 2026.
 
 ---
 
@@ -168,10 +168,12 @@ a subscription, and closed by `provisionSubscription` when the team pays again.
 1. `/teams` (or the space switcher) → **New team** →
    `components/pages/panel/create-team-dialog.tsx`. Name it, pick a plan.
 2. `POST /orders/request` with `type: 'team_create'`, a `teamName` and a `planId`.
-   Refused without a name, and refused for any plan whose `features.seats` is 1 —
-   a single-seat "shared" space is room for nobody but the owner. The plan list in
+   Refused without a name, and refused for any plan not marked `kind: 'team'` —
+   an individual "shared" space is room for nobody but the owner. The plan list in
    the dialog is filtered the same way, so the rule is met as a shorter list
-   rather than as a failed submit.
+   rather than as a failed submit. The seat count still backs the label up: a
+   `validate` on `plans.kind` refuses a team plan granting one seat, so the two
+   cannot drift apart in either direction.
 3. **The order is billed to the buyer's personal space.** The team it buys has no
    id yet, and putting the order there is what places it under the same
    one-open-order-per-space rule as every other purchase — so a customer can never
@@ -184,9 +186,37 @@ a subscription, and closed by `provisionSubscription` when the team pays again.
    read-then-write check, is what makes two operators clicking "Mark paid"
    together produce one team rather than two.
 
-A solo designer who wants Studio's limits without a shared space still buys it as
-an ordinary `subscription` on their personal space; the unusable seats are the
-price of a single price list, and it is not blocked.
+**A plan belongs to one shape of space, and this is enforced.** Every plan is
+`kind: 'individual'` or `kind: 'team'`; a personal space may hold only the first,
+a shared team only the second. Both plan branches of `POST /orders/request` check
+it, `provisionSubscription` checks it again for orders typed by hand in the admin,
+and a `beforeChange` on `subscriptions` closes the comped-grant path around both.
+
+The reason is arithmetic rather than policy: a personal space is one member by
+construction, so a multi-seat plan bought there is capacity that can never be
+filled, and a shared team on a single-seat plan is a space nobody can be invited
+into. The customer meets the rule as a **shorter list** — the upgrade flow and the
+create-team dialog both filter to the kind the space can hold — plus a route
+onward, because someone already on the top plan for their space is the readiest to
+spend more.
+
+This reverses the earlier position, which allowed a multi-seat plan on a personal
+space and called the unusable seats "the price of a single price list". What
+changed is that there is now more than one price list: the tiers split into an
+event side and a business side, so the plan a solo designer wants exists as an
+individual tier rather than only as a team one.
+
+**Selling is not a team feature.** `canSellTemplates` lives on **Profesional**, an
+`individual` tier — one seat, bought on a personal space. A solo designer listing a
+template is the commonest creator there is, and Canva Pro, Figma Professional and
+Webflow's Freelancer plan all work the same way; gating it behind a shared space
+would mean buying colleagues you do not have in order to sell. The team tiers are a
+superset, not the only door to the marketplace.
+
+**`kind` is not `audience`.** `audience` groups the columns on `/pricing`
+(`customer` is the event side; `designer` and `team` are the business side) and is
+enforced nowhere. Profesional is the case that keeps them apart: pitched at
+designers, sold beside the team tiers, and still an individual plan.
 
 ### 4c. Buying seats
 1. `/teams/edit/[id]` → **Add seats** (owner only, shared teams only, and only
@@ -293,6 +323,8 @@ Rules that must not break, and the single place each is enforced.
 | One duplicate-licence guard | unique `licenses.licenseKey` |
 | One team per `team_create` order | unique `teams.originOrder` (DB) |
 | **A shared team exists only if it was paid for** | `canCreateTeam` (closed) + `provisionTeam` (the only opener) |
+| **A personal space holds only an individual plan, a shared team only a team plan** | `planSpaceMismatch`, called from both plan branches of `order-request.ts`, `provisionSubscription` and `assertPlanFitsSpace` |
+| A team plan always grants more than one seat | `validate` on `plans.kind` |
 | One pending join request per person per team | unique `team-join-requests.requestKey` |
 | Prices are computed server-side, always | `order-request.ts` — the body's amount is ignored |
 | A seat limit is enforced on growth **and** on access | `enforceSeatQuota` + `getWritableTeamIds` |
@@ -385,6 +417,32 @@ reconciliation unambiguous.
 modifies an existing row, so after this change an operator must set
 `seatPriceCents` on any plan that predates it — until they do, that plan simply
 cannot sell seats.
+
+The same contract governs `kind`. The migration back-fills it from
+`features_seats > 1`, which is the identity transform of the rule it replaces, so
+nothing a customer could do before becomes impossible after. Two things still need
+an operator:
+
+- **`studio` was retired, not renamed.** It is gone from the seed, so a fresh
+  install never creates it, but a live database keeps its row — reusing the slug
+  for a team tier would have presented the old Rp 149.000/mo individual designer
+  plan as the new shared one. Retire it by hand:
+  `UPDATE plans SET is_active = false, is_public = false WHERE slug = 'studio';`
+  Its subscribers are unaffected; entitlements resolve from the subscription and
+  never re-check `isActive`.
+- **A grandfathered mismatch cannot renew.** Someone holding a multi-seat plan on
+  a personal space keeps it, but a renewal is a *new* `subscription` order and that
+  is checked. Find them before deploying, and move them to Profesional:
+
+  ```sql
+  SELECT s.id, s.team_id, t.is_personal, p.slug, p.features_seats
+  FROM subscriptions s
+  JOIN teams t ON t.id = s.team_id
+  JOIN plans  p ON p.id = s.plan_id
+  WHERE s.active_key IS NOT NULL
+    AND t.is_personal = true
+    AND COALESCE(p.features_seats, 1) > 1;
+  ```
 
 ---
 

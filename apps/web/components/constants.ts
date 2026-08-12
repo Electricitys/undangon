@@ -88,6 +88,27 @@ export const PLAN_INTERVAL_LABELS: Record<string, string> = {
 export const planIntervalLabel = (value?: string | null): string =>
   PLAN_INTERVAL_LABELS[value ?? "free"] ?? "";
 
+/**
+ * Which kind of space may hold a plan, mirroring `PLAN_KINDS` in
+ * `apps/api/src/collections/Plans/features.ts`.
+ */
+export type PlanKind = "individual" | "team";
+
+/**
+ * A plan's kind, with the fallback in one place.
+ *
+ * `kind` is nullable on rows written before the column existed, and the
+ * migration back-fills them from `seats > 1`. Reading an unset value as
+ * `individual` is the safe direction: a mislabelled plan drops out of a picker
+ * rather than being offered for a space that cannot use it.
+ */
+export const planKindOf = (plan: { kind?: string | null }): PlanKind =>
+  plan.kind === "team" ? "team" : "individual";
+
+/** The only kind of plan a space may hold, from its own personal flag. */
+export const spaceKindOf = (isPersonal: boolean): PlanKind =>
+  isPersonal ? "individual" : "team";
+
 /** Display labels for `subscriptions.status`. */
 export const SUBSCRIPTION_STATUS_LABELS: Record<string, string> = {
   trialing: "Trial",

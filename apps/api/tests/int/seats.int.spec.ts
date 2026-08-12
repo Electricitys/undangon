@@ -107,6 +107,7 @@ describe('Team seats', () => {
       data: {
         slug: `seat-plan-${uid()}`,
         name: 'Seat Plan',
+        kind: 'team',
         interval: 'monthly',
         priceCents: 10_000_000,
         seatPriceCents: 2_500_000,
@@ -214,6 +215,7 @@ describe('Team seats', () => {
         data: {
           slug: `seat-nosell-${uid()}`,
           name: 'No Seats',
+          kind: 'team',
           isPublic: false,
           features: { seats: 2 },
         },
@@ -283,6 +285,7 @@ describe('Team seats', () => {
         data: {
           slug: `seat-other-${uid()}`,
           name: 'Other Plan',
+          kind: 'team',
           interval: 'monthly',
           priceCents: 20_000_000,
           isPublic: false,

@@ -19,7 +19,11 @@ import { Skeleton } from "@repo/ui/components/ui/skeleton";
 import { Spinner } from "@repo/ui/components/ui/spinner";
 import { useSpace } from "@/components/providers/space-provider";
 import type { Plan } from "@/components/providers/payload-types";
-import { formatPrice, planIntervalLabel } from "@/components/constants";
+import {
+  formatPrice,
+  planIntervalLabel,
+  planKindOf,
+} from "@/components/constants";
 import { PendingOrderNotice } from "@/components/pages/panel/billing/pending-order-notice";
 import { TransferInstructions } from "@/components/pages/panel/billing/transfer-instructions";
 import {
@@ -37,10 +41,15 @@ import {
  * checkout as every other purchase, kept in a dialog because "name it and pick a
  * plan" is one decision, not the three the full upgrade flow walks through.
  *
- * **The plan list is filtered to multi-seat plans**, matching the API rather than
- * restating it: a single-seat plan would buy a shared space with room for nobody
- * but the owner, and `POST /orders/request` refuses it. Showing it here and
- * failing on submit would be the worse half of that.
+ * **The plan list is filtered to `kind: 'team'` plans**, matching the API rather
+ * than restating it: `POST /orders/request` refuses a `team_create` on anything
+ * else. Showing one here and failing on submit would be the worse half of that.
+ *
+ * The kind is an explicit label rather than the seat count it used to be derived
+ * from. Both still hold — a team plan is refused at the schema unless it grants
+ * more than one seat — but only the label can express the case that made it
+ * necessary: Profesional grants one seat, is sold to designers, and is still a
+ * *business* tier rather than a team one.
  */
 export function CreateTeamDialog({
   open,
@@ -93,7 +102,7 @@ export function CreateTeamDialog({
         (plan) =>
           plan.isActive !== false &&
           (plan.priceCents ?? 0) > 0 &&
-          (plan.features?.seats ?? 1) > 1,
+          planKindOf(plan) === "team",
       ),
     [plansResult],
   );

@@ -63,6 +63,7 @@ describe('Buying a team', () => {
       data: {
         slug: `team-plan-${uid()}`,
         name: 'Team Plan',
+        kind: 'team',
         interval: 'monthly',
         priceCents: 14_900_000,
         isPublic: false,
@@ -133,13 +134,16 @@ describe('Buying a team', () => {
       expect(res.status).toBe(400)
     })
 
-    it('refuses a single-seat plan', async () => {
+    it('refuses an individual plan', async () => {
+      // `soloPlan` leaves `kind` unset, which reads as `individual` — the case an
+      // operator creates by not thinking about it, and the one that would
+      // otherwise buy a shared space with room for nobody but the owner.
       const res = await request(
         { type: 'team_create', teamName: 'Party of one', planId: soloPlan.id },
         buyer,
       )
       expect(res.status).toBe(400)
-      expect(res.body.errors[0].message).toContain('single-seat')
+      expect(res.body.errors[0].message).toContain('individual plan')
     })
 
     it('refuses an anonymous request', async () => {

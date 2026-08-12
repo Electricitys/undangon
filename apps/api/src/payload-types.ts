@@ -400,6 +400,13 @@ export interface Plan {
    */
   tagline?: string | null;
   description?: string | null;
+  /**
+   * Which space may hold this plan. A personal space takes an individual plan; a shared team takes a team plan.
+   */
+  kind?: ('individual' | 'team') | null;
+  /**
+   * Which pricing-page column. Presentation only.
+   */
   audience?: ('customer' | 'team' | 'designer') | null;
   interval?: ('free' | 'one_time' | 'monthly' | 'yearly') | null;
   /**
@@ -1583,6 +1590,7 @@ export interface PlansSelect<T extends boolean = true> {
   slug?: T;
   tagline?: T;
   description?: T;
+  kind?: T;
   audience?: T;
   interval?: T;
   priceCents?: T;

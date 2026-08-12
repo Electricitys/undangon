@@ -4,6 +4,7 @@ import { relId } from '@/utils/rel-id'
 import {
   INTERVAL_MONTHS,
   planEntitlements,
+  planSpaceMismatch,
   type PlanInterval,
 } from '@/collections/Plans/features'
 import { findLiveSubscription } from '@/collections/Subscriptions/live'
@@ -55,6 +56,22 @@ const provisionSubscription = async (
     overrideAccess: true,
     req,
   })) as Plan
+
+  // `POST /orders/request` has already refused this shape, but an operator can
+  // type an order straight into `/admin/orders` and never touch that endpoint.
+  // A grant is the last place it can be stopped, and stopping it here leaves the
+  // order pending rather than half-provisioned — `provisionOnPaid` re-throws and
+  // the transaction rolls the status back.
+  const space = await payload
+    .findByID({ collection: 'teams', id: teamId, depth: 0, overrideAccess: true, req })
+    .catch(() => null)
+  const mismatch = space ? planSpaceMismatch(plan, Boolean(space.isPersonal)) : null
+  if (mismatch) {
+    throw new Error(
+      `Order ${order.orderNumber} cannot be provisioned: ${mismatch} ` +
+        `Change the order's plan or its team, then mark it paid again.`,
+    )
+  }
 
   const existing = await findLiveSubscription(payload, teamId, req)
   const interval = (plan.interval ?? 'free') as PlanInterval

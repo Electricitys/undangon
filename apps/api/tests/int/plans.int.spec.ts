@@ -115,6 +115,7 @@ describe('Plans Service', () => {
         'id',
         'interval',
         'isDefault',
+        'kind',
         'marketingFeatures',
         'name',
         'priceCents',

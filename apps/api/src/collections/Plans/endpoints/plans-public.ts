@@ -1,6 +1,6 @@
 import type { PayloadHandler } from 'payload'
 import type { Plan } from '@/payload-types'
-import { planEntitlements } from '../features'
+import { planEntitlements, planKind, type PlanKind } from '../features'
 
 /** The shape the public pricing page renders. Nothing else leaves the API. */
 export type PublicPlan = {
@@ -9,6 +9,12 @@ export type PublicPlan = {
   slug: string
   tagline: string | null
   description: string | null
+  /**
+   * Which space may hold this plan. Sent because the panel's plan pickers filter
+   * on it — `audience` cannot answer this, and does not try to.
+   */
+  kind: PlanKind
+  /** Which pricing-page column. Presentation only; see `PLAN_AUDIENCES`. */
   audience: string
   interval: string
   priceCents: number
@@ -27,6 +33,7 @@ export const toPublicPlan = (plan: Plan): PublicPlan => ({
   slug: plan.slug,
   tagline: plan.tagline ?? null,
   description: plan.description ?? null,
+  kind: planKind(plan),
   audience: plan.audience ?? 'customer',
   interval: plan.interval ?? 'free',
   priceCents: plan.priceCents ?? 0,

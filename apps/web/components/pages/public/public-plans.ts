@@ -1,13 +1,26 @@
 import "server-only";
 import { serverSideClientSDK } from "@/components/providers/server-side-client-sdk";
 
-/** Mirrors `PublicPlan` in `apps/api/src/collections/Plans/endpoints/plans-public.ts`. */
+/**
+ * Mirrors `PublicPlan` in `apps/api/src/collections/Plans/endpoints/plans-public.ts`.
+ *
+ * `features` mirrors `PlanEntitlements` **in full**. It drifted once already and
+ * silently: three keys were added on the API side and this declaration simply
+ * stopped admitting they existed, so the page could not render limits it was
+ * being sent. Add here whenever a key is added there.
+ */
 export type PublicPlan = {
   id: number;
   name: string;
   slug: string;
   tagline: string | null;
   description: string | null;
+  /**
+   * Which space may hold this plan. Not the same question as `audience`:
+   * Profesional is pitched at designers and is still an individual plan.
+   */
+  kind: "individual" | "team";
+  /** Which pricing-page column. Presentation only. */
   audience: string;
   interval: string;
   priceCents: number;
@@ -18,9 +31,12 @@ export type PublicPlan = {
   features: {
     maxInvitations: number | null;
     maxTemplates: number | null;
+    maxBlocks: number | null;
     storageMb: number | null;
     seats: number;
     removeWatermark: boolean;
+    maxGuests: number | null;
+    guestCheckin: boolean;
     marketplaceAccess: boolean;
     canSellTemplates: boolean;
   };

@@ -16,6 +16,7 @@ import * as migration_20260809_073142_plan_guest_features from './20260809_07314
 import * as migration_20260809_112155_wishes_wall from './20260809_112155_wishes_wall';
 import * as migration_20260809_132924_blocks_marketplace from './20260809_132924_blocks_marketplace';
 import * as migration_20260809_135935_block_packs from './20260809_135935_block_packs';
+import * as migration_20260812_062758_plan_kind from './20260812_062758_plan_kind';
 
 export const migrations = [
   {
@@ -106,6 +107,11 @@ export const migrations = [
   {
     up: migration_20260809_135935_block_packs.up,
     down: migration_20260809_135935_block_packs.down,
-    name: '20260809_135935_block_packs'
+    name: '20260809_135935_block_packs',
+  },
+  {
+    up: migration_20260812_062758_plan_kind.up,
+    down: migration_20260812_062758_plan_kind.down,
+    name: '20260812_062758_plan_kind'
   },
 ];

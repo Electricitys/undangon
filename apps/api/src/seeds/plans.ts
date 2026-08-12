@@ -8,6 +8,7 @@ type SeedPlan = Pick<
   | 'slug'
   | 'tagline'
   | 'description'
+  | 'kind'
   | 'audience'
   | 'interval'
   | 'priceCents'
@@ -32,6 +33,25 @@ type SeedPlan = Pick<
  *
  * Prices are in minor units. IDR has no circulating subunit, but the column is
  * `priceCents` platform-wide, so 49.000 rupiah is stored as 4_900_000.
+ *
+ * ## Two columns, read one
+ *
+ * `kind` is enforced — a personal space may hold only an `individual` plan and a
+ * shared team only a `team` one. `audience` is presentation: `customer` is the
+ * event side, `designer` and `team` together are the business side. They are not
+ * the same axis, and Profesional is why: it is pitched at designers, grants one
+ * seat, and is bought on a personal space.
+ *
+ * **Selling is not a team feature.** `canSellTemplates` lives on Profesional, an
+ * individual tier, because a solo designer selling a template is the commonest
+ * creator there is — Canva Pro, Figma Professional and Webflow's Freelancer plan
+ * all work that way. Gating it behind a shared space would mean buying colleagues
+ * you do not have in order to sell.
+ *
+ * **Annual, not monthly, on the business side.** There is no payment gateway;
+ * every term is a bank transfer an operator confirms by hand, and nothing
+ * auto-renews. Monthly would mean twelve confirmations per customer per year, and
+ * a missed one silently drops a paying team to the free tier through lazy expiry.
  */
 const seedPlans = (): SeedPlan[] => [
   {
@@ -40,6 +60,7 @@ const seedPlans = (): SeedPlan[] => [
     tagline: 'Bikin undangan cepat & simpel.',
     description:
       'Everything you need to publish a real invitation, with an Undangon badge on the page.',
+    kind: 'individual',
     audience: 'customer',
     interval: 'free',
     priceCents: 0,
@@ -74,6 +95,7 @@ const seedPlans = (): SeedPlan[] => [
     tagline: 'Sekali bayar, bebas drama.',
     description:
       'For one event you want to get right. Paid once, active for a year from the day it is confirmed.',
+    kind: 'individual',
     audience: 'customer',
     interval: 'one_time',
     priceCents: 4_900_000,
@@ -87,8 +109,7 @@ const seedPlans = (): SeedPlan[] => [
       seats: 1,
       removeWatermark: true,
       maxGuests: 300,
-      // Check-in is a Studio feature: it needs someone at the door, which means
-      // a second person, which is what a shared space is for.
+      // Check-in is what Premium is for — see the note there.
       guestCheckin: false,
       marketplaceAccess: true,
       canSellTemplates: false,
@@ -108,43 +129,165 @@ const seedPlans = (): SeedPlan[] => [
     badge: 'Most Popular',
   },
   {
-    name: 'Studio',
-    slug: 'studio',
+    name: 'Premium',
+    slug: 'premium',
+    tagline: 'Buat hari besar, tanpa kompromi.',
+    description:
+      'The whole event: unlimited guests, QR check-in at the door, and no badge. Paid once.',
+    kind: 'individual',
+    audience: 'customer',
+    interval: 'one_time',
+    priceCents: 12_900_000,
+    currency: 'IDR',
+    seatPriceCents: null, // single-seat tier — seats are not purchasable here
+    features: {
+      maxInvitations: 25,
+      maxTemplates: 25,
+      maxBlocks: 100,
+      storageMb: 5120,
+      seats: 1,
+      removeWatermark: true,
+      maxGuests: null,
+      // Check-in lives here rather than on a business tier. It needs someone at
+      // the door, but that someone is a relative with a phone, not a colleague on
+      // a seat — it is an event-day feature, and the event is what this tier is.
+      guestCheckin: true,
+      marketplaceAccess: true,
+      canSellTemplates: false,
+    },
+    marketingFeatures: [
+      { label: '25 undangan aktif' },
+      { label: 'Tamu tanpa batas, dengan link & RSVP personal' },
+      { label: 'Check-in QR di lokasi acara' },
+      { label: '5 GB penyimpanan aset' },
+      { label: 'Tanpa badge Undangon' },
+      { label: 'Akses template & blok premium di marketplace' },
+      { label: 'Aktif 1 tahun sejak pembayaran dikonfirmasi' },
+    ],
+    isActive: true,
+    isPublic: true,
+    isDefault: false,
+    sortOrder: 2,
+    badge: null,
+  },
+  {
+    name: 'Profesional',
+    slug: 'profesional',
     tagline: 'Buat banyak, jual lagi.',
     description:
-      'For designers and event organizers: unlimited work, a shared space, and the right to sell templates.',
+      'For one designer making this a living: unlimited work and the right to sell on the marketplace.',
+    // `individual`, deliberately. Selling is not a team feature — a solo designer
+    // must not have to buy colleagues in order to list a template.
+    kind: 'individual',
     audience: 'designer',
-    interval: 'monthly',
-    priceCents: 14_900_000,
+    interval: 'yearly',
+    priceCents: 149_000_000,
     currency: 'IDR',
-    // Rp 25.000 per extra member. Only Studio sets this — Free and Personal are
-    // single-seat tiers, and an empty seat price is what keeps them that way.
-    seatPriceCents: 2_500_000,
+    seatPriceCents: null, // one seat by definition; a second person means Agency
     features: {
       maxInvitations: null,
       maxTemplates: null,
       maxBlocks: null,
       storageMb: 10240,
-      seats: 5,
+      seats: 1,
       removeWatermark: true,
-      maxGuests: 1000,
+      maxGuests: null,
       guestCheckin: true,
       marketplaceAccess: true,
       canSellTemplates: true,
     },
     marketingFeatures: [
       { label: 'Undangan & template tanpa batas' },
-      { label: '5 anggota dalam satu ruang kerja' },
-      { label: '1.000 tamu per undangan, dengan link & RSVP personal' },
+      { label: 'Jual template & blok di marketplace' },
+      { label: 'Tamu tanpa batas, dengan link & RSVP personal' },
       { label: 'Check-in QR di lokasi acara' },
       { label: '10 GB penyimpanan aset' },
       { label: 'Tanpa badge Undangon' },
-      { label: 'Jual template & blok di marketplace' },
     ],
     isActive: true,
     isPublic: true,
     isDefault: false,
-    sortOrder: 2,
+    sortOrder: 3,
+    badge: 'Most Popular',
+  },
+  {
+    name: 'Agency',
+    slug: 'agency',
+    tagline: 'Satu ruang kerja, satu tagihan.',
+    description:
+      'A shared space for a team that does this together: five seats, one bill, everything Profesional has.',
+    kind: 'team',
+    audience: 'team',
+    interval: 'yearly',
+    priceCents: 399_000_000,
+    currency: 'IDR',
+    // Rp 590.000 per extra member per year. Only the team tiers set this — an
+    // empty seat price is what keeps every individual tier single-seat.
+    seatPriceCents: 59_000_000,
+    features: {
+      maxInvitations: null,
+      maxTemplates: null,
+      maxBlocks: null,
+      storageMb: 51200,
+      seats: 5,
+      removeWatermark: true,
+      maxGuests: null,
+      guestCheckin: true,
+      marketplaceAccess: true,
+      canSellTemplates: true,
+    },
+    marketingFeatures: [
+      { label: '5 anggota dalam satu ruang kerja' },
+      { label: 'Tambah anggota kapan saja' },
+      { label: 'Undangan & template tanpa batas' },
+      { label: 'Jual template & blok di marketplace' },
+      { label: 'Check-in QR di lokasi acara' },
+      { label: '50 GB penyimpanan aset' },
+    ],
+    isActive: true,
+    isPublic: true,
+    isDefault: false,
+    sortOrder: 4,
+    badge: null,
+  },
+  {
+    name: 'Enterprise',
+    slug: 'enterprise',
+    tagline: 'Sesuai kebutuhan organisasi Anda.',
+    description:
+      'For an organisation with its own numbers. Limits, seats and price are agreed rather than listed.',
+    kind: 'team',
+    audience: 'team',
+    interval: 'yearly',
+    // Zero means "Custom" on the pricing page, not free. `upgrade-flow` already
+    // filters to `priceCents > 0`, so this cannot be self-served — which is
+    // correct: the whole tier is a conversation, and an operator grants it.
+    // Distinguished from the free tier by `isDefault`.
+    priceCents: 0,
+    currency: 'IDR',
+    seatPriceCents: null, // negotiated, not listed
+    features: {
+      maxInvitations: null,
+      maxTemplates: null,
+      maxBlocks: null,
+      storageMb: null,
+      seats: 25,
+      removeWatermark: true,
+      maxGuests: null,
+      guestCheckin: true,
+      marketplaceAccess: true,
+      canSellTemplates: true,
+    },
+    marketingFeatures: [
+      { label: 'Mulai dari 25 anggota' },
+      { label: 'Penyimpanan tanpa batas' },
+      { label: 'Semua fitur Agency' },
+      { label: 'Dukungan & penagihan khusus' },
+    ],
+    isActive: true,
+    isPublic: true,
+    isDefault: false,
+    sortOrder: 5,
     badge: null,
   },
 ]
@@ -170,6 +313,17 @@ const findBySlug = async (payload: Payload, slug: string): Promise<Plan | null> 
  * **Existing plans are never modified.** Prices and limits are an operator's
  * decision once the product is live — a restart must not silently re-price a
  * tier that customers are already subscribed to.
+ *
+ * That contract is also why **`studio` was removed from the list above rather
+ * than renamed into `agency`**. A fresh install now seeds the six tiers and no
+ * `studio`; an existing database keeps its `studio` row untouched, so reusing the
+ * slug would have left a live deployment presenting the old Rp 149.000/mo
+ * individual designer tier as the new shared-team one — same identifier,
+ * different product, and no error anywhere to notice it by. Retire the live row
+ * by hand instead, which also leaves its subscribers alone (entitlements resolve
+ * from the subscription and never re-check `isActive`):
+ *
+ *     UPDATE plans SET is_active = false, is_public = false WHERE slug = 'studio';
  */
 export const ensureSeedPlan = async (
   payload: Payload,

@@ -7,6 +7,7 @@ import {
   SUBSCRIPTION_STATUSES,
   subscriptionActiveKey,
 } from './statuses'
+import { assertPlanFitsSpace } from './plan-fit'
 
 /**
  * A team's current plan.
@@ -53,6 +54,9 @@ export const Subscriptions: CollectionConfig = {
 
         return data
       },
+      // After the key-deriving hook: this one only reads, and putting it second
+      // keeps the derivation above it unconditional.
+      assertPlanFitsSpace,
     ],
   },
   fields: [

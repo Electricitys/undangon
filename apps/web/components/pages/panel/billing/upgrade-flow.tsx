@@ -18,7 +18,12 @@ import { Separator } from "@repo/ui/components/ui/separator";
 import { Skeleton } from "@repo/ui/components/ui/skeleton";
 import { useSpace } from "@/components/providers/space-provider";
 import type { Plan } from "@/components/providers/payload-types";
-import { formatPrice, planIntervalLabel } from "@/components/constants";
+import {
+  formatPrice,
+  planIntervalLabel,
+  planKindOf,
+  spaceKindOf,
+} from "@/components/constants";
 import { PendingOrderNotice } from "./pending-order-notice";
 import { TransferInstructions } from "./transfer-instructions";
 import {
@@ -102,7 +107,21 @@ export function UpgradeFlow() {
   const loading =
     entitlementsQuery.isLoading || plansQuery.isLoading || openQuery.isLoading;
 
-  const purchasable = useMemo(
+  /**
+   * The active space's kind, from the entitlements response rather than
+   * `useSpace().activeTeam`.
+   *
+   * `activeTeam` is `null` until `/teams/mine` resolves, so coercing its
+   * `isPersonal` would read "shared" for a beat and flash team plans into a
+   * personal space's picker. This response is fetched for the same team and is
+   * already behind the `loading` gate below.
+   */
+  const spaceKind = entitlementsResult?.data
+    ? spaceKindOf(entitlementsResult.data.isPersonal)
+    : null;
+
+  /** Everything on sale for this space, before the kind rule. */
+  const onSale = useMemo(
     () =>
       plans.filter(
         (plan) =>
@@ -113,7 +132,31 @@ export function UpgradeFlow() {
     [plans, entitlements?.planId],
   );
 
-  // Honour `?plan=studio` from a pricing-page CTA once the list has loaded.
+  // A personal space is one member by construction, so a team plan bought here
+  // is capacity that can never be filled. The rule is met as a shorter list
+  // rather than a failed submit — the same shape as the open-order check.
+  const purchasable = useMemo(
+    () =>
+      spaceKind == null
+        ? onSale
+        : onSale.filter((plan) => planKindOf(plan) === spaceKind),
+    [onSale, spaceKind],
+  );
+
+  /**
+   * They followed a pricing CTA for a plan this space cannot hold.
+   *
+   * Without this the preselect just resolves to `null`, leaving them on a list
+   * that does not contain the thing they clicked and no way to tell why.
+   */
+  const presetWrongKind = useMemo(() => {
+    if (!presetPlan || spaceKind == null) return null;
+    const target = plans.find((p) => p.slug === presetPlan);
+    if (!target || planKindOf(target) === spaceKind) return null;
+    return target;
+  }, [presetPlan, plans, spaceKind]);
+
+  // Honour `?plan=agency` from a pricing-page CTA once the list has loaded.
   const effectiveSelectedId = useMemo(() => {
     if (selectedId != null) return selectedId;
     if (!presetPlan) return null;
@@ -250,12 +293,66 @@ export function UpgradeFlow() {
                   . Pick what you want instead — you will see the price before
                   anything is recorded.
                 </p>
+                {/* Names the category, so a shorter list than the pricing page
+                    reads as deliberate rather than as something missing. */}
+                {spaceKind && (
+                  <p className="text-muted-foreground mt-1 text-sm">
+                    {spaceKind === "individual"
+                      ? "These are the plans for a personal space — one person, one seat."
+                      : `These are the team plans, for ${activeTeam?.name ?? "this shared space"}.`}
+                  </p>
+                )}
               </div>
 
-              {purchasable.length === 0 ? (
-                <p className="text-muted-foreground">
-                  There is nothing to upgrade to right now.
+              {presetWrongKind && (
+                <p className="rounded-md border border-amber-500/40 bg-amber-500/5 p-3 text-sm">
+                  <span className="font-medium">{presetWrongKind.name}</span>{" "}
+                  {spaceKind === "individual" ? (
+                    <>
+                      runs on a shared team, not on a personal space.{" "}
+                      <Link href="/teams" className="underline">
+                        Create a team
+                      </Link>{" "}
+                      to buy it, or pick one of the plans below.
+                    </>
+                  ) : (
+                    <>
+                      is an individual plan and cannot cover a shared team. Pick
+                      one of the team plans below, or switch to your personal
+                      space to buy it there.
+                    </>
+                  )}
                 </p>
+              )}
+
+              {purchasable.length === 0 ? (
+                <div className="space-y-3">
+                  <p className="text-muted-foreground">
+                    {onSale.length === 0
+                      ? "There is nothing to upgrade to right now."
+                      : spaceKind === "individual"
+                        ? "You are on the highest plan a personal space can hold. Working with other people means a shared team, which runs on its own plan and its own bill."
+                        : "You are on the highest team plan. To fit more people on it, add seats rather than changing plan."}
+                  </p>
+                  {/* The exit. Someone already on the top plan for their space is
+                      the readiest to spend more; without a route onward this
+                      screen is where that stops. */}
+                  {onSale.length > 0 && (
+                    <Button asChild variant="outline">
+                      <Link
+                        href={
+                          spaceKind === "individual"
+                            ? "/teams"
+                            : `/teams/edit/${activeTeamId}`
+                        }
+                      >
+                        {spaceKind === "individual"
+                          ? "Create a team"
+                          : "Manage this team"}
+                      </Link>
+                    </Button>
+                  )}
+                </div>
               ) : (
                 <div className="space-y-3">
                   {purchasable.map((plan) => {

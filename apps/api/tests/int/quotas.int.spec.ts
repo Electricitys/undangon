@@ -155,20 +155,34 @@ describe('Plan quotas', () => {
     ).rejects.toThrow(/storage/i)
   })
 
-  it('refuses a second seat on a shared team, and exempts personal spaces', async () => {
+  it('refuses a member beyond the seat count on a shared team', async () => {
     const colleague = await createTestUser(payload, { prefix: 'quota-mate' })
+    const third = await createTestUser(payload, { prefix: 'quota-third' })
     const shared = await payload.create({
       collection: 'teams',
       data: { name: `Quota team ${uid()}`, owner: user.id },
       user,
     })
 
+    // A shared team needs a *team* plan, and a team plan needs more than one seat
+    // — so this cannot reuse `tinyPlan`, which is single-seat and individual. Two
+    // seats, then, and the third member is the one that must be refused.
+    const teamPlan = await payload.create({
+      collection: 'plans',
+      data: {
+        slug: `quota-team-plan-${uid()}`,
+        name: 'Quota Team',
+        kind: 'team',
+        isPublic: false,
+        features: { seats: 2, maxInvitations: 1, maxTemplates: 1, storageMb: 1 },
+      },
+    })
     // Move the subscription onto the shared team — seats only mean something
     // there, and a team may hold only one live subscription.
     await payload.update({
       collection: 'subscriptions',
       id: subscriptionId!,
-      data: { team: shared.id },
+      data: { team: shared.id, plan: teamPlan.id },
     })
 
     await expect(
@@ -179,6 +193,7 @@ describe('Plan quotas', () => {
           members: [
             { member: user.id, role: ['owner'] },
             { member: colleague.id, role: ['member'] },
+            { member: third.id, role: ['member'] },
           ],
         },
         user,
@@ -186,14 +201,17 @@ describe('Plan quotas', () => {
     ).rejects.toThrow(/seat/)
 
     await deleteDocs(payload, 'teams', [shared.id])
-    await deleteUsers(payload, [colleague.id])
+    await deleteUsers(payload, [colleague.id, third.id])
 
-    // Restore, so the cleanup in `afterAll` still finds it attached somewhere valid.
+    // Restore *both* — putting the team back without the plan would leave a team
+    // plan on a personal space, which `assertPlanFitsSpace` refuses.
     await payload.update({
       collection: 'subscriptions',
       id: subscriptionId!,
-      data: { team: team.id },
+      data: { team: team.id, plan: tinyPlan.id },
     })
+    // Only once nothing points at it.
+    await deleteDocs(payload, 'plans', [teamPlan.id])
   })
 
   it('exempts admins, so an operator is never blocked by a customer plan', async () => {

@@ -13,6 +13,7 @@ import {
   CheckIcon,
   CreditCardIcon,
   SparklesIcon,
+  UsersIcon,
 } from "lucide-react";
 import { Badge } from "@repo/ui/components/ui/badge";
 import { Button } from "@repo/ui/components/ui/button";
@@ -44,6 +45,8 @@ import {
   ORDER_STATUS_LABELS,
   orderStatusVariant,
   planIntervalLabel,
+  planKindOf,
+  spaceKindOf,
   SUBSCRIPTION_STATUS_LABELS,
 } from "@/components/constants";
 import { UsageMeter } from "@/components/pages/panel/billing/usage-meter";
@@ -117,12 +120,21 @@ export default function BillingPage() {
 
   const currentPlanId = entitlements?.planId ?? null;
 
+  const spaceKind = billing ? spaceKindOf(billing.isPersonal) : null;
+
+  // Must agree with `upgrade-flow.tsx`: this card's count is a promise about what
+  // the next screen contains. It previously filtered on neither price nor kind,
+  // so it counted the free tier as something to "upgrade" to.
   const upgradeablePlans = useMemo(
     () =>
       plans.filter(
-        (plan) => plan.isActive !== false && plan.id !== currentPlanId,
+        (plan) =>
+          plan.isActive !== false &&
+          (plan.priceCents ?? 0) > 0 &&
+          plan.id !== currentPlanId &&
+          (spaceKind == null || planKindOf(plan) === spaceKind),
       ),
-    [plans, currentPlanId],
+    [plans, currentPlanId, spaceKind],
   );
 
   // Surfaced from the active team rather than the entitlement: the grace window
@@ -282,6 +294,32 @@ export default function BillingPage() {
         {/* Upgrade — a hand-off, not a form -------------------------- */}
         {openOrder ? (
           <PendingOrderNotice order={openOrder} onCanceled={() => refetchOrders()} />
+        ) : upgradeablePlans.length === 0 ? (
+          // Filtering by kind can empty this card, and an empty space where the
+          // upgrade used to be is a dead end for the customer most ready to
+          // spend. A personal space always has somewhere further to go.
+          billing?.isPersonal && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <UsersIcon className="text-muted-foreground size-4" />
+                  Working with other people?
+                </CardTitle>
+                <CardDescription>
+                  A personal space is one seat. A shared team runs on its own plan
+                  and its own bill, and everyone in it sees the same invitations
+                  and templates.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Button asChild variant="outline">
+                  <Link href="/teams">
+                    Create a team <ArrowRightIcon className="size-4" />
+                  </Link>
+                </Button>
+              </CardContent>
+            </Card>
+          )
         ) : (
           upgradeablePlans.length > 0 && (
             <Card>

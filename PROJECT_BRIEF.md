@@ -405,14 +405,14 @@ edits still don't propagate. There is now a `template` relationship, but it is *
 | Auth & roles | ✅ Built | cookie sessions, proactive refresh + in-place re-login, server guards, SSR-as-user; role-gated nav |
 | Assets (private / team / platform) | ✅ Built | team-scoped `media` + access control, one shared library UI across editor sidebar, picker dialog and `/media` |
 | Fonts, versioning | ✅ Built | font service, drafts + versions |
-| Teams / spaces | ✅ Built | personal + shared spaces, switcher, `/teams` member management, team-scoped content & access control; a shared team is **bought**, not created — direct `POST /teams` is closed to customers |
+| Teams / spaces | ✅ Built | personal + shared spaces, switcher, `/teams` member management, team-scoped content & access control; a shared team is **bought**, not created — direct `POST /teams` is closed to customers — and runs on a **team** plan, while a personal space runs on an individual one |
 | Wishes / guestbook (*Ucapan & Doa*) | ✅ Built | `wishes` collection, an open anonymous write with honeypot + link quarantine + duplicate suppression + per-invitation cap, a moderation tab, and an editor block that renders its list by cloning a styled template item — [deep dive](./docs/features/guestbook-wishes.md) |
 | RSVP + unique guest codes | ✅ Built | `guests` collection, per-guest capability code, `/i/[slug]?to=` personalised render through a reserved `guest` data source, an RSVP block a designer places, a `{{token}}` WhatsApp composer, and QR check-in on an account-free usher link — [deep dive](./docs/features/rsvp-guests.md) |
 | Digital gift (*Kado Digital*) | ✅ Built | bank + e-wallet accounts with copy-to-clipboard and a QRIS image, as two component types a designer composes on the canvas. **No new data anywhere** — no collection, no endpoint, no migration — and no payment gateway: the platform does not stand between guest and couple — [deep dive](./docs/features/digital-gift.md) |
 | Automated tests | ✅ Built | 308 Payload integration tests (vitest) across 25 specs, 59 editor unit tests, and 25 Playwright journeys in `apps/web` |
 | Customer/designer differentiation | ✅ Built | role enum, server-side route guards, role-aware grouped nav, per-resource editor plugin sets, customer catalog vs. designer authoring |
 | Public legal & trust surface | ✅ Built | 9 documents + `/legal` index under `app/(public)/(legal)/`, generated from one registry; UU PDP-first, GDPR-structured. Sitemap + robots exclude `/i/` |
-| Billing & plans (manually operated) | ✅ Built | typed plans + `subscriptions`/`orders`; team-scoped entitlement resolver; **six enforced limits** (invitations, templates, saved blocks, storage, seats, watermark) plus guests and check-in; real `/billing`; data-driven `/pricing`; admin order queue + grant screens |
+| Billing & plans (manually operated) | ✅ Built | typed plans + `subscriptions`/`orders`; team-scoped entitlement resolver; **six enforced limits** (invitations, templates, saved blocks, storage, seats, watermark) plus guests and check-in; real `/billing`; data-driven `/pricing`; admin order queue + grant screens; every plan is typed **individual** or **team** and a space may hold only its own kind |
 | Team seats | ✅ Built | per-seat add-on priced from the plan; share link with owner approval (`team-join-requests`); 14-day grace then **read-only** for members beyond the count — enforced by a second team scope (`getWritableTeamIds`), never by removing anyone |
 | AI template generation | 🔶 Partial | all four stages built and **run end to end** (`gen:brief`, `gen:template`): tokens + plan enforced by structured outputs, per-section markup with a repair loop, deterministic assembly, and a gauntlet ending in a headless render. Runs on either an API key or the operator's `claude` CLI. A real brief produced an AA palette, a shippable running order and 9/9 sections through the gauntlet for $0.65. `--persist` writes a **private, unreviewed platform template** owned by the operator account; nothing in it can publish — [deep dive](./docs/features/ai-template-generator.md) |
 | Editor specification (machine-readable) | ✅ Built | `EDITOR_SPEC` in `packages/editor/src/spec/` — the contract a model is handed. Prose hand-written, every enumeration interpolated from the live registries, so it cannot drift silently. Its worked example is tested twice: statically, and by publishing it — [deep dive](./docs/features/editor-spec.md) |
@@ -435,8 +435,12 @@ edits still don't propagate. There is now a `template` relationship, but it is *
 Four things are sold, all through one ledger and one provisioning path — and the
 fourth now has three kinds inside it:
 
-- **Plans** — a tier with enforced limits, billed to a **team**. Three seeded tiers
-  (Free · Personal one-off · Studio monthly). Six limits are real:
+- **Plans** — a tier with enforced limits, billed to a **team**. Six seeded tiers in
+  two columns: **for your event**, paid once (Free · Personal · Premium), and **for
+  your business**, yearly (Profesional · Agency · Enterprise). Every plan is
+  `individual` or `team`, and a personal space may hold only the first, a shared
+  team only the second. Selling stays on Profesional, an individual tier — a solo
+  designer does not have to buy colleagues to list a template. Six limits are real:
   invitations, templates, saved blocks, storage, seats and the published-page badge.
 - **Teams** — a shared space itself. The order carries the name, and paying it is what
   creates the team; direct creation is closed to customers, so a shared space that

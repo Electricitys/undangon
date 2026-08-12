@@ -11,7 +11,7 @@ import { findOpenOrder, ORDER_ALREADY_OPEN, orderSummary } from '../open-order'
 import { findLiveSubscription } from '@/collections/Subscriptions/live'
 import { isListed, isPriced } from '@/marketplace/listing'
 import type { StoredListing } from '@/marketplace/listing-fields'
-import { isTeamPlan } from '@/collections/Plans/features'
+import { planSpaceMismatch } from '@/collections/Plans/features'
 
 /**
  * Why this marketplace item cannot be bought, or `null` if it can.
@@ -175,13 +175,11 @@ export const OrderRequestHandler: PayloadHandler = async (req) => {
 
       if (!plan.isActive) return badRequest('That plan is not available.')
 
-      // A single-seat plan would produce a "shared" space with room for exactly
+      // An individual plan would produce a "shared" space with room for exactly
       // the owner — something to pay for that cannot do the one thing it is for.
-      if (!isTeamPlan(plan.features)) {
-        return badRequest(
-          `${plan.name} is a single-seat plan. Choose a plan that includes more than one member.`,
-        )
-      }
+      // The space being bought is shared by construction, hence the literal.
+      const mismatch = planSpaceMismatch(plan, false)
+      if (mismatch) return badRequest(mismatch)
 
       planId = plan.id
       amountCents = plan.priceCents ?? 0
@@ -198,6 +196,22 @@ export const OrderRequestHandler: PayloadHandler = async (req) => {
       })) as Plan
 
       if (!plan.isActive) return badRequest('That plan is not available.')
+
+      // The only reason this branch reads the team at all. A personal space is
+      // one member by construction, so a team plan bought there buys seats that
+      // can never be filled; a shared team on an individual plan is a space
+      // nobody else can be given. Checked before the open-order guard below, so
+      // a customer asking for the wrong plan is told *that* rather than being
+      // handed a 409 about an unrelated order.
+      const space = await payload.findByID({
+        collection: 'teams',
+        id: teamId,
+        depth: 0,
+        overrideAccess: true,
+        req,
+      })
+      const mismatch = planSpaceMismatch(plan, Boolean(space.isPersonal))
+      if (mismatch) return badRequest(mismatch)
 
       planId = plan.id
       amountCents = plan.priceCents ?? 0

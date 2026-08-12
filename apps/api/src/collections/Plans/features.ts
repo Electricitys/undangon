@@ -12,10 +12,45 @@ export const PLAN_INTERVALS = ['free', 'one_time', 'monthly', 'yearly'] as const
 
 export type PlanInterval = (typeof PLAN_INTERVALS)[number]
 
-/** Who a plan is pitched at. Groups the columns on the public pricing page. */
+/**
+ * Who a plan is pitched at — **presentation only**, and the axis `/pricing`
+ * groups its columns by: `customer` is the event side, `designer` and `team`
+ * together are the business side.
+ *
+ * Deliberately *not* the enforced axis. `kind` decides which space may hold a
+ * plan, and the two do not line up: Profesional is pitched at designers and is
+ * an `individual` plan, so grouping the pricing page by `kind` would file a
+ * business subscription beside the one-time event tiers.
+ */
 export const PLAN_AUDIENCES = ['customer', 'team', 'designer'] as const
 
 export type PlanAudience = (typeof PLAN_AUDIENCES)[number]
+
+/**
+ * Which kind of space may hold this plan — the enforced half of "personal vs
+ * shared".
+ *
+ * A personal space is one member by construction, so a multi-seat plan bought
+ * there buys capacity that can never be filled; a shared team on a single-seat
+ * plan is a space nobody can be invited into. Both were possible until this
+ * field existed: the `subscription` branch of `POST /orders/request` never read
+ * the team at all.
+ *
+ * An explicit label rather than the old `seats > 1` inference. That inference was
+ * right that the seat count is what gets enforced, and wrong that a label must
+ * therefore drift from it — the `validate` on `plans.kind` refuses a `team` plan
+ * with one seat, so it cannot. What the inference could not express is the case
+ * that made this necessary: Profesional sells to a solo designer, grants one
+ * seat, and is still a *business* tier.
+ *
+ * Two values, not three. "Enterprise" is a `team` plan with its own limits and
+ * price — a category is needed per shape of space, and there are two.
+ *
+ * Adding a value requires a migration: Postgres `select` fields are real enum types.
+ */
+export const PLAN_KINDS = ['individual', 'team'] as const
+
+export type PlanKind = (typeof PLAN_KINDS)[number]
 
 /** Months added to `currentPeriodEnd` when an order for this interval is paid. */
 export const INTERVAL_MONTHS: Record<PlanInterval, number | null> = {
@@ -236,17 +271,42 @@ export type StoredPlanFeatures = {
 }
 
 /**
- * Whether a plan is a *team* plan — one a shared space may be bought on.
+ * A plan's kind, defaulting to `individual`.
  *
- * Derived from the seat count rather than `audience` or a separate checkbox,
- * because `seats` is the number that is actually enforced. A marketing label
- * could read "Team" while granting one seat, and selling that would create a
- * space nobody can ever be invited into — the exact class of promise the project
- * rule about un-backed claims exists to prevent. More than one seat *is* what
- * "shared" means here, so the two cannot drift apart.
+ * `individual` is the safe reading of an unset value: it is the one that
+ * *refuses* a shared team, so an unlabelled row can never be sold as something
+ * it is not. The migration back-fills every existing row from `seats > 1`, so
+ * this default is a belt rather than a policy.
  */
-export const isTeamPlan = (features?: StoredPlanFeatures | null): boolean =>
-  planEntitlements(features).seats > 1
+export const planKind = (plan?: { kind?: string | null } | null): PlanKind =>
+  plan?.kind === 'team' ? 'team' : 'individual'
+
+/**
+ * Why this plan cannot cover this space, or `null` if it can.
+ *
+ * The whole rule in one function, because four callers ask it — both plan
+ * branches of `POST /orders/request`, `provisionSubscription`, and the
+ * `subscriptions` guard — and a rule spelled out four times is a rule that
+ * eventually means four things.
+ *
+ * Structural parameter rather than `Plan`, matching `StoredPlanFeatures`: this
+ * module deliberately does not depend on the generated types.
+ */
+export const planSpaceMismatch = (
+  plan: { name?: string | null; kind?: string | null },
+  isPersonal: boolean,
+): string | null => {
+  const name = plan.name ?? 'That plan'
+  const kind = planKind(plan)
+
+  if (isPersonal && kind === 'team') {
+    return `${name} is a team plan and needs a shared team. Create a team to buy it, or choose an individual plan for your personal space.`
+  }
+  if (!isPersonal && kind === 'individual') {
+    return `${name} is an individual plan and cannot cover a shared team. Choose a team plan for this space.`
+  }
+  return null
+}
 
 /** Narrows a stored plan's `features` group to the entitlement shape, filling gaps. */
 export const planEntitlements = (
