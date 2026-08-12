@@ -1,0 +1,202 @@
+# Architecture reference
+
+> The deep technical detail moved out of `PROJECT_BRIEF.md` so the brief can stay a brief. The
+> editor internals, the subsystem prose, and the Key Files map. Start at
+> [`../PROJECT_BRIEF.md`](../PROJECT_BRIEF.md) for the shape; come here for the wiring.
+
+---
+
+## The editor
+
+Built on **GrapesJS** (an iframe DOM canvas) wrapped in a custom React **provider + plugin
+system** — the codebase's most developed asset. One unified `UserEditor` powers editing; a
+config-driven `ResourceEditor` + shared server loader (`editor-page.tsx`) collapse invitation and
+template authoring into one path, differing only by endpoint, the `state → visibility` map, and
+routes.
+
+### The plugin contract — one shape, three surfaces
+
+Every plugin can contribute up to three things through one `Plugin` type
+(`packages/editor/src/types/plugin.ts`):
+
+- **GrapesJS init** — blocks, components, traits, commands
+- **Sidebar panel** — a tab in the editor sidebar (needs an icon to appear)
+- **Canvas overlay** — an element rendered into the canvas layout
+
+Each plugin declares an **`environments`** list (`editor` / `preview` / `production`) that gates
+*where its GrapesJS init runs*. Editing plugins default to editor-only; runtime/styling plugins
+(fonts, cover, RSVP, wishes, gift) opt into all three so preview and production wire up the same
+behaviour the editor shows. Registered once in a single app registry
+(`apps/web/components/pages/editor/editor-config.tsx`), with the render-time subset kept in a
+server-safe `runtime-plugins.ts`.
+
+Registered plugins:
+
+- Package defaults: `Blocks` (grids, headers, text, image, link, video, map), `Layers`,
+  `DataSources`, `CanvasViewport` (auto-fit), `General`.
+- App-added: `AssetManager`, `FontPicker`, and the four runtime blocks — `Cover/Audio`, `RSVP`,
+  `Wishes`, `Digital Gift` — each running on every surface via `environments`.
+- Template editor only: `ContentFields`.
+
+**A block behaves like one thing.** Its internals are `draggable`/`removable`/`copyable: false`
+and it shows as a single Layers row, while staying selectable, stylable and text-editable — so a
+customer retyping a line cannot drag it out of the block, the commonest way to break a page. The
+predicate is one property (`srgGroup`) shared by the lock and the Layers collapse; walks stop at
+nested blocks, which keeps the gift block's rekening cards addable and reorderable. A toolbar key
+(`core:toggle-block-lock`) unlocks structure for a designer, and that unlock **persists** — it is
+what carries a lock through the marketplace to whoever buys the block. Two flags that look right
+and are not: `locked` is `pointer-events: none` (kills text editing) and `layerable: false`
+removes a node's whole subtree (kills the nested cards).
+→ [`features/block-locking.md`](./features/block-locking.md)
+
+Plugin sets are **per resource**, chosen through `ResourceEditorConfig` in `resource-editor.tsx`
+(`UNDANGON_TEMPLATE_EDITOR_PLUGINS` vs. `UNDANGON_INVITATION_EDITOR_PLUGINS`) — this is where the
+customer/designer split reaches inside the editor.
+
+### Content fields — the designer ↔ customer contract
+
+A designer declares *what content the customer must supply*; the customer fills a plain form; the
+values render into the published page. The whole thing hangs off **one reserved data source**, so
+every binding path is deterministic:
+
+```
+content.values.<fieldName>  →  data.dataSources[{id:"content"}].records[{id:"values"}][fieldName]
+```
+
+- **Field definitions** live as extra keys on that source's `schema`, *inside* the project JSON —
+  GrapesJS permits arbitrary schema keys and persists them, and `TemplateDataSchema`'s
+  `additionalProperties: false` only binds the *top* level of `data`. So the schema needs no column
+  of its own, and copy-on-use carries it to the invitation for free. A field's `name` is immutable
+  after creation, because renaming would orphan every binding placed on the canvas.
+- **Binding** is a `{type:"data-variable", path}` resolver, which GrapesJS core resolves in props,
+  attributes *and* styles, watches for record changes, and round-trips through `toJSON()`. What was
+  added is the UI — a picker on the `content` (text) and `src` (image) traits. Two GrapesJS
+  constraints are load-bearing: bound text must have its children cleared and `editable: false` (or
+  the RTE's `set('content','')` silently drops the resolver), and bound images need
+  `removeAttributes('src')` before setting the prop (or the constructor clobbers it on the next
+  load).
+- **Customer answers** live in `invitations.contentValues`, authoritative, merged into the record at
+  read time by `withContentValues` and stripped on write by `withoutContentValues` — pure,
+  dependency-free, unit-tested — so `data` never holds a second divergent copy. The merge happens
+  inside `renderProjectData`, so all four public routes and the editor canvas agree by
+  construction. An unresolvable path renders **empty, never literal**.
+  → [`features/content-fields.md`](./features/content-fields.md)
+
+### Field kinds — `control` vs. `type`
+
+Every editable field declares a **`control`** (how it is edited: text, textarea, image, colour,
+url, choice, number, yes/no, date, date & time) and a **`type`** (how GrapesJS stores it: `string`,
+`number`, `boolean`, `date`). `CONTENT_FIELD_CONTROLS` is the single registry behind the Content
+Fields panel, the Data Sources record editor, and the renderers — add a kind once and it appears in
+all three. The split exists because the two were previously conflated, so a number field silently
+rendered a text input and stored a string. `inferContentFieldControl` migrates fields written under
+the old scheme.
+
+### Storage & render — JSON in, consistent page out
+
+- The editor serializes to a **GrapesJS project JSON** saved to Payload's `data` field (drafts + up
+  to 10 versions). On every save, a JPEG **thumbnail** is generated from the canvas.
+- A **shared headless renderer** (`renderProjectData`) turns that JSON into HTML + CSS, applying only
+  the plugins whose `environments` include the target env. One server helper
+  (`render-public-project.tsx`) sits behind **all four** public pages (`/i`, `/i/preview`, `/t`,
+  `/t/preview`), so preview and production differ only by `data-env` and preview-only options — never
+  by missing plugins or CSS. → [ADR 0005](./decisions/0005-shared-headless-renderer.md)
+
+---
+
+## Subsystems
+
+### Auth & sessions
+
+Auth is **cookie-first**: Payload issues an HttpOnly `payload-token` cookie and the client authorizes
+every `/api/*` call with it (`credentials: "include"`); no JWT is kept in JS-readable storage. The
+browser never talks to the API cross-origin — it calls the web app's own `/api/*`, which the proxy
+rewrites server-side — so the cookie stays first-party and the CORS/CSRF allowlist stays tight.
+
+Three credentials, chosen by who is asking: the **cookie** (browser), the **user's own JWT** (SSR of
+protected pages), and **nothing** for public pages, which read published content through dedicated
+`/{invitations,templates}/public/:slug` endpoints that whitelist their payload, 404 unpublished and
+unknown slugs alike, and expose no list form. Preview pages are *not* public — they render as the
+signed-in user. Proactive + focus-driven refresh keeps a session alive; a mid-session 401 shows an
+in-place re-login dialog so unsaved editor work survives; server guards redirect to `/login?to=…`.
+→ [`auth/README.md`](./auth/README.md)
+
+### Spaces & teams
+
+Collaboration is **"everything is a team"**: a private space is a real team flagged `isPersonal`,
+auto-provisioned on signup, so all content shares one access rule — membership of the content's team
+— rather than branching on per-user ownership. → [ADR 0001](./decisions/0001-everything-is-a-team.md)
+
+- A personal team is **named after its owner** (`ensurePersonalTeam`), and legacy `'Personal'` rows
+  self-heal on the next `/teams/mine`.
+- Invitations, templates **and assets** carry a `team`; a `beforeChange` hook defaults new content to
+  the creator's personal team and rejects planting it in a team the user isn't in.
+- The active space lives in a cookie (`undangon-space`), read by both `SpaceProvider` and SSR.
+- **A shared team is bought, not created.** `POST /teams` is admin-only; a customer places a
+  `team_create` order and the space is created by `provisionTeam` on confirmation.
+- Uniqueness is enforced in the DB: `teams.personalKey` (`personal:<userId>`) has a unique index, so
+  a second personal team is physically impossible; the provisioning helper adds an advisory lock and
+  catch-conflict-and-refetch on top.
+
+### Assets — three scopes, one library
+
+Assets follow the Canva shape: own uploads, team shared files, and an admin-curated platform library.
+**"Private" and "shared" are not a stored field** — they fall out of *which* team an asset belongs
+to, so the only extra axis is `scope: team | platform`.
+
+- `media.scope` is guarded by **field-level** access, so a normal user cannot promote their own
+  upload into the library. Platform rows carry no `team`.
+- `media.kind` (`photo / illustration / icon / shape / sticker / background / audio`) is a closed
+  indexed enum driving the Library tab's filters.
+- **The static-file route is deliberately session-free.** Payload runs `access.read` on file serving,
+  and published invitations are viewed logged-out, so the filename is the capability — a
+  `beforeOperation` hook randomizes uploads to `<slug>-<random>.<ext>`. Document *listing* stays
+  team-scoped.
+- One `AssetBrowser` backs all three surfaces. Curation lives in the same UI (admins get a *Publish
+  as* kind selector, deliberately separate from the kind *filter*). Caches invalidate with
+  `resourceAll`, not `list` — every surface is a `useInfiniteList`, which `"list"` does not bust.
+
+### Public surface — marketing, legal & crawl policy
+
+Everything under `app/(public)/` is reachable logged-out. **Nine legal documents + a `/legal`
+index**, written against **UU PDP No. 27/2022** and structured along **GDPR** lines. **One registry**
+(`components/pages/legal/documents.ts`) feeds the footer, the `/legal` index and `app/sitemap.ts` —
+the previous hand-listed footer shipped `/temrs-of-service` as a dead link. `legal-meta.ts` holds the
+identity facts and ships with **TODO placeholders that must be replaced before production**. Claims
+are grounded in code, not boilerplate. `app/robots.ts` disallows `/i/` and `/t/` and the sitemap
+omits them — published invitations are unlisted-not-secret.
+
+---
+
+## Key files reference
+
+- **Backend config:** `apps/api/src/payload.config.ts`
+- **Data models:** `apps/api/src/collections/` (`Users`, `Templates`, `Invitations`, `Teams`, `Blocks`, `BlockPacks`, `Media`, `MediaThumbnails`, `Tags`, `Keys`, plus billing: `Plans`, `Subscriptions`, `Orders`, `Licenses`, `TemplateUsages`, `BlockUsages`)
+- **Access / RBAC:** `apps/api/src/collections/*/access.ts`, `apps/api/src/utils/check-rbac.ts`
+- **Editor package:** `packages/editor/src/` (core: `components/Editor/{index,provider}.tsx`; plugin contract: `types/plugin.ts`; env selector: `helper/plugins-for-env.ts`)
+- **Content fields:** contract + control registry + merge helpers `packages/editor/src/content-fields/` (+ `content-fields.test.ts`); designer panel `packages/editor/src/plugins/ContentFields/`; bind UI `packages/editor/src/components/Editor/components/ContentBinding/`; customer form `apps/web/components/pages/panel/invitation-content-form.tsx`; catalog `apps/web/app/(auth)/(panel)/catalog/page.tsx`
+- **Data sources panel:** `packages/editor/src/plugins/DataSources/data-source-manager/` — record editor, field dialog, renderers `fields/` keyed by control via `fields/registry.tsx`, shared binding `fields/use-record-field.ts`
+- **Assets:** collection `apps/api/src/collections/Media/{index,access,hooks,kinds}.ts`; shared UI `apps/web/components/asset-library/`; editor surfaces `apps/web/components/pages/editor/plugins/asset-manager/`; library page `apps/web/app/(auth)/(panel)/media/page.tsx`
+- **Seeds:** `apps/api/src/seeds/{index,first-users,user-test,ensure-user,plans,keys}.ts` — platform accounts (`admin`, `sys-admin`), fixture users, the plan price list, and the generator API key. All find-or-create, race-safe, never updating an existing row. Credentials via `SEED_*` env vars; default-password accounts refused outside dev/test.
+- **Role split:** `apps/web/components/providers/server-auth.ts` (`requireRole`), `apps/web/components/constants.ts` (`DESIGNER_ROLES` / `ADMIN_ROLES` / `TEMPLATE_CATEGORY_OPTIONS` / role + plan-kind helpers), route guards at `app/(auth)/(panel)/{templates,users}/layout.tsx` and `(panel-editor)/{templates,blocks}/layout.tsx`, nav `components/pages/panel/nav-main.tsx`
+- **User admin & account:** `app/(auth)/(panel)/users/page.tsx` (list), `account/page.tsx` (self-service), `components/pages/panel/user-avatar.tsx`; access `apps/api/src/collections/Users.access.ts` (`canUpdateUser`/`canDeleteUser`/`canWriteRoles`), regression `apps/api/tests/int/user-access.int.spec.ts`
+- **Marketplace (shared):** `apps/api/src/marketplace/` — `listing.ts`, `listing-fields.ts`, `projection.ts`, `visibility.ts`, `kinds.ts`. Templates/blocks/packs re-export these under their own names.
+- **Marketplace — templates:** `Templates/listing.ts`, `Templates/data-access.ts`, `apps/api/src/utils/template-access.ts`, `Templates/endpoints/*`, and **`Invitations/endpoints/invitation-from-template.ts`** (server-side copy-on-use)
+- **Marketplace — blocks & packs:** `apps/api/src/collections/Blocks/` (`roles.ts`, `fragment-schema.ts`, `content-access.ts`, `listing.ts`, `endpoints/*`); `apps/api/src/utils/block-access.ts`; `collections/BlockPacks/`, `collections/BlockUsages/`; deep dive [`features/block-marketplace.md`](./features/block-marketplace.md)
+- **Block fragment (shared):** `packages/editor/src/blocks/{types,validate,serialize,deserialize}.ts` (+ `blocks.test.ts`, round-trips through a headless render); "Save as block" in `packages/editor/src/plugins/General/grapesjs-plugin.tsx`
+- **Marketplace — web:** `app/(public)/marketplace/`, `components/pages/marketplace/`, `components/pages/public/marketplace-data.ts`, `components/pages/panel/{use-template-dialog,marketplace-listing-card}.tsx`, `app/(auth)/(panel)/studio/earnings/`, `app/(auth)/(panel)/admin/marketplace/`
+- **Guests / RSVP / check-in:** `apps/api/src/collections/Guests/`; endpoints `Guests/endpoints/*` (mounted on `Invitations`); `apps/api/src/utils/rate-limit.ts`; pure modules `packages/editor/src/{guest-fields,guest-message}/` + `data-sources/reserved.ts`; panel `apps/web/components/pages/panel/guests/`; public `app/(public)/i/[slug]/` + `checkin/[code]/`; deep dive [`features/rsvp-guests.md`](./features/rsvp-guests.md)
+- **Wishes:** `apps/api/src/collections/Wishes/`; `Wishes/endpoints/wishes-public.ts`; block + panel in `apps/web`; deep dive [`features/guestbook-wishes.md`](./features/guestbook-wishes.md)
+- **Digital gift:** block `apps/web/components/pages/editor/plugins/gift-block.tsx` — two component types, no collection/endpoint/migration; deep dive [`features/digital-gift.md`](./features/digital-gift.md)
+- **Billing & entitlements:** resolver `apps/api/src/utils/entitlements.ts` (`resolveTeamEntitlements`, `quotaError`); limits `apps/api/src/utils/quota-hooks.ts`; plan shape `apps/api/src/collections/Plans/features.ts` (`PlanEntitlements`, `PLAN_KINDS`, `planSpaceMismatch`, `FREE_FALLBACK`); provisioning `Orders/provisioning.ts`; endpoints `Orders/endpoints/order-request.ts`, `Plans/endpoints/plans-public.ts`, `Teams/endpoints/team-entitlements.ts`; seed `seeds/plans.ts`; web `app/(auth)/(panel)/billing/`, `components/pages/panel/billing/`, `app/(auth)/(panel)/admin/{orders,subscriptions}/`
+- **Seats:** cutoff + grace `apps/api/src/utils/team-seats.ts`; write scope `getWritableTeamIds` in `content-access.ts`; join flow `Teams/endpoints/team-join.ts` + `collections/TeamJoinRequests/`; web `components/pages/panel/teams/`
+- **AI generator:** `packages/editor/src/spec/` (deterministic half — `assembleTemplate`, gates, contrast, `EDITOR_SPEC`); `apps/web/components/pages/template-generator/` (model calls, transports, render gate, CLIs); deep dives [`features/ai-template-generator.md`](./features/ai-template-generator.md), [`features/editor-spec.md`](./features/editor-spec.md)
+- **Shared headless renderer:** `packages/editor/src/render/render-project-data.ts`
+- **App editor:** `apps/web/components/pages/editor/{editor.tsx,resource-editor.tsx,editor-page.tsx,editor-config.tsx,runtime-plugins.ts}`
+- **Public render helper:** `apps/web/components/pages/public/render-public-project.tsx`
+- **Auth / sessions:** `apps/web/components/providers/{server-auth,session-store,session-actions,auth-storage}.ts`; `apps/web/components/pages/panel/{auth-route,session-keeper,relogin-dialog}.tsx`; Payload auth on `apps/api/src/collections/Users.ts`; docs [`auth/README.md`](./auth/README.md)
+- **Teams / spaces:** `apps/api/src/collections/Teams/`; `apps/api/src/utils/{ensure-personal-team,with-user-lock,content-access,attach-team-hook}.ts`; web `components/providers/space-provider.tsx`, `components/pages/panel/{team-switcher,create-team-dialog}.tsx`
+- **Tests:** `apps/api/tests/int/` (+ `helpers.ts`, `tests/README.md`); config `apps/api/vitest.config.mts`. `testTimeout` is 30s because every spec boots its own Payload against one shared Postgres. Web E2E: `apps/web/playwright.config.ts` + `apps/web/tests/e2e/`.
+- **API proxy:** `apps/web/proxy.ts`
+- **Landing & legal:** `app/(public)/welcome/page.tsx` composes `components/pages/welcome/`; legal routes `app/(public)/(legal)/*`, framework `components/pages/legal/` (**`documents.ts` is the single registry**; `legal-meta.ts` carries the production TODOs); `app/{sitemap,robots}.ts`
+- **Infra:** `docker-compose.yml`, `apps/web/Dockerfile`, `apps/api/Dockerfile`, `turbo.json`, `pnpm-workspace.yaml`

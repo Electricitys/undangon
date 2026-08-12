@@ -1,0 +1,39 @@
+# Architecture decision records
+
+Load-bearing decisions, one file each, capturing **why** the system is shaped the way it is — so
+the next person can change it deliberately rather than by accident.
+
+## What belongs here
+
+A decision belongs in an ADR when reversing it would be expensive or would ripple across the
+codebase, **and** its rationale is worth defending in prose. Not every choice — most live fine in
+a code comment or a feature doc. The test: *"would someone six months from now try to 'simplify'
+this without knowing why it is like this?"* If yes, write the ADR.
+
+An ADR is distinct from the other docs:
+
+- [`../journey.md`](../journey.md) answers *what shipped, when* — chronological.
+- **ADRs** answer *why is it this way, and can I change it* — cross-cutting and timeless.
+- [`../RISKS.md`](../RISKS.md) answers *what is still wrong or unfinished*.
+
+## Convention
+
+- **Numbered, four digits, never reused.** `0008-...` is next.
+- **Immutable once merged.** A decision that changes gets a *new* ADR that supersedes the old one
+  (note it in both). You do not rewrite history; you append to it.
+- **One decision per file.** Use [`0000-template.md`](./0000-template.md).
+- Keep it short. Context, the decision, the consequences (good and bad), and a link to the deep
+  dive or commit. If it needs more than a screen, the detail belongs in a feature doc and the ADR
+  links to it.
+
+## Records
+
+| # | Decision | Status |
+|---|---|---|
+| [0001](./0001-everything-is-a-team.md) | Everything is a team (a personal space is a team) | Accepted |
+| [0002](./0002-copy-on-use-server-side.md) | Copy-on-use snapshots template data, server-side | Accepted |
+| [0003](./0003-one-ledger-manual-billing.md) | One ledger, one provisioning path; billing is manual | Accepted |
+| [0004](./0004-plans-individual-vs-team.md) | Plans are typed individual vs team, enforced per space | Accepted |
+| [0005](./0005-shared-headless-renderer.md) | One shared headless renderer across all surfaces | Accepted |
+| [0006](./0006-content-fields-reserved-source.md) | Content fields hang off one reserved data source | Accepted |
+| [0007](./0007-block-fragments-no-html-strings.md) | Block fragments are component objects, never HTML strings | Accepted |

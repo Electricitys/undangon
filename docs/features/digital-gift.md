@@ -7,10 +7,11 @@
 
 ## The blocker that turned out not to apply
 
-`PROJECT_BRIEF.md` §9a.2 parked this feature behind **repeatable content fields**,
-and repeated the claim in §10, in `content-fields.md` and in `rsvp-guests.md`. The
-reasoning was sound and the conclusion was wrong, so it is worth stating exactly
-where it turns.
+The roadmap once parked this feature behind **repeatable content fields** — a claim
+also repeated in `content-fields.md` and `rsvp-guests.md`, and still recorded as a
+real constraint in [`../RISKS.md`](../RISKS.md#content-fields-scalar) (it blocks
+galleries, just not this). The reasoning was sound and the conclusion was wrong, so
+it is worth stating exactly where it turns.
 
 Content-field binding is scalar: one field name resolves to one value, and there
 is no primitive that says "render this subtree once per record". True, still true,

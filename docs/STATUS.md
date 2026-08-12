@@ -1,0 +1,62 @@
+# Status
+
+> The live built-vs-planned picture. One home for this matrix — the brief links here rather
+> than repeating it. For what the planned rows involve, see [`ROADMAP.md`](./ROADMAP.md).
+
+**Stage:** Working MVP · **Branch of record:** `overhaul` · **Last reconciled:** 2026-08-12
+
+**Tests, last run:** 339 API integration (27 specs, vitest) · 150 editor unit (8 specs) ·
+38 Playwright journeys (`apps/web`). Re-run before trusting: `pnpm --filter api test:int` ·
+`pnpm --filter @repo/editor exec vitest run` · `pnpm --filter web test:e2e` (run the last one
+alone — it shares one Postgres with the integration suite).
+
+**Current focus:** documentation consolidation (this restructure). Last product work: plan
+kinds + the user privilege-escalation fix (`5ec695b`, `e80c2d3`).
+
+---
+
+## Built
+
+| Capability | What exists in code |
+|---|---|
+| Visual invitation editor | GrapesJS + plugin system, unified `UserEditor` / `ResourceEditor` |
+| Templates (create + public/private) | visibility field, `category` enum, designer authoring |
+| Content fields (designer form → customer form) | reserved `content` data source, authoring panel, bind-to-field UI, render-time merge |
+| Invitation create & publish | copy-on-use, publish/unpublish, env-consistent shared render |
+| Auth & roles | cookie sessions, proactive refresh + in-place re-login, server guards, SSR-as-user; role-gated nav; `users` CRUD access closed (`e80c2d3`) |
+| Assets (private / team / platform) | team-scoped `media` + access control, one shared library UI across editor sidebar, picker dialog and `/media` |
+| Fonts, versioning | font service, drafts + versions |
+| Teams / spaces | personal + shared spaces, switcher, `/teams` member management; a shared team is **bought**, not created; runs on a **team** plan while a personal space runs on an **individual** one |
+| Wishes / guestbook (*Ucapan & Doa*) | `wishes` collection, anonymous write with honeypot + link quarantine + duplicate suppression + per-invitation cap, moderation tab, editor block |
+| RSVP + unique guest codes | `guests` collection, per-guest capability code, personalised `/i/[slug]?to=` render, RSVP block, `{{token}}` WhatsApp composer, account-free QR check-in |
+| Digital gift (*Kado Digital*) | bank + e-wallet accounts with copy + QRIS, as two component types. No collection, no endpoint, no gateway |
+| Customer/designer differentiation | role enum, server-side route guards, role-aware grouped nav, per-resource editor plugin sets |
+| Public legal & trust surface | 9 documents + `/legal` index, generated from one registry; UU PDP-first, GDPR-structured; sitemap + robots exclude `/i/`, `/t/` |
+| Billing & plans (manually operated) | typed plans + `subscriptions`/`orders`; team-scoped entitlement resolver; six enforced limits (invitations, templates, saved blocks, storage, seats, watermark) + guests + check-in; `/billing`; data-driven `/pricing`; admin order queue; plans typed **individual/team** and enforced per space |
+| Team seats | per-seat add-on; share link with owner approval; 14-day grace then read-only for members beyond the count |
+| Designer marketplace | listing lifecycle with admin review; three sale models behind one entitlement check per kind; server-side copy-on-use; indexable `/marketplace`; purchase → licence; earnings report |
+| Sellable blocks & packs | save any section as a block, sell alone or in a pack; anyone saves, only a designer sells; bought inside the canvas; pack membership resolved live |
+| Editor specification | `EDITOR_SPEC` — enumerations interpolated from live registries, worked example tested twice |
+| Automated tests | 339 API integration · 150 editor unit · 38 Playwright |
+
+## Partial
+
+| Capability | State |
+|---|---|
+| AI template generation | All four stages built and **run end to end** on either an API key or the `claude` CLI. `--persist` writes a private, unreviewed platform template. Still open: a repair loop for stage ①, thumbnails, closing the `assertNoHtmlStrings` create-path gap, chat refinement, and the operator UI — see [`ROADMAP.md`](./ROADMAP.md) |
+
+## Planned (no supporting code)
+
+| Capability | Note |
+|---|---|
+| Payouts | earnings is a report, not a wallet; plan-included uses are counted, not priced |
+| Notifications | no email adapter anywhere; no alert when an order arrives |
+| Payment gateway | deliberately absent — upgrades transferred by bank, confirmed by an operator |
+| ISO 27001 / 27701 alignment | gap analysis written, no controls implemented — [roadmap](./compliance/iso-27001-27701-roadmap.md) |
+| Per-team storage quota | `media.filesize` is stored; a summing `beforeChange` is most of the work |
+| Premium platform assets | sequenced after subscriptions — a premium flag needs an entitlement to check |
+| Repeatable content fields | scalar-only today; blocks photo galleries |
+| Public designer profile | `teams.publicProfile` holds the identity; no `/designers/[slug]` page |
+
+See [`RISKS.md`](./RISKS.md) for the pre-scaling register (the `keys` access-control gap is the
+top item), and [`journey.md`](./journey.md) for how the Built column got there.

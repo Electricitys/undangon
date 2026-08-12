@@ -163,7 +163,7 @@ delete, no add/remove record — because its id and its single `values` record u
 `content.values.*` path. It is managed from the Content Fields panel instead.
 
 Supporting rename properly means rewriting binding paths across all pages on change. That is
-tracked in `PROJECT_BRIEF.md` §10, not done here.
+tracked in [`../RISKS.md`](../RISKS.md#field-renaming), not done here.
 
 ## The two surfaces
 
@@ -188,7 +188,7 @@ Adding a field kind:
 
 **Repeatable fields (galleries, an agenda) are not supported.** Binding is scalar-only; a
 repeater needs GrapesJS data collections (`getCollectionId`, `resolvesFromCollection`). This
-blocks photo galleries — see `PROJECT_BRIEF.md` §9a.
+blocks photo galleries — see [`../RISKS.md`](../RISKS.md#content-fields-scalar) and [`../ROADMAP.md`](../ROADMAP.md).
 
 Note what it does *not* block. The constraint is N of a **record**, not N of a component:
 gift accounts read like a repeatable field and are not one, because the N is authored by the

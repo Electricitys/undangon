@@ -89,7 +89,7 @@ const giftAccountChildren = (
  *
  * ## Why this did not need the repeater
  *
- * The brief parked this feature behind **repeatable content fields** (§9a.2), on
+ * The roadmap parked this feature behind **repeatable content fields**, on
  * the reading that a gift section means "N accounts" and content-field binding is
  * scalar. That is true, and it is the wrong constraint for this shape: the
  * repeater is only needed when the N comes from *customer data*. Here it comes

@@ -1,7 +1,23 @@
 # Undangon docs
 
-Supplementary docs. The high-level source of truth is [`../PROJECT_BRIEF.md`](../PROJECT_BRIEF.md)
-(visual copy: `../PROJECT_BRIEF.html`); AI-assistant guidance is in [`../CLAUDE.md`](../CLAUDE.md).
+[`../PROJECT_BRIEF.md`](../PROJECT_BRIEF.md) is the map (visual dashboard: `../PROJECT_BRIEF.html`);
+AI-assistant guidance is in [`../CLAUDE.md`](../CLAUDE.md). This index routes the rest.
+
+## Project state & direction
+
+- [STATUS.md](./STATUS.md) — the live built-vs-planned matrix, test counts, and current focus.
+- [ROADMAP.md](./ROADMAP.md) — forward-only: what is **not** built yet, ordered Now / Next / Later.
+- [journey.md](./journey.md) — the milestone log: what shipped, when, and the headline of each.
+- [RISKS.md](./RISKS.md) — the pre-scaling register: gaps and traps, the `keys` access gap at the top.
+- [decisions/](./decisions/) — architecture decision records (ADRs): **why** a load-bearing choice
+  is the way it is. Immutable, numbered.
+
+## Reference & operations
+
+- [architecture.md](./architecture.md) — the deep wiring (editor internals, subsystems) and the
+  Key Files map.
+- [ops/](./ops/) — runbooks: [migrations](./ops/migrations.md), the
+  [pre-deploy checklist](./ops/deploy-checklist.md).
 
 ## Business
 
@@ -25,9 +41,9 @@ Supplementary docs. The high-level source of truth is [`../PROJECT_BRIEF.md`](..
   and QR check-in at the door.
 - [features/guestbook-wishes.md](./features/guestbook-wishes.md) — the public wishes wall: the
   system's first anonymous write with no capability in front of it, and the controls around it.
-- [features/ai-template-generator.md](./features/ai-template-generator.md) — stages ① and ② of the
-  generator: design tokens and a section plan, the half a model's output can actually be *enforced*
-  for. Includes what is verified and what is still an open question.
+- [features/ai-template-generator.md](./features/ai-template-generator.md) — all four generator
+  stages (design tokens → section plan → per-section markup → assembly + gauntlet), the two model
+  transports (API key or the `claude` CLI), and how persistence enforces the provenance rules.
 - [features/editor-spec.md](./features/editor-spec.md) — the contract handed to a model that has to
   emit a valid `ProjectData`: the seven-key envelope, a closed component vocabulary, the three
   invariants that break a published page, and why the prose is hand-written while every enumeration
@@ -44,7 +60,7 @@ Supplementary docs. The high-level source of truth is [`../PROJECT_BRIEF.md`](..
   implementation.** Generating `editor-spec.json` from the registries the editor already reads.
   Prerequisite for AI seeding.
 
-## Architecture & operations
+## Subsystem deep-dives
 
 - [auth/README.md](./auth/README.md) — authentication & session flow (cookie-first sessions,
   proactive refresh, in-place re-login, SSR-as-user) + prioritized best practices.

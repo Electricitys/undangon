@@ -32,7 +32,7 @@ import { resolveTemplateAccess } from '@/utils/template-access'
  * endpoint itself is anonymous. A determined caller can therefore lift a priced
  * template's design from it. Previewing a digital good is inherently copyable
  * (a screenshot is the floor), and gating it would break the shop window that sells
- * the thing. Tracked in `PROJECT_BRIEF.md` §10.
+ * the thing. Tracked in `docs/RISKS.md` (priced-template-lift).
  */
 export const canReadTemplateData: FieldAccess<Template> = async ({ req, doc }) => {
   // No document means a create/validate pass, not a read of someone's design.

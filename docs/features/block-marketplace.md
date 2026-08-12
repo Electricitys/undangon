@@ -31,7 +31,8 @@ route** the moment somebody drops it onto a real page. Nothing parses a componen
 that is never instantiated, which is why the failure hides until a customer finds it.
 
 This is the same trap that forced the runtime cover/RSVP/wishes blocks to be rewritten as
-component definitions (commit `843b533`, `PROJECT_BRIEF.md` §10). The old `blocks`
+component definitions (commit `843b533`, [ADR 0007](../decisions/0007-block-fragments-no-html-strings.md)).
+The old `blocks`
 collection schema encoded precisely the wrong thing: `content: { type: 'string' }`.
 
 Enforced in three places, because one enforcement point that can be bypassed is none:
@@ -159,7 +160,7 @@ it, because `@payloadcms/sdk` discards every other top-level key on a non-2xx.
 
 > There is deliberately **no** `GET /blocks/public/:slug` returning `content`. Templates have
 > one, because `/t/[slug]` renders a whole template page server-side, and it is the accepted
-> leak in the marketplace (`PROJECT_BRIEF.md` §10). Nothing needs to render a block
+> leak in the marketplace ([`../RISKS.md`](../RISKS.md#priced-template-lift)). Nothing needs to render a block
 > standalone, so the equivalent hole is simply not opened.
 
 ### The entitlement question

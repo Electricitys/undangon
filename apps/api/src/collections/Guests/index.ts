@@ -49,7 +49,7 @@ export const Guests: CollectionConfig = {
       // relationship, and Postgres cannot null a NOT NULL column — so a required
       // reference here would make any invitation that has guests permanently
       // undeletable, which is the exact trap six billing references fell into
-      // (see PROJECT_BRIEF.md §10). The requirement is enforced in
+      // (see docs/RISKS.md, set-null-required). The requirement is enforced in
       // `attachGuestTeam` instead, and `deleteInvitationGuests` removes the rows
       // ahead of the parent so the null state is never reached in practice.
       name: 'invitation',

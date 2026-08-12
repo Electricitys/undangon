@@ -4,7 +4,7 @@ import { MigrateUpArgs, MigrateDownArgs, sql } from '@payloadcms/db-postgres'
  * The guest list, RSVP, saved message templates and QR check-in.
  *
  * Generated in one piece rather than split by concern. The rule in
- * PROJECT_BRIEF §10 about one concern per migration exists because *dropping*
+ * docs/ops/migrations.md about one concern per migration exists because *dropping*
  * something alongside an add is what triggers drizzle's interactive
  * "created or renamed?" prompts, which hang in any non-interactive context. This
  * change only adds, so the generator ran clean and splitting it would have bought

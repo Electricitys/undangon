@@ -4,11 +4,23 @@ Guidance for AI assistants working in this repository.
 
 ## Start here
 
-**Read [PROJECT_BRIEF.md](./PROJECT_BRIEF.md) first.** It is the source of truth for what
-Undangon is, how it's built, what's shipped vs. planned, the data model, the roadmap, and a
-Key Files reference. `PROJECT_BRIEF.html` is a hand-designed visual copy of the same content
-for sharing — it is **not generated**, so it has to be re-synced by hand when the markdown
-changes materially.
+**Read [PROJECT_BRIEF.md](./PROJECT_BRIEF.md) first** — it is the *map*: what Undangon is, how it
+works, the stack, and the domain model, kept short. The detail lives in a set of documents it
+points to; go to the one that matches your task:
+
+| You want… | Read |
+|---|---|
+| Built vs. planned, now | [`docs/STATUS.md`](./docs/STATUS.md) |
+| What's next, and why not yet | [`docs/ROADMAP.md`](./docs/ROADMAP.md) |
+| How it got here (milestone log) | [`docs/journey.md`](./docs/journey.md) |
+| **Why** a load-bearing choice is the way it is | [`docs/decisions/`](./docs/decisions/) (ADRs) |
+| Known gaps & traps before scaling | [`docs/RISKS.md`](./docs/RISKS.md) |
+| Deep wiring + the Key Files map | [`docs/architecture.md`](./docs/architecture.md) |
+| How money works (source of truth) | [`docs/business/monetization.md`](./docs/business/monetization.md) |
+| Deploying, migrations | [`docs/ops/`](./docs/ops/) |
+
+`PROJECT_BRIEF.html` is a hand-authored **dashboard of highlights** (summary · status · roadmap ·
+journey), not a full mirror — re-sync only those four sections when they change materially.
 
 ## One-line summary
 
@@ -24,9 +36,10 @@ Refine 5**. It's a **Turborepo monorepo** (pnpm).
 - `apps/font-source` — Express font microservice.
 - `packages/editor` — shared GrapesJS editor + plugin system (core feature). Plugin contract: `packages/editor/src/types/plugin.ts`.
 - `packages/ui` — shadcn/ui + Radix component library.
-- `docs/` — deep dives. `business/` (monetization — the source of truth for money),
-  `features/` (content fields, RSVP, wishes, the block marketplace, and the AI-seeding +
-  editor-spec **plans**), `compliance/` (the ISO 27001/27701 roadmap), `auth/`, `refactors/`.
+- `docs/` — top-level: `STATUS.md`, `ROADMAP.md`, `journey.md`, `RISKS.md`, `architecture.md`,
+  `decisions/` (ADRs), `ops/`. Deep dives under `business/` (monetization — the source of truth
+  for money), `features/` (content fields, RSVP, wishes, block marketplace, AI generator + spec),
+  `compliance/` (the ISO 27001/27701 roadmap), `auth/`, `refactors/`. Index: `docs/README.md`.
 
 ## Conventions & gotchas
 
@@ -45,10 +58,10 @@ Refine 5**. It's a **Turborepo monorepo** (pnpm).
   string through `DOMParser`, which does not exist in Node — so an HTML-string block renders in
   the editor and **500s the published page**. Enforced in `@repo/editor/blocks`'s validator, the
   save endpoint's zod schema, and the column's JSON schema.
-- **Not yet built:** AI template generation, a payment gateway, and payouts. Billing, plans, team
-  seats and the marketplace *are* built — see the "Built vs. planned" matrix in the brief. AI
-  seeding has a written plan (`docs/features/ai-template-seeding.md`); a plan is not an
-  implementation.
+- **Not yet built:** a payment gateway, payouts, and notifications. AI template generation is
+  *partially* built (runs end to end via CLI). Billing, plans, team seats and the marketplace
+  *are* built — see the live matrix in [`docs/STATUS.md`](./docs/STATUS.md), and
+  [`docs/ROADMAP.md`](./docs/ROADMAP.md) for what remains.
 
 ## Legal & compliance surface
 
@@ -71,6 +84,16 @@ invitations are unlisted, not secret — don't add them to either.
 
 ## Keep docs in sync
 
-When architecture, data models, or build state change materially, update `PROJECT_BRIEF.md`,
-then hand-sync the matching section of `PROJECT_BRIEF.html` (cards, status chips and the phase
-timeline have no markdown equivalent — mirror the substance, not the markup).
+Write each fact in its **one** home, and link rather than copy — the whole point of the split is
+that there is a single place to update:
+
+- Shipped something? Flip its row in `docs/STATUS.md`, add a line to `docs/journey.md`, and remove
+  it from `docs/ROADMAP.md`. If it settled a load-bearing choice, add an ADR under
+  `docs/decisions/` (immutable, numbered; supersede rather than rewrite).
+- Found a gap or a trap? `docs/RISKS.md`. Changed the wiring or a Key File? `docs/architecture.md`.
+- Only touch `PROJECT_BRIEF.md` when the *shape* of the product changes (what it is, how it works,
+  the stack, the domain model) — it is deliberately stable.
+- After a material change, re-sync the matching tab of `PROJECT_BRIEF.html` (Overview / Status /
+  Roadmap / Journey only — it holds highlights, not detail). Its header comment names its sources.
+- **Never let a public page promise a control that does not exist** (see below) — that rule
+  outranks keeping any doc tidy.

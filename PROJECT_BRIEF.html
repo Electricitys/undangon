@@ -1,971 +1,263 @@
-<!DOCTYPE html>
+<!doctype html>
+<!--
+  Undangon — project dashboard (curated highlights, hand-authored).
+
+  This is NOT a mirror of PROJECT_BRIEF.md. It is a designed dashboard of highlights, fed by four
+  markdown docs. After a material change, re-sync only the matching section here:
+      • Overview  ← PROJECT_BRIEF.md §1, §5
+      • Status    ← docs/STATUS.md
+      • Roadmap   ← docs/ROADMAP.md
+      • Journey   ← docs/journey.md
+  It deliberately does NOT track the domain model, Key Files, or RISKS — those live in markdown.
+  Last synced: 2026-08-12.
+-->
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Undangon — Project Brief</title>
-<style>
-  html, body { margin: 0; }
-  *, *::before, *::after { box-sizing: border-box; }
-  :root {
-    --paper: #F7F5F3;
-    --surface: #FFFFFF;
-    --surface-2: #F1EEEB;
-    --ink: #211C24;
-    --ink-soft: #4A424E;
-    --ink-faint: #7B7280;
-    --line: #E4DFDA;
-    --line-strong: #D3CCC4;
-    --accent: #8E3A63;
-    --accent-soft: #F3E4EC;
-    --gold: #B08A4F;
-    --good: #4E7C59;
-    --good-bg: #E7F0E8;
-    --warn: #A9701A;
-    --warn-bg: #F6ECD8;
-    --plan: #5B6B8C;
-    --plan-bg: #E7EBF3;
-    --shadow: 0 1px 2px rgba(33,28,36,.04), 0 8px 24px rgba(33,28,36,.05);
-    --radius: 12px;
-    --maxw: 74ch;
-    --font-serif: "Iowan Old Style", "Hoefler Text", "Palatino Linotype", Palatino, Georgia, serif;
-    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
-  }
-  @media (prefers-color-scheme: dark) {
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Undangon — Dashboard</title>
+  <style>
     :root {
-      --paper: #16131A;
-      --surface: #1E1A24;
-      --surface-2: #241F2B;
-      --ink: #EFEAF0;
-      --ink-soft: #C3BAC8;
-      --ink-faint: #8E8497;
-      --line: #322B3A;
-      --line-strong: #423A4C;
-      --accent: #D883AC;
-      --accent-soft: #35202C;
-      --gold: #CBA766;
-      --good: #7FB98C;
-      --good-bg: #1E2A22;
-      --warn: #D9A752;
-      --warn-bg: #2C2416;
-      --plan: #9AAAD0;
-      --plan-bg: #1D222E;
-      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.35);
+      --paper:#F7F5F3; --surface:#FFFFFF; --surface-2:#F1EEEB;
+      --ink:#211C24; --ink-soft:#4A424E; --ink-faint:#7B7280;
+      --line:#E4DFDA; --line-strong:#D3CCC4;
+      --accent:#8E3A63; --accent-soft:#F3E4EC;
+      --good:#4E7C59; --good-bg:#E7F0E8;
+      --warn:#A9701A; --warn-bg:#F6ECD8;
+      --plan:#5B6B8C; --plan-bg:#E7EBF3;
+      --shadow:0 1px 2px rgba(33,28,36,.04), 0 8px 24px rgba(33,28,36,.05);
+      --radius:12px;
     }
-  }
-  :root[data-theme="dark"] {
-    --paper: #16131A; --surface: #1E1A24; --surface-2: #241F2B;
-    --ink: #EFEAF0; --ink-soft: #C3BAC8; --ink-faint: #8E8497;
-    --line: #322B3A; --line-strong: #423A4C;
-    --accent: #D883AC; --accent-soft: #35202C; --gold: #CBA766;
-    --good: #7FB98C; --good-bg: #1E2A22; --warn: #D9A752; --warn-bg: #2C2416;
-    --plan: #9AAAD0; --plan-bg: #1D222E;
-    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.35);
-  }
-  :root[data-theme="light"] {
-    --paper: #F7F5F3; --surface: #FFFFFF; --surface-2: #F1EEEB;
-    --ink: #211C24; --ink-soft: #4A424E; --ink-faint: #7B7280;
-    --line: #E4DFDA; --line-strong: #D3CCC4;
-    --accent: #8E3A63; --accent-soft: #F3E4EC; --gold: #B08A4F;
-    --good: #4E7C59; --good-bg: #E7F0E8; --warn: #A9701A; --warn-bg: #F6ECD8;
-    --plan: #5B6B8C; --plan-bg: #E7EBF3;
-    --shadow: 0 1px 2px rgba(33,28,36,.04), 0 8px 24px rgba(33,28,36,.05);
-  }
+    * { box-sizing:border-box; }
+    body {
+      margin:0; background:var(--paper); color:var(--ink);
+      font:15px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    }
+    a { color:var(--accent); }
+    .wrap { max-width:1080px; margin:0 auto; padding:32px 24px 80px; }
+    header.top { display:flex; align-items:flex-start; gap:16px; flex-wrap:wrap; margin-bottom:8px; }
+    h1 { font-size:26px; margin:0; letter-spacing:-.01em; }
+    .tagline { color:var(--ink-soft); margin:6px 0 0; max-width:60ch; }
+    .badges { margin-left:auto; display:flex; gap:8px; flex-wrap:wrap; }
+    .pill { font-size:12px; font-weight:600; padding:4px 10px; border-radius:999px;
+      background:var(--surface-2); color:var(--ink-soft); border:1px solid var(--line); white-space:nowrap; }
+    .pill.stage { background:var(--accent-soft); color:var(--accent); border-color:transparent; }
 
-  * { box-sizing: border-box; }
-  body {
-    margin: 0;
-    background: var(--paper);
-    color: var(--ink);
-    font-family: var(--font-sans);
-    font-size: 16px;
-    line-height: 1.6;
-    -webkit-font-smoothing: antialiased;
-  }
-  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
-  .col { max-width: var(--maxw); }
+    nav.tabs { display:flex; gap:4px; margin:24px 0 20px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+    .tab { appearance:none; background:none; border:0; font:inherit; font-weight:600; cursor:pointer;
+      padding:10px 14px; color:var(--ink-faint); border-bottom:2px solid transparent; margin-bottom:-1px; }
+    .tab[aria-selected="true"] { color:var(--accent); border-bottom-color:var(--accent); }
+    .panel { display:none; animation:fade .18s ease; }
+    .panel.active { display:block; }
+    @keyframes fade { from { opacity:0; transform:translateY(3px); } to { opacity:1; transform:none; } }
 
-  a { color: var(--accent); }
-  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+    .card { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius);
+      box-shadow:var(--shadow); padding:20px 22px; margin-bottom:16px; }
+    .card h3 { margin:0 0 6px; font-size:16px; }
+    .muted { color:var(--ink-faint); }
+    .grid { display:grid; gap:12px; }
+    .stats { grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); }
+    .stat { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:14px 16px; }
+    .stat .n { font-size:22px; font-weight:700; }
+    .stat .l { font-size:12px; color:var(--ink-faint); }
+    .arch { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12.5px; white-space:pre;
+      background:var(--surface-2); border:1px solid var(--line); border-radius:var(--radius);
+      padding:16px; overflow:auto; color:var(--ink-soft); }
 
-  /* ---- Hero ---- */
-  header.hero {
-    border-bottom: 1px solid var(--line);
-    background:
-      radial-gradient(120% 80% at 88% -10%, var(--accent-soft), transparent 60%);
-  }
-  .hero-inner { padding: 72px 24px 56px; max-width: 1040px; margin: 0 auto; }
-  .wordmark {
-    display: inline-flex; align-items: baseline; gap: .55rem;
-    font-family: var(--font-serif);
-    font-size: clamp(2.6rem, 6vw, 4rem);
-    font-weight: 600; letter-spacing: -0.015em; line-height: 1;
-    margin: 0; color: var(--ink);
-  }
-  .wordmark .dot { color: var(--accent); }
-  .seal {
-    display:inline-grid; place-items:center;
-    width: 44px; height: 44px; border-radius: 50%;
-    border: 1.5px solid var(--gold);
-    color: var(--gold); font-family: var(--font-serif); font-size: 1.2rem;
-    transform: translateY(-.35rem) rotate(-8deg);
-  }
-  .tagline {
-    font-family: var(--font-serif);
-    font-size: clamp(1.15rem, 2.4vw, 1.5rem);
-    color: var(--ink-soft); font-style: italic;
-    margin: 1.1rem 0 0; max-width: 46ch; text-wrap: balance;
-  }
-  .meta-strip {
-    display: flex; flex-wrap: wrap; gap: 8px 10px; margin-top: 1.8rem;
-  }
-  .chip {
-    font-size: .72rem; font-weight: 600; letter-spacing: .04em;
-    text-transform: uppercase;
-    padding: .34rem .7rem; border-radius: 999px;
-    border: 1px solid var(--line-strong); background: var(--surface);
-    color: var(--ink-soft);
-  }
-  .chip.accent { border-color: color-mix(in srgb, var(--accent) 45%, transparent); color: var(--accent); background: var(--accent-soft); }
+    .filters { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px; }
+    .chip { appearance:none; font:inherit; font-weight:600; font-size:13px; cursor:pointer;
+      padding:6px 12px; border-radius:999px; border:1px solid var(--line-strong); background:var(--surface); color:var(--ink-soft); }
+    .chip[aria-pressed="true"] { background:var(--ink); color:var(--paper); border-color:var(--ink); }
+    .items { grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); }
+    .item { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:14px 16px; }
+    .item h4 { margin:0 0 4px; font-size:14.5px; display:flex; align-items:center; gap:8px; }
+    .item p { margin:0; font-size:13px; color:var(--ink-soft); }
+    .dot { width:8px; height:8px; border-radius:999px; flex:none; }
+    .s-built .dot { background:var(--good); } .s-partial .dot { background:var(--warn); } .s-planned .dot { background:var(--plan); }
+    .tag { font-size:11px; font-weight:700; padding:2px 8px; border-radius:999px; margin-left:auto; }
+    .s-built .tag { background:var(--good-bg); color:var(--good); }
+    .s-partial .tag { background:var(--warn-bg); color:var(--warn); }
+    .s-planned .tag { background:var(--plan-bg); color:var(--plan); }
+    .item.hidden { display:none; }
 
-  /* ---- Sections ---- */
-  section { padding: 52px 0; border-bottom: 1px solid var(--line); }
-  section:last-of-type { border-bottom: 0; }
-  .eyebrow {
-    font-size: .74rem; font-weight: 700; letter-spacing: .14em;
-    text-transform: uppercase; color: var(--accent);
-    display: flex; align-items: center; gap: .6rem; margin: 0 0 .5rem;
-  }
-  .eyebrow::before {
-    content: ""; width: 22px; height: 1.5px; background: var(--gold);
-  }
-  h2 {
-    font-family: var(--font-serif); font-weight: 600;
-    font-size: clamp(1.6rem, 3.4vw, 2.1rem); line-height: 1.15;
-    letter-spacing: -0.01em; margin: 0 0 .5rem; text-wrap: balance;
-  }
-  h3 {
-    font-family: var(--font-serif); font-weight: 600;
-    font-size: 1.16rem; margin: 0 0 .3rem; letter-spacing: -0.005em;
-  }
-  .subhead {
-    font-family: var(--font-serif); font-weight: 600;
-    font-size: 1.32rem; margin: 2.2rem 0 .4rem; letter-spacing: -0.008em;
-  }
-  p { margin: 0 0 1rem; color: var(--ink-soft); }
-  .lead { font-size: 1.08rem; color: var(--ink); }
-  strong { color: var(--ink); font-weight: 650; }
-  code {
-    font-family: var(--font-mono); font-size: .84em;
-    background: var(--surface-2); padding: .1em .4em; border-radius: 5px;
-    color: var(--ink); border: 1px solid var(--line);
-  }
+    .cols { grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); align-items:start; }
+    .col h3 { display:flex; align-items:center; gap:8px; }
+    .col ul { margin:8px 0 0; padding-left:0; list-style:none; }
+    .col li { padding:10px 0; border-top:1px solid var(--line); font-size:13.5px; }
+    .col li b { display:block; margin-bottom:2px; }
+    .col .when { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--ink-faint); }
 
-  /* ---- Fact grid ---- */
-  .facts {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    gap: 1px; background: var(--line); border: 1px solid var(--line);
-    border-radius: var(--radius); overflow: hidden; margin-top: 1.6rem;
-  }
-  .fact { background: var(--surface); padding: 1.1rem 1.15rem; }
-  .fact .k { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-faint); font-weight: 600; }
-  .fact .v { font-family: var(--font-serif); font-size: 1.28rem; color: var(--ink); margin-top: .25rem; }
-  .fact .v small { font-family: var(--font-sans); font-size: .8rem; color: var(--ink-faint); display:block; font-weight: 400; letter-spacing: 0; text-transform: none; }
-
-  /* ---- Cards ---- */
-  .cards { display: grid; gap: 16px; margin-top: 1.5rem; }
-  .cards.two { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
-  .cards.three { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
-  .card {
-    background: var(--surface); border: 1px solid var(--line);
-    border-radius: var(--radius); padding: 1.3rem 1.35rem; box-shadow: var(--shadow);
-  }
-  .card p { margin-bottom: 0; font-size: .95rem; }
-  .card p + p { margin-top: .7rem; }
-  .card .tag {
-    font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em;
-    color: var(--accent); margin-bottom: .5rem; display: block;
-  }
-  .card .persona { font-family: var(--font-serif); color: var(--gold); font-style: italic; font-size:.9rem; }
-
-  ul.clean { margin: .4rem 0 0; padding: 0; list-style: none; }
-  ul.clean li { position: relative; padding-left: 1.3rem; margin-bottom: .5rem; color: var(--ink-soft); font-size: .95rem; }
-  ul.clean li::before { content: ""; position: absolute; left: .1rem; top: .62em; width: 6px; height: 6px; border-radius: 50%; background: var(--gold); }
-  ul.clean li:last-child { margin-bottom: 0; }
-
-  /* ---- Scope ladder (asset scopes) ---- */
-  .scopes {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
-    gap: 16px; margin-top: 1.5rem;
-  }
-  .scope {
-    background: var(--surface); border: 1px solid var(--line);
-    border-top: 3px solid var(--sc);
-    border-radius: var(--radius); padding: 1.1rem 1.2rem; box-shadow: var(--shadow);
-  }
-  .scope.is-private  { --sc: var(--ink-faint); }
-  .scope.is-team     { --sc: var(--plan); }
-  .scope.is-platform { --sc: var(--gold); }
-  .scope .sname { font-family: var(--font-serif); font-size: 1.12rem; color: var(--ink); }
-  .scope .srule {
-    font-family: var(--font-mono); font-size: .76rem; color: var(--sc);
-    margin-top: .3rem; letter-spacing: -.01em;
-  }
-  .scope p { font-size: .9rem; margin: .6rem 0 0; }
-
-  /* ---- Inline note ---- */
-  .note {
-    margin-top: 1.5rem; border-left: 3px solid var(--gold);
-    background: var(--surface-2); padding: .95rem 1.15rem;
-    border-radius: 0 8px 8px 0; max-width: var(--maxw);
-  }
-  .note p { margin: 0; font-size: .93rem; }
-  .note p + p { margin-top: .6rem; }
-
-  /* ---- Architecture diagram ---- */
-  .arch {
-    margin-top: 1.6rem; background: var(--surface); border: 1px solid var(--line);
-    border-radius: var(--radius); padding: 1.5rem; box-shadow: var(--shadow);
-  }
-  .arch-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
-  .node {
-    border: 1px solid var(--line-strong); border-radius: 10px; padding: .95rem 1rem;
-    background: var(--surface-2);
-  }
-  .node.hl { border-color: color-mix(in srgb, var(--accent) 50%, transparent); background: var(--accent-soft); }
-  .node .nm { font-family: var(--font-mono); font-size: .82rem; color: var(--accent); font-weight: 600; }
-  .node .nd { font-size: .85rem; color: var(--ink-soft); margin-top: .25rem; }
-  .arch-flow { text-align: center; color: var(--ink-faint); font-size: .8rem; letter-spacing: .04em; padding: .7rem 0; font-family: var(--font-mono); }
-
-  /* ---- Table ---- */
-  .table-scroll { overflow-x: auto; margin-top: 1.5rem; border: 1px solid var(--line); border-radius: var(--radius); }
-  table { border-collapse: collapse; width: 100%; font-size: .92rem; min-width: 460px; }
-  th, td { text-align: left; padding: .72rem .95rem; border-bottom: 1px solid var(--line); vertical-align: top; }
-  thead th { background: var(--surface-2); font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-faint); font-weight: 700; }
-  tbody tr:last-child td { border-bottom: 0; }
-  tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--surface-2) 45%, transparent); }
-  td code { background: transparent; border: 0; padding: 0; color: var(--accent); }
-
-  .status { display: inline-flex; align-items: center; gap: .4rem; font-size: .78rem; font-weight: 650; padding: .2rem .6rem; border-radius: 999px; white-space: nowrap; }
-  .status::before { content:""; width: 7px; height: 7px; border-radius: 50%; }
-  .s-good { color: var(--good); background: var(--good-bg); }
-  .s-good::before { background: var(--good); }
-  .s-warn { color: var(--warn); background: var(--warn-bg); }
-  .s-warn::before { background: var(--warn); }
-  .s-plan { color: var(--plan); background: var(--plan-bg); }
-  .s-plan::before { background: var(--plan); }
-
-  /* ---- Flow / roadmap ---- */
-  .timeline { margin-top: 1.6rem; display: grid; gap: 0; position: relative; }
-  .phase { display: grid; grid-template-columns: 34px 1fr; gap: 1rem; padding-bottom: 1.6rem; position: relative; }
-  .phase:not(:last-child)::before { content:""; position: absolute; left: 16px; top: 30px; bottom: -4px; width: 2px; background: var(--line-strong); }
-  .phase .num {
-    z-index: 1; width: 34px; height: 34px; border-radius: 50%;
-    display: grid; place-items: center; font-family: var(--font-serif); font-weight: 600;
-    background: var(--accent); color: #fff; font-size: .95rem;
-    box-shadow: 0 0 0 4px var(--paper);
-  }
-  .phase.future .num { background: var(--surface); color: var(--plan); border: 1.5px solid var(--plan); }
-  .phase.done .num { background: var(--good); color: #fff; }
-  .phase-body h3 { margin-top: .15rem; }
-  .phase-body p { font-size: .95rem; }
-  .phase-body .need { font-size: .84rem; color: var(--ink-faint); margin-top: .5rem; margin-bottom: 0; }
-  .phase-body .need b { color: var(--ink-soft); font-weight: 650; }
-
-  /* ---- Risks ---- */
-  .risk { display: grid; grid-template-columns: auto 1fr; gap: .9rem; padding: 1rem 0; border-bottom: 1px solid var(--line); }
-  .risk:last-child { border-bottom: 0; }
-  .risk .sev { font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; padding: .28rem .55rem; border-radius: 6px; height: fit-content; white-space: nowrap; }
-  .sev.high { background: var(--accent-soft); color: var(--accent); }
-  .sev.med { background: var(--warn-bg); color: var(--warn); }
-  .risk .rk-t { color: var(--ink); font-weight: 600; }
-  .risk p { margin: .2rem 0 0; font-size: .92rem; }
-
-  footer { padding: 40px 0 60px; }
-  footer p { font-size: .84rem; color: var(--ink-faint); }
-  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-
-  @media (max-width: 560px) {
-    .hero-inner { padding: 52px 20px 40px; }
-    section { padding: 42px 0; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    * { animation-duration: .01ms !important; transition-duration: .01ms !important; }
-  }
-</style>
+    .timeline { position:relative; margin:0; padding:0 0 0 20px; list-style:none; border-left:2px solid var(--line-strong); }
+    .timeline li { position:relative; padding:0 0 22px 18px; }
+    .timeline li::before { content:""; position:absolute; left:-27px; top:3px; width:12px; height:12px;
+      border-radius:999px; background:var(--accent); border:3px solid var(--paper); }
+    .timeline .date { font-size:12px; font-weight:700; color:var(--accent); }
+    .timeline b { display:block; margin:2px 0; }
+    .timeline p { margin:0; font-size:13px; color:var(--ink-soft); }
+    footer { margin-top:32px; padding-top:16px; border-top:1px solid var(--line); color:var(--ink-faint); font-size:12.5px; }
+  </style>
 </head>
 <body>
-
-<h2 class="sr-only">Project brief for Undangon, a two-sided digital invitation SaaS: vision, architecture, current build state, business model, and roadmap.</h2>
-
-<header class="hero">
-  <div class="hero-inner">
-    <h1 class="wordmark">Undangon<span class="dot">.</span> <span class="seal">U</span></h1>
-    <p class="tagline">A builder-first platform for digital invitations — where anyone can design their own, and designers can publish templates for everyone.</p>
-    <div class="meta-strip">
-      <span class="chip accent">Project Brief</span>
-      <span class="chip">Stage · Working MVP</span>
-      <span class="chip">Web SaaS</span>
-      <span class="chip">Two-sided ecosystem</span>
-      <span class="chip">Updated Aug 2026</span>
-    </div>
-  </div>
-</header>
-
 <div class="wrap">
-
-  <!-- AT A GLANCE -->
-  <section>
-    <p class="eyebrow">At a glance</p>
-    <div class="col">
-      <h2>What Undangon is today</h2>
-      <p class="lead">Undangon is a web app for building and publishing <strong>digital invitations</strong>. The heart of the product is a drag-and-drop <strong>visual editor</strong>: a customer picks a template, edits it freely in the browser, and publishes it to a public link. Designers can create templates and make them public for customers to reuse.</p>
-      <p>The invitation editor, template library, publishing flow, the customer/designer split, the content-field system that lets a customer personalise an invitation by filling a form, the three-scope asset library, and the public <strong>legal &amp; trust surface</strong> are <strong>built and working</strong>. <strong>Paid plans now work end to end</strong> — priced, enforced and sold, with the payment itself confirmed by an operator rather than a gateway. <strong>Guest lists, RSVP and QR check-in now work end to end</strong>, with invitations addressed to individual guests through a per-guest code. What remains of the larger vision — AI template seeding, and the digital-gift and guestbook event features — is <strong>designed but not yet built</strong>. This brief maps both, and is honest about the line between them.</p>
+  <header class="top">
+    <div>
+      <h1>Undangon</h1>
+      <p class="tagline">A builder-first platform for digital invitations — anyone designs their own,
+        and designers publish templates for everyone.</p>
     </div>
-    <div class="facts">
-      <div class="fact"><div class="k">Core feature</div><div class="v">Visual editor<small>GrapesJS + plugin system</small></div></div>
-      <div class="fact"><div class="k">Architecture</div><div class="v">Monorepo<small>Turborepo · 4 apps</small></div></div>
-      <div class="fact"><div class="k">Backend</div><div class="v">Payload CMS<small>Postgres · REST/GraphQL</small></div></div>
-      <div class="fact"><div class="k">Sides</div><div class="v">Customer + Designer<small>single role model</small></div></div>
+    <div class="badges">
+      <span class="pill stage">Working MVP</span>
+      <span class="pill">Two-sided SaaS</span>
+      <span class="pill">Updated 2026-08-12</span>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab" role="tab" aria-selected="true" data-tab="overview">Overview</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="status">Status</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="roadmap">Roadmap</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="journey">Journey</button>
+  </nav>
+
+  <!-- OVERVIEW ← PROJECT_BRIEF.md §1, §5 -->
+  <section class="panel active" id="overview">
+    <div class="card">
+      <h3>What it is</h3>
+      <p class="muted">A web app for building and publishing digital invitations. The heart is a
+        drag-and-drop visual editor (GrapesJS + a custom plugin system): a customer picks a template,
+        personalises it through a plain content form, and publishes it to a public link. Designers
+        create templates and blocks — and can sell them in an in-app marketplace.</p>
+    </div>
+    <div class="grid stats">
+      <div class="stat"><div class="n">4</div><div class="l">apps in the monorepo</div></div>
+      <div class="stat"><div class="n">339</div><div class="l">API integration tests</div></div>
+      <div class="stat"><div class="n">150</div><div class="l">editor unit tests</div></div>
+      <div class="stat"><div class="n">38</div><div class="l">Playwright journeys</div></div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h3>Architecture</h3>
+      <div class="arch">apps/web  (Next.js 16 + Refine 5)  ──▸ /api proxy ──▸  apps/api (Payload CMS)  ──▸  Postgres
+     │                                                       │
+     └── packages/editor (GrapesJS + plugins, shared)        └── packages/ui (shadcn/ui + Radix)
+     └── apps/font-source (Express font microservice)</div>
+      <p class="muted" style="margin-top:12px">TypeScript · React 19 · Payload CMS 3.85 · Tailwind v4 ·
+        cookie-first auth. Full detail in <code>PROJECT_BRIEF.md</code> and <code>docs/architecture.md</code>.</p>
     </div>
   </section>
 
-  <!-- VISION -->
-  <section>
-    <p class="eyebrow">Product vision</p>
-    <div class="col">
-      <h2>A two-sided invitation ecosystem</h2>
-      <p>Undangon serves two groups on one platform. Customers create invitations for their events; designers supply the taste and templates that make those invitations beautiful. The platform is the marketplace and the tooling that connects them.</p>
+  <!-- STATUS ← docs/STATUS.md -->
+  <section class="panel" id="status">
+    <div class="filters" id="statusFilters">
+      <button class="chip" aria-pressed="true"  data-f="all">All</button>
+      <button class="chip" aria-pressed="false" data-f="built">Built</button>
+      <button class="chip" aria-pressed="false" data-f="partial">Partial</button>
+      <button class="chip" aria-pressed="false" data-f="planned">Planned</button>
     </div>
-    <div class="cards two">
-      <div class="card">
-        <span class="tag">Demand side</span>
-        <h3>Customers &amp; organizers</h3>
-        <p>People planning a wedding, event, or celebration — plus event organizers and teams handling many events. They build an invitation from scratch or start from a designer's template, personalize it, and share a live link.</p>
-      </div>
-      <div class="card">
-        <span class="tag">Supply side</span>
-        <h3>Designers</h3>
-        <p>Creators who build reusable templates in the same editor and publish them <em>public</em>. In the target model they earn by selling templates in an in-app marketplace with revenue sharing — the entitlement and attribution machinery for that now exists; the shop front does not.</p>
-        <p class="persona">Their taste is the product's supply.</p>
-      </div>
+    <div class="grid items" id="statusItems">
+      <!-- Built -->
+      <div class="item s-built"><h4><span class="dot"></span>Visual editor<span class="tag">Built</span></h4><p>GrapesJS + plugin system, unified UserEditor / ResourceEditor.</p></div>
+      <div class="item s-built"><h4><span class="dot"></span>Templates &amp; content fields<span class="tag">Built</span></h4><p>Designer authoring, reserved content source, form → page.</p></div>
+      <div class="item s-built"><h4><span class="dot"></span>Publish flow<span class="tag">Built</span></h4><p>Copy-on-use, publish/unpublish, env-consistent shared render.</p></div>
+      <div class="item s-built"><h4><span class="dot"></span>Auth &amp; roles<span class="tag">Built</span></h4><p>Cookie sessions, in-place re-login, server guards, users CRUD access closed.</p></div>
+      <div class="item s-built"><h4><span class="dot"></span>Teams &amp; spaces<span class="tag">Built</span></h4><p>Personal + shared; a shared team is bought, not created.</p></div>
+      <div class="item s-built"><h4><span class="dot"></span>Assets library<span class="tag">Built</span></h4><p>Own / team / platform scopes from one library UI.</p></div>
+      <div class="item s-built"><h4><span class="dot"></span>Billing &amp; plans<span class="tag">Built</span></h4><p>Manual ledger; six enforced limits; plans typed individual/team.</p></div>
+      <div class="item s-built"><h4><span class="dot"></span>Team seats<span class="tag">Built</span></h4><p>Per-seat add-on, share-link join, 14-day grace then read-only.</p></div>
+      <div class="item s-built"><h4><span class="dot"></span>Designer marketplace<span class="tag">Built</span></h4><p>Listing lifecycle, three sale models, purchase → licence, earnings report.</p></div>
+      <div class="item s-built"><h4><span class="dot"></span>Sellable blocks &amp; packs<span class="tag">Built</span></h4><p>Save any section, sell alone or in a pack, bought in-canvas.</p></div>
+      <div class="item s-built"><h4><span class="dot"></span>RSVP + guest codes<span class="tag">Built</span></h4><p>Per-guest link, WhatsApp composer, account-free QR check-in.</p></div>
+      <div class="item s-built"><h4><span class="dot"></span>Wishes wall<span class="tag">Built</span></h4><p>Anonymous write with honeypot, quarantine, per-invitation cap.</p></div>
+      <div class="item s-built"><h4><span class="dot"></span>Digital gift<span class="tag">Built</span></h4><p>Bank + e-wallet + QRIS as component types; no gateway.</p></div>
+      <div class="item s-built"><h4><span class="dot"></span>Legal &amp; trust surface<span class="tag">Built</span></h4><p>9 documents from one registry; UU PDP-first, GDPR-structured.</p></div>
+      <div class="item s-built"><h4><span class="dot"></span>Editor specification<span class="tag">Built</span></h4><p>EDITOR_SPEC — enumerations interpolated from live registries.</p></div>
+      <!-- Partial -->
+      <div class="item s-partial"><h4><span class="dot"></span>AI template generation<span class="tag">Partial</span></h4><p>All four stages run end to end via API key or the claude CLI. Persist writes a private, unreviewed template. Still: repair loop, thumbnails, operator UI.</p></div>
+      <!-- Planned -->
+      <div class="item s-planned"><h4><span class="dot"></span>Payouts<span class="tag">Planned</span></h4><p>Earnings is a report, not a wallet; plan-included uses are counted, not priced.</p></div>
+      <div class="item s-planned"><h4><span class="dot"></span>Notifications<span class="tag">Planned</span></h4><p>No email adapter; no alert when an order arrives.</p></div>
+      <div class="item s-planned"><h4><span class="dot"></span>Payment gateway<span class="tag">Planned</span></h4><p>Deliberately absent — bank transfer, confirmed by an operator.</p></div>
+      <div class="item s-planned"><h4><span class="dot"></span>Storage quota<span class="tag">Planned</span></h4><p>filesize is stored; a summing beforeChange is most of the work.</p></div>
+      <div class="item s-planned"><h4><span class="dot"></span>ISO 27001 / 27701<span class="tag">Planned</span></h4><p>Gap analysis written; no controls implemented.</p></div>
+      <div class="item s-planned"><h4><span class="dot"></span>Repeatable fields<span class="tag">Planned</span></h4><p>Scalar-only today; blocks photo galleries.</p></div>
+      <div class="item s-planned"><h4><span class="dot"></span>Designer profile<span class="tag">Planned</span></h4><p>Identity is stored; no /designers/[slug] page.</p></div>
     </div>
+    <p class="muted" style="margin-top:12px">Live matrix &amp; test counts: <code>docs/STATUS.md</code>.
+      Gaps &amp; traps: <code>docs/RISKS.md</code>.</p>
   </section>
 
-  <!-- HOW IT WORKS -->
-  <section>
-    <p class="eyebrow">How it works today</p>
-    <div class="col">
-      <h2>From template to published link</h2>
-      <p>Everything starts with a <strong>space</strong>. Every user works inside one — their private <em>Personal</em> space, or a shared <strong>team</strong>. The switcher in the sidebar decides which invitations, templates and assets they see, and which space new work is created in.</p>
-    </div>
-    <div class="cards two">
-      <div class="card">
-        <span class="tag">1 · Start</span>
-        <h3>Browse and pick</h3>
-        <p>A customer browses <code>/catalog</code> by event <strong>category</strong> — wedding, birthday, thanksgiving — and starts from a public template. Its design is <strong>snapshot-copied</strong> into their invitation, an independent copy rather than a live link, along with the designer's content fields and their placeholder values.</p>
-      </div>
-      <div class="card">
-        <span class="tag">2 · Fill in</span>
-        <h3>The content form</h3>
-        <p>The customer's main surface is the <em>Content</em> tab: a plain form of exactly the fields the designer declared — names, photos, date, venue. No drag-and-drop required. The editor stays available as the advanced path.</p>
-      </div>
-      <div class="card">
-        <span class="tag">3 · Edit</span>
-        <h3>Design in the editor</h3>
-        <p>Designers — and customers who want to — edit blocks, text, images, cover screen and background audio in the visual editor. Elements can be bound to content fields or to data sources for dynamic values.</p>
-      </div>
-      <div class="card">
-        <span class="tag">4 · Publish</span>
-        <h3>Go live</h3>
-        <p>Publishing flips state to <em>production</em> and renders the page server-side at <code>/i/[slug]</code> through the <strong>same headless renderer</strong> used by preview and the editor canvas — so what you edit is what publishes. Unpublish flips it back; versions and drafts are kept.</p>
-      </div>
-    </div>
-  </section>
-
-  <!-- EDITOR -->
-  <section>
-    <p class="eyebrow">Core feature · deep dive</p>
-    <div class="col">
-      <h2>The editor</h2>
-      <p>The editor is built on <strong>GrapesJS</strong> (an iframe DOM canvas) wrapped in a custom React <strong>provider + plugin system</strong> — the codebase's most developed asset, refactored into a single clean plugin contract with per-environment classification. One unified <code>UserEditor</code> powers editing; a config-driven <code>ResourceEditor</code> plus a shared server loader collapse invitation and template authoring into one path, differing only by endpoint, the <code>state → visibility</code> map, and routes.</p>
-    </div>
-    <div class="cards two">
-      <div class="card">
-        <span class="tag">The plugin contract</span>
-        <h3>One shape, three surfaces</h3>
-        <p>Every plugin can contribute up to three things: a <strong>GrapesJS init</strong> (blocks, components, traits, commands), a <strong>sidebar panel</strong>, and a <strong>canvas overlay</strong> — all through one <code>Plugin</code> type. Each declares an <code>environments</code> list (<code>editor</code> / <code>preview</code> / <code>production</code>) gating where its init runs, so runtime plugins wire up the same behaviour on every surface.</p>
-        <ul class="clean">
-          <li><b>Package defaults</b> — Blocks (grids, headers, text, image, link, video, map), Layers, DataSources, CanvasViewport, General</li>
-          <li><b>App-added</b> — AssetManager, FontPicker, Cover/Audio block, RSVP block, Wishes block, Digital Gift block</li>
+  <!-- ROADMAP ← docs/ROADMAP.md -->
+  <section class="panel" id="roadmap">
+    <div class="grid cols">
+      <div class="col card">
+        <h3><span class="when">Now</span></h3>
+        <ul>
+          <li><b>AI seeding — finish the loop</b>Close the create-path HTML-string gap, thumbnails, a stage-① repair loop, then chat refinement and the operator UI.</li>
+          <li><b>Per-team storage quota</b>Cheaper and easier to sell than premium clip-art; filesize is already stored.</li>
         </ul>
-        <p style="margin-top:.8rem;">The <b>interactive</b> runtime blocks — Cover, RSVP, Wishes and Digital Gift — carry a serialized <code>script</code>, which is the only mechanism GrapesJS offers for behaviour that survives a headless render. Two rules apply to all of them: declare markup as component <b>definitions</b> (a string is parsed with <code>DOMParser</code>, which does not exist in Node, so it 500s the published page once placed), and treat a missing <code>[data-env]</code> as <b>the editor</b> — defaulting it to production makes each block take a rendered page’s branch on the canvas, where it cannot be styled.</p>
-        <p style="margin-top:.8rem;"><b>A block behaves like one thing.</b> Its internals are fixed in place (<code>draggable</code>/<code>removable</code>/<code>copyable: false</code>) and it shows as a single Layers row, while staying selectable, stylable and text-editable — so a customer reaching in to retype a line cannot drag it out of the block, which was the commonest way to break a page. One property (<code>srgGroup</code>) is the predicate for both the lock and the Layers collapse, and every walk stops at a nested block, which is what keeps the gift block’s rekening cards addable and reorderable. A toolbar key unlocks a block’s structure for a designer, and that unlock <b>persists</b> — it is an authoring decision, and it is what carries a lock through the marketplace to whoever buys the block. Two flags look right and are not: <code>locked</code> is <code>pointer-events: none</code> (kills text editing) and <code>layerable: false</code> removes a node’s whole subtree from the tree (kills the nested cards).</p>
-        <ul class="clean">
-          <li><b>Template editor only</b> — ContentFields</li>
+      </div>
+      <div class="col card">
+        <h3><span class="when">Next</span></h3>
+        <ul>
+          <li><b>Payouts &amp; royalty pricing</b>Turn the earnings report into a wallet; value plan-included uses.</li>
+          <li><b>Notifications</b>Alert on order arrival, term-end notice. Needs an email/webhook channel.</li>
+          <li><b>Public designer profile</b>/designers/[slug] so attribution is a link, not a name.</li>
+          <li><b>Repeatable content fields</b>A data-collection repeater → photo galleries.</li>
         </ul>
-        <p style="margin-top:.8rem;">Plugin sets are <strong>per resource</strong>, which is where the customer/designer split reaches inside the editor.</p>
       </div>
-      <div class="card">
-        <span class="tag">Storage &amp; render</span>
-        <h3>JSON in, consistent page out</h3>
-        <p>The editor serializes to a GrapesJS project JSON saved to Payload's <code>data</code> field, with drafts and up to 10 versions. A <strong>shared headless renderer</strong> (<code>renderProjectData</code>) turns it into HTML + CSS, applying only the plugins whose <code>environments</code> match the target. One server helper sits behind <strong>all four</strong> public pages, so preview and production differ only by <code>data-env</code> — never by missing plugins or CSS. That fixed a real bug where published invitations emitted no stylesheet.</p>
-        <p>A JPEG thumbnail is generated from the canvas on every save. Mobile-first device sizes reflect the phone-first nature of invitations.</p>
-      </div>
-    </div>
-
-    <div class="col">
-      <h3 class="subhead">Content fields — the designer ↔ customer contract</h3>
-      <p>A designer declares <em>what content the customer must supply</em>; the customer fills a plain form; the values render into the published page. The whole thing hangs off <strong>one reserved data source</strong>, so every binding path is deterministic:</p>
-    </div>
-    <div class="table-scroll" style="padding:.9rem 1.1rem;">
-      <code style="background:transparent;border:0;padding:0;font-size:.82rem;white-space:nowrap;">content.values.&lt;fieldName&gt; &nbsp;→&nbsp; data.dataSources[{id:"content"}].records[{id:"values"}][fieldName]</code>
-    </div>
-    <div class="cards three">
-      <div class="card">
-        <span class="tag">Definitions</span>
-        <h3>No column of its own</h3>
-        <p>Field definitions live as extra keys on that source's <code>schema</code>, <em>inside</em> the project JSON — GrapesJS permits arbitrary schema keys and persists them. So the schema needs no column, and copy-on-use carries it to the invitation for free. A field's <code>name</code> is immutable after creation, because renaming would orphan every binding on the canvas.</p>
-      </div>
-      <div class="card">
-        <span class="tag">Binding</span>
-        <h3>A resolver, not a string</h3>
-        <p>Binding is a <code>{type:"data-variable", path}</code> resolver that GrapesJS core resolves in props, attributes <em>and</em> styles. The engine was already there; what was added is the picker UI. Two constraints are load-bearing: bound text must clear its children and set <code>editable: false</code>, and bound images need <code>removeAttributes('src')</code> before the prop is set.</p>
-      </div>
-      <div class="card">
-        <span class="tag">Answers</span>
-        <h3>One authoritative copy</h3>
-        <p>Customer answers live in <code>invitations.contentValues</code>. They are merged in at read time and stripped again on write, so <code>data</code> never holds a second divergent copy. The merge happens inside <code>renderProjectData</code>, so all four public routes and the editor canvas agree by construction. An unresolvable path renders <strong>empty, never literal</strong>.</p>
+      <div class="col card">
+        <h3><span class="when">Later</span></h3>
+        <ul>
+          <li><b>Payment gateway</b>Call the → paid transition from a webhook; add renewal + dunning.</li>
+          <li><b>Premium platform assets</b>After subscriptions + quota; license-on-use copy.</li>
+          <li><b>ISO 27001 / 27701 alignment</b>Incident response, tested restore, RoPA, MFA, audit log.</li>
+        </ul>
       </div>
     </div>
-    <div class="note">
-      <p><strong>Field kinds — <code>control</code> vs. <code>type</code>.</strong> Every field declares a <strong>control</strong> (how it is edited: text, textarea, image, colour, url, choice, number, yes/no, date, date &amp; time) and a <strong>type</strong> (how GrapesJS stores it: string, number, boolean, date). One registry backs the Content Fields panel, the Data Sources record editor and the renderers — add a kind once and it appears in all three.</p>
-      <p>The split exists because the two were previously conflated: <code>color</code>/<code>image</code> are not GrapesJS primitives, and <code>string</code>/<code>number</code> had no matching renderer, so a number field silently rendered a text input and stored a string. A migration helper keeps fields written under the old scheme working.</p>
-    </div>
+    <p class="muted" style="margin-top:4px">Full reasoning &amp; the two standing constraints (no scheduler, no email adapter): <code>docs/ROADMAP.md</code>.</p>
   </section>
 
-  <!-- ARCHITECTURE -->
-  <section>
-    <p class="eyebrow">Under the hood</p>
-    <div class="col">
-      <h2>Architecture</h2>
-      <p>A Turborepo monorepo (pnpm) in TypeScript. A decoupled headless backend (Payload CMS) serves a Refine-based Next.js frontend; a shared editor package and a font microservice round it out.</p>
-    </div>
-
-    <div class="arch">
-      <div class="arch-row">
-        <div class="node hl">
-          <div class="nm">apps/web</div>
-          <div class="nd">Next.js 16 + Refine 5 frontend — panel, editor, public site</div>
-        </div>
-        <div class="node hl">
-          <div class="nm">apps/api</div>
-          <div class="nd">Payload CMS 3.85 — data, auth, REST + GraphQL</div>
-        </div>
-      </div>
-      <div class="arch-flow">web ──▸ /api proxy ──▸ api ──▸ Postgres</div>
-      <div class="arch-row">
-        <div class="node">
-          <div class="nm">packages/editor</div>
-          <div class="nd">GrapesJS wrapper + plugin system (shared)</div>
-        </div>
-        <div class="node">
-          <div class="nm">apps/font-source</div>
-          <div class="nd">Express font-serving microservice</div>
-        </div>
-        <div class="node">
-          <div class="nm">packages/ui</div>
-          <div class="nd">shadcn/ui + Radix component library</div>
-        </div>
-      </div>
-    </div>
-
-    <div class="table-scroll">
-      <table>
-        <thead><tr><th>Layer</th><th>Choice</th><th>Notes</th></tr></thead>
-        <tbody>
-          <tr><td>Language / runtime</td><td>TypeScript · React 19 · Node 20</td><td>strict, monorepo-wide</td></tr>
-          <tr><td>Framework</td><td>Next.js 16 (App Router)</td><td>every app</td></tr>
-          <tr><td>Backend / data</td><td>Payload CMS 3.85</td><td>Postgres 17 (SQLite fallback)</td></tr>
-          <tr><td>App framework</td><td>Refine 5 + TanStack Query</td><td>custom data provider over Payload SDK</td></tr>
-          <tr><td>Editor</td><td>GrapesJS 0.23 + @grapesjs/react</td><td>custom provider/plugin layer</td></tr>
-          <tr><td>Styling</td><td>Tailwind v4 + shadcn/ui</td><td>Radix primitives, next-themes</td></tr>
-          <tr><td>Forms / validation</td><td>react-hook-form + Zod v4</td><td>—</td></tr>
-          <tr><td>Auth</td><td>Payload built-in (JWT + API keys)</td><td>cookie-first sessions, proactive refresh; OAuth stubbed</td></tr>
-          <tr><td>Infra</td><td>Docker Compose (web · api · db)</td><td>standalone Next build</td></tr>
-        </tbody>
-      </table>
-    </div>
-
-    <div class="cards two" style="margin-top:1.1rem;">
-      <div class="card">
-        <span class="tag">Auth &amp; sessions</span>
-        <h3>Cookie-first, refresh-ahead</h3>
-        <p>Payload issues an <strong>HttpOnly cookie</strong>; the client authorizes every <code>/api/*</code> call with it — no JWT in JS-readable storage. A session keeper refreshes shortly before expiry and on tab-refocus, so an active session never lapses.</p>
-      </div>
-      <div class="card">
-        <span class="tag">Expiry UX</span>
-        <h3>In-place re-login</h3>
-        <p>On a mid-session lapse the app shows a dialog <strong>over</strong> the current page (no navigation), so unsaved editor work survives. Server guards protect admin + editor, and SSR of protected pages runs as the <strong>user</strong>. Public pages need <strong>no credentials at all</strong> — they read published content via dedicated <code>/public/:slug</code> endpoints. See <code>docs/auth/README.md</code>.</p>
-      </div>
-    </div>
-
-    <div class="cards two" style="margin-top:1.1rem;">
-      <div class="card">
-        <span class="tag">Spaces &amp; teams</span>
-        <h3>Everything is a team</h3>
-        <p>A user's private space is a real team flagged <code>isPersonal</code>, auto-provisioned on signup — so all content shares one access rule: <strong>membership of the content's team</strong>. Invitations, templates <strong>and assets</strong> carry a <code>team</code>, defaulted to the creator's personal space and validated against membership on write.</p>
-        <p>A <strong>shared</strong> team is bought, not created: <code>POST /teams</code> is admin-only, and the space is provisioned from a paid <code>team_create</code> order. Only the personal space is free.</p>
-      </div>
-      <div class="card">
-        <span class="tag">Switching &amp; integrity</span>
-        <h3>One active space</h3>
-        <p>The active space lives in a cookie, read by both the client provider and SSR, so lists and creates stay scoped to the switcher. A unique <code>personalKey</code> index makes a second personal team physically impossible — closing a duplicate-team race in the untransacted <code>/teams/mine</code> endpoint.</p>
-      </div>
-    </div>
-
-    <div class="col">
-      <h3 class="subhead">Assets — three scopes, one library</h3>
-      <p>Assets follow the Canva shape: your own uploads, your team's shared files, and a platform library curated by admins. Crucially, <strong>&ldquo;private&rdquo; and &ldquo;shared&rdquo; are not a stored field</strong> — they fall out of <em>which</em> team an asset belongs to, so the existing team machinery does the work and only one extra axis is added.</p>
-    </div>
-    <div class="scopes">
-      <div class="scope is-private">
-        <div class="sname">Uploads</div>
-        <div class="srule">team = personal</div>
-        <p>Your own files. Private because your personal space is a team of one — no separate visibility flag involved.</p>
-      </div>
-      <div class="scope is-team">
-        <div class="sname">Team</div>
-        <div class="srule">team = shared team</div>
-        <p>Visible to every member. The tab only appears when the active space <em>is</em> a shared team, since otherwise it would duplicate Uploads.</p>
-      </div>
-      <div class="scope is-platform">
-        <div class="sname">Library</div>
-        <div class="srule">scope = 'platform', team = null</div>
-        <p>Curated by admins, readable by everyone, deletable by nobody else. The one genuinely new axis in the model.</p>
-      </div>
-    </div>
-    <div class="cards two" style="margin-top:1.1rem;">
-      <div class="card">
-        <span class="tag">Authorization</span>
-        <h3>Guarded at the field, not the hook</h3>
-        <p><code>media.scope</code> uses <strong>field-level</strong> access, so a normal user cannot promote their own upload into the library just by putting <code>scope</code> in the request body — no need to guess at every write path. Read unions the user's teams with the platform library; update and delete exclude platform rows entirely, so a member cannot delete a curated asset other teams depend on.</p>
-        <p><code>media.kind</code> — photo, illustration, icon, shape, sticker, background, audio — is a closed indexed enum driving the Library filters, for the same reason <code>templates.category</code> is.</p>
-      </div>
-      <div class="card">
-        <span class="tag">The static-file route</span>
-        <h3>Session-free on purpose</h3>
-        <p>Payload runs <code>access.read</code> on file serving too, passing <code>isReadingStaticFile</code>. Published invitations are viewed logged-out, so gating that branch on a session would 403 <strong>every image on every public page</strong>. It therefore returns true — which makes the filename the capability, so a hook rewrites uploads to <code>&lt;slug&gt;-&lt;random&gt;.&lt;ext&gt;</code>. Document <em>listing</em> stays fully team-scoped.</p>
-      </div>
-    </div>
-    <div class="col">
-      <ul class="clean" style="margin-top:1.2rem;">
-        <li>One <code>AssetBrowser</code> backs all three surfaces — editor sidebar, editor picker dialog, and <code>/media</code>. The editor no longer pre-seeds GrapesJS with the whole media library, which cost a full server-side list request per editor load and was stripped again before every save.</li>
-        <li><b>Curation lives in the same UI.</b> On the Library tab an admin gets the upload zone plus an explicit <em>Publish as</em> kind selector — deliberately separate from the kind <em>filter</em>, so what you are browsing never silently decides what you are publishing. Everyone else sees the tab read-only.</li>
-        <li>Asset caches invalidate with <code>resourceAll</code>, <b>not</b> <code>list</code>: every surface is a <code>useInfiniteList</code>, which Refine keys under <code>action("infinite")</code>, and there is no <code>"infinite"</code> case in <code>useInvalidate</code> at all — so <code>"list"</code> would silently invalidate nothing.</li>
+  <!-- JOURNEY ← docs/journey.md -->
+  <section class="panel" id="journey">
+    <div class="card">
+      <ul class="timeline">
+        <li><span class="date">2026-06 → 07</span><b>The editor</b><p>GrapesJS wrapped in a custom provider + plugin system; unified UserEditor, data sources, font microservice, publish.</p></li>
+        <li><span class="date">2026-08-04</span><b>Shared headless renderer</b><p>One render path across all four public surfaces + the canvas — "what you edit is what publishes".</p></li>
+        <li><span class="date">2026-08-05</span><b>Auth + "everything is a team"</b><p>Cookie-first sessions, SSR-as-user; a personal space is a team, so one access rule covers all content.</p></li>
+        <li><span class="date">2026-08-06</span><b>Content fields</b><p>Designer declares a form, customer fills it, values bind through one reserved data source.</p></li>
+        <li><span class="date">2026-08-07</span><b>Assets, invitation state, legal surface</b><p>Three asset scopes; publish-state split from saves; nine legal documents from one registry.</p></li>
+        <li><span class="date">2026-08-08</span><b>Billing — plans, subscriptions, orders</b><p>Manual by design; one ledger, and pending → paid is the single act that grants anything.</p></li>
+        <li><span class="date">2026-08-09</span><b>Marketplace, seats, RSVP &amp; check-in</b><p>Server-side copy-on-use unlocks selling; per-seat add-ons; per-guest codes and account-free check-in.</p></li>
+        <li><span class="date">2026-08-09 → 10</span><b>Wishes, digital gift, block marketplace, locking</b><p>The public wall, kado digital, a second sellable unit bought in-canvas, and blocks that behave like one thing.</p></li>
+        <li><span class="date">2026-08-11</span><b>AI template generator</b><p>EDITOR_SPEC + a four-stage pipeline; a real brief produced 9/9 sections through the gauntlet for $0.65.</p></li>
+        <li><span class="date">2026-08-12</span><b>Plan kinds + a privilege-escalation fix</b><p>Plans typed individual vs team; closed a hole that let any customer PATCH themselves to admin.</p></li>
       </ul>
     </div>
-  </section>
-
-  <!-- PUBLIC SURFACE -->
-  <section>
-    <p class="eyebrow">Public surface</p>
-    <div class="col">
-      <h2>Marketing, legal &amp; crawl policy</h2>
-      <p>Everything under <code>app/(public)/</code> is reachable logged-out: the landing page, pricing, published invitations and templates, and the <strong>legal &amp; trust documents</strong>. Nine documents plus a <code>/legal</code> index, written against <strong>Indonesia's UU PDP No. 27/2022</strong> as the primary law and structured along <strong>GDPR</strong> lines, so users outside Indonesia get the same disclosures.</p>
-    </div>
-    <div class="cards two">
-      <div class="card">
-        <span class="tag">Legal agreements</span>
-        <h3>Six documents</h3>
-        <ul class="clean">
-          <li><b>Privacy Policy</b> — lawful basis per purpose, retention schedule, data subject rights, and a section on what publishing actually exposes</li>
-          <li><b>Terms of Service</b> — your content stays yours; the licence ends when you delete it</li>
-          <li><b>Cookie Policy</b> — exactly two cookies, both strictly necessary, so no consent banner</li>
-          <li><b>Acceptable Use</b> — a proportionate four-step enforcement ladder</li>
-          <li><b>Refund &amp; Cancellation</b> — rewritten for manual bank transfer: nothing renews, so there is nothing to cancel</li>
-          <li><b>DPA</b> — the controller/processor split, required by UU PDP Art. 51 and GDPR Art. 28</li>
-        </ul>
-      </div>
-      <div class="card">
-        <span class="tag">Trust &amp; transparency</span>
-        <h3>Three documents</h3>
-        <ul class="clean">
-          <li><b>Sub-processors</b> — who touches the data, with 30 days' notice before the list changes</li>
-          <li><b>Security</b> — the controls that exist, and a named list of the ones that don't</li>
-          <li><b>Accessibility</b> — WCAG 2.2 AA as the target for the app <em>and</em> for published invitations, with known gaps stated</li>
-        </ul>
-        <p class="persona">A conformance claim without a known-gaps section is not worth much.</p>
-      </div>
-    </div>
-    <div class="col">
-      <ul class="clean" style="margin-top:1.2rem;">
-        <li><b>One registry, three consumers.</b> <code>components/pages/legal/documents.ts</code> is the single list; the footer columns, the <code>/legal</code> index and <code>app/sitemap.ts</code> all read it. Deliberate — the previous hand-listed footer shipped <code>/temrs-of-service</code>, <code>/privacy-policy</code> and <code>/cookie-policy</code> as dead links, and a generated list makes that class of typo unrepresentable.</li>
-        <li><b><code>LegalArticle</code> is the shared shell</b> — title, effective date, and a table of contents generated from the section list so it cannot drift from the headings. Prose styling is applied through descendant variants, since there is no Tailwind typography plugin here, so each document writes plain JSX. Wide tables go through <code>LegalTable</code> and scroll inside their own box rather than the page.</li>
-        <li><b>Claims are grounded in the code, not boilerplate.</b> The cookie policy lists two cookies because that is all the app sets; the security page cites the real 2-hour token expiry and <code>telemetry: false</code>, and names what is missing — no MFA, no audit log, not certified.</li>
-        <li><b>Crawl policy.</b> <code>app/robots.ts</code> disallows <code>/i/</code> and <code>/t/</code>, and <code>app/sitemap.ts</code> omits them. Published invitations are unlisted-not-secret; indexing them would defeat the warning the privacy policy gives about publishing.</li>
-      </ul>
-    </div>
-    <div class="note">
-      <p><strong><code>legal-meta.ts</code> ships with TODO placeholders.</strong> The registered entity name, address, registration number and the three contact addresses are legal facts only the operator can supply, and they <em>must</em> be replaced before production. A policy naming a placeholder entity is worse than no policy at all.</p>
-    </div>
-  </section>
-
-  <!-- DATA MODEL -->
-  <section>
-    <p class="eyebrow">Domain model</p>
-    <div class="col">
-      <h2>Data &amp; the two sides</h2>
-      <p>Everything lives in Payload collections. <strong>Customers and designers share one <code>users</code> table</strong>, distinguished by a <code>roles</code> multi-select that rides the JWT — so role checks are free on both client and server. The split is now <em>behavioural</em>, not just cosmetic: server guards gate route segments, the nav renders role-aware groups that render nothing when empty, and the Content Fields panel appears only in the template editor. <code>system-admin</code> is deliberately excluded from the designer roles — it is a platform-operator account.</p>
-    </div>
-    <div class="table-scroll">
-      <table>
-        <thead><tr><th>Collection</th><th>Role</th><th>Key detail</th></tr></thead>
-        <tbody>
-          <tr><td><code>users</code></td><td>Accounts + roles</td><td>roles: <code>system-admin / admin / user / designer</code>; <code>admin</code> + <code>sys-admin</code> seeded on boot (find-or-create, never updated)</td></tr>
-          <tr><td><code>templates</code></td><td>Designer output</td><td>belongs to a <code>team</code>; visibility <code>private / public / unlisted</code>; <code>category</code> enum (indexed); content-field schema inside <code>data</code>; versioned</td></tr>
-          <tr><td><code>invitations</code></td><td>Customer product</td><td>belongs to a <code>team</code>; snapshot-copies <code>template.data</code>; <code>template</code> back-reference; <code>contentValues</code>; drafts + versions</td></tr>
-          <tr><td><code>media</code></td><td>Assets</td><td>belongs to a <code>team</code>; <code>scope: team / platform</code> (admin-only field); <code>kind</code> enum (indexed); randomized filenames</td></tr>
-          <tr><td><code>media-thumbnails</code></td><td>Derived artefacts</td><td>machine-generated canvas thumbnails, written only by the editor-save endpoints</td></tr>
-          <tr><td><code>tags</code></td><td>Content</td><td>global tag vocabulary</td></tr>
-          <tr><td><code>blocks</code></td><td>Designer output, second sellable unit</td><td>one reusable <b>section</b> (cover / gallery / RSVP / footer); belongs to a <code>team</code>; <code>role</code> enum (indexed); <code>content</code> is a <i>fragment</i> — components + namespaced styles + fonts — gated by field access; <b>anyone may create one, only a designer may sell one</b>; versioned</td></tr>
-          <tr><td><code>block-packs</code></td><td>A matching set of blocks</td><td>holds no design of its own; membership resolved <b>live</b> at entitlement time, so adding a block gives it to everyone who already bought the pack</td></tr>
-          <tr><td><code>plans</code></td><td>Price list</td><td>typed <code>features</code> group (the <em>enforced</em> limits) + <code>marketingFeatures</code> (copy only); <code>interval</code>, <code>isActive</code>/<code>isPublic</code>/<code>isDefault</code>; anonymous <code>GET /plans/public</code></td></tr>
-          <tr><td><code>subscriptions</code></td><td>A team's current plan</td><td>admin-write only; unique <code>activeKey</code> = one live row per team; lazy expiry on <code>currentPeriodEnd</code></td></tr>
-          <tr><td><code>orders</code></td><td>Manual billing ledger</td><td><code>pending → paid</code> is the <em>only</em> thing that grants an entitlement; the request endpoint computes the amount server-side; one open order per team, withdrawable by the buyer while pending; a <code>team_create</code> order carries the name of the space it buys</td></tr>
-          <tr><td><code>licenses</code></td><td>Template entitlement</td><td>durable grants only; plan-granted access is evaluated live, never stored</td></tr>
-          <tr><td><code>templates.listing</code></td><td>Marketplace terms</td><td><code>status</code> (reviewed, admin-only field) + <code>model</code> (<code>free / included / exclusive</code>), price, platform share</td></tr>
-          <tr><td><code>teams.publicProfile</code></td><td>Designer identity</td><td>opt-in attribution; a listing is unattributed unless the space opts in</td></tr>
-          <tr><td><code>teams.joinCode</code> + <code>seatGrace*</code></td><td>Sharing &amp; seats</td><td>random share code (never on a personal space); the grace window and the allowance it borrows</td></tr>
-          <tr><td><code>team-join-requests</code></td><td>Consent for the share link</td><td>one pending row per person per team; holds <b>no seat</b> until approved</td></tr>
-          <tr><td><code>template-usages</code></td><td>Attribution ledger</td><td>append-only; the join revenue sharing needs</td></tr>
-          <tr><td><code>guests</code></td><td>Who was invited</td><td>belongs to an <code>invitation</code> (nullable — see the <code>SET NULL</code> note) and carries its <code>team</code>; unique server-generated <code>code</code> is the whole access model for <code>/i/[slug]?to=</code>; <code>rsvp</code> / <code>checkin</code> / <code>delivery</code> groups; capped per <b>invitation</b> by <code>plans.features.maxGuests</code></td></tr>
-          <tr><td><code>wishes</code></td><td>The public wall</td><td>belongs to an <code>invitation</code> (nullable — the <code>SET NULL</code> trap) and carries its <code>team</code>; <code>status: visible/hidden</code> with a <code>hiddenReason</code> separating a host decision from the link guard; <code>name</code>/<code>message</code>/<code>attendance</code> are <b>immutable after create</b>, so a host may hide a wish but never rewrite it</td></tr>
-          <tr><td><code>invitations.wishesClosed</code></td><td>The off switch</td><td>an invitation stays up for years, and a public form on it is a standing invitation to spam</td></tr>
-          <tr><td><code>invitations.guestMessages</code></td><td>WhatsApp templates</td><td>an array field, not a collection — no access control of its own, and deleted with its invitation</td></tr>
-          <tr><td><code>invitations.checkinCode</code></td><td>The usher link</td><td>unique, nullable; rotate to revoke, the same idiom as <code>teams.joinCode</code></td></tr>
-          <tr><td><code>teams</code></td><td>Spaces (personal + shared)</td><td><code>isPersonal</code>, <code>owner</code>, members with owner/member roles; unique <code>personalKey</code>; <b>create is admin-only</b> — a shared team is provisioned from a paid order, tracked by unique <code>originOrder</code></td></tr>
-          <tr><td><code>keys</code></td><td>API keys</td><td>API-key-only auth, owned by a user</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <div class="note">
-      <p><strong>Copy-on-use, by design.</strong> Using a template snapshots its <code>data</code> into the invitation and seeds <code>contentValues</code> from the designer's placeholder defaults, so the page never renders blank. Simple and safe — later template edits still don't propagate. There <em>is</em> now a <code>template</code> relationship, but it is <strong>provenance only</strong> (who used what — the join a marketplace needs), not a live dependency.</p>
-    </div>
-  </section>
-
-  <!-- CURRENT STATE MATRIX -->
-  <section>
-    <p class="eyebrow">Reality check</p>
-    <div class="col">
-      <h2>Built vs. planned</h2>
-      <p>The honest map of where the product stands — so vision and shipped code aren't confused.</p>
-    </div>
-    <div class="table-scroll">
-      <table>
-        <thead><tr><th>Capability</th><th>State</th><th>What exists in code</th></tr></thead>
-        <tbody>
-          <tr><td>Visual invitation editor</td><td><span class="status s-good">Built</span></td><td>GrapesJS + plugin system, unified <code>UserEditor</code> / <code>ResourceEditor</code></td></tr>
-          <tr><td>Templates (create + public/private)</td><td><span class="status s-good">Built</span></td><td>visibility field, <code>category</code> enum, designer authoring</td></tr>
-          <tr><td>Content fields (designer form &rarr; customer form)</td><td><span class="status s-good">Built</span></td><td>reserved <code>content</code> data source, authoring panel, bind-to-field UI, render-time merge</td></tr>
-          <tr><td>Invitation create &amp; publish</td><td><span class="status s-good">Built</span></td><td>copy-on-use, publish/unpublish, env-consistent shared render</td></tr>
-          <tr><td>Auth &amp; roles</td><td><span class="status s-good">Built</span></td><td>cookie sessions, proactive refresh + in-place re-login, server guards, SSR-as-user; role-gated nav</td></tr>
-          <tr><td>Assets (private / team / platform)</td><td><span class="status s-good">Built</span></td><td>team-scoped <code>media</code> + access control, one shared library UI across editor sidebar, picker dialog and <code>/media</code></td></tr>
-          <tr><td>Fonts, versioning</td><td><span class="status s-good">Built</span></td><td>font service, drafts + versions</td></tr>
-          <tr><td>Teams / spaces</td><td><span class="status s-good">Built</span></td><td>personal + shared spaces, switcher, <code>/teams</code> member management, team-scoped content &amp; access control; a shared team is <b>bought</b>, not created, and runs on a <b>team</b> plan while a personal space runs on an individual one</td></tr>
-          <tr><td>Wishes / guestbook (<i>Ucapan &amp; Doa</i>)</td><td><span class="status s-good">Built</span></td><td>a <code>wishes</code> collection, an open anonymous write guarded by honeypot + link quarantine + duplicate suppression + a per-invitation ceiling, a moderation tab, and an editor block that renders its list by cloning a designer-styled template item</td></tr>
-          <tr><td>RSVP + unique guest codes</td><td><span class="status s-good">Built</span></td><td><code>guests</code> collection, per-guest capability code, <code>/i/[slug]?to=</code> personalised render through a reserved <code>guest</code> data source, an RSVP block a designer places, a <code>{{token}}</code> WhatsApp composer, and QR check-in on an account-free usher link</td></tr>
-          <tr><td>Digital gift (<i>Kado Digital</i>)</td><td><span class="status s-good">Built</span></td><td>bank + e-wallet accounts with copy-to-clipboard and a QRIS image, as two component types a designer composes on the canvas. <b>No new data anywhere</b> — no collection, no endpoint, no migration — and no payment gateway: the platform does not stand between guest and couple</td></tr>
-          <tr><td>Automated tests</td><td><span class="status s-good">Built</span></td><td>308 Payload integration tests (vitest) across 25 specs, 59 editor unit tests, and 25 Playwright journeys in <code>apps/web</code></td></tr>
-          <tr><td>Customer/designer differentiation</td><td><span class="status s-good">Built</span></td><td>role enum, server-side route guards, role-aware grouped nav, per-resource editor plugin sets, customer catalog vs. designer authoring</td></tr>
-          <tr><td>Public legal &amp; trust surface</td><td><span class="status s-good">Built</span></td><td>9 documents + <code>/legal</code> index under <code>app/(public)/(legal)/</code>, generated from one registry; UU PDP-first, GDPR-structured. Sitemap + robots exclude <code>/i/</code></td></tr>
-          <tr><td>Billing &amp; plans (manually operated)</td><td><span class="status s-good">Built</span></td><td>typed plans + <code>subscriptions</code>/<code>orders</code>; team-scoped entitlement resolver; <b>six enforced limits</b> plus guests and check-in; real <code>/billing</code>; data-driven <code>/pricing</code>; admin order queue + grant screens; every plan is typed <b>individual</b> or <b>team</b> and a space may hold only its own kind</td></tr>
-          <tr><td>Team seats</td><td><span class="status s-good">Built</span></td><td>per-seat add-on priced from the plan; share link with owner approval; 14-day grace then <b>read-only</b> for members beyond the count — never removal</td></tr>
-          <tr><td>AI template generation</td><td><span class="status s-plan">Partial</span></td><td>all four stages built and <b>run end to end</b> (<code>gen:brief</code>, <code>gen:template</code>): tokens + plan enforced by structured outputs, per-section markup with a repair loop, deterministic assembly, and a gauntlet ending in a headless render. Runs on either an API key or the operator's <code>claude</code> CLI. A real brief produced an AA palette, a shippable running order and 9/9 sections through the gauntlet for $0.65. <code>--persist</code> writes a <b>private, unreviewed platform template</b> owned by the operator account; nothing in it can publish</td></tr>
-          <tr><td>Editor specification (machine-readable)</td><td><span class="status s-good">Built</span></td><td><code>EDITOR_SPEC</code> in <code>packages/editor/src/spec/</code> — the contract a model is handed. Prose hand-written, every enumeration interpolated from the live registries, so it cannot drift silently. Its worked example is tested twice: statically, and by publishing it</td></tr>
-          <tr><td>ISO 27001 / 27701 alignment</td><td><span class="status s-plan">Planned</span></td><td>gap analysis written, no controls implemented — plan in <code>docs/compliance/iso-27001-27701-roadmap.md</code></td></tr>
-          <tr><td>Designer marketplace</td><td><span class="status s-good">Built</span></td><td>listing lifecycle with admin review; three sale models behind <b>one</b> entitlement check per kind; the thing being sold gated by field access; <b>copy-on-use moved server-side</b>; public indexable <code>/marketplace</code> with a type facet; purchase → licence; earnings report. Payouts remain a manual reconciliation</td></tr>
-          <tr><td>Sellable blocks &amp; packs</td><td><span class="status s-good">Built</span></td><td>a second sellable unit: save any section as a block, drop it into anything, sell it alone or in a matching pack. Anyone may save; selling needs the designer role <b>and</b> a plan that allows it. <code>blocks.content</code> gated by field access, and <code>POST /blocks/use/:id</code> is the only way to obtain a fragment — no anonymous by-slug route. Buying happens <b>inside the canvas</b></td></tr>
-          <tr><td>Payment gateway</td><td><span class="status s-plan">Planned</span></td><td>deliberately absent — upgrades are requested in-app, transferred by bank, confirmed by an operator</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
-
-  <!-- BUSINESS MODEL -->
-  <section>
-    <p class="eyebrow">Monetization · roadmap</p>
-    <div class="col">
-      <h2>How it will make money</h2>
-      <p><b>Full detail lives in <code>docs/business/monetization.md</code></b> — actors, state machines, every flow end to end, the invariants and where they are enforced, and an explicit list of what is not built. This section is the summary.</p>
-      <p>Four things are sold — <b>plans</b>, <b>teams</b>, <b>seats</b> and the <b>marketplace</b> — all through one ledger and one provisioning path. The marketplace itself sells three kinds on the same rails: whole <b>templates</b>, single <b>blocks</b> (one section), and <b>block packs</b> (a matching set). Payment is manual by design: no gateway, no card on file, nothing recurring.</p>
-    </div>
-    <div class="cards two">
-      <div class="card">
-        <span class="tag">Stream A</span>
-        <h3>Designer marketplace</h3>
-        <p>Live. A designer sets terms and submits; an operator approves; it appears on the public <code>/marketplace</code>. <b>Three sale models, one entitlement check per kind</b> — free, included with a plan (earning a usage royalty), or bought once at the designer's price with the platform taking 30% by default. Since blocks landed there are three <i>units</i> too: a whole template, a single section, or a matching pack — and a block is bought <b>inside the editor</b>, at the moment it is dragged in, rather than on a page the designer has to leave the canvas for. What remains is the money leaving: payouts are a manual reconciliation, and plan-included uses are counted but not yet priced.</p>
-      </div>
-      <div class="card">
-        <span class="tag">Stream B</span>
-        <h3>Customer plans</h3>
-        <p>Six tiers in two columns — <b>for your event</b>, paid once (Free · Personal · Premium) and <b>for your business</b>, yearly (Profesional · Agency · Enterprise) — live in the <code>plans</code> collection and drive both <code>/pricing</code> and <code>/billing</code>. Every plan is <b>individual</b> or <b>team</b>, and a space may hold only its own kind; selling stays on Profesional, an individual tier. <b>Enforcement is real</b>: invitation and template counts, asset storage, seats, and the Undangon badge all resolve from the team's plan. Payment is <b>manual by design</b> — no gateway, no card on file, nothing that renews on its own.</p>
-      </div>
-    </div>
-
-    <div class="col">
-      <h3>Manual billing — how a payment actually happens</h3>
-      <p>No payment gateway and no automated checkout, and this is a deliberate stage rather than an omission: it lets plans be sold and enforced before any PCI surface exists.</p>
-      <ol>
-        <li>A customer opens the <b>full-screen upgrade flow</b> (<code>/billing/upgrade</code>, its own route group with no sidebar). Three steps: choose a plan, review what changes, confirm. <code>POST /orders/request</code> reads the price off the plan — never off the request body — and writes a <code>pending</code> order with a quotable <code>orderNumber</code>.</li>
-        <li><b>One open order per space.</b> The flow checks for one before offering the picker and replaces step one with a reminder carrying two exits — wait, or withdraw. The API returns <code>409</code> as a backstop only; two open orders would mean two order numbers against one bank transfer.</li>
-        <li>They transfer the amount out of band, quoting that number.</li>
-        <li>An operator marks the order <b>paid</b> in <code>/admin/orders</code>. The <code>afterChange</code> hook on <code>orders</code> is <b>the single provisioning path</b> in the codebase — nothing else grants an entitlement, so &ldquo;who is entitled to what, and why&rdquo; is answerable from one place.</li>
-        <li>Terms lapse rather than renew. Nobody can be charged without starting a new order.</li>
-      </ol>
-      <p><b>Buying a team is the same five steps.</b> The dialog on <code>/teams</code> takes a name and a multi-seat plan and records a <code>team_create</code> order against the buyer's personal space — which is what puts it under the same one-open-order rule. Marking it paid creates the team <em>and</em> its subscription in one transaction; until then the space does not exist, so an unpaid order puts nothing in anyone's switcher.</p>
-    </div>
-  </section>
-
-  <!-- ROADMAP -->
-  <section>
-    <p class="eyebrow">What's next</p>
-    <div class="col">
-      <h2>Roadmap</h2>
-      <p>The stated priorities, sequenced with the groundwork each one depends on.</p>
-      <h3 class="subhead">Event features — the near-term product bets</h3>
-      <p>What makes a digital invitation useful <em>as an event tool</em> rather than a pretty page,
-        and what the Indonesian market expects. <b>All four are now built</b>, and none of them
-        needed an external service — no email adapter, no WhatsApp gateway, no payment gateway.
-        That is what kept them cheap, and it is worth preserving in whatever comes next.</p>
-    </div>
-    <div class="timeline">
-      <div class="phase done">
-        <div class="num">1</div>
-        <div class="phase-body">
-          <h3>RSVP + unique guest codes <span class="status s-good">Built</span></h3>
-          <p>A <code>guests</code> collection, a per-guest capability code reached via <code>/i/[slug]?to=CODE</code>, and a reserved <code>guest</code> data source injected at render beside <code>content</code> — so a designer binds &ldquo;Kepada {guest.values.greeting}&rdquo; with the binding UI that already existed, and the merge layer built for content fields carried the whole thing. Added with it: an <b>RSVP block</b> a designer places, a <b>WhatsApp composer</b> whose <code>{{token}}</code> placeholders share one vocabulary with editor bindings, and <b>QR check-in</b>.</p>
-          <p class="need"><b>Delivery is a <code>wa.me</code> deep link from the host&rsquo;s own phone</b> — no gateway, no Meta verification, no per-message cost, nothing that can get a number banned. Deliberately not built: email (there is no email adapter in the codebase at all), automated WhatsApp, and offline check-in.</p>
-        </div>
-      </div>
-      <div class="phase done">
-        <div class="num">2</div>
-        <div class="phase-body">
-          <h3>Digital gift / cashless (<i>Kado Digital</i>) <span class="status s-good">Built</span></h3>
-          <p>Bank and e-wallet accounts with copy-to-clipboard, plus a QRIS image. Near-universal in Indonesian wedding invitations. It shipped as <b>two component types and no new data at all</b> — no collection, no endpoint, no migration, no panel tab. Each account is its own block a designer drags in, and the values are ordinary inline-editable text nodes; the QRIS rides the existing <code>type: "image"</code> node, which already carries the asset picker and the bind-to-content-field button.</p>
-          <p class="need"><b>It did not need the repeater this entry used to name as its prerequisite.</b> A repeater is for N of a <em>record</em>; a gift section needs N of a <em>component</em>, which GrapesJS has always had. Check which of the two a &ldquo;repeatable&rdquo; request actually is before pricing the repeater into it. And no payment gateway: the platform does not stand between guest and couple, so nothing here receives, holds or processes money.</p>
-        </div>
-      </div>
-      <div class="phase done">
-        <div class="num">3</div>
-        <div class="phase-body">
-          <h3>Wishes — <i>Ucapan &amp; Doa</i> <span class="status s-good">Built</span></h3>
-          <p>A public wall on the published page: anyone with the link writes a name, a message and an optional self-declared attendance; the host hides, deletes or closes submissions. <b>Free on every plan</b>, deliberately — the RSVP block is inert on a free team (<code>maxGuests: 0</code> ⇒ no codes ⇒ every visitor sees &ldquo;open this from your personal link&rdquo;), so this is the free tier&rsquo;s only channel back from its readers.</p>
-          <p class="need"><b>Never called &ldquo;buku tamu&rdquo;</b> — in an Indonesian venue that is the book at the door, and <i>that</i> is already built here as QR check-in. The list renders <b>client-side from a styled template item</b>, so it did not wait on the repeater that still blocks photo galleries. And it is the first anonymous write with <b>no capability in front of it</b>, which turned the rate limiter from a backstop into a primary control — <code>/security</code> and the limiter&rsquo;s own docstring were rewritten to stop claiming otherwise.</p>
-        </div>
-      </div>
-      <div class="phase done">
-        <div class="num">4</div>
-        <div class="phase-body">
-          <h3>QR check-in for organizers <span class="status s-good">Built</span></h3>
-          <p>Shipped with RSVP. The &ldquo;operator role distinct from the invitation owner&rdquo; turned out not to need a role at all: the door runs on an unguessable per-invitation link, so ushers need <b>no account and consume no paid seat</b>. Gated on a <code>guestCheckin</code> plan feature.</p>
-          <p class="need">The scanner&rsquo;s manual code box is the contract rather than the fallback — <code>BarcodeDetector</code> is not in every browser and venues are dark — and the scan endpoint is idempotent, which is what would make an offline queue cheap to add. <b>Offline tolerance is still not built.</b></p>
-        </div>
-      </div>
-    </div>
-    <div class="col">
-      <p style="margin-top:.4rem; font-size:.92rem;">Repeatable content fields remain unbuilt and remain the prerequisite for <b>photo galleries</b>: the current binding is scalar-only. They are no longer a prerequisite for the digital gift — see the note there on why N-of-a-component and N-of-a-record are different problems.</p>
-      <h3 class="subhead">Platform roadmap</h3>
-    </div>
-    <div class="timeline">
-      <div class="phase done">
-        <div class="num">0</div>
-        <div class="phase-body">
-          <h3>Editor specification — a machine-readable contract <span class="status s-good">Built</span></h3>
-          <p><code>EDITOR_SPEC</code> in <code>packages/editor/src/spec/</code> is the contract a model is handed: the seven-key envelope, a <b>closed</b> component vocabulary, the three invariants that break a published page, both reserved data sources, the control↔type pairing table, design tokens, and one worked example. Shipped as an importable string rather than a JSON file, because it is a prompt and has to be in the request.</p>
-          <p class="need">The prose is hand-written — <em>why</em> a rule exists is the part a generator script could not produce — while <b>every enumeration is interpolated from the live registries</b>, so adding a content-field control grows the spec on its own and the test fails if one goes missing. That is the half of &ldquo;generated, never hand-written&rdquo; worth having, without the six-registry walker that kept this unbuilt for months. It was also <b>not</b> blocking the next item: the full vocabulary was only needed by the brief-plus-composer design. <em>Deliberately excluded:</em> the style-manager property list (the spec teaches Tailwind classes, not <code>styles[]</code> rules) and a mood-curated font catalogue.</p>
-        </div>
-      </div>
-      <div class="phase">
-        <div class="num">1</div>
-        <div class="phase-body">
-          <h3>AI template seeding — filling the catalog before launch</h3>
-          <p>A two-sided marketplace launches empty; this is the pre-production measure that gives it stock. An operator supplies <strong>look, mood and a description</strong>; a model emits a strongly-typed <em>design brief</em> (palette, type, copy, content-field definitions) and a <strong>deterministic composer</strong> applies that brief to a hand-authored layout <strong>skeleton</strong> — so the model never emits GrapesJS JSON and structural validity holds by construction. Output is persisted <code>private</code> and published only after a human opens it in the editor. Seeded templates are labelled as platform templates, never attributed to invented designers.</p>
-          <p class="need"><b>Needs:</b> the editor spec above, a skeleton library, the brief schema + composer, and an admin-only endpoint. <em>Later:</em> customer-facing prompt→template generation is the same pipeline with the operator step removed.</p>
-        </div>
-      </div>
-      <div class="phase future">
-        <div class="num">2</div>
-        <div class="phase-body">
-          <h3>Designer marketplace <span class="status s-good">Built</span></h3>
-          <p>Listing lifecycle with admin review, three sale models behind one entitlement check, an indexable public shop, purchase → licence, and a designer earnings report. The blocking prerequisite — client-side copy-on-use — was resolved by moving the copy into <code>POST /invitations/from-template</code>, so the only way to obtain a design is to be entitled to it.</p>
-          <p><b>Blocks and packs shipped on the same rails.</b> Save any section from the canvas as a block, drop it into anything, sell it alone or in a matching pack. Two things carry the design safety: <code>blocks.content</code> is gated by field access, and <code>POST /blocks/use/:id</code> is the only route returning a fragment — there is deliberately no anonymous by-slug equivalent, so the one accepted leak in the template marketplace is not reproduced. A pack purchase writes <b>one</b> licence against the pack and membership is unioned live, so growing a pack grows what past buyers hold.</p>
-          <p class="need"><b>Still missing, and deliberately named:</b> <b>payouts</b> (the earnings page is a report, not a wallet), <b>per-use royalty pricing</b> for included items (uses are counted, not valued), and a <b>public designer profile</b> — the identity exists on <code>teams</code> but there is no page for it, so attribution is a name rather than a link.</p>
-        </div>
-      </div>
-      <div class="phase">
-        <div class="num">3</div>
-        <div class="phase-body">
-          <h3>Subscriptions for customers &amp; teams <span class="status s-good">Built</span></h3>
-          <p>Plans, entitlements and the enforced limits ship; a payment gateway is the only piece deliberately left out.</p>
-          <p class="need"><b>What a gateway would change:</b> <code>POST /orders/request</code> and the <code>→ paid</code> transition are already the two seams, so integrating one means calling the second from a webhook instead of an admin button. Recurring billing would additionally need renewal notices and dunning — neither exists, because nothing currently renews.</p>
-        </div>
-      </div>
-      <div class="phase future">
-        <div class="num">4</div>
-        <div class="phase-body">
-          <h3>Premium vs. free platform assets</h3>
-          <p>Tier the asset library so paid plans unlock premium packs. Sequenced deliberately <em>after</em> subscriptions — a premium flag means nothing without an entitlement to check it against, and shipping it early would only produce assets nobody can ever unlock.</p>
-          <p class="need"><b>Needs:</b> subscriptions first. Then it is additive rather than a rewrite: a <code>tier: free | premium</code> field on <code>media</code> (admin-writable only, mirroring <code>scope</code>), an entitlement resolved from <code>team → plan.features</code>, and <b>license-on-use</b> — placing a premium asset server-side copies it into the team's own media, so published pages reference a team-owned file and need no per-request gate. The file route already receives <code>isReadingStaticFile</code>, which is the hook for gating premium originals.</p>
-        </div>
-      </div>
-      <div class="phase future">
-        <div class="num">5</div>
-        <div class="phase-body">
-          <h3>Per-team storage quota</h3>
-          <p>Probably the better near-term lever than premium clip-art, and cheaper.</p>
-          <p class="need"><b>Needs:</b> little — <code>media.filesize</code> is already stored, so a <code>beforeChange</code> that sums a team's usage against <code>plans.features</code> is most of the work. Quota is also easier to sell than a stock library.</p>
-        </div>
-      </div>
-      <div class="phase future">
-        <div class="num">6</div>
-        <div class="phase-body">
-          <h3>ISO/IEC 27001 + 27701 alignment</h3>
-          <p>The public legal surface now <em>promises</em> controls — retention windows, 3×24h breach notification, sub-processor notice, DSAR response times — that are currently prose rather than process. This turns them into implemented controls, in priority order: an <strong>incident response plan</strong> (the largest gap, given UU PDP Art. 46), a <strong>tested backup restore</strong>, a <strong>records-of-processing inventory</strong>, then MFA, an admin audit log, dependency and secret scanning in CI, and <strong>retention enforcement in code</strong>.</p>
-          <p class="need"><b>Note:</b> certification is explicitly <em>not</em> the near-term goal — alignment is. Standing rule: never let a public page promise a control that does not exist. Full gap analysis in <code>docs/compliance/iso-27001-27701-roadmap.md</code>.</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- RISKS -->
-  <section>
-    <p class="eyebrow">Before scaling</p>
-    <div class="col">
-      <h2>Things worth addressing</h2>
-    </div>
-    <div style="margin-top:1.4rem;">
-      <div class="risk">
-        <span class="sev high">Security</span>
-        <div>
-          <span class="rk-t">Rotate the on-disk secrets</span>
-          <p><code>apps/web/.env</code> and <code>apps/api/.env.local</code> are correctly <strong>untracked</strong>, but their live-looking <code>SERVER_API_KEY</code> / <code>PAYLOAD_SECRET</code> values have been exposed in terminals and logs — rotate before any public deploy.</p>
-        </div>
-      </div>
-      <div class="risk">
-        <span class="sev high">Security</span>
-        <div>
-          <span class="rk-t">Set ALLOWED_ORIGINS per environment</span>
-          <p>CORS + CSRF are now an allowlist (was <code>cors: '*'</code>), driven by <code>ALLOWED_ORIGINS</code> — and that list is <strong>empty by default in production</strong>. Deliberate, but it must be configured wherever cross-origin credentialed calls are expected.</p>
-        </div>
-      </div>
-      <div class="risk">
-        <span class="sev high">Legal</span>
-        <div>
-          <span class="rk-t">Fill the <code>legal-meta.ts</code> placeholders before going live</span>
-          <p>The nine public legal documents are written and wired, but <code>apps/web/components/pages/legal/legal-meta.ts</code> still holds TODOs for the registered entity name, registration number, address, and the <code>hello@</code> / <code>privacy@</code> / <code>security@</code> addresses the documents tell people to write to. UU PDP Art. 21 and GDPR Art. 13(1)(a) both require the controller's identity to be unambiguous, and the contact addresses have to actually receive mail — a published DSAR route that bounces is worse than none. Also confirm the hosting region and the unconfirmed row on <code>/sub-processors</code>.</p>
-        </div>
-      </div>
-      <div class="risk">
-        <span class="sev high">Security</span>
-        <div>
-          <span class="rk-t">Access control is still missing on some collections</span>
-          <p><code>media</code> and <code>media-thumbnails</code> are now scoped, <code>tags</code> got an explicit rule, and <code>blocks</code> was rewritten for the marketplace with a full set plus a <b>field-level</b> gate on <code>content</code> — but <b><code>keys</code> still declares none</b>, so Payload's default (<code>Boolean(user)</code>) applies and any authenticated user can read and mutate every row, including other users' API-key records. <code>users</code> likewise has no <code>update</code>/<code>delete</code> access. Same fix as <code>media</code> and <code>blocks</code>: a small <code>access.ts</code> per collection. This is the last one, and the worst of the three that existed.</p>
-        </div>
-      </div>
-      <div class="risk">
-        <span class="sev med">Ops</span>
-        <div>
-          <span class="rk-t">Migration / push drift — now four deep, and it has started to bite</span>
-          <p>Dev syncs the schema via <code>POSTGRES_PUSH</code>, so committed migrations show as <em>not run</em> while their columns already exist. <code>payload migrate</code> against dev no longer just fails — it stops on an interactive <em>&ldquo;you've run Payload in dev mode … data loss will occur, proceed?&rdquo;</em> prompt, which means it also hangs in any non-interactive context (CI, scripts). <code>20260806_141318_media_scopes</code> had to be applied to dev as raw SQL for this reason. Baseline the migrations table before any deploy; this gets more expensive with every migration added.</p>
-        </div>
-      </div>
-      <div class="risk">
-        <span class="sev med">Product</span>
-        <div>
-          <span class="rk-t">Designer identity is still thin</span>
-          <p>The split is now enforced (route guards, nav, editor surfaces), but <code>designer</code> is a role flag, not an identity: no public profile, no portfolio, no payout details. A marketplace needs all three.</p>
-        </div>
-      </div>
-      <div class="risk">
-        <span class="sev med">Editor</span>
-        <div>
-          <span class="rk-t">Tailwind reaches the published page only because the server now compiles it</span>
-          <p>The canvas runs the Tailwind browser JIT, so every utility class works there; the published page used to carry only what Next compiled by <b>scanning source files</b>, and a class a designer typed lives in the database, which nothing scans. The four runtime blocks survived by accident — their classes are hard-coded in <code>apps/web</code> source. Everything else published unstyled, discovered only after a customer hit publish. <code>tailwind-runtime.ts</code> now compiles the page's own classes server-side (~1&nbsp;KB, utilities only, ordered so a Style Manager edit still wins). Two things to remember: the guard test's fixture uses classes that appear nowhere in the repo <em>on purpose</em> — hard-code one and the test silently stops proving anything — and <code>@tailwindcss/node</code> must stay in <code>serverExternalPackages</code>, because Turbopack cannot trace its native <code>lightningcss</code> binding and the failure mode is a <b>500 on every published invitation</b>, not a build error.</p>
-        </div>
-      </div>
-      <div class="risk">
-        <span class="sev med">Editor</span>
-        <div>
-          <span class="rk-t">Content fields are scalar-only</span>
-          <p>Repeatable fields (galleries, an agenda) need a GrapesJS data-collection repeater. This blocks photo galleries, and is the most-requested shape. It used to be recorded as blocking the digital gift too; it never did — the constraint is N of a <em>record</em>, and gift accounts are N of a <em>component</em>, authored on the canvas.</p>
-        </div>
-      </div>
-      <div class="risk">
-        <span class="sev med">Editor</span>
-        <div>
-          <span class="rk-t">Field renaming is blocked, not solved</span>
-          <p>A field's <code>name</code> is immutable after creation in both the Content Fields and Data Sources panels, because a rename would orphan every <code>&lt;source&gt;.&lt;record&gt;.&lt;field&gt;</code> resolver already placed on the canvas. Supporting it properly means rewriting binding paths across all pages — worth doing, but it is its own piece of work.</p>
-        </div>
-      </div>
-      <div class="risk">
-        <span class="sev med">Foundations</span>
-        <div>
-          <span class="rk-t">Monetization is plumbed, but the money moves by hand</span>
-          <p>Plans, entitlements, quotas, orders and the operator screens all ship. What remains is operational: someone has to watch <code>/admin/orders</code>, and there is <b>no notification when an order arrives</b> — a request sits unseen until an operator looks. Note also that <code>priceCents</code> is in minor units while IDR has no circulating subunit, so Rp 49.000 is stored as <code>4_900_000</code>; mis-reading that is a 100× pricing error.</p>
-        </div>
-      </div>
-      <div class="risk">
-        <span class="sev med">Marketplace</span>
-        <div>
-          <span class="rk-t">A priced template&rsquo;s design is still lift-able from one endpoint</span>
-          <p>Two doors are shut — <code>templates.data</code> is gated by field access, and use goes through <code>POST /invitations/from-template</code>. But <code>GET /templates/public/:slug</code> is anonymous and returns <code>data</code>, because the public render needs it. The JSON never reaches a browser, yet the endpoint is reachable, so a determined caller can extract a paid design. Previewing a digital good is inherently copyable and gating it would break the shop window; accepted rather than fixed.</p>
-        </div>
-      </div>
-      <div class="risk">
-        <span class="sev high">Seats</span>
-        <div>
-          <span class="rk-t">The read/write split is powerful and therefore dangerous</span>
-          <p>Five write paths now scope to <em>seated</em> members while reads stay team-wide. A bug in the seat maths would silently strip write access from paying customers — so both helpers fail <b>open</b>, personal spaces short-circuit first, and the spec asserts the <em>seated</em> member is unaffected rather than only that the unseated one is blocked.</p>
-        </div>
-      </div>
-      <div class="risk">
-        <span class="sev high">Marketplace</span>
-        <div>
-          <span class="rk-t"><code>ON DELETE SET NULL</code> + <code>required</code> is a trap this codebase fell into</span>
-          <p>Payload emits <code>SET NULL</code> for every relationship, so a <em>required</em> one makes its parent undeletable — Postgres refuses to null a NOT NULL column and the delete fails with a raw SQL error. Six references were written that way, which meant a template nobody could remove once used and a <b>user nobody could delete once they had one order</b>. Fixed and pinned by a test; check it on any new required relationship.</p>
-        </div>
-      </div>
-      <div class="risk">
-        <span class="sev med">Billing</span>
-        <div>
-          <span class="rk-t">Expiry is evaluated lazily, not swept</span>
-          <p>There is no jobs/queue infrastructure, so a past <code>currentPeriodEnd</code> is treated as expired <em>on read</em>. That is correct for every entitlement check, but a lapsed subscription can sit showing <code>active</code> in the admin list until something reads it, and <b>nobody is emailed before a term ends</b>. Relatedly, <code>/i/[slug]</code> sets <code>revalidate = 120</code>, so the free-plan badge can linger for up to two minutes after an upgrade — harmless, but it arrives as &ldquo;I paid and the badge is still there&rdquo;.</p>
-        </div>
-      </div>
-      <div class="risk">
-        <span class="sev med">Hygiene</span>
-        <div>
-          <span class="rk-t">Dead scaffolding</span>
-          <p>Legacy pieces (<code>/testing-editor</code>, starter <code>apps/docs</code>) linger. The asset-manager round removed its share: the unused <code>Tags.access.ts</code> / <code>Tags.hooks.ts</code>, the old base64 asset-manager component, an empty GrapesJS plugin shell, and the copy-pasted <code>/media/create</code> + <code>/media/edit</code> stubs. Still outstanding: the font-picker hardcodes <code>http://localhost:3003</code> while the <code>FONT_SOURCE_URL</code> constant sits unused.</p>
-        </div>
-      </div>
-      <div class="risk">
-        <span class="sev med">Docs</span>
-        <div>
-          <span class="rk-t">This page is hand-written, not generated</span>
-          <p>It is a designed document — cards, status chips, a phase timeline — not a markdown render, which is exactly why it cannot be regenerated mechanically and has to be re-synced by hand after every substantive edit to <code>PROJECT_BRIEF.md</code>. Last brought in step on <b>7 August 2026</b>. The choice remains: build a real generator (a markdown parser plus a section-to-component mapping, which this structure would resist), accept the manual sync as the cost of a nicer artifact, or drop the HTML and keep only the markdown.</p>
-        </div>
-      </div>
-    </div>
+    <p class="muted">Full milestone log with links: <code>docs/journey.md</code>.</p>
   </section>
 
   <footer>
-    <p>Project brief for <strong>Undangon</strong> — the visual companion to <code>PROJECT_BRIEF.md</code>, which remains the source of truth. Reflects the state of the <code>overhaul</code> branch. Claims about &ldquo;planned&rdquo; features mean no supporting code was found at review time, not that they're off the roadmap.</p>
+    Curated dashboard · highlights only · hand-synced from PROJECT_BRIEF.md, docs/STATUS.md,
+    docs/ROADMAP.md, docs/journey.md. The full reference is <code>PROJECT_BRIEF.md</code>.
   </footer>
-
 </div>
 
+<script>
+  // Tabs
+  const tabs = document.querySelectorAll('.tab');
+  const panels = document.querySelectorAll('.panel');
+  tabs.forEach((t) => t.addEventListener('click', () => {
+    tabs.forEach((x) => x.setAttribute('aria-selected', String(x === t)));
+    panels.forEach((p) => p.classList.toggle('active', p.id === t.dataset.tab));
+  }));
+
+  // Status filter
+  const chips = document.querySelectorAll('#statusFilters .chip');
+  const items = document.querySelectorAll('#statusItems .item');
+  chips.forEach((c) => c.addEventListener('click', () => {
+    chips.forEach((x) => x.setAttribute('aria-pressed', String(x === c)));
+    const f = c.dataset.f;
+    items.forEach((it) => it.classList.toggle('hidden', f !== 'all' && !it.classList.contains('s-' + f)));
+  }));
+</script>
 </body>
 </html>

@@ -5,8 +5,8 @@ import { MigrateUpArgs, MigrateDownArgs, sql } from '@payloadcms/db-postgres'
  *
  * Add-only, so the generator ran clean. `audience` is deliberately left in place
  * rather than folded into this: dropping a column beside an added one is exactly
- * what triggers drizzle's interactive "created or renamed?" prompt (PROJECT_BRIEF
- * §10), and answering it wrong would leave a column typed `individual|team` still
+ * what triggers drizzle's interactive "created or renamed?" prompt (docs/ops/
+ * migrations.md), and answering it wrong would leave a column typed `individual|team` still
  * holding `customer`/`designer`. The two are also different axes — `audience`
  * groups the pricing page, `kind` is enforced — so there was nothing to fold.
  *

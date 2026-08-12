@@ -4,7 +4,10 @@
 
 Undangon is a web-based **Digital Invitation SaaS** with a two-sided customer + designer ecosystem: customers build and publish invitations in a drag-and-drop editor, and designers publish reusable templates. It is a monorepo powered by Turborepo — a Next.js + Refine frontend (`web`), a Payload CMS backend (`api`), a shared GrapesJS editor package, a font microservice, and a shared UI component library.
 
-> 📄 For a full product + architecture overview (vision, data model, build state, roadmap), see **[PROJECT_BRIEF.md](./PROJECT_BRIEF.md)**.
+> 📄 Start with **[PROJECT_BRIEF.md](./PROJECT_BRIEF.md)** for the product + architecture map. It
+> points to the detail: current [build state](./docs/STATUS.md), the
+> [roadmap](./docs/ROADMAP.md), the [milestone log](./docs/journey.md), the
+> [decision records](./docs/decisions/), and the [architecture reference](./docs/architecture.md).
 
 Deeper dives live in [`docs/`](./docs/README.md) — notably
 [auth & sessions](./docs/auth/README.md) and

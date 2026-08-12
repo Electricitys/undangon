@@ -28,7 +28,7 @@ import { resolveBlockAccess } from '@/utils/block-access'
  * Unlike templates there is **no anonymous by-slug endpoint that returns
  * `content`**. Templates have one because `/t/[slug]` renders a whole template
  * page and the web app calls it server-side; that endpoint is the one accepted
- * leak in the marketplace (`PROJECT_BRIEF.md` §10). Nothing needs to render a
+ * leak in the marketplace (`docs/RISKS.md`, priced-template-lift). Nothing needs to render a
  * block standalone, so the equivalent hole is simply not opened here.
  */
 export const canReadBlockContent: FieldAccess<Block> = async ({ req, doc }) => {

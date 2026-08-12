@@ -21,7 +21,7 @@ let payload: Payload
  * The assertion that matters most here is the last one — deleting an invitation
  * that has guests must *succeed*. Payload emits `ON DELETE SET NULL` for every
  * relationship, so a `required` reference makes its parent undeletable, and this
- * repo has already shipped that bug six times across billing (PROJECT_BRIEF §10).
+ * repo has already shipped that bug six times across billing (docs/RISKS.md).
  * The guests table is the newest place it could happen, and it holds other
  * people's names and phone numbers, so an orphan here is a data-protection
  * problem rather than a tidiness one.

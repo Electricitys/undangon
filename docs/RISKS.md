@@ -1,0 +1,224 @@
+# Risks & things to address before scaling
+
+> The pre-scaling register: known gaps, traps this codebase already fell into, and decisions
+> recorded so the next person does not rediscover them the hard way. Grouped by area. Ops-flavoured
+> items also appear as steps in [`ops/deploy-checklist.md`](./ops/deploy-checklist.md).
+>
+> Reconciled against the code on 2026-08-12. Items that were open in the old `PROJECT_BRIEF.md §10`
+> and have since been fixed (e.g. `users` update/delete access, closed in `e80c2d3`) have been
+> removed rather than carried forward.
+
+---
+
+## Security
+
+### `keys` has no access control — the top item {#keys-access}
+
+`keys` declares no `access` rules, so Payload's default (`Boolean(user)`) applies and **any
+authenticated user can read and mutate every row, including other users' API-key records.** This
+is the last of the missing-access-control set (`media`, `tags`, the billing collections and
+`users` are now all scoped) and the worst still open. Fix is the same small `access.ts` per
+collection the others got. Do this before any multi-user exposure.
+
+### Rotate the on-disk secrets before any public deploy {#secrets}
+
+`apps/web/.env` and `apps/api/.env.local` are correctly untracked, but the live-looking
+`SERVER_API_KEY` / `PAYLOAD_SECRET` values in them have been exposed in terminals and logs.
+
+### Set `ALLOWED_ORIGINS` per environment {#allowed-origins}
+
+CORS + CSRF are an allowlist (was `cors: '*'`), and that list is **empty by default in
+production**. Deliberate, but it must be configured wherever cross-origin credentialed calls are
+expected.
+
+---
+
+## Marketplace
+
+### A priced template's design is still lift-able from one endpoint {#priced-template-lift}
+
+Two doors are shut — `templates.data` is field-access gated, and use goes through
+`POST /invitations/from-template`. But `GET /templates/public/:slug` is anonymous and returns
+`data`, because the public render at `/t/[slug]` needs it. The web app calls it server-side and
+emits HTML, so the JSON never reaches a browser, yet the endpoint is reachable and a determined
+caller can extract a paid design. Previewing a digital good is inherently copyable (a screenshot is
+the floor) and gating it would break the shop window, so this is **accepted, not fixed**. If it
+ever matters commercially, the move is a signed, short-lived preview token — not closing the render
+path.
+
+### `ON DELETE SET NULL` + `required` is a trap this codebase already fell into {#set-null-required}
+
+Payload emits `SET NULL` for every relationship, so a *required* one makes its parent undeletable —
+Postgres refuses to null a NOT NULL column and the delete fails with a raw SQL error. Six references
+across billing and the marketplace were written that way, which meant a template nobody could remove
+once used and a **user nobody could delete once they had one order**. Fixed by making ledger
+references nullable (`20260808_141752_ledger_refs_nullable`) and pinned by a deletability test.
+**Check this on any new required relationship.**
+
+### Payouts are the last manual step, and the least visible {#payouts}
+
+`/studio/earnings` is a report: it states what was sold and owed, and says plainly there is no
+balance to withdraw. Nothing computes a royalty for a plan-included use — those are counted only.
+Before onboarding designers who expect income, decide the royalty basis and who runs the payout.
+→ [`ROADMAP.md`](./ROADMAP.md)
+
+### Designer identity is still thin {#designer-identity}
+
+The split is enforced (guards, nav, editor surfaces), but `designer` is a role flag, not an
+identity: no public profile, no portfolio, no payout details. A marketplace needs all three.
+
+---
+
+## Editor
+
+### Tailwind reaches the published page only because the server compiles it {#tailwind-compile}
+
+The canvas runs the Tailwind browser JIT, so every utility works there; the published page used to
+carry only what Next compiled by **scanning source files**, and a class a designer typed lives in
+the database, which nothing scans. `components/pages/public/tailwind-runtime.ts` now compiles the
+page's own classes server-side. Two things to remember: the guard test's fixture uses classes that
+appear nowhere in the repo **on purpose** — hard-code one and the test silently stops proving
+anything — and **`@tailwindcss/node` must stay in `serverExternalPackages`**, because Turbopack
+cannot trace its native `lightningcss` binding and the failure mode is a **500 on every published
+invitation**, not a build error. → [`refactors/editor-render-consistency.md`](./refactors/editor-render-consistency.md)
+
+### An HTML-string `components` breaks the published page, but only once used {#html-string-components}
+
+GrapesJS parses a component's `components` string lazily through `DOMParser`, which does not exist
+in Node — so a block renders fine in the editor and 500s on `/i/[slug]` the moment somebody places
+it. Both runtime blocks now use component definitions; the block marketplace turned this from a rule
+reviewers must remember into one the system enforces — `assertNoHtmlStrings` walks the tree, the
+save endpoint's zod schema rejects a bare string, the column's JSON schema types `components` as an
+array of objects, and the unit suite round-trips through a **headless** render. Remaining exposure:
+the built-in grid/header/button blocks in `packages/editor` whose `content` is still an HTML string
+(plain markup GrapesJS can also parse) — convert next. Sibling trap: `[data-env]` is **absent** on
+the editor canvas, so a script defaulting it to `"production"` silently takes the wrong branch
+there.
+
+### Content fields are scalar-only {#content-fields-scalar}
+
+Repeatable fields (galleries, an agenda) need a GrapesJS data-collection repeater. This blocks photo
+galleries and is the most-requested shape. It was once recorded as blocking digital gift too; it
+never did — N of a *record* needs the repeater, N of a *component* (gift accounts) does not, and
+those shipped as two component types with no new data. Check which of the two a "repeatable" request
+actually is before pricing the repeater into it.
+
+### Field renaming is blocked, not solved {#field-renaming}
+
+A field's `name` is immutable after creation in both the Content Fields and Data Sources panels,
+because a rename would orphan every `<source>.<record>.<field>` resolver already placed on the
+canvas. Supporting it properly means rewriting binding paths across all pages — worth doing, but it
+is its own piece of work.
+
+---
+
+## Guests & wishes
+
+### The wishes rate limiter is load-bearing, not a backstop {#wishes-rate-limit}
+
+`POST /invitations/public/:slug/wishes` is the first anonymous write with **no capability in front
+of it** — the address is the invitation URL, meant to be shared. For RSVP and check-in the ~59-bit
+code is the control and the limiter is a backstop; here the limiter *is* the control, and it is
+per-process and resets on deploy. Hence the honeypot, link quarantine, duplicate suppression and
+per-invitation ceiling on the handler. **Shared-storage rate limiting is the highest-value hardening
+item on this list.**
+
+### Guest rate limiting is per-process {#guests-rate-limit}
+
+`utils/rate-limit.ts` guards the two anonymous guest endpoints with an in-memory sliding window: two
+API instances mean two independent windows, and a deploy resets it. Proportionate *because* the real
+control is the ~59-bit guest code. Stated plainly on `/security`. Revisit before running more than
+one instance.
+
+### Nothing sweeps an old guest list or wall {#retention-sweep}
+
+Deleting an invitation deletes its guests (`deleteInvitationGuests`, a **`beforeDelete`** hook —
+`afterDelete` would run after Postgres nulled the reference and orphan every row) and its wishes.
+But a customer who leaves last year's wedding in place keeps its guests' names and phone numbers,
+and its wishes, indefinitely. This is the first personal data here belonging to people who are
+**not users**. Decide a retention window, state it in the privacy policy, then enforce it — in that
+order, and it needs a scheduler this repo does not have. A wish also has no writer-side takedown:
+the person who wrote it can only ask the host, or `privacy@`.
+
+---
+
+## Billing
+
+### The watermark is derived twice, at two altitudes {#watermark-twice}
+
+Production computes `watermark` in the API (`resolveWatermark`); preview gets it from a second HTTP
+call to `GET /teams/:id/entitlements`. Both paths are tested to agree, but the deeper fix is one
+mechanism: make `watermark` a `virtual: true` field with an `afterRead` hook on `invitations`, gated
+so list views do not resolve per row.
+
+### Expiry is evaluated lazily, not swept {#lazy-expiry}
+
+No jobs infrastructure, so `resolveTeamEntitlements` treats a past `currentPeriodEnd` as expired *on
+read* and best-effort flips the row. Correct for every entitlement check, but a lapsed subscription
+can sit showing `active` in the admin list until something reads it, and **nobody is emailed before
+a term ends**. `/i/[slug]` also sets `revalidate = 120`, so a free-plan watermark can linger up to
+two minutes after an upgrade. A scheduler fixes both.
+
+### Purchased seats are never re-charged {#seats-recharge}
+
+They live on the subscription row and survive renewal and plan changes, so a team pays once and
+keeps them. Current behaviour rather than a considered price — the open question is recorded in
+[`business/monetization.md`](./business/monetization.md) §7.
+
+### The seat read/write split is powerful and therefore dangerous {#seats-split}
+
+`contentManage`, `userCanManageContent`, `canManageMedia`, `attachTeamBeforeChange` and
+`POST /invitations/from-template` all scope **writes** to *seated* members while reads stay
+team-wide. A bug in `effectiveSeats` or `seatedMemberIds` would silently strip write access from
+paying customers — so both **fail open** on a resolution error, personal spaces short-circuit first,
+and `seats.int.spec.ts` asserts the *seated* member is unaffected. Keep that positive assertion
+whatever else changes.
+
+### Money moves by hand {#manual-money}
+
+Plans, entitlements, quotas, orders and the operator screens all ship. What remains is operational:
+someone has to watch `/admin/orders`, and there is **no notification when an order arrives**. Add an
+alert on order creation and decide who owns the queue before this is load-bearing. Note also
+`plans.priceCents` is in minor units platform-wide while IDR has no circulating subunit — Rp 49.000
+is stored as `4_900_000`, and mis-reading that is a 100× pricing error.
+
+---
+
+## API
+
+### A string relationship id fails validation, and only on write {#string-relationship-id}
+
+Payload rejects `invitation: "2793"` for a numeric-id relationship with *"invalid relationships:
+2793 0"* — a 400 that names the value and gives no hint that its **type** is the problem. Reads are
+unaffected (a filter is a query, not a validated write), so a panel built on `useParams` loads its
+list perfectly and only fails to create. Coerce at the client boundary; check it on the next
+relationship a client writes.
+
+---
+
+## Ops
+
+### Migration / push drift — ten migrations deep and biting {#migration-drift}
+
+Dev syncs the schema via `POSTGRES_PUSH`, so committed migrations show as *not run* while their
+columns already exist, and `payload migrate` against dev stops on an interactive data-loss prompt
+(which also hangs any non-interactive context). Reconcile before any deploy. Full detail and the
+two hard-won workarounds are in [`ops/migrations.md`](./ops/migrations.md).
+
+---
+
+## Hygiene
+
+### Dead scaffolding {#dead-scaffolding}
+
+Legacy pieces linger — `/testing-editor`, the starter `apps/docs`, and
+`apps/web/components/seragam/font-picker/item.tsx` hardcoding `http://localhost:3003` while the
+`FONT_SOURCE_URL` constant sits unused. Cheap cleanup that reduces confusion.
+
+### The HTML brief is a curated dashboard, not a mirror {#html-dashboard}
+
+`PROJECT_BRIEF.html` is now a hand-authored dashboard of **highlights** (summary, status board,
+roadmap, journey), sourced from `STATUS.md` / `ROADMAP.md` / `journey.md`. It no longer tries to
+mirror the whole brief, which is what made the old full-mirror sync expensive. Re-sync its four
+source sections by hand after a material change; it will never need to track the domain model or
+this register.
