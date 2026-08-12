@@ -162,3 +162,30 @@ byte arrays across the Playwright bridge, which exhausted the Node heap.
 → [RISKS: compression-best-effort](./RISKS.md#compression-best-effort) ·
 [storage-understates-disk](./RISKS.md#storage-understates-disk) ·
 [`compliance/iso-27001-27701-roadmap.md`](./compliance/iso-27001-27701-roadmap.md)
+
+## 2026-08-12 · Video, by embed — and a core component that never rendered
+
+Asked as "compress video to WebM before upload, cap it at 100 MB". Video turned out not to be
+supported at all — `mimeTypes` excludes `video/*`, `MEDIA_KINDS` is a closed enum without it, and the
+upload ceiling is 25 MB — and self-hosting does not fit: the Free tier is **50 MB total**, so one
+100 MB file is twice the whole allowance, and with no CDN every guest would stream it from a single
+container. Client-side WebM transcoding is worse than it sounds: `ffmpeg.wasm` needs
+`SharedArrayBuffer`, which needs COOP/COEP headers, which would break the font service that published
+invitations depend on. So video is delivered by **embed**, which costs nothing and gives guests
+adaptive streaming we could not match. The reasoning is parked in `ROADMAP.md` rather than lost.
+
+**The find was that GrapesJS's own `video` component does not render headlessly.**
+`ComponentVideoView.updateSrc` ends `videoEl.src = src` — the canvas DOM, never the model. So a saved
+project holds `provider` + `videoId` and no URL, and a published page emits
+`<iframe allowfullscreen></iframe>` with nothing to load: the video plays perfectly for the designer
+and shows an empty box to every guest. Exactly ADR 0007's shape, in a component nobody wrote. Fixed
+with a runtime plugin that copies the resolved URL onto the model — the URL builders live on the model
+prototype, so they work headlessly — running in all three environments so it also repairs projects
+saved earlier. Pinned by a unit test whose first case asserts the *broken* behaviour without the
+plugin, and by a published-page assertion on a fixture deliberately stored without a src.
+
+Two smaller things: the block's `class: "w-full"` was silently dropped all along (GrapesJS wants
+`classes: [...]`), and `rel` defaults to `1`, so YouTube was set to suggest other channels' videos at
+the end of somebody's wedding video. Also fixed a live bug found on the way: dragging an **audio**
+file onto the canvas created an `image` component pointing at an `.mp3`.
+→ [RISKS: embedded-video-third-party](./RISKS.md#embedded-video-third-party)

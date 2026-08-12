@@ -49,6 +49,29 @@ Widening the sum is not a bug fix — it would retroactively push teams past lim
 inside — so it needs a decision and, if the basis changes, a matching move of the published limits.
 → [RISKS: storage-understates-disk](./RISKS.md#storage-understates-disk)
 
+### Self-hosted video — deliberately not built
+
+Asked for as "compress video to WebM before upload, cap it at 100 MB". It is **not** built, and the
+reasons are worth keeping because they are all still true:
+
+- **The plan economics do not allow it.** The Free tier is `storageMb: 50`, advertised as *"50 MB
+  penyimpanan aset"* — one 100 MB file is twice the entire allowance. The cheapest paid tier
+  (Personal, Rp 49.000, 1 GB) holds ten.
+- **There is no CDN and no object storage.** Media is local disk on the API container
+  (`staticDir: 'media'`, bind-mounted). Every guest would stream the whole file from that one box —
+  100 guests × 100 MB is 10 GB of egress per invitation.
+- **Client-side WebM transcoding does not work on the target devices.** `ffmpeg.wasm` is a 25–30 MB
+  download whose threaded build needs `SharedArrayBuffer`, which needs `COOP`/`COEP` headers — and
+  those would break every cross-origin subresource without a CORP header, including the
+  `apps/font-source` service that published invitations depend on. WebCodecs needs a demuxer *and* a
+  muxer bolted on with uneven mid-range Android support; `MediaRecorder` takes at least the video's
+  own runtime with the tab foregrounded.
+- **A server-side transcode has nowhere to run** — no queue, no scheduler, no worker (the standing
+  constraint at the top of this file), so it would block a request for minutes.
+
+Three things would have to land first: **object storage**, a **job queue**, and a **decision on plan
+storage and pricing**. Until then, video is delivered by embed — see [`STATUS.md`](./STATUS.md).
+
 ---
 
 ## Next — needs a foundation first

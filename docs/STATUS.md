@@ -24,6 +24,7 @@ kinds + the user privilege-escalation fix (`5ec695b`, `e80c2d3`).
 | Content fields (designer form → customer form) | reserved `content` data source, authoring panel, bind-to-field UI, render-time merge |
 | Invitation create & publish | copy-on-use, publish/unpublish, env-consistent shared render |
 | Auth & roles | cookie sessions, proactive refresh + in-place re-login, server guards, SSR-as-user; role-gated nav; `users` CRUD access closed (`e80c2d3`) |
+| Video | **embed only** — the Video block defaults to a YouTube **no-cookie** player (`rel=0`, no related-video suggestions); Vimeo and direct-URL sources also selectable. Nothing is uploaded, stored or transcoded: `media.upload.mimeTypes` still excludes `video/*` on purpose. Self-hosting is [deliberately not built](./ROADMAP.md) |
 | Assets (private / team / platform) | team-scoped `media` + access control, one shared library UI across editor sidebar, picker dialog and `/media`; **JPG/PNG converted to WebP in the browser** and capped at 2048 px (2560 for the platform library) before upload, with derivatives inheriting the format; **camera metadata (including GPS) stripped server-side** for every image, which is a stated control on `/security` |
 | Fonts, versioning | font service, drafts + versions |
 | Teams / spaces | personal + shared spaces, switcher, `/teams` member management; a shared team is **bought**, not created; runs on a **team** plan while a personal space runs on an **individual** one |
@@ -37,7 +38,7 @@ kinds + the user privilege-escalation fix (`5ec695b`, `e80c2d3`).
 | Designer marketplace | listing lifecycle with admin review; three sale models behind one entitlement check per kind; server-side copy-on-use; indexable `/marketplace`; purchase → licence; earnings report |
 | Sellable blocks & packs | save any section as a block, sell alone or in a pack; anyone saves, only a designer sells; bought inside the canvas; pack membership resolved live |
 | Editor specification | `EDITOR_SPEC` — enumerations interpolated from live registries, worked example tested twice |
-| Automated tests | 371 API integration · 150 editor unit · 43 Playwright |
+| Automated tests | 371 API integration · 157 editor unit · 44 Playwright |
 
 ## Partial
 

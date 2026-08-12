@@ -131,8 +131,8 @@
     <div class="grid stats">
       <div class="stat"><div class="n">4</div><div class="l">apps in the monorepo</div></div>
       <div class="stat"><div class="n">371</div><div class="l">API integration tests</div></div>
-      <div class="stat"><div class="n">150</div><div class="l">editor unit tests</div></div>
-      <div class="stat"><div class="n">43</div><div class="l">Playwright journeys</div></div>
+      <div class="stat"><div class="n">157</div><div class="l">editor unit tests</div></div>
+      <div class="stat"><div class="n">44</div><div class="l">Playwright journeys</div></div>
     </div>
     <div class="card" style="margin-top:16px">
       <h3>Architecture</h3>
@@ -171,6 +171,7 @@
       <div class="item s-built"><h4><span class="dot"></span>Legal &amp; trust surface<span class="tag">Built</span></h4><p>9 documents from one registry; UU PDP-first, GDPR-structured.</p></div>
       <div class="item s-built"><h4><span class="dot"></span>Editor specification<span class="tag">Built</span></h4><p>EDITOR_SPEC — enumerations interpolated from live registries.</p></div>
       <div class="item s-built"><h4><span class="dot"></span>Per-team storage quota<span class="tag">Built</span></h4><p>Enforced on upload <b>and</b> file replacement, metered from media.filesize by the same function that draws the bar on /billing.</p></div>
+      <div class="item s-built"><h4><span class="dot"></span>Embedded video<span class="tag">Built</span></h4><p>YouTube (no-cookie by default) or Vimeo, pasted as a link. Nothing uploaded, stored or transcoded &mdash; self-hosting does not fit a 50&nbsp;MB free tier with no CDN.</p></div>
       <!-- Partial -->
       <div class="item s-partial"><h4><span class="dot"></span>AI template generation<span class="tag">Partial</span></h4><p>All four stages run end to end via API key or the claude CLI. Persist writes a private, unreviewed template. Still: repair loop, thumbnails, operator UI.</p></div>
       <div class="item s-partial"><h4><span class="dot"></span>Notifications<span class="tag">Partial</span></h4><p>In-app works end to end: a bell with an unread badge, five triggers, /notifications. Email does <b>not</b> send — no mail transport; the toggle records a preference and says &ldquo;Not sending yet&rdquo;.</p></div>
@@ -232,6 +233,7 @@
         <li><span class="date">2026-08-12</span><b>Plan kinds + a privilege-escalation fix</b><p>Plans typed individual vs team; closed a hole that let any customer PATCH themselves to admin.</p></li>
         <li><span class="date">2026-08-12</span><b>In-app notifications</b><p>A bell with an unread badge on every panel screen, five triggers, one notify() seam. Email is a deliberate typed no-op with a stored preference — nothing claims a send.</p></li>
         <li><span class="date">2026-08-12</span><b>WebP compression + EXIF stripping</b><p>Images convert in the browser and are capped at 2048px before upload. Found and closed a real leak: originals were stored byte-for-byte with their camera GPS intact and served publicly.</p></li>
+        <li><span class="date">2026-08-12</span><b>Video by embed</b><p>YouTube/Vimeo instead of hosting. Found that GrapesJS's core video component writes its embed URL to the canvas DOM only &mdash; so it played for the designer and showed an empty box to every guest.</p></li>
       </ul>
     </div>
     <p class="muted">Full milestone log with links: <code>docs/journey.md</code>.</p>

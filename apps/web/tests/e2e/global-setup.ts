@@ -351,6 +351,19 @@ const projectFromAssembler = () =>
         ],
       },
       { type: "srg-comp-gift-1" },
+      // Seeded the way a designer's editor saves it: `provider` + `videoId` and
+      // **no resolved src**, because GrapesJS writes the embed URL to the canvas
+      // DOM only. So this is the legacy/hard case — if `PluginVideoEmbed` does not
+      // run at render time, the published page emits an iframe with nothing to
+      // load and the guest sees an empty box.
+      {
+        type: "video",
+        provider: "ytnc",
+        videoId: "aqz-KE-bpKQ",
+        rel: 0,
+        modestbranding: 1,
+        classes: ["w-full", "aspect-video"],
+      },
     ],
   });
 

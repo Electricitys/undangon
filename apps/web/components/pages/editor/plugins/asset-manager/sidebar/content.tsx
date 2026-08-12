@@ -39,6 +39,9 @@ export const AssetManagerSidebarContent: FC<AssetState> = ({
             id: String(asset.id),
             src: asset.url as string,
             name: asset.alt || (asset.filename as string),
+            // Threaded through so `dragAssetStart` can refuse a non-image rather
+            // than turning it into a broken `image` component.
+            mimeType: asset.mimeType ?? undefined,
           },
           event.nativeEvent,
         )

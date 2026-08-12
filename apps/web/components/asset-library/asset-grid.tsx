@@ -42,6 +42,17 @@ export type AssetGridProps = {
 };
 
 /** Audio uploads have no `sizes`; images get the 400x300 derivative, not the original. */
+/**
+ * The tile image.
+ *
+ * Falls back to `asset.url` because non-images have no `sizes` — Payload only
+ * derives variants for what sharp can process. That fallback is safe only while
+ * every non-audio row is an image: **a video row would render
+ * `<img src="….webm">`**, because `isAudio` would be false and the `!thumbnail`
+ * escape hatch never fires on a truthy url. Unreachable today (video is not an
+ * accepted mime type) and left alone for that reason — see the note in
+ * `to-gjs-asset.ts`.
+ */
 const thumbnailFor = (asset: Media): string | null =>
   asset.sizes?.thumbnail?.url || asset.url || null;
 

@@ -66,6 +66,30 @@ test.describe("An assembled template", () => {
     expect(html).toContain("Bank BCA");
   });
 
+  /**
+   * The published-page half of the video-embed fix.
+   *
+   * `video-embed.test.ts` covers the serialization in isolation; this covers the
+   * only claim that matters — that the resolved URL survives the *whole* pipeline:
+   * the headless renderer, the runtime plugins, the server-side Tailwind compile
+   * and `dangerouslySetInnerHTML`. The fixture is stored with no `src` on purpose,
+   * so a missing plugin shows up here as a missing attribute rather than as
+   * nothing at all.
+   */
+  test("resolves an embedded video's URL on the published page", async ({
+    request,
+  }) => {
+    const html = await (await request.get(`/i/${assembled.slug}`)).text();
+
+    expect(html).toContain("youtube-nocookie.com/embed/aqz-KE-bpKQ");
+    // The privacy-preserving host, and not the tracking one.
+    expect(html).not.toContain("www.youtube.com/embed");
+    // `rel=0` stops YouTube suggesting other channels' videos when the clip ends;
+    // GrapesJS defaults it to 1, so this pins the block's override.
+    expect(html).toContain("rel=0");
+    expect(html).toContain("modestbranding=1");
+  });
+
   test("loads the font it declared", async ({ request }) => {
     const html = await (await request.get(`/i/${assembled.slug}`)).text();
     expect(html).toContain("@font-face");

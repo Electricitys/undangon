@@ -230,6 +230,21 @@ the only reason `/security` and `/privacy-policy` are allowed to mention it. If 
 removed, those claims must come out in the same change — `media.int.spec.ts` → *"strips camera
 metadata from an uploaded image"* is what fails.
 
+### An embedded video is a third-party request we do not control {#embedded-video-third-party}
+
+Video is delivered by embed, so when a guest opens an invitation carrying one, their browser talks to
+YouTube or Vimeo directly. We never send those providers data, and they are **not** sub-processors —
+adding them to `/sub-processors` would wrongly trigger the DPA's 30-day-notice machinery for a
+relationship that does not exist. But the request happens on page load, before any consent, and what
+it sets is governed by the provider's policy rather than ours.
+
+Two things bound it, and neither is a guarantee. The Video block defaults to
+`provider: "ytnc"` — youtube-nocookie, which sets no tracking cookies until playback — and the cookie
+policy already tells customers plainly that embedded content can set its own cookies and that the way
+to avoid it entirely is not to add the block. **A designer can switch the provider to plain `yt` or
+`vi` at any time**, which is why no page claims the no-cookie player as a control: it is a default,
+not an enforcement. Making it one would mean removing the other providers.
+
 ### Re-encoding to sRGB is silent and irreversible {#srgb-conversion}
 
 A 2D canvas is sRGB, so a Display-P3 photo has its saturated reds and greens clipped on the way

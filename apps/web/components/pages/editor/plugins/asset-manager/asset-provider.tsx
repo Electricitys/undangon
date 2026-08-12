@@ -1,6 +1,7 @@
 // asset-provider.tsx
 import type { Editor, Block } from "grapesjs";
 import { useEditor } from "@grapesjs/react";
+import { toast } from "sonner";
 import {
   useCallback,
   useEffect,
@@ -20,6 +21,11 @@ export interface CustomAsset {
   id: string;
   src: string;
   name?: string;
+  /**
+   * Needed to decide *what kind of component* to create on drop. Without it every
+   * asset became an `image` — see `dragAssetStart`.
+   */
+  mimeType?: string;
   [key: string]: unknown;
 }
 
@@ -101,6 +107,24 @@ export const AssetProvider = function ({
 
       const dragAssetStart: AssetState["dragAssetStart"] = (asset, ev) => {
         if (!blocksApiRef.current) return;
+
+        // Only images become a component on drop. This used to be unconditional,
+        // so dragging an audio file onto the canvas created an `image` component
+        // pointing at an `.mp3` — a permanently broken image with no way back
+        // except deleting the node.
+        //
+        // Refusing is the honest behaviour rather than a fallback, because there
+        // is no standalone audio component to fall back *to*: background music is
+        // a hardcoded child of the Cover block (`cover-block.tsx`), and the way to
+        // point it at a file is to select that layer and *click* an asset, which
+        // `applyToSelection` in the sidebar already handles.
+        if (asset.mimeType && !asset.mimeType.startsWith("image/")) {
+          toast.info(
+            "Only images can be dropped onto the canvas. To set background music, select the Cover block's audio layer and click the file instead.",
+          );
+          return;
+        }
+
         const tempId = `__jit-asset-${asset.id}-${Date.now()}`;
         tempBlockIdRef.current = tempId;
 

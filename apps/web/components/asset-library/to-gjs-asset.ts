@@ -22,6 +22,15 @@ export type GjsAssetInput = {
 export const toGjsAsset = (media: Media): GjsAssetInput => ({
   src: media.url ?? "",
   name: media.alt || media.filename || undefined,
+  // Audio or image, with no third case — which is correct only because
+  // `media.upload.mimeTypes` is `['image/*','audio/*']`. **A video row would be
+  // typed `image` here**, and would then show up in the CSS background-image
+  // picker. Left as-is deliberately: no such row can exist today, so a fix would
+  // be untestable code guarding an impossible state. If video upload is ever
+  // added (see `docs/ROADMAP.md` — "Self-hosted video"), this line and the
+  // thumbnail fallback in `asset-grid.tsx` are the two places that must change
+  // first. Embedded video does not go through here at all; it is a `video`
+  // component with a provider URL, never a `media` row.
   type: media.mimeType?.startsWith("audio/") ? "audio" : "image",
   mimeType: media.mimeType ?? undefined,
   assetId: media.id,
