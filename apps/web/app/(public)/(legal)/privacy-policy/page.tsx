@@ -91,6 +91,22 @@ export default function PrivacyPolicyPage() {
                 is the service.
               </p>
               <p>
+                One thing we deliberately do <strong>not</strong> keep. A photo
+                taken on a phone usually carries hidden metadata — the device, the
+                exact moment, and often the location, accurate enough to identify
+                a home. Because a published invitation is a public page, that data
+                would otherwise be readable by anyone who opened it, about
+                everyone in the photograph and not only about you.{" "}
+                <strong>
+                  We strip it: uploaded images are re-encoded and their camera
+                  metadata is discarded.
+                </strong>{" "}
+                Images chosen through the editor are converted in your browser
+                first, so it never reaches us. We do not read this data, store it,
+                or use it for anything — see{" "}
+                <Link href="/security">Security</Link>.
+              </p>
+              <p>
                 If you add a gift section (<em>kado digital</em>), that content
                 includes the <strong>bank or e-wallet account details you type
                 into it</strong>. Two things follow, and both are worth being

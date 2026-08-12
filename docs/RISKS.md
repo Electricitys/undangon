@@ -196,15 +196,48 @@ is stored as `4_900_000`, and mis-reading that is a 100× pricing error.
 `teamUsage` and `enforceStorageQuota` both sum `media.filesize`, which is the **uploaded original
 only**. Payload also writes a `thumbnail`/`card`/`tablet` variant per image, and `media-thumbnails`
 rows (one derived canvas snapshot per invitation, template and block, replaced in place) carry no
-`team` and are not metered at all. Measured on the dev library, actual bytes on disk were **2.1×** the
-metered figure — and for a small image the 400×300 thumbnail can be *larger* than the original.
+`team` and are not metered at all.
 
-So a team on a 1 MB allowance may be costing several times that. This is deliberately **not** "fixed"
-by widening the sum: doing so would retroactively push existing teams past limits they are already
-inside and break uploads for paying customers, which makes it a **pricing decision** rather than a
-bug — decide the basis (originals, or all bytes written) and, if it changes, migrate limits with it.
-Whatever is chosen, `teamUsage` must stay the one function both the meter and the gate call, or
-`/billing` and the hook will disagree.
+**The multiplier is size-dependent, not a constant — do not quote a single number.** The derivatives
+are fixed-dimension, so they dominate a small upload and are marginal on a large one. Measured: on a
+dev library of small images, disk was **2.1×** the metered figure (a 400×300 thumbnail came out
+*larger* than a 2 KB original); on a 12 MP photo the three derivatives are about **1.03×** the
+original. Client-side WebP moved the ratio *up* — to roughly **1.3×** on that photo — because it
+shrinks the original far more than the already-small derivatives. The absolute bytes fell sharply in
+both cases; only the ratio rose.
+
+So the amount a team costs beyond its allowance depends on what it uploads. This is deliberately
+**not** "fixed" by widening the sum: doing so would retroactively push existing teams past limits
+they are already inside and break uploads for paying customers, which makes it a **pricing decision**
+rather than a bug — decide the basis (originals, or all bytes written) and, if it changes, migrate
+limits with it. Whatever is chosen, `teamUsage` must stay the one function both the meter and the gate
+call, or `/billing` and the hook will disagree.
+
+### Image compression is best-effort; the metadata strip is not {#compression-best-effort}
+
+Two different guarantees, and conflating them would be a mistake in opposite directions.
+
+**Size savings are best-effort.** `compressImageForUpload` bails — returning the original untouched —
+on a browser that cannot encode WebP, on one whose `createImageBitmap` ignores its options bag, on
+GIF/SVG/WebP/AVIF, on anything under 100 KB, above 40 MP, or whose WebP does not come out at least
+10% smaller. So byte reduction must **not** be modelled as a guaranteed cost saving in pricing or
+capacity planning. It is also silent by design: a bail-out is a correct outcome and the UI does not
+report one.
+
+**The metadata strip *is* a control**, because it happens server-side in
+`Media.upload.resizeOptions` and therefore covers API-key uploads the browser never touches. That is
+the only reason `/security` and `/privacy-policy` are allowed to mention it. If that option is ever
+removed, those claims must come out in the same change — `media.int.spec.ts` → *"strips camera
+metadata from an uploaded image"* is what fails.
+
+### Re-encoding to sRGB is silent and irreversible {#srgb-conversion}
+
+A 2D canvas is sRGB, so a Display-P3 photo has its saturated reds and greens clipped on the way
+through — visible on florals and skin tones, which is the subject matter here. **The original is never
+retained**, so this cannot be undone. A `display-p3` canvas was considered and rejected: `toBlob`
+gives no guarantee an ICC profile is embedded, so wide-gamut pixels would be reinterpreted as sRGB
+downstream, which is wrong colours rather than clipped ones. The platform library uses quality 0.9 to
+soften it on the one surface where a designer would notice.
 
 ### Notifications are written outside the caller's transaction {#notify-out-of-transaction}
 

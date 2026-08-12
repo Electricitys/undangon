@@ -210,6 +210,14 @@ export default function SecurityPage() {
                   URL cannot be guessed from the name you gave it.
                 </li>
                 <li>
+                  Uploaded images are re-encoded on arrival, and{" "}
+                  <strong>camera metadata is not kept</strong> — including any
+                  location a phone recorded when the photo was taken. Images
+                  chosen through the Undangon editor are also converted in your
+                  browser before they are sent, so that data does not leave your
+                  device at all.
+                </li>
+                <li>
                   Documents keep up to <strong>10 versions</strong>, so an
                   accidental edit can be rolled back without a restore from
                   backup.

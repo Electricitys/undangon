@@ -129,3 +129,36 @@ replacement past the cap is refused, and an `alt` rename at the cap still works.
 recorded what the meter does *not* count — derived image variants and `media-thumbnails`, together
 2.1× the metered bytes on the dev library — as a pricing decision rather than a bug.
 → [RISKS: storage-understates-disk](./RISKS.md#storage-understates-disk)
+
+## 2026-08-12 · Images compress to WebP in the browser — and stop carrying GPS
+
+JPG/PNG uploads are now decoded, capped at 2048 px on the long edge and re-encoded as WebP before
+they leave the device; a 12 MP phone photo lands a fraction of its original size, and the storage
+quota and `/billing` meter pick it up for free because `filesize` is the post-transform count. It
+goes in `useAssetLibrary().upload()` — the only place `_file` is set — so every surface, and any
+future caller, inherits it by construction.
+
+The upload limit was the sharpest find on the way in: `maxSize: 8 MB` was rejecting files **before**
+`handleDrop` ran, i.e. turning away exactly the photos the feature exists to shrink. It is now 25 MB
+in, 8 MB enforced on the *result*, with a real server-side ceiling behind it — `proxy.ts` is a
+rewrite, so the dropzone had been the only limit in the stack.
+
+**The privacy finding was the strongest argument, and it was not the one we started with.** Payload
+only routes a file through sharp when one of `resizeOptions`/`formatOptions`/`trimOptions`/
+`constructorOptions` is set, and `media` set none — so a JPEG was stored byte-for-byte with its EXIF
+intact and served from the deliberately-open static route. Proven, not assumed: a 5,227-byte fixture
+came back out at 5,227 bytes still leaking its device model. Adding `resizeOptions` makes sharp run,
+which auto-orients and drops metadata, and *that* is what turned this into a control the public pages
+may state — client-side stripping alone could never cover an API-key upload, which is why the server
+option had to land before a word changed on `/security`. The justification that matters is
+third-party: a customer who obtained consent to publish a photograph of a guest did not obtain
+consent to publish where that guest stood.
+
+Rejected along the way: top-level `formatOptions` (it would have quietly stopped the incompressible-
+noise fixture tripping the 1 MB storage-quota test — the test would have kept passing while testing
+nothing); a `display-p3` canvas (`toBlob` guarantees no ICC profile, so wide-gamut pixels would be
+reinterpreted as sRGB — wrong colours rather than clipped ones); and marshalling test fixtures as
+byte arrays across the Playwright bridge, which exhausted the Node heap.
+→ [RISKS: compression-best-effort](./RISKS.md#compression-best-effort) ·
+[storage-understates-disk](./RISKS.md#storage-understates-disk) ·
+[`compliance/iso-27001-27701-roadmap.md`](./compliance/iso-27001-27701-roadmap.md)

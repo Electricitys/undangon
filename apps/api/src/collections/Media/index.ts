@@ -32,6 +32,37 @@ export const Media: CollectionConfig = {
     ],
     adminThumbnail: 'thumbnail',
     mimeTypes: ['image/*', 'audio/*'],
+    /**
+     * **This exists to strip camera metadata, not to resize.**
+     *
+     * Payload only routes a file through sharp when `fileHasAdjustments` is true —
+     * which requires one of `resizeOptions`, `formatOptions`, `trimOptions` or
+     * `constructorOptions` to be set — or when the type is animated (gif/webp/avif).
+     * With none of them set, a JPEG or PNG original was stored **byte-for-byte as
+     * uploaded**: a 5,227-byte fixture came back out at 5,227 bytes with its EXIF
+     * intact, leaking the device model and, on a real phone photo, GPS coordinates
+     * accurate to the doorstep — and that exact file is served to anyone holding the
+     * invitation link, because the static route is deliberately open.
+     *
+     * Setting this makes sharp run, and sharp `.rotate()`s from EXIF and then drops
+     * metadata unless `withMetadata` is set, which it deliberately is not. That is
+     * what turns metadata stripping into a *control* rather than a browser-dependent
+     * side effect of the client-side WebP conversion — which cannot cover an
+     * API-key upload, and therefore could not be claimed on a public page. See
+     * `/security`'s data-handling section and the ISO roadmap entry.
+     *
+     * **4096, not the client's 2048.** This is a runaway guard, not the compression
+     * policy: the browser already caps customer uploads at 2048 and the platform
+     * library at 2560, and a server cap below 2560 would silently re-downscale the
+     * curated art an admin deliberately kept larger. `withoutEnlargement` means a
+     * normal upload is resized not at all — only re-encoded.
+     */
+    resizeOptions: {
+      width: 4096,
+      height: 4096,
+      fit: 'inside',
+      withoutEnlargement: true,
+    },
   },
   access: {
     read: canReadMedia,

@@ -1,5 +1,5 @@
 import { Media, Template } from '@/payload-types'
-import { base64ToFileBuffer } from '@/utils/base64-to-file-constructor'
+import { base64ToFileBuffer, extForMime } from '@/utils/base64-to-file-constructor'
 import { generateId } from '@/utils/generate-id'
 import { userCanManageContent } from '@/utils/content-access'
 import { authNormalize } from '@/utils/user-normalize'
@@ -78,8 +78,11 @@ export const TemplatesUpdateByIdHandler: PayloadHandler = async (req) => {
 
     let thumbnailAsset = template.thumbnailAsset as Media
     if (typeof data.thumbnailAsset !== 'undefined' && data.thumbnailAsset) {
-      const fileName = `${data.slug || template.slug}_thumbnail_${generateId()}.jpeg`
+      // Decode first: the extension follows the client's data-URL mime rather
+      // than being hardcoded, so switching the editor's canvas format does not
+      // leave a `.jpeg` name on WebP bytes.
       const fileAsset = base64ToFileBuffer(data.thumbnailAsset)
+      const fileName = `${data.slug || template.slug}_thumbnail_${generateId()}.${extForMime(fileAsset.mimetype)}`
 
       if (thumbnailAsset) {
         thumbnailAsset = await payload.update({

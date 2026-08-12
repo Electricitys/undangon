@@ -3,9 +3,12 @@ import { describe, it, beforeAll, expect, afterAll } from 'vitest'
 import { Media, MediaThumbnail, Team, User } from '@/payload-types'
 import { canReadMedia } from '@/collections/Media/access'
 import { ensurePersonalTeam } from '@/utils/ensure-personal-team'
+import sharp from 'sharp'
 import {
   audioFile,
   createTestUser,
+  exifImageFile,
+  readStoredFile,
   deleteDocs,
   deleteTagsBySlug,
   deleteUsers,
@@ -48,6 +51,47 @@ describe('Media Service', () => {
     expect(media.sizes?.thumbnail?.url).toBeTruthy()
     expect(media.sizes?.card).toBeDefined()
     expect(media.sizes?.tablet).toBeDefined()
+  })
+
+  /**
+   * The privacy control behind the claim on `/security`.
+   *
+   * This is not decoration. Payload only routes a file through sharp when
+   * `fileHasAdjustments` is true, which needs one of `resizeOptions` /
+   * `formatOptions` / `trimOptions` / `constructorOptions` set on the collection.
+   * With none of them set — which was the case until this control shipped — a JPEG
+   * was stored byte-for-byte with its EXIF intact, and the static file route is
+   * deliberately open, so a wedding photo's GPS coordinates were served to anyone
+   * holding the invitation link.
+   *
+   * If `resizeOptions` is ever removed from `Media.upload`, this fails — which is
+   * the point, because a public page would then be promising a control that no
+   * longer exists.
+   */
+  it('strips camera metadata from an uploaded image', async () => {
+    const fixture = await exifImageFile()
+    // The fixture genuinely carries EXIF, or the assertion below proves nothing.
+    expect((await sharp(fixture.data).metadata()).exif).toBeTruthy()
+
+    const uploaded = await payload.create({
+      collection: 'media',
+      file: fixture,
+      data: { alt: 'exif bearing' },
+      user,
+    })
+    createdMedia.push(uploaded.id)
+
+    const stored = await readStoredFile(uploaded.filename)
+    const metadata = await sharp(stored).metadata()
+
+    expect(metadata.exif).toBeFalsy()
+    // Dimensions must be untouched: this control re-encodes, it does not resize
+    // anything under the 4096 guard.
+    expect(metadata.width).toEqual(1000)
+    expect(metadata.height).toEqual(800)
+    // And the format is unchanged — `resizeOptions` deliberately does not convert,
+    // which is why the PNG assertions elsewhere in this file still hold.
+    expect(uploaded.mimeType).toEqual('image/jpeg')
   })
 
   it('defaults owner to the acting user', async () => {

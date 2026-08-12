@@ -14,6 +14,15 @@ import { useSpace } from "@/components/providers/space-provider";
 import { useUser } from "@/components/pages/panel/auth-route";
 import { checkRBAC } from "@/components/providers/utils/check-rbac";
 import { ADMIN_ROLES } from "@/components/constants";
+import { renderBytes } from "@repo/ui/lib/utils";
+import {
+  compressImageForUpload,
+  fileLabel,
+  MAX_UPLOAD_BYTES,
+  PLATFORM_MAX_EDGE,
+  UPLOAD_MAX_EDGE,
+  type CompressImageResult,
+} from "@/components/utils/compress-image";
 import type { AssetTab, MediaKind } from "./types";
 
 export type UseAssetLibraryOptions = {
@@ -27,6 +36,15 @@ export type UseAssetLibraryOptions = {
   pageSize?: number;
 };
 
+export type UploadStage = "compressing" | "uploading";
+
+export type UploadOptions = {
+  /** Progress signalling for the dropzone. Compression is silent when omitted. */
+  onStage?: (stage: UploadStage) => void;
+  /** Fired only when a smaller file actually replaced the original. */
+  onCompressed?: (result: CompressImageResult) => void;
+};
+
 export type UseAssetLibraryResult = {
   assets: Media[];
   isLoading: boolean;
@@ -34,7 +52,7 @@ export type UseAssetLibraryResult = {
   isAdmin: boolean;
   /** Whether the signed-in user may upload to / delete from the current tab. */
   canManage: boolean;
-  upload: (file: File) => Promise<Media>;
+  upload: (file: File, opts?: UploadOptions) => Promise<Media>;
   update: (id: number, values: Partial<Pick<Media, "alt" | "kind">>) => Promise<void>;
   remove: (id: number) => Promise<void>;
   refetch: () => void;
@@ -125,7 +143,18 @@ export const useAssetLibrary = ({
   // `resourceAll` targets the resource-level prefix, which covers both.
   const invalidateAll = () => invalidate({ resource: "media", invalidates: ["resourceAll"] });
 
-  const upload = async (file: File): Promise<Media> => {
+  /**
+   * Upload one asset.
+   *
+   * **The single funnel, and the only place `_file` is set** — so compressing here
+   * makes "nothing reaches the API uncompressed" true by construction, for the
+   * `/media` page, both editor asset surfaces, the panel `type: "asset"` field and
+   * any future programmatic caller. Two dead-but-loaded upload surfaces exist
+   * (`packages/ui`'s `FileButton`, and the `type: "file"` branch in
+   * `form-input/index.tsx`); point either at this function and it inherits
+   * compression rather than quietly bypassing it.
+   */
+  const upload = async (file: File, opts?: UploadOptions): Promise<Media> => {
     // Publishing to the platform library is a different write: no team (the
     // library belongs to nobody) and an explicit kind, which is what the
     // Library tab's filters are built on. `scope` is admin-only at the *field*
@@ -134,12 +163,39 @@ export const useAssetLibrary = ({
       ? { scope: "platform", kind: uploadKind ?? "photo" }
       : { team: teamId };
 
+    // Derived from the *original* name, before any rename to `.webp`. `alt` is a
+    // human label, it is `required` server-side, and it is what the search box
+    // filters on — so it must read `IMG_4821`, not `IMG_4821.webp`.
+    const label = fileLabel(file.name);
+
+    opts?.onStage?.("compressing");
+    // Never throws and always returns something uploadable — a JPEG/PNG becomes a
+    // capped WebP, anything else (or any bail-out) comes back untouched.
+    // The platform library gets more headroom: curated art uploaded by an admin
+    // from a desktop, reused across many invitations.
+    const optimised = await compressImageForUpload(file, {
+      maxEdge: isLibrary ? PLATFORM_MAX_EDGE : UPLOAD_MAX_EDGE,
+      quality: isLibrary ? 0.9 : 0.82,
+    });
+    if (optimised.compressed) opts?.onCompressed?.(optimised);
+
+    // Checked here rather than in the dropzone for two reasons: it is the
+    // *compressed* size that matters, and a programmatic caller that never touches
+    // a dropzone is still bound by it.
+    if (optimised.file.size > MAX_UPLOAD_BYTES) {
+      throw new Error(
+        `${file.name} is still ${renderBytes(optimised.file.size)} after optimising — ` +
+          `the limit is ${renderBytes(MAX_UPLOAD_BYTES)}.`,
+      );
+    }
+
+    opts?.onStage?.("uploading");
     const { data } = await createAsset({
       values: {
         // `_file` is the data provider's convention for multipart uploads —
         // stripped from the body and passed to the SDK (see data-provider.ts).
-        _file: file,
-        alt: file.name,
+        _file: optimised.file,
+        alt: label,
         ...values,
       },
     });

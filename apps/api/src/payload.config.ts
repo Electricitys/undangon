@@ -125,6 +125,31 @@ export default buildConfig({
     // and the only one an admin cannot read (see `Notifications/access.ts`).
     Notifications,
   ],
+  /**
+   * The only server-side upload size limit there is.
+   *
+   * It is configured here rather than on the `media` collection because Payload's
+   * multipart parser is global: these options are spread straight into Busboy
+   * (`uploads/fetchAPI-multipart/processMultipart.js`), which is what gives
+   * `limits.fileSize` its meaning. `UploadConfig` on a collection has no `limits`
+   * key at all.
+   *
+   * Needed because `apps/web/proxy.ts` is a `NextResponse.rewrite`, not a buffering
+   * proxy, so nothing between the browser and the disk bounded an upload — the
+   * dropzone's client-side `maxSize` was the only ceiling in the stack, and it is
+   * a courtesy, not a control. 25 MB matches the dropzone's input ceiling, which
+   * was raised from 8 MB so that photos big enough to *need* compressing are no
+   * longer rejected before compression can run.
+   *
+   * `limits` is absent from `FetchAPIFileUploadOptions`' type despite
+   * `abortOnLimit`/`responseOnLimit` existing to describe its behaviour — a gap in
+   * Payload's types, not in Busboy, hence the cast.
+   */
+  upload: {
+    limits: { fileSize: 25 * 1024 * 1024 },
+    abortOnLimit: true,
+    responseOnLimit: 'That file is larger than the 25 MB upload limit.',
+  } as NonNullable<Parameters<typeof buildConfig>[0]['upload']>,
   editor: lexicalEditor(),
   // NOTE: there is deliberately **no `email` adapter here**, and nothing in the
   // product pretends otherwise. `notifications` are in-app only; the toggle on

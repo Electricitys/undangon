@@ -221,6 +221,56 @@ export const bulkyImageFile = async (
   return toFile(data, 'image/png', name)
 }
 
+/**
+ * Reads an upload back off disk.
+ *
+ * `staticDir: 'media'` is relative, and the suite runs with `apps/api` as its cwd,
+ * so this resolves the same way Payload's local storage does. Needed because the
+ * metadata assertion has to inspect the **stored bytes** — the returned document
+ * would happily report a mimeType and a filesize while still carrying a GPS block.
+ */
+export const readStoredFile = async (
+  filename?: string | null,
+): Promise<Buffer> => {
+  if (!filename) throw new Error('readStoredFile: no filename on the document')
+  const { readFile } = await import('node:fs/promises')
+  const path = await import('node:path')
+  return readFile(path.resolve('media', filename))
+}
+
+/**
+ * A JPEG carrying the EXIF a phone camera writes — including a GPS block.
+ *
+ * Exists for one assertion: that camera metadata does **not** survive into the
+ * stored file. Before `Media.upload.resizeOptions` was set, Payload skipped sharp
+ * entirely for JPEG/PNG and stored the upload byte-for-byte, so a wedding photo's
+ * GPS coordinates were served to anyone holding the invitation link. That claim now
+ * appears on `/security`, which means it needs a test that fails if the control is
+ * removed.
+ */
+export const exifImageFile = async (
+  name = `exif-${uid()}.jpg`,
+): Promise<UploadFile> => {
+  const data = await sharp({
+    create: { width: 1000, height: 800, channels: 3, background: { r: 200, g: 100, b: 60 } },
+  })
+    // The GPS IFD is what actually matters here — it is the section that carries a
+    // doorstep-accurate location — but sharp's `Exif` type only models IFD0/IFD1/
+    // ExifIFD, so it needs a cast. libvips writes the section regardless.
+    .withExifMerge({
+      IFD0: { Make: 'Apple', Model: 'iPhone 15 Pro' },
+      GPS: {
+        GPSLatitudeRef: 'N',
+        GPSLatitude: '1/1 29/1 0/1',
+        GPSLongitudeRef: 'E',
+        GPSLongitude: '124/1 50/1 0/1',
+      },
+    } as Parameters<ReturnType<typeof sharp>['withExifMerge']>[0])
+    .jpeg()
+    .toBuffer()
+  return toFile(data, 'image/jpeg', name)
+}
+
 /** Rejected by both upload collections' `mimeTypes`. */
 export const textFile = (name = `note-${uid()}.txt`): UploadFile =>
   toFile(Buffer.from('not an image', 'utf8'), 'text/plain', name)

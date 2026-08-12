@@ -119,9 +119,25 @@ export const UserEditor: FC<EditorWrapperProps> = ({
       el.getElementsByClassName("gjs-frame")[0] as HTMLIFrameElement
     ).contentDocument?.body as HTMLBodyElement;
 
+    // WebP at an explicit 0.8, and both halves of that matter.
+    //
+    // This travels as a **base64 data URL inside a JSON PATCH body**, so base64's
+    // 33% inflation lands on top of the image size — and it is the largest request
+    // the editor makes, fired on every save, publish and exit. A long scrolling
+    // invitation produces a very tall render, so these are not small.
+    //
+    // Previously the quality argument was omitted, so `toDataURL("image/jpeg")`
+    // used the browser default of ~0.92 — needlessly high for a thumbnail. On a
+    // canvas render (flat colour, large uniform areas, crisp text) WebP at 0.8 is
+    // typically 50-70% smaller than that.
+    //
+    // The server derives the stored filename from this data URL's mime prefix
+    // (`base64ToFileBuffer` → `extForMime`), so the extension here only has to
+    // agree with `mime`; it is never what lands on disk.
     const fileBase64 = await htmlToBase64(html, {
-      filename: `${slug}_thumbnail_${generateId()}.jpeg`,
-      mime: "image/jpeg",
+      filename: `${slug}_thumbnail_${generateId()}.webp`,
+      mime: "image/webp",
+      quality: 0.8,
     });
 
     // GrapesJS accumulates an `assets` collection as the user picks images;
