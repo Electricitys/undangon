@@ -47,7 +47,7 @@
  * free and nothing rewrites it.
  */
 
-import type { Editor } from "grapesjs";
+import type { Component, Editor } from "grapesjs";
 import {
   CONTENT_DS_ID,
   CONTENT_RECORD_ID,
@@ -100,53 +100,41 @@ export const contentFieldNameFromPath = (path: unknown): string | undefined => {
  * `editable: false`, so `__innerHTML` returns `content` and the RTE's
  * `syncContent` cannot drop the resolver on a double-click.
  *
- * ## An image column is **not** `type: "image"`, and that is not an oversight
+ * ## An image column is an ordinary `type: "image"`, bound through its `src` prop
  *
- * Everywhere else a bound image is a `type: "image"` whose `src` **prop** carries
- * the resolver (`applyImageBinding`). Inside a repeat that shape is broken, in two
- * ways that were measured rather than guessed:
+ * The same shape as every other bound image (`applyImageBinding`), and that is
+ * the point: there is one way to bind an image, inside a repeat or out of it.
  *
- * `ComponentImageView.updateSrc` does `model.addAttributes({ src:
- * model.getSrcResult() })` — the view writes the *resolved* string into the
- * model's **attributes**. The collection's rows are symbol instances, and it
- * overrides only `locked`, `layerable` and `__data_values` per instance
- * (`setCollectionStateMapAndPropagate`), so `attributes` is **shared**. Each row
- * resolves its own src correctly and then writes it to the same place, so the last
- * one wins:
+ * It has not always been. This used to be a plain `img` with `type: "default"`
+ * and the resolver in its `src` *attribute*, to escape
+ * `ComponentImageView.updateSrc` — one line, `model.addAttributes({ src:
+ * model.getSrcResult() })`, which writes each row's resolved src into `attributes`,
+ * a property collection rows **share**, so the last row overwrote all of them. The
+ * escape worked but cost the image type entirely: no asset manager, no resize
+ * handles, no `alt`, and a component labelled "Default" on the canvas.
+ *
+ * That view is now repaired at source — it writes the element rather than the
+ * model (see `plugins/DataSources/grapesjs-plugin.ts`) — so the reason to avoid
+ * `type: "image"` is gone. What makes the prop the right home for the resolver is
+ * that GrapesJS marks a *prop* holding a collection resolver as per-instance,
+ * measured:
  *
  * ```
- * per-instance getSrcResult() : ['/a.jpg', '/b.jpg', '/c.jpg']
- * attributes after the view   : ['/c.jpg', '/c.jpg', '/c.jpg']   ← every row, one picture
+ * per-row get('src')      : ['/a.jpg', '/b.jpg', '/c.jpg']
+ * per-row symbol override : ['locked', 'layerable', 'src']   ← `src`, per row
  * ```
  *
- * It is invisible in `getHtml()`, because `getAttrToHTML` lets the prop win in
- * *output* — so the published page is right and only the canvas is wrong, which is
- * exactly how it gets shipped. Worse, that resolved string is **saved**
- * (`attributes: { src: "/c.jpg" }`), and on the next load `ComponentImage`'s
- * constructor copies the attribute over the prop — the documented clobber.
- *
- * Binding the *attribute* on a `type: "image"` fixes nothing: `updateSrc` then
- * overwrites the resolver with whatever the empty prop resolves to. The view is
- * the problem, so the fix is to not have one — a plain `img` with the resolver in
- * its `src` attribute. Each instance resolves through its own `__data_values`,
- * which *is* overridden per instance, and the saved node keeps the resolver.
- *
- * What is given up: double-clicking the image no longer opens the asset manager.
- * That is correct rather than a loss — the image comes from the row's data, chosen
- * in the Sample tab or the customer's form, so replacing it with a static file
- * would only break the binding.
+ * The attribute is *not* a workable alternative on a `type: "image"`:
+ * `getAttrToHTML` overwrites `attr.src` from the prop, so an attribute-bound
+ * image publishes the placeholder SVG on every row.
  */
 const columnDefinition = (
   collectionId: string,
   sub: ContentSubFieldDef,
 ): Record<string, unknown> => {
   if (sub.control === "image") {
-    return {
-      tagName: "img",
-      // Explicitly `default`: a `ComponentImage` view is what breaks this. See above.
-      type: "default",
-      attributes: { src: repeatVariable(collectionId, sub.name) },
-    };
+    // The resolver goes in the `src` prop, never `attributes.src`. See above.
+    return { type: "image", src: repeatVariable(collectionId, sub.name) };
   }
 
   return {

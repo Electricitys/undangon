@@ -297,3 +297,65 @@ which the next load copies over the prop. Fixed by dropping `type: "image"` for 
 repeat: a plain `img` has no such view, so the resolver survives in the attribute and resolves per
 row. The regression now asserts the per-instance *attributes* differ, and was checked by reverting the
 shape and watching three tests fail.
+
+The same feature came back twice more, from one report: *"the logo duplicates, it renders the latest
+image."* Neither cause was the one the shape of the report suggested, and chasing the second one
+turned up a bug much larger than the one reported.
+
+The reported half was that the image simply was not bound — but the reason a designer could not
+*tell* was that binding one **hid itself**. Binding an image inside a repeat replaced the
+`type: "image"` component with a plain `img`, and `replaceWith` detaches the original, which was left
+selected — so the Properties panel went on describing a component no longer on the page. Worse,
+`type: "default"` inherits none of the image type's traits, so the replacement offered only Id and
+Title: no Source row, nothing to clear. Bind correctly, see no evidence of it.
+
+Then the user asked the obvious question nobody had: *why does it become a Default block at all?*
+The answer was one line of GrapesJS — `ComponentImageView.updateSrc`, which is
+`model.addAttributes({ src: model.getSrcResult() })`. It writes each row's resolved src into
+`attributes`, which collection rows **share**, so the last row overwrote all of them. Every
+workaround in this feature existed to route around that line.
+
+Measuring whether it could be fixed instead turned up the real bug. The poisoned attribute was being
+*saved*; `ComponentImage`'s constructor copies `attributes.src` over the `src` prop on load; and
+`ModelResolverWatcher.updateListeners` drops a key's resolver listener the moment that key is set to
+a plain string. Chained, that means **every image bound to a content field silently unbound itself on
+its second load** — repeat or not, published invitations included:
+
+```
+saved after view : {"attributes":{"src":"/hero.jpg"},"src":{…resolver}}
+reloaded, resaved: {"attributes":{"src":"/hero.jpg"}}      ← resolver gone
+html after data change: <img src="/hero.jpg"/>             ← no longer tracks
+```
+
+So the fix is at source: the view writes its own element instead of the model, holding the invariant
+that **an image model never carries a resolved `src` attribute**. The resolver moves to the `src`
+prop, which GrapesJS already marks per-instance for a collection row
+(`getSymbolOverride()` → `['locked','layerable','src']`) — the attribute is not a workable
+alternative on a real image, because `getAttrToHTML` overwrites `attr.src` from the prop and would
+publish the placeholder SVG on every row. A composed `updateAttributes` re-asserts `src` after the
+base class's `__clearAttributes()` wipes it, which is the half no headless test can see.
+
+That deleted the whole workaround — the hand-supplied trait list, the trait-resync sweep on load and
+selection, the third binding applier, the component swap and the selection chasing it — and gave the
+image type back: asset manager, resize handles, `alt`, the empty-state placeholder, and a component
+that says "Image". Documents in the old shape are migrated in `normalizeProjectData`, which runs
+before `grapesjs.init` and so before the constructor can do its damage. Documents already past the
+unbind are **not** recoverable — the resolver is no longer in the JSON — and have to be re-bound by
+hand.
+
+The verification trap is worth recording, because this feature has now fallen into it twice: the bug
+produces **correct published HTML and a wrong canvas**, since `getAttrToHTML` lets the prop win in
+output. No assertion on rendered markup can see it. The regression test is instead that no row's
+model carries a `src` attribute after the shipped view method has been driven against a stub element.
+
+The second finding was real but unrelated, and the reporter had guessed it: a repeat stores one item
+and renders N clones, so **every row published the template's ids verbatim** — three elements
+answering to `#iimh`. Invalid HTML, and invalid quietly: `getElementById` and every `#anchor` resolve
+to row 1. It cannot be fixed on the models, because the rows are symbol instances sharing one ccid
+*and* `attributes` — writing an id onto row 2 writes it onto rows 1 and 3. They only become distinct
+things once serialized, so the rename happens on the rendered string, stated as "occurrences 2..N of
+any id get a suffix" rather than reaching into collection internals. Styles are **mirrored** onto the
+new ids, never moved: `componentFirst: true` means `#id` is what the Style Manager writes, so
+renaming alone would have traded invalid markup for rows 2..N losing every style. The mirror builds
+rule models directly — `Css.addRules` needs the browser's CSSOM and returns an empty array headless,
+silently, the same trap as `DOMParser` being absent in Node.

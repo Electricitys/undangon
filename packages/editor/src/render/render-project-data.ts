@@ -4,6 +4,7 @@ import { pluginsForEnv } from "../helper/plugins-for-env";
 import { withContentValues } from "../content-fields";
 import { withGuestValues, type GuestValues } from "../guest-fields";
 import { HEADLESS_RENDER_OPTIONS } from "../components/Editor/constants/default-options";
+import { mirrorRulesForRenamedIds, withUniqueIds } from "./repeat-row-ids";
 
 export type RenderEnv = "preview" | "production";
 
@@ -51,11 +52,20 @@ export function renderProjectData(
     ...(opts.env === "preview" ? { devicePreviewMode: true } : {}),
   });
 
-  const html = editor.getHtml({
+  const rendered = editor.getHtml({
     asDocument: false,
     tag: "div",
     keepInlineStyle: true,
   });
+
+  // A repeat renders N clones of one stored item, so every row emits the
+  // template's ids. Renaming has to happen on the string — the rows share one
+  // component identity until they are serialized — and the styles that were
+  // written against those ids have to be mirrored onto the new ones before
+  // `getCss` reads them. See `repeat-row-ids.ts`.
+  const { html, renamed } = withUniqueIds(rendered);
+  mirrorRulesForRenamedIds(editor, renamed);
+
   const css = editor.getCss({ keepUnusedStyles: true }) ?? "";
 
   return { html, css };

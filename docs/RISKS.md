@@ -160,6 +160,24 @@ fragment carries no field definitions, so the buyer has nothing to repeat over),
 *component* (gift accounts) does not, and those shipped without it. Check which a "repeatable"
 request actually is.
 
+### Some already-saved image bindings are gone and cannot be migrated {#lost-image-bindings}
+
+Until the `updateSrc` override landed, `ComponentImageView` wrote each render's resolved src into the
+model's `attributes`, that got saved, and the next load copied it over the `src` prop — which drops
+the resolver's listener, because `ModelResolverWatcher.updateListeners` only re-registers keys whose
+value is still a resolver. So **every image bound to a content field silently unbound itself on its
+second load**, published invitations included: the picture freezes at whatever it resolved to once
+and stops tracking the field.
+
+`normalizeProjectData` migrates the documents saved *once* — the resolver is still in their JSON
+next to the stale attribute. A document that has been opened again since is **not recoverable**: the
+resolver is no longer stored anywhere, and nothing can tell a frozen binding from an image that was
+always static. Those have to be re-bound by hand.
+
+There is no inventory of which documents are affected. If it matters, the query is "images whose
+`attributes.src` is a string and which sit inside a `data-collection`, or whose owning template
+declares an `image` content field that nothing binds" — both are heuristics, not proof.
+
 ### Field renaming is blocked, not solved {#field-renaming}
 
 A field's `name` is immutable after creation in both the Content Fields and Data Sources panels,

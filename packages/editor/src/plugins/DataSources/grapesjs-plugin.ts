@@ -1,7 +1,99 @@
-import { Editor } from "grapesjs";
+import { Component, Editor } from "grapesjs";
 
 export interface DataSourceOptions {
   data: Record<string, any>;
+}
+
+/**
+ * Whether this image's `src` is bound, rather than a literal path.
+ *
+ * The prop holds the *resolved* string once resolution has run, so the resolver
+ * itself has to be read back out of the watcher — the same public accessor
+ * `use-content-binding.ts` reads for the bind picker.
+ */
+const hasBoundSrc = (model: Component): boolean => {
+  const resolvers = model.dataResolverWatchers?.getValueOrResolver?.("props") as
+    | Record<string, unknown>
+    | undefined;
+  const src = resolvers?.src as { type?: unknown } | undefined;
+  return !!src && typeof src === "object" && src.type === "data-variable";
+};
+
+/** The src the DOM should show — resolved, per this component instance. */
+const srcForEl = (model: Component): string =>
+  (model as unknown as { getSrcResult: () => string }).getSrcResult() || "";
+
+type ImageViewLike = {
+  model: Component;
+  el: HTMLElement;
+  updateClasses: () => void;
+};
+
+/**
+ * Writes the resolved src onto this view's OWN element.
+ *
+ * The stock `ComponentImageView.updateSrc` is one line —
+ * `model.addAttributes({ src: model.getSrcResult() })` — and that single write
+ * into the *model* is the root of two bugs, both measured:
+ *
+ * 1. **Every row of a repeat shows the same picture.** A collection's rows are
+ *    symbol instances. GrapesJS marks a `src` *prop* holding a collection
+ *    resolver as per-instance (`getSymbolOverride()` → `['locked','layerable','src']`),
+ *    so each row resolves correctly — and then writes its answer into
+ *    `attributes`, which is **not** per-instance. Last row wins:
+ *
+ *    ```
+ *    per-row getSrcResult() : ['/a.jpg', '/b.jpg', '/c.jpg']
+ *    attributes after view  : ['/c.jpg', '/c.jpg', '/c.jpg']
+ *    ```
+ *
+ * 2. **Every bound image silently unbinds on its second load** — repeat or not.
+ *    The poisoned `attributes.src` is *saved*; `ComponentImage`'s constructor
+ *    copies `attributes.src` over the `src` prop on load; and
+ *    `ModelResolverWatcher.updateListeners` drops a key's resolver listener as
+ *    soon as that key is set to a plain string. So the resolver is gone from the
+ *    document and the image stops tracking its field for good:
+ *
+ *    ```
+ *    saved after view : {"attributes":{"src":"/hero.jpg"},"src":{…resolver}}
+ *    reloaded, resaved: {"attributes":{"src":"/hero.jpg"}}      ← resolver gone
+ *    ```
+ *
+ * Writing the element instead of the model fixes both at once, and leaves the
+ * invariant that makes the constructor copy harmless: **an image model never
+ * carries a resolved `src` attribute.**
+ *
+ * Output is unchanged. `ComponentImage.getAttrToHTML` already prefers the prop,
+ * and all three shapes were checked to emit the same markup:
+ *
+ * ```
+ * attr only : <img src="/x.jpg"/>
+ * prop only : <img src="/x.jpg"/>
+ * both same : <img src="/x.jpg"/>
+ * ```
+ */
+function updateSrc(this: ImageViewLike) {
+  const src = srcForEl(this.model);
+  if (src) this.el.setAttribute("src", src);
+  else this.el.removeAttribute("src");
+  this.updateClasses();
+}
+
+/**
+ * Puts `src` back after the base class has wiped it.
+ *
+ * `ComponentView.updateAttributes` calls `__clearAttributes()`, which removes
+ * *every* attribute from the element, then re-applies `model.getAttributes()` —
+ * which, by the invariant above, no longer contains `src`. Without this the
+ * image blanks out the moment any other attribute changes (renaming the Id, say).
+ *
+ * Registered through `extendFnView`, so the base implementation runs first and
+ * this only re-asserts.
+ */
+function updateAttributes(this: ImageViewLike) {
+  const src = srcForEl(this.model);
+  if (src) this.el.setAttribute("src", src);
+  else this.el.removeAttribute("src");
 }
 
 /**
@@ -41,6 +133,12 @@ const GjsDataSourcePlugin = (editor: Editor) => {
   });
 
   const imageType = editor.Components.getType("image");
+  // Captured before `addType` reassigns `compType.view`, so it still points at
+  // the stock implementation.
+  const baseOnActive = imageType?.view?.prototype?.onActive as
+    | ((ev: unknown) => void)
+    | undefined;
+
   editor.Components.addType("image", {
     model: {
       defaults: {
@@ -56,7 +154,26 @@ const GjsDataSourcePlugin = (editor: Editor) => {
         ],
       },
     },
-  });
+    view: {
+      updateSrc,
+      updateAttributes,
+      /**
+       * Double-click opens the asset manager, and picking a file does
+       * `model.set({ src: '<path>' })` — a plain string on a key that holds a
+       * resolver, which is exactly the write that destroys the binding. Refuse
+       * it for a bound image: the picture comes from the field, so replacing it
+       * with a static file could only break the binding. Unbound images are
+       * untouched.
+       */
+      onActive(this: ImageViewLike, ev: unknown) {
+        if (hasBoundSrc(this.model)) return;
+        baseOnActive?.call(this, ev);
+      },
+    },
+    // `updateSrc` and `onActive` replace; `updateAttributes` composes, so the
+    // base class still clears and re-applies before we re-assert `src`.
+    extendFnView: ["updateAttributes"],
+  } as never);
 };
 
 export default GjsDataSourcePlugin;

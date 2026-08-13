@@ -3,6 +3,7 @@ import grapesjs, { type Component, type Editor } from "grapesjs";
 import { HEADLESS_RENDER_OPTIONS } from "../components/Editor/constants/default-options";
 import { renderProjectData } from "../render/render-project-data";
 import { repeatCollectionDefinition } from "../plugins/ContentFields/repeat-blocks";
+import GjsDataSourcePlugin from "../plugins/DataSources/grapesjs-plugin";
 import { readContentFields } from "./index";
 import { withoutCollectionArtifacts } from "./collection-artifacts";
 
@@ -180,21 +181,25 @@ describe("repeatable fields, rendered", () => {
   });
 });
 
-describe("a bound image resolves per row, not once", () => {
-  /**
-   * The bug this pins: every row showed the **same picture** on the canvas.
-   *
-   * `ComponentImageView.updateSrc` writes the *resolved* src into the model's
-   * `attributes`, and a repeat's rows are symbol instances that override only
-   * `locked`, `layerable` and `__data_values` — so `attributes` is shared and the
-   * last row to render wins. It hid in `getHtml()`, because `getAttrToHTML` lets
-   * the prop win in *output*: the published page was right and only the editor was
-   * wrong, which is how it shipped.
-   *
-   * So asserting on HTML alone is not enough — the assertion has to be that the
-   * per-instance **attributes** differ, and that simulating the view's write
-   * cannot collapse them.
-   */
+/**
+ * A bound image resolves per row, and stays bound.
+ *
+ * Two bugs shared one cause, and both are pinned here. `ComponentImageView.updateSrc`
+ * was one line — `model.addAttributes({ src: model.getSrcResult() })` — writing each
+ * row's resolved src into `attributes`, which collection rows **share**:
+ *
+ *  1. every row showed the same picture, and
+ *  2. the poisoned attribute was *saved*, so the next load's constructor copied it
+ *     over the `src` prop and destroyed the resolver — permanently, for every bound
+ *     image in the app, repeat or not.
+ *
+ * The view now writes its own element instead. Asserting on rendered HTML cannot
+ * catch a regression here: `getAttrToHTML` lets the prop win in output, so the
+ * published page stayed correct while the canvas was wrong — which is exactly how
+ * this shipped the first time. **The load-bearing assertion is that the model never
+ * carries a resolved `src` attribute.**
+ */
+describe("a bound image resolves per row, and stays bound", () => {
   const rows = [
     { photo: "/a.jpg", caption: "A" },
     { photo: "/b.jpg", caption: "B" },
@@ -209,11 +214,12 @@ describe("a bound image resolves per row, not once", () => {
       .components()
       .map((row: Component) => row.components().at(0));
 
-  const open = () =>
+  const open = (projectData?: unknown) =>
     grapesjs.init({
       headless: true,
       ...HEADLESS_RENDER_OPTIONS,
-      projectData: {
+      plugins: [GjsDataSourcePlugin],
+      projectData: projectData ?? {
         ...template(),
         dataSources: [
           {
@@ -225,39 +231,104 @@ describe("a bound image resolves per row, not once", () => {
       },
     } as never);
 
-  it("gives each row its own src, in the attributes the canvas renders", () => {
+  /**
+   * Drives the SHIPPED view method against a stub element, which is the only way
+   * to exercise it without a browser — and the thing a headless editor never does
+   * for itself, which is why the original bug was invisible to every test here.
+   */
+  const renderViews = (editor: Editor, images: Component[]) => {
+    const proto = (
+      editor.Components.getType("image") as unknown as {
+        view: { prototype: { updateSrc: () => void } };
+      }
+    ).view.prototype;
+
+    return images.map((model) => {
+      const attrs: Record<string, string> = {};
+      const el = {
+        setAttribute: (k: string, v: string) => {
+          attrs[k] = v;
+        },
+        removeAttribute: (k: string) => {
+          delete attrs[k];
+        },
+      };
+      proto.updateSrc.call({ model, el, updateClasses() {} } as never);
+      return attrs;
+    });
+  };
+
+  it("is an ordinary `type: image`, with the resolver in the src prop", () => {
     const images = galleryImages(open());
 
-    expect(images.map((i) => i.getAttributes().src)).toEqual([
-      "/a.jpg",
-      "/b.jpg",
-      "/c.jpg",
+    expect(images.map((i) => i.get("type"))).toEqual(["image", "image", "image"]);
+    // Per-row, because GrapesJS marks a prop holding a collection resolver as a
+    // symbol override. That is what makes the prop the right home for it.
+    expect(images.map((i) => i.getSymbolOverride())).toEqual([
+      ["locked", "layerable", "src"],
+      ["locked", "layerable", "src"],
+      ["locked", "layerable", "src"],
     ]);
+    expect(images.map((i) => i.get("src"))).toEqual(["/a.jpg", "/b.jpg", "/c.jpg"]);
   });
 
-  it("is not a `type: image`, because that view is what collapsed them", () => {
-    // If this ever reverts to `image`, the previous assertion starts failing on
-    // the canvas only — where no test can see it. Pin the shape too.
-    expect(galleryImages(open()).map((i) => i.get("type"))).toEqual([
-      "default",
-      "default",
-      "default",
-    ]);
+  it("never lets a rendered view put a src attribute on the model", () => {
+    // THE regression test. If `updateSrc` ever writes the model again, every row
+    // collapses onto the last one here — on the canvas, where no HTML assertion
+    // would notice.
+    const editor = open();
+    const images = galleryImages(editor);
+
+    const elAttrs = renderViews(editor, images);
+
+    expect(elAttrs.map((a) => a.src)).toEqual(["/a.jpg", "/b.jpg", "/c.jpg"]);
+    for (const image of images) {
+      expect(image.getAttributes().src).toBeUndefined();
+    }
+    // …and the per-row props are untouched by the render.
+    expect(images.map((i) => i.get("src"))).toEqual(["/a.jpg", "/b.jpg", "/c.jpg"]);
   });
 
-  it("keeps the resolver in the saved node rather than a resolved path", () => {
-    // The other half of the same bug: `attributes: { src: "/c.jpg" }` was being
-    // persisted, and the next load copies an attribute over the prop.
-    const saved = JSON.parse(JSON.stringify(open().getProjectData()));
-    const node =
-      saved.pages[0].frames[0].component.components[0].components[0].components[0];
+  it("keeps the resolver in the saved project across repeated round trips", () => {
+    // The unbind needed two saves to show itself: one to persist the poisoned
+    // attribute, the next to drop the resolver. Three cycles, with a view render
+    // inside each, is what actually proves it gone.
+    let data: unknown = undefined;
 
-    expect(node.attributes.src).toMatchObject({
-      type: "data-variable",
-      collectionId: "gallery",
-      variableType: "currentItem",
-      path: "photo",
-    });
+    for (let cycle = 0; cycle < 3; cycle++) {
+      const editor = open(data);
+      renderViews(editor, galleryImages(editor));
+      data = JSON.parse(JSON.stringify(editor.getProjectData()));
+
+      type Node = {
+        type?: string;
+        src?: Record<string, string>;
+        attributes?: Record<string, unknown>;
+        components?: Node[];
+      };
+      const node = (data as { pages: [{ frames: [{ component: Node }] }] }).pages[0]
+        .frames[0].component.components![0]!.components![0]!.components![0]!;
+
+      expect(node.type).toBe("image");
+      expect(node.attributes?.src).toBeUndefined();
+      expect(node.src).toMatchObject({
+        type: "data-variable",
+        collectionId: "gallery",
+        variableType: "currentItem",
+        path: "photo",
+      });
+    }
+  });
+
+  it("offers the bindable Source trait from the image type itself", () => {
+    // No hand-supplied trait list any more, and nothing to re-apply on load:
+    // traits come from the type, so they survive every reload for free.
+    const src = galleryImages(open())[0]!.getTrait("src");
+
+    expect(src.get("label")).toBe("Source");
+    expect((src.attributes as Record<string, unknown>).canRef).toBe(true);
+    // `changeProp` writes the prop, which is where the resolver lives.
+    expect((src.attributes as Record<string, unknown>).changeProp).toBe(true);
   });
 
   it("renders distinct srcs on the published page", () => {
@@ -271,8 +342,8 @@ describe("a bound image resolves per row, not once", () => {
       { gallery: rows },
     );
 
-    // Distinct, not merely three of them — the original test counted matches and
-    // would have passed with the same picture three times.
+    // Distinct, not merely three of them — an earlier version of this counted
+    // matches and would have passed with the same picture three times.
     expect(html.match(/src="[^"]*"/g)).toEqual([
       'src="/a.jpg"',
       'src="/b.jpg"',

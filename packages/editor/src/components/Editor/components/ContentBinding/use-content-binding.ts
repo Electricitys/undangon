@@ -228,9 +228,11 @@ export function useContentBinding(traitName: string) {
     // Public typed API, rather than the private `__data_values` reach-in the
     // style binding uses.
     const resolvers = selected.dataResolverWatchers.getValueOrResolver("props");
-    // An image inside a repeat carries its resolver in the **attribute** rather
-    // than the prop (see `applyRepeatImageBinding`), so both places have to be
-    // read or the picker shows a bound image as unbound and offers no way to clear it.
+    // The attribute fallback is for **legacy documents only**: repeat images
+    // used to carry their resolver there. `normalizeProjectData` migrates those
+    // on load, so this reads a shape nothing writes any more — keep it until
+    // every stored project has been opened once, then delete it. Without it a
+    // not-yet-migrated image would show as unbound with no way to clear it.
     const resolver =
       resolvers?.[bindable] ??
       (bindable === "src"
@@ -287,22 +289,21 @@ export function useContentBinding(traitName: string) {
   /**
    * Writes a resolver onto the selected component's bindable trait.
    *
-   * The appliers differ for reasons documented above. Text is the same either way.
-   * An **image inside a repeat needs a different shape entirely** — the prop
-   * binding every other image uses is actively broken there, so a third applier
-   * exists rather than a flag.
+   * Text and image differ for the reasons documented above, but an image binds
+   * the same way wherever it sits. There used to be a third applier here, which
+   * swapped an image inside a repeat for a plain `img` because the prop binding
+   * collapsed every row onto one picture. That was a symptom of
+   * `ComponentImageView.updateSrc` writing into shared model state; the view is
+   * fixed at source now (`plugins/DataSources/grapesjs-plugin.ts`), so the
+   * special case — and the component swap, and the selection chasing it — are
+   * gone.
    */
   const applyResolver = useCallback(
-    (resolver: Record<string, unknown>, next: BoundState, inRepeat: boolean) => {
+    (resolver: Record<string, unknown>, next: BoundState) => {
       if (!selected || !bindable) return;
 
-      if (bindable === "content") {
-        applyTextBinding(selected, resolver);
-      } else if (inRepeat) {
-        applyRepeatImageBinding(selected, resolver);
-      } else {
-        applyImageBinding(selected, resolver);
-      }
+      if (bindable === "content") applyTextBinding(selected, resolver);
+      else applyImageBinding(selected, resolver);
 
       setBound(next);
       editor.trigger("component:update", selected);
@@ -316,7 +317,6 @@ export function useContentBinding(traitName: string) {
       applyResolver(
         { type: DATA_VARIABLE, path, defaultValue: "" },
         { path, label: labelForPath(path), key: bindKey({ path }) },
-        false,
       ),
     [applyResolver],
   );
@@ -345,7 +345,6 @@ export function useContentBinding(traitName: string) {
           variableType: "currentItem",
           key: bindKey({ collectionId, variableType: "currentItem", path }),
         },
-        true,
       ),
     [applyResolver],
   );
@@ -365,10 +364,11 @@ export function useContentBinding(traitName: string) {
       selected.set({ content: "", editable: true } as never);
       selected.components().reset([{ type: "textnode", content: "Text" }] as never);
     } else {
-      // Both places, because a repeat-column image holds its resolver in the
-      // attribute while every other bound image holds it in the prop.
+      // The prop only. Writing `attributes.src` would reinstate exactly the
+      // mirrored attribute whose existence unbinds the image on the next load —
+      // see `updateSrc` in `plugins/DataSources/grapesjs-plugin.ts`.
       selected.set("src", "" as never);
-      selected.addAttributes({ src: "" });
+      selected.removeAttributes("src");
     }
 
     setBound(null);
@@ -411,51 +411,4 @@ function applyTextBinding(cmp: Component, resolver: object) {
 function applyImageBinding(cmp: Component, resolver: object) {
   cmp.removeAttributes("src");
   cmp.set("src", resolver as never);
-}
-
-/**
- * The same binding, for an image **inside a repeat** — where the shape above is
- * actively wrong.
- *
- * `ComponentImageView.updateSrc` writes the *resolved* src into the model's
- * `attributes`. A repeat's rows are symbol instances that override only `locked`,
- * `layerable` and `__data_values`, so `attributes` is shared: every row resolves
- * its own src, writes it to the same place, and the last one wins. The designer
- * sees one picture repeated. Measured:
- *
- * ```
- * per-instance getSrcResult() : ['/a.jpg', '/b.jpg', '/c.jpg']
- * attributes after the view   : ['/c.jpg', '/c.jpg', '/c.jpg']
- * ```
- *
- * It hides in `getHtml()` — `getAttrToHTML` lets the prop win in output, so the
- * published page is correct and only the canvas is wrong. And the resolved string
- * is *saved* into `attributes.src`, which the next load copies over the prop.
- *
- * Binding the attribute on a `type: "image"` does not help; `updateSrc` overwrites
- * it. The view is the problem, so the component is replaced with a plain `img`
- * that has no such view, carrying the resolver in its `src` attribute — resolved
- * per instance through `__data_values`, which *is* overridden per instance.
- * Classes and the remaining attributes are carried over so styling survives.
- */
-function applyRepeatImageBinding(cmp: Component, resolver: object) {
-  if (cmp.get("type") !== "image") {
-    // Already a plain node — just move the resolver onto the attribute.
-    cmp.set("src", "" as never);
-    cmp.addAttributes({ src: resolver as never });
-    return;
-  }
-
-  const attributes = { ...cmp.getAttributes() } as Record<string, unknown>;
-  delete attributes.src;
-  // GrapesJS mints a fresh id for the replacement; keeping the old one would
-  // duplicate it against whatever still references it.
-  delete attributes.id;
-
-  cmp.replaceWith({
-    tagName: "img",
-    type: "default",
-    classes: cmp.getClasses(),
-    attributes: { ...attributes, src: resolver },
-  } as never);
 }

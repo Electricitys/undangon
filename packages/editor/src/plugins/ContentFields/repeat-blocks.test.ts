@@ -63,27 +63,27 @@ describe("repeatCollectionDefinition", () => {
 
     const [image, text] = definition.components[0]!.components as never as [
       {
-        tagName: string;
+        tagName?: string;
         type: string;
-        src?: unknown;
-        attributes: Record<string, Record<string, string>>;
+        src?: Record<string, string>;
+        attributes?: Record<string, unknown>;
       },
       { type: string; editable: boolean; content: Record<string, string> },
     ];
 
-    // An image column carries its resolver in the **attribute** of a plain `img`,
-    // not the `src` prop of a `type: "image"`. The prop shape is what made every
-    // row show the same picture: `ComponentImageView.updateSrc` writes the resolved
-    // src into `attributes`, which symbol instances share, so the last row won.
-    // Pinned in `content-fields/repeater-render.test.ts`.
-    expect(image.tagName).toBe("img");
-    expect(image.type).toBe("default");
-    expect(image.attributes.src).toMatchObject({
+    // An image column is an ordinary `type: "image"` carrying its resolver in the
+    // `src` **prop** — the same shape as every other bound image. The prop is
+    // what GrapesJS marks as a per-instance symbol override for a collection row;
+    // an `attributes.src` resolver publishes the placeholder SVG on every row,
+    // because `getAttrToHTML` overwrites it from the prop. Pinned end to end in
+    // `content-fields/repeater-render.test.ts`.
+    expect(image.type).toBe("image");
+    expect(image.src).toMatchObject({
       collectionId: "gallery",
       variableType: "currentItem",
       path: "photo",
     });
-    expect(image.src).toBeUndefined();
+    expect(image.attributes?.src).toBeUndefined();
 
     // Text keeps its own invariant: no children and `editable: false`, so the RTE
     // cannot drop the resolver.
