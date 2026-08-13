@@ -7,7 +7,7 @@ import type {
   StyleRule,
 } from "./types";
 import { BLOCK_FRAGMENT_VERSION, fontNames } from "./types";
-import { assertNoHtmlStrings } from "./validate";
+import { assertNoHtmlStrings, InvalidFragmentError } from "./validate";
 
 /**
  * Turning a selection on the canvas into a portable, sellable block.
@@ -49,11 +49,48 @@ const tokensOf = (selector: string): SelectorToken[] => {
   return tokens;
 };
 
+/** GrapesJS' repeater. Its live tree holds N rows; its JSON holds one template. */
+const DATA_COLLECTION_TYPE = "data-collection";
+
 /** Every component in the subtree, in `toJSON()` order. */
 const flatten = (component: Component): Component[] => {
   const out: Component[] = [component];
   component.components().forEach((child: Component) => out.push(...flatten(child)));
   return out;
+};
+
+/**
+ * Refuses to sell a section containing a repeater.
+ *
+ * This is a deliberate boundary, not an unimplemented case, and both halves of
+ * the reason were measured rather than reasoned about:
+ *
+ * 1. **A fragment's styles would not survive.** `serializeBlock` emits every rule
+ *    in `selectorsAdd` form, and GrapesJS drops a `selectorsAdd`-shaped rule that
+ *    targets a collection's template item the moment the collection renders two
+ *    or more rows — `components().reset()` runs `core:component-style-clear` on
+ *    the outgoing child. The block would arrive at the buyer, look right with one
+ *    row, and silently lose its item styling on the second.
+ * 2. **The binding would dangle anyway.** A `BlockFragment` carries components,
+ *    styles, fonts and assets — deliberately *not* content-field definitions. So
+ *    the collection's `content.values.<field>` path names a field the buyer's
+ *    project does not declare, and the repeat renders one hidden ghost row.
+ *
+ * Half-supporting this would ship a block that is broken in two ways a designer
+ * cannot see from their own canvas. Refusing names the limit where the designer
+ * can still do something about it.
+ */
+const assertNoCollections = (nodes: Component[]): void => {
+  const found = nodes.find((node) => node.get("type") === DATA_COLLECTION_TYPE);
+  if (!found) return;
+
+  throw new InvalidFragmentError(
+    "This section contains a repeatable list, which cannot be saved as a block. " +
+      "A block carries no content-field definitions, so the list would have nothing " +
+      "to repeat over on whoever uses it, and its styling would not survive the " +
+      "second row. Move the repeat outside the section, or save the section without it",
+    "components",
+  );
 };
 
 /** The JSON nodes of a subtree, in the same order `flatten` walks the live tree. */
@@ -120,6 +157,11 @@ export const serializeBlock = (
   const namespace = (options.namespace || "blk").replace(/[^A-Za-z0-9_-]/g, "-");
 
   const nodes = flatten(component);
+  // Before the parity guard below, because a repeater trips that guard too — and
+  // "refusing to guess which style belongs to which element" is a true but
+  // useless thing to tell a designer who dragged in a gallery.
+  assertNoCollections(nodes);
+
   // Round-tripped through JSON rather than used as returned: `toJSON()` hands
   // back live Backbone collections for `components`, not arrays, so a plain walk
   // would see one node and stop. Serializing here also proves up front that the
@@ -133,7 +175,10 @@ export const serializeBlock = (
   if (jsonNodes.length !== nodes.length) {
     throw new Error(
       `Block serialization walked ${nodes.length} live components but ${jsonNodes.length} ` +
-        "JSON nodes. Refusing to guess which style belongs to which element.",
+        "JSON nodes. Refusing to guess which style belongs to which element. " +
+        "A type whose `toJSON()` emits fewer children than it renders will land here — " +
+        "`data-collection` is rejected earlier for that reason, and `data-condition` " +
+        "(which serializes one branch but renders the taken one) would be the next.",
     );
   }
 

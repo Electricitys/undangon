@@ -16,16 +16,22 @@ import {
   DropdownMenuTrigger,
 } from "@repo/ui/components/ui/dropdown-menu";
 import { ContentFieldDef } from "../../../../content-fields";
-import { BindableSource } from "./use-content-binding";
+import { BindableSource, RepeatScope } from "./use-content-binding";
 
 /**
  * Picker for binding an element to a data-source value.
  *
- * Two tiers, because the two use cases are genuinely different:
+ * Three tiers, because the use cases are genuinely different:
  *
- * - **Content fields** are listed flat at the top. They are the customer-facing
+ * - **This repeat** comes first, and only when the selection sits inside one.
+ *   Its columns resolve against the row being rendered rather than the project,
+ *   and when a designer is working inside a repeat that is overwhelmingly what
+ *   they mean — putting it below the flat list would make the common case the
+ *   one you scroll past.
+ * - **Content fields** are listed flat next. They are the customer-facing
  *   concept, the reserved source has exactly one record, and a designer reaches
- *   for them constantly — so they should not be three submenus deep.
+ *   for them constantly — so they should not be three submenus deep. They stay
+ *   offered inside a repeat: a heading above the gallery is a root binding.
  * - **Every other data source** is offered as source → record → field, matching
  *   the style-binding picker. This is what the panel was missing: it only ever
  *   showed content fields, so a designer could not bind text or an image to any
@@ -34,21 +40,29 @@ import { BindableSource } from "./use-content-binding";
 export const ContentBindButton: FC<{
   contentFields: ContentFieldDef[];
   sources: BindableSource[];
+  repeats?: RepeatScope[];
   boundPath?: string;
+  /** Identity of the current binding, which `path` alone cannot express. */
+  boundKey?: string;
   onBindContentField: (fieldName: string) => void;
   onBindPath: (path: string) => void;
+  onBindInRepeat?: (collectionId: string, path: string) => void;
   onClear: () => void;
 }> = ({
   contentFields,
   sources,
+  repeats = [],
   boundPath,
+  boundKey,
   onBindContentField,
   onBindPath,
+  onBindInRepeat,
   onClear,
 }) => {
-  const isBound = !!boundPath;
+  const isBound = !!boundPath || !!boundKey;
   const otherSources = sources.filter((s) => !s.isContent);
-  const hasAnything = contentFields.length > 0 || otherSources.length > 0;
+  const hasAnything =
+    contentFields.length > 0 || otherSources.length > 0 || repeats.length > 0;
 
   return (
     <DropdownMenu>
@@ -67,8 +81,35 @@ export const ContentBindButton: FC<{
           <DropdownMenuItem disabled>No data available to bind</DropdownMenuItem>
         )}
 
+        {repeats.map((repeat) => (
+          <div key={repeat.collectionId}>
+            <DropdownMenuLabel>This repeat · {repeat.label}</DropdownMenuLabel>
+            {repeat.fields.length === 0 ? (
+              <DropdownMenuItem disabled>
+                No columns declared yet
+              </DropdownMenuItem>
+            ) : (
+              repeat.fields.map((field) => (
+                <DropdownMenuItem
+                  key={field.key}
+                  onClick={() =>
+                    onBindInRepeat?.(repeat.collectionId, field.path)
+                  }
+                  className={field.key === boundKey ? "bg-accent" : undefined}
+                >
+                  <span className="grow">{field.label}</span>
+                  <span className="text-muted-foreground font-mono text-xs">
+                    {field.name}
+                  </span>
+                </DropdownMenuItem>
+              ))
+            )}
+          </div>
+        ))}
+
         {contentFields.length > 0 && (
           <>
+            {repeats.length > 0 && <DropdownMenuSeparator />}
             <DropdownMenuLabel>Content fields</DropdownMenuLabel>
             {contentFields.map((field) => (
               <DropdownMenuItem
@@ -112,10 +153,10 @@ export const ContentBindButton: FC<{
                               ) : (
                                 record.fields.map((field) => (
                                   <DropdownMenuItem
-                                    key={field.path}
+                                    key={field.key}
                                     onClick={() => onBindPath(field.path)}
                                     className={
-                                      field.path === boundPath
+                                      field.key === boundKey
                                         ? "bg-accent"
                                         : undefined
                                     }

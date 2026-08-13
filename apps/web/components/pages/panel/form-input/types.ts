@@ -1,4 +1,5 @@
 import { Control, FieldPath, FieldValues } from "react-hook-form";
+import type { ContentSubFieldDef } from "@repo/editor/content-fields";
 
 export type Option = {
   label: string;
@@ -121,6 +122,27 @@ export type ImageFormInput<
   options: Option[];
 };
 
+/**
+ * A repeatable list: N rows, each a small form over `fields`.
+ *
+ * The odd one out in this union, and knowingly so — every other member is one
+ * controlled input over one scalar, while this owns an array and renders a
+ * `<FormInput>` per column per row. `form-input/index.tsx` therefore dispatches
+ * it *before* the `FormField`/`FormControl` wrapper the others share.
+ */
+export type RepeaterFormInput<
+  TFieldValues extends FieldValues = FieldValues,
+  TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>,
+  TTransformedValues = TFieldValues,
+> = GeneralFormInput<TFieldValues, TName, TTransformedValues> & {
+  type: "repeater";
+  fields: ContentSubFieldDef[];
+  /** Singular noun for the add button and row headings. Defaults to "Item". */
+  itemLabel?: string;
+  minItems?: number;
+  maxItems?: number;
+};
+
 export type FormInputProps<
   TFieldValues extends FieldValues = FieldValues,
   TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>,
@@ -138,4 +160,5 @@ export type FormInputProps<
   | ColorFormInput<TFieldValues, TName, TTransformedValues>
   | SwitchFormInput<TFieldValues, TName, TTransformedValues>
   | AssetFormInput<TFieldValues, TName, TTransformedValues>
-  | ImageFormInput<TFieldValues, TName, TTransformedValues>;
+  | ImageFormInput<TFieldValues, TName, TTransformedValues>
+  | RepeaterFormInput<TFieldValues, TName, TTransformedValues>;

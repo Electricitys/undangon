@@ -118,6 +118,30 @@ cmp.set("src", { type: "data-variable", path, defaultValue: "" });
 shadowing it; setting only the prop gets clobbered on the next load. This pair is the only
 combination that both renders live and survives a round-trip.
 
+**Except inside a repeat, where this shape is actively wrong.** `ComponentImageView.updateSrc` does
+`model.addAttributes({ src: model.getSrcResult() })` — the view writes the *resolved* string into the
+model's `attributes`. A repeat's rows are symbol instances, and the collection overrides only
+`locked`, `layerable` and `__data_values` per instance, so `attributes` is **shared**: every row
+resolves its own src correctly and then writes it to the same place, and the last one wins.
+
+```
+per-instance getSrcResult() : ['/a.jpg', '/b.jpg', '/c.jpg']
+attributes after the view   : ['/c.jpg', '/c.jpg', '/c.jpg']   ← every row, one picture
+```
+
+It hides in `getHtml()`, because there the *prop* wins — so the published page was correct and only
+the canvas was wrong, which is how it shipped. The resolved string was also **saved** into
+`attributes.src`, which the next load then copies over the prop.
+
+Binding the attribute on a `type: "image"` fixes nothing (`updateSrc` overwrites it). The view is the
+problem, so a bound image inside a repeat is a **plain `img` with the resolver in its `src`
+attribute** — no `ComponentImage` view, resolved per instance through `__data_values`, which *is*
+overridden per instance. Both channels do this: `repeatCollectionDefinition` authors that shape, and
+`applyRepeatImageBinding` converts a `type: "image"` the designer dragged in, carrying its classes
+over. The cost is that double-clicking no longer opens the asset manager — correct, since the image
+comes from the row's data. Pinned in `repeater-render.test.ts`, which asserts the **attributes**
+differ, not just the HTML.
+
 ### Reading the bound state
 
 ```ts
@@ -165,35 +189,186 @@ delete, no add/remove record — because its id and its single `values` record u
 Supporting rename properly means rewriting binding paths across all pages on change. That is
 tracked in [`../RISKS.md`](../RISKS.md#field-renaming), not done here.
 
-## The two surfaces
+## The three surfaces
 
-**Designer** — a *Content Fields* sidebar panel in the **template** editor only
-(`packages/editor/src/plugins/ContentFields/`). It has no GrapesJS `plugin` function, only a
-`render`, so `pluginsForEnv` (which requires `plugin` to be truthy) skips it and it can never leak
-into a headless render. Per-resource plugin sets are chosen in `resource-editor.tsx`'s `CONFIGS`.
+**Designer, *Fields* tab** — a *Content Fields* sidebar panel in the **template** editor only
+(`packages/editor/src/plugins/ContentFields/`). Declares and orders the fields. It has no GrapesJS
+`plugin` function, only a `render`, so `pluginsForEnv` (which requires `plugin` to be truthy) skips
+it and it can never leak into a headless render. Per-resource plugin sets are chosen in
+`resource-editor.tsx`'s `CONFIGS`.
+
+**Designer, *Sample* tab** — fills those fields in with dummy content, live. See below; it is not a
+preview toy, because what is typed there is the field's shipped `default`.
 
 **Customer** — a *Content* tab on `/invitations/edit/[id]`, driven by `readContentFields(record.data)`
-and grouped by each field's `group`. Saves to `contentValues` through the invitation update
-endpoint.
+and grouped by each field's `group` (through the shared `groupContentFields`, so the designer's Sample
+form and the customer's form cannot present the same fields in different orders). Saves to
+`contentValues` through the invitation update endpoint.
+
+## Sample content — one value, two jobs
+
+> **In a template, the content record *is* the field defaults.** Everything below follows from that
+> one sentence. → [ADR 0010](../decisions/0010-sample-content-is-the-default.md)
+
+A designer had no way to see their design with real content in it: the only channel was a one-line
+*Placeholder value* box, and its value reached the canvas **only on reload**, because defaults are
+seeded once in a `useMemo` at editor mount. And a customer starting from a thin template got a blank,
+unusable-looking invitation. The Sample tab fixes both with the same act, because a sample value and
+a shipped `default` are the same thing:
+
+- **The canvas** already resolves `content.values.*` against `contentFieldDefaults` — templates always
+  pass `contentValues: null`, and `withContentValues(pd, null)` yields exactly the defaults.
+- **The customer** gets those defaults as their starting `contentValues`, seeded by
+  `invitation-from-template` (which reads the **schema**, never the stored record).
+
+So `setSampleValue(name, value)` writes twice, deliberately and without diffing: the live record (the
+canvas updates as you type) and `schema[name].default` (it persists and it ships). The pure half of
+that lives in `plugins/ContentFields/sample-values.ts` and is unit-tested.
+
+### Why not a mirroring effect
+
+The obvious design — one effect that diffs the record against the schema and mirrors the difference —
+was tried and rejected. A mirror has to decide when two values are "the same", and that is exactly
+where it broke:
+
+- **It writes on mount for every repeater.** `defaultsFor` seeds a repeater with one blank row even
+  when no `default` is declared, so record and schema differ before anyone has typed.
+- **Clearing a value never converges.** `toSchemaEntry` drops an empty `default`, so the mirror reads
+  `""`, writes it, sees the write dropped, and writes again — forever.
+
+Writing explicitly removes the comparison, and with it both bugs. Regression-pinned in
+`sample-values.test.ts`.
+
+### Three rules that are load-bearing
+
+- **Scalars and rows bind differently, on purpose.** A scalar renders through the record-bound
+  `FieldRegistry`, so it inherits the debounce, focus suppression and inbound sync in
+  `use-record-field.ts`. Its write is redirected to `setSampleValue` by swapping the writer for that
+  subtree (`data-sources/record-writer.tsx`) — a context whose *default value is the plain
+  `updateDataRecord` function*, which is why nothing outside Sample mode changes and why
+  `useRecordField` needs no provider. A repeater **cell** lives at `record.get('gallery')[i].caption`,
+  which `useRecordField` cannot address, so rows drive the same widgets directly through
+  `SampleControl`. That is why `controls.tsx` was split from its record binding: one widget set, two
+  bindings, no drift.
+- **A row write must always be a brand-new array.** GrapesJS records are Backbone models, and `set`
+  compares with `_.isEqual` — an array mutated in place fires no `change`, so no resolver
+  re-resolves and the canvas silently keeps the old rows with no error anywhere.
+- **The row editor floors at one row.** Zero rows does not clear the canvas: GrapesJS keeps the
+  template item and hides it with `display:none`, which gets baked into the saved stylesheet. Never
+  reaching zero means the artifact is never minted while designing;
+  `withoutCollectionArtifacts` sweeps the cases that slip through.
+
+### Defaults are typed
+
+`coerceContentDefault(control, value)` is applied inside `readContentFields`, so it repairs templates
+**already stored** with the wrong shape — the canvas, the customer's form and copy-on-use all pass
+through that one gate. It exists because the authoring dialog used to write every default as a
+trimmed string, so a Number field stored `"25"`; the customer's form types that field as
+`z.union([z.number(), z.literal("")])`, which rejects it, so `handleSubmit` never fired and **Save
+silently did nothing**. Uncoercible values are dropped rather than coerced to `NaN`, which
+`JSON.stringify` writes as `null`. Dates stay strings, because the date input and `z.string()` both
+want the wire format.
+
+The Arrange dialog must **carry a repeater's `default` through** — `upsert` replaces the whole schema
+entry, so emitting nothing there would destroy the sample rows the moment someone re-labelled the
+field. If Sample mode ever writes a second key, that trap re-arms.
 
 ## Extending it
 
 Adding a field kind:
 
-1. Add an entry to `CONTENT_FIELD_CONTROLS` (`packages/editor/src/content-fields/index.ts`).
-2. Add a renderer and register it in
-   `packages/editor/src/plugins/DataSources/data-source-manager/fields/registry.tsx`.
+1. Add an entry to `CONTENT_FIELD_CONTROLS` (`packages/editor/src/content-fields/index.ts`), and a
+   coercion branch in `coerceContentDefault` if it stores anything other than a string.
+2. Write the widget in `plugins/DataSources/data-source-manager/fields/controls.tsx` (value-based:
+   `{value, onChange, schema}`), then register it in `fields/registry.tsx` wrapped in `recordBound`,
+   and add one line to `plugins/ContentFields/sample-control.tsx`. Those three give you the Data
+   Sources record editor, the designer's Sample form **and** repeater cells — one widget, every
+   surface. TypeScript will fail the build until the registry and `sample-control` both have an
+   entry, which is the intended gate.
 3. Add the matching case to `apps/web/components/pages/panel/form-input/` for the customer form,
    and map it in `CONTROL_TO_INPUT` in `invitation-content-form.tsx`.
 
-**Repeatable fields (galleries, an agenda) are not supported.** Binding is scalar-only; a
-repeater needs GrapesJS data collections (`getCollectionId`, `resolvesFromCollection`). This
-blocks photo galleries — see [`../RISKS.md`](../RISKS.md#content-fields-scalar) and [`../ROADMAP.md`](../ROADMAP.md).
+Adding a **column** to the repeater needs only step 1 — the customer form renders columns through
+the same `CONTROL_TO_INPUT` map, recursively.
 
-Note what it does *not* block. The constraint is N of a **record**, not N of a component:
-gift accounts read like a repeatable field and are not one, because the N is authored by the
-designer on the canvas rather than supplied as customer data. See
-[digital-gift.md](./digital-gift.md), which draws the line.
+## Repeatable fields
+
+A `repeater` field holds **N rows of a small form**: a gallery of `{photo, caption}`, an agenda of
+`{time, title}`. It is one more entry in `CONTENT_FIELD_CONTROLS`, stored under GrapesJS' `json`
+primitive, so `checkContentFields`' control/type assertion needs no special case.
+
+Keep the triage the rest of these docs use: this is N of a **record**. N of a *component* — gift
+accounts, authored by the designer on the canvas — needs none of it and shipped without it. See
+[digital-gift.md](./digital-gift.md).
+
+### The schema
+
+Columns live on the field's own entry. They are scalar-only and nest **one level**; a nested
+repeater is dropped at read time and flagged by the generator gate.
+
+```json
+"gallery": {
+  "type": "json", "control": "repeater", "label": "Gallery",
+  "itemLabel": "Photo", "minItems": 1, "maxItems": 12,
+  "fields": [
+    { "name": "photo",   "type": "string", "control": "image", "label": "Photo", "required": true },
+    { "name": "caption", "type": "string", "control": "text",  "label": "Caption" }
+  ]
+}
+```
+
+The value is an array **inside the existing single `values` record** — `content.values.gallery` — so
+the "exactly one record" invariant in `data-source.ts` is untouched and `contentValues` needed no
+schema change. A **column's `name` is immutable** once created, for the same reason a field's is.
+
+### The canvas
+
+Declaring a repeater registers a `Repeat: <label>` entry in the Blocks panel, pre-bound. Dropping it
+yields GrapesJS' own repeater — no custom component type, which is why it renders headlessly with no
+runtime script:
+
+```jsonc
+{ "type": "data-collection",
+  "dataResolver": { "collectionId": "gallery",
+                    "dataSource": { "type": "data-variable", "path": "content.values.gallery" } },
+  "components": [{ "type": "data-collection-item", "attributes": { "class": ["srg-repeat-item"] },
+                   "components": [ /* the designer's row template */ ] }] }
+```
+
+`collectionId` **is the field's name**. A variable inside the row is a resolver scoped to it, offered
+by the bind picker under *This repeat* whenever the selection sits inside one:
+
+```json
+{ "type": "data-variable", "collectionId": "gallery",
+  "variableType": "currentItem", "path": "caption", "defaultValue": "" }
+```
+
+Scalar `content.values.*` bindings still work inside a repeat — a heading above the gallery resolves
+against root data, because a resolver with no `collectionId` always does.
+
+### Three rules that are load-bearing, not stylistic
+
+- **Style the item by its class, never by its id.** Measured across save → reload → save: an `#id`
+  rule is *cloned* per row (`#tpl-2`, `#tpl-3`, …) and accumulates every save; a `selectorsAdd` rule
+  is *wiped* the moment a second row renders (`components().reset()` runs
+  `core:component-style-clear` on the outgoing child); a **class rule is stable**. That is why the
+  generated item carries `srg-repeat-item`.
+- **A repeater always defaults to one placeholder row, never zero.** `getCollectionItems` sets
+  `display:none` on the template item and clears it only inside a loop that does not run for an
+  empty list — so a canvas rendering zero rows bakes `#<id>{display:none}` into the saved
+  stylesheet. Worse, on reload with *exactly one* row `rebuildChildrenFromCollection` early-returns
+  and never clears it, so the customer's first photo publishes invisible.
+  `withoutCollectionArtifacts` (`content-fields/collection-artifacts.ts`) sweeps both that rule and
+  the orphaned clone rules on the write path, for the case the default cannot prevent — a customer
+  emptying the list. Regression-tested in `repeater-render.test.ts`.
+- **A section containing a repeat cannot be saved as a block.** `serializeBlock` refuses it. A
+  `BlockFragment` carries no content-field definitions, so the buyer has no `gallery` to repeat
+  over, and a fragment's `selectorsAdd`-shaped rules are exactly the shape that gets wiped at two
+  rows. Two invisible breakages; an honest refusal beats half-support.
+
+Rows 2..N are `locked: true` on the canvas — GrapesJS sets that on its clones, not us. They are
+derived, so being inert is right, but note it contradicts `blocks/lock.ts`, which argues at length
+against ever using that flag. Edit row 1; the rest follow.
 
 ## Tests
 
@@ -201,3 +376,15 @@ designer on the canvas rather than supplied as customer data. See
 pnpm --filter @repo/editor test    # the pure module: read/merge/strip, legacy inference
 pnpm --filter api test:int         # public endpoint whitelist, invitation update endpoint
 ```
+
+The pure modules carry the weight, because `packages/editor` has no jsdom — the React layer is kept
+thin enough to read and the rules underneath it are tested directly:
+
+| File | What it pins |
+|---|---|
+| `content-fields/content-fields.test.ts` | read/merge/strip, repeater parsing, `coerceContentDefault`, the healing of stored string defaults, `groupContentFields` |
+| `content-fields/collection-artifacts.test.ts` | the clone-rule and `display:none` sweep |
+| `content-fields/repeater-render.test.ts` | a repeat rendered headlessly, incl. the zero-rows-then-one-row regression |
+| `plugins/ContentFields/sample-values.test.ts` | what counts as empty, `default` merged without dropping sibling keys, the clearing loop the mirror design fell into, rows always a new array |
+| `plugins/ContentFields/sample-flow.test.ts` | designer types → canvas paints → default persists typed → customer's `contentValues` arrives complete |
+| `plugins/ContentFields/repeat-blocks.test.ts` | block registration, and that a sample value does not churn the Blocks panel |

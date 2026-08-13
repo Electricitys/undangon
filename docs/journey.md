@@ -213,3 +213,87 @@ confusing than showing it.
 
 Verified UI-only the way it should be: `payload-generated-schema.ts` byte-identical, no new migration,
 and the only `payload-types.ts` changes are JSDoc lines from two added descriptions.
+
+## 2026-08-13 · Repeatable fields, and three GrapesJS behaviours that had to be measured
+
+Galleries and agendas were the most-requested shape and the last thing content fields could not
+express. GrapesJS 0.23 had shipped the repeater the whole time — `data-collection` /
+`data-collection-item`, unused here — so the feature is mostly *adoption*: a `repeater` control with
+columns, a pre-bound Blocks entry per declared field, a *This repeat* section in the variable picker
+writing `{collectionId, variableType: "currentItem", path}`, and an add/remove/reorder row editor in
+the customer form. Rows ride as an array inside the same reserved `values` record, so
+`renderProjectData` and the API needed no change at all.
+
+The interesting part was what a headless spike found before any of that was written. The repeater
+renders by *cloning* its template into the live tree, and three side effects of that reach saved
+data — none of them documented, all three shape-dependent in a way that reading the source does not
+reveal. An `#id` rule on a repeat item is cloned per row and accumulates on every save (measured:
+`styles` going 1 → 5 → 9 → 13 → 17); a `selectorsAdd` rule — the shape `serializeBlock` emits — is
+*wiped* the moment a second row renders; a **class** rule is stable across all row counts. So
+class-styling the item is a correctness rule, not a convention, and it is why two of the three
+problems simply do not arise.
+
+The third had no such escape. Saving with an empty list bakes `#<id>{display:none}` into
+`data.styles`, and on reload with **exactly one** row `rebuildChildrenFromCollection` early-returns
+and never clears it — the customer's first photo publishes invisible, and a second photo hides the
+bug. That is the first thing every customer does. It is defended twice: repeaters default to one
+placeholder row so the rule is never minted, and `withoutCollectionArtifacts` sweeps it (plus the
+orphaned clone rules) on the write path. The regression test walks the whole sequence.
+
+Two limits were drawn rather than papered over. A section containing a repeat **cannot be sold as a
+block** — a fragment carries no field definitions, so the buyer would have nothing to repeat over,
+and its rules are the shape that gets wiped — so `serializeBlock` refuses it by name. And that
+refusal exposed an older bug worth more than the feature: `core:save` never caught a rejected
+`onSave`, so the serializer's guards, whose entire job is to refuse a save, had been refusing it
+**silently** — no toast, no console entry, and a designer who believed their work was saved.
+
+## 2026-08-13 · Content Fields grows a Sample tab, and the same value learns two jobs
+
+Two complaints that turned out to be one problem. A designer could not see their template with real
+content in it — the only channel was a one-line *Placeholder value* box whose value reached the canvas
+**only on reload**, because defaults are seeded once in a `useMemo` at mount. And a customer starting
+from a thin template got a blank, unusable-looking invitation.
+
+The same value sat behind both, unnoticed: `field.default` already renders on the designer's canvas
+(templates pass `contentValues: null`, and `withContentValues(pd, null)` *is* the defaults) and already
+becomes the customer's starting `contentValues` via `contentFieldDefaults`. Nobody had a decent way to
+author it. So the panel gained a **Fields / Sample** toggle, and a sample value simply *is* the shipped
+default — one value, two jobs, no new schema key. Making the template look right while designing is now
+the same act as making a customer's copy start out complete.
+
+The first design was wrong and worth recording. A single effect that diffed the record against the
+schema and mirrored the difference looks obviously right, and it has two bugs that only show up when
+you build it: it writes on mount for every repeater (a repeater's record always holds one blank row
+while its schema may hold no default), and clearing a value never converges, because the schema drops
+empty defaults so `""` and absent alternate forever. A diff has to decide when two values are equal;
+writing explicitly deletes the question. Both failures are now pinned as regressions.
+
+Three other things fell out. The field controls were **split from their record binding**, because a
+repeater's cells live at `record.get('gallery')[i].caption` — unaddressable by `useRecordField` — and
+the alternative was a duck-typed fake `DataRecord`, a cast no compiler can check. One widget set, two
+bindings. `withoutContentValues` became **unconditional** on the write path: templates had been
+persisting a `content` record that nothing ever read again, so a designer editing those cells in the
+Data Sources panel watched the work vanish. And defaults are now **typed and coerced on read**, which
+fixed a live bug rather than a hypothetical one — the dialog stored every default as a trimmed string,
+so a Number field shipped `"25"`, the customer's form types it as `z.union([z.number(), z.literal("")])`,
+and the Save button therefore did nothing at all, silently, with no error anywhere.
+
+One finding was left deliberately unfixed: a bound text value reaches the published page **unescaped**,
+verified through the real production render path. `contentValues` is customer-supplied and `/i/[slug]`
+injects it with `dangerouslySetInnerHTML`, so a customer can run script in every guest's browser. It
+pre-dates this work, the mitigation is a genuine decision (sanitise on write, or escape at the merge
+point and unpick the double-escaping on the attribute path), and bolting it onto a UI change would have
+been the wrong way to make it. It is written up in `RISKS.md#content-values-unescaped`.
+
+Then a bug report that was worth more than the feature: **every image in a repeat showed the same
+picture.** `ComponentImageView.updateSrc` writes the *resolved* src into the model's `attributes`, and
+a repeat's rows are symbol instances that share `attributes` — the collection overrides only `locked`,
+`layerable` and `__data_values`. So each row resolved its own src correctly and then wrote it to the
+same place, last one winning. It hid because `getHtml()` lets the `src` *prop* win in output: the
+published page was right and only the editor canvas was wrong, so no test on rendered HTML could see
+it — and the original assertion counted `src` matches rather than checking they differed, so it passed
+against three identical pictures. The resolved path was being **saved** into `attributes.src` too,
+which the next load copies over the prop. Fixed by dropping `type: "image"` for bound images inside a
+repeat: a plain `img` has no such view, so the resolver survives in the attribute and resolves per
+row. The regression now asserts the per-instance *attributes* differ, and was checked by reverting the
+shape and watching three tests fail.

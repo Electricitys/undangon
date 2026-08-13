@@ -1,7 +1,8 @@
 "use client";
 
 import { FC, useEffect } from "react";
-import { useForm } from "react-hook-form";
+import { useFieldArray, useForm } from "react-hook-form";
+import { ChevronDown, ChevronUp, Plus, X } from "lucide-react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import z from "zod";
 import { Button } from "@repo/ui/components/ui/button";
@@ -24,26 +25,75 @@ import {
   SelectValue,
 } from "@repo/ui/components/ui/select";
 import {
+  coerceContentDefault,
   CONTENT_FIELD_CONTROLS,
   contentFieldControl,
   ContentFieldDef,
+  ContentSubFieldDef,
   isValidContentFieldName,
+  SCALAR_CONTENT_FIELD_CONTROLS,
 } from "../../content-fields";
 
-const schema = z.object({
-  name: z.string().refine(isValidContentFieldName, {
-    message:
-      "Use letters, numbers and underscores, starting with a letter. Not 'id'.",
-  }),
+const NAME_MESSAGE =
+  "Use letters, numbers and underscores, starting with a letter. Not 'id'.";
+
+const subFieldSchema = z.object({
+  name: z.string().refine(isValidContentFieldName, { message: NAME_MESSAGE }),
   label: z.string().min(1, "Give the customer something to read."),
   control: z.string().min(1),
-  group: z.string().optional(),
   required: z.boolean(),
-  placeholder: z.string().optional(),
-  helpText: z.string().optional(),
-  default: z.string().optional(),
-  options: z.string().optional(),
 });
+
+const schema = z
+  .object({
+    name: z.string().refine(isValidContentFieldName, { message: NAME_MESSAGE }),
+    label: z.string().min(1, "Give the customer something to read."),
+    control: z.string().min(1),
+    group: z.string().optional(),
+    required: z.boolean(),
+    placeholder: z.string().optional(),
+    helpText: z.string().optional(),
+    default: z.string().optional(),
+    options: z.string().optional(),
+    // Repeater-only.
+    fields: z.array(subFieldSchema),
+    itemLabel: z.string().optional(),
+    minItems: z.string().optional(),
+    maxItems: z.string().optional(),
+  })
+  .superRefine((values, ctx) => {
+    if (values.control !== "repeater") return;
+
+    if (!values.fields.length) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["fields"],
+        message: "Add at least one column, or the customer has nothing to fill.",
+      });
+    }
+
+    const seen = new Set<string>();
+    values.fields.forEach((sub, index) => {
+      if (seen.has(sub.name)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["fields", index, "name"],
+          message: "Two columns cannot share a name.",
+        });
+      }
+      seen.add(sub.name);
+    });
+
+    const min = Number(values.minItems);
+    const max = Number(values.maxItems);
+    if (values.minItems && values.maxItems && min > max) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["maxItems"],
+        message: "The maximum cannot be below the minimum.",
+      });
+    }
+  });
 
 type FormValues = z.infer<typeof schema>;
 
@@ -57,6 +107,18 @@ const EMPTY: FormValues = {
   helpText: "",
   default: "",
   options: "",
+  fields: [],
+  itemLabel: "",
+  minItems: "",
+  maxItems: "",
+};
+
+/** A positive integer from a text input, or `undefined` for blank/rubbish. */
+const optionalCount = (raw?: string): number | undefined => {
+  const trimmed = raw?.trim();
+  if (!trimmed) return undefined;
+  const parsed = Number(trimmed);
+  return Number.isInteger(parsed) && parsed >= 0 ? parsed : undefined;
 };
 
 export const ContentFieldDialog: FC<{
@@ -89,14 +151,30 @@ export const ContentFieldDialog: FC<{
             required: field.required ?? false,
             placeholder: field.placeholder ?? "",
             helpText: field.helpText ?? "",
-            default: field.default === undefined ? "" : String(field.default),
+            default:
+              field.default === undefined || typeof field.default === "object"
+                ? ""
+                : String(field.default),
             options: field.options?.join("\n") ?? "",
+            fields: (field.fields ?? []).map((sub) => ({
+              name: sub.name,
+              label: sub.label,
+              control: sub.control,
+              required: sub.required ?? false,
+            })),
+            itemLabel: field.itemLabel ?? "",
+            minItems: field.minItems?.toString() ?? "",
+            maxItems: field.maxItems?.toString() ?? "",
           }
         : EMPTY,
     );
   }, [open, field, form]);
 
   const control = form.watch("control");
+  const isRepeater = control === "repeater";
+  const columns = useFieldArray({ control: form.control, name: "fields" });
+  /** Column names present when the dialog opened — those are the immutable ones. */
+  const existingColumnNames = field?.fields?.map((sub) => sub.name) ?? [];
 
   const handleSubmit = (values: FormValues) => {
     // Renaming would orphan every `content.values.<name>` binding already placed
@@ -108,6 +186,7 @@ export const ContentFieldDialog: FC<{
     }
 
     const selected = contentFieldControl(values.control);
+    const repeater = selected.value === "repeater";
 
     onSubmit({
       name: values.name,
@@ -118,12 +197,40 @@ export const ContentFieldDialog: FC<{
       ...(values.required && { required: true }),
       ...(values.placeholder?.trim() && { placeholder: values.placeholder.trim() }),
       ...(values.helpText?.trim() && { helpText: values.helpText.trim() }),
-      ...(values.default?.trim() && { default: values.default.trim() }),
+      // A repeater's sample rows are authored in the Sample tab, so this dialog
+      // must **carry them through** rather than omit them: `upsert` replaces the
+      // whole schema entry, so emitting no `default` here would silently destroy
+      // a gallery's sample rows the first time someone re-labelled the field.
+      // Scalars coerce, so a Number field stops storing the string "25".
+      ...(repeater
+        ? field?.default !== undefined && { default: field.default }
+        : coerceContentDefault(selected.value, values.default) !== undefined && {
+            default: coerceContentDefault(selected.value, values.default),
+          }),
       ...(selected.value === "select" && {
         options: (values.options ?? "")
           .split("\n")
           .map((o) => o.trim())
           .filter(Boolean),
+      }),
+      ...(repeater && {
+        fields: values.fields.map((sub) => {
+          const subControl = contentFieldControl(sub.control);
+          return {
+            name: sub.name,
+            type: subControl.type,
+            control: subControl.value as ContentSubFieldDef["control"],
+            label: sub.label,
+            ...(sub.required && { required: true }),
+          };
+        }),
+        ...(values.itemLabel?.trim() && { itemLabel: values.itemLabel.trim() }),
+        ...(optionalCount(values.minItems) !== undefined && {
+          minItems: optionalCount(values.minItems),
+        }),
+        ...(optionalCount(values.maxItems) !== undefined && {
+          maxItems: optionalCount(values.maxItems),
+        }),
       }),
       ...(field?.order !== undefined && { order: field.order }),
     });
@@ -192,6 +299,149 @@ export const ContentFieldDialog: FC<{
               </Select>
             </Field>
 
+            {isRepeater && (
+              <>
+                <Field data-invalid={!!form.formState.errors.fields}>
+                  <FieldLabel>Columns</FieldLabel>
+                  <div className="flex flex-col gap-2">
+                    {columns.fields.map((row, index) => {
+                      // Immutable once saved, for the same reason a field's name
+                      // is: every binding on the canvas is
+                      // `{collectionId, path: <column name>}`, and a rename would
+                      // orphan them all with no warning — the bound elements
+                      // would simply go blank.
+                      const locked = existingColumnNames.includes(
+                        form.watch(`fields.${index}.name`),
+                      );
+                      return (
+                        <div
+                          key={row.id}
+                          className="border-input flex flex-col gap-2 rounded-md border p-2"
+                        >
+                          <div className="flex items-center gap-2">
+                            <Input
+                              className="flex-1"
+                              placeholder="Label, e.g. Caption"
+                              {...form.register(`fields.${index}.label`)}
+                            />
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              disabled={index === 0}
+                              onClick={() => columns.move(index, index - 1)}
+                              aria-label="Move column up"
+                            >
+                              <ChevronUp className="size-4" />
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              disabled={index === columns.fields.length - 1}
+                              onClick={() => columns.move(index, index + 1)}
+                              aria-label="Move column down"
+                            >
+                              <ChevronDown className="size-4" />
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => columns.remove(index)}
+                              aria-label="Remove column"
+                            >
+                              <X className="size-4" />
+                            </Button>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Input
+                              className="flex-1 font-mono text-xs"
+                              placeholder="caption"
+                              readOnly={locked}
+                              disabled={locked}
+                              {...form.register(`fields.${index}.name`)}
+                            />
+                            <Select
+                              value={form.watch(`fields.${index}.control`)}
+                              onValueChange={(v) =>
+                                form.setValue(`fields.${index}.control`, v)
+                              }
+                            >
+                              <SelectTrigger className="w-40">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {SCALAR_CONTENT_FIELD_CONTROLS.map((c) => (
+                                  <SelectItem key={c.value} value={c.value}>
+                                    {c.label}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          {form.formState.errors.fields?.[index]?.name && (
+                            <FieldDescription>
+                              {form.formState.errors.fields[index]?.name?.message}
+                            </FieldDescription>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="mt-2 self-start"
+                    onClick={() =>
+                      columns.append({
+                        name: "",
+                        label: "",
+                        control: "text",
+                        required: false,
+                      })
+                    }
+                  >
+                    <Plus className="size-4" /> Add column
+                  </Button>
+                  <FieldDescription>
+                    {form.formState.errors.fields?.message ??
+                      "One row of the list. Bind an element inside the repeat to a column from its Settings tab."}
+                  </FieldDescription>
+                </Field>
+
+                <Field>
+                  <FieldLabel htmlFor="cf-item-label">Name for one row</FieldLabel>
+                  <Input
+                    id="cf-item-label"
+                    placeholder="Photo"
+                    {...form.register("itemLabel")}
+                  />
+                  <FieldDescription>
+                    Used on the add button and each row&apos;s heading.
+                  </FieldDescription>
+                </Field>
+
+                <div className="flex gap-4">
+                  <Field className="flex-1">
+                    <FieldLabel htmlFor="cf-min">Fewest rows</FieldLabel>
+                    <Input id="cf-min" placeholder="0" {...form.register("minItems")} />
+                  </Field>
+                  <Field
+                    className="flex-1"
+                    data-invalid={!!form.formState.errors.maxItems}
+                  >
+                    <FieldLabel htmlFor="cf-max">Most rows</FieldLabel>
+                    <Input id="cf-max" placeholder="12" {...form.register("maxItems")} />
+                    <FieldDescription>
+                      {form.formState.errors.maxItems?.message}
+                    </FieldDescription>
+                  </Field>
+                </div>
+              </>
+            )}
+
             {control === "select" && (
               <Field>
                 <FieldLabel htmlFor="cf-options">Choices</FieldLabel>
@@ -214,18 +464,80 @@ export const ContentFieldDialog: FC<{
               </FieldDescription>
             </Field>
 
-            <Field>
-              <FieldLabel htmlFor="cf-default">Placeholder value</FieldLabel>
-              <Input
-                id="cf-default"
-                placeholder="Ayu"
-                {...form.register("default")}
-              />
+            {/* A repeater's sample is a set of rows, which is a table rather than
+                a box — so it is authored in the Sample tab instead. */}
+            {isRepeater ? (
               <FieldDescription>
-                Shown on the canvas while you design, and until the customer fills
-                the field in.
+                Fill this list with sample rows in the <strong>Sample</strong> tab.
+                Whatever you put there is what a customer&apos;s invitation starts
+                with.
               </FieldDescription>
-            </Field>
+            ) : (
+              <Field>
+                <FieldLabel htmlFor="cf-default">Placeholder value</FieldLabel>
+                {/* Typed to the control, so the value the designer sees is the
+                    value that gets stored. A free-text box here is what let a
+                    Number field ship the string "25" — which the customer's form
+                    then refused to submit, with no error shown. */}
+                {control === "boolean" ? (
+                  <Select
+                    value={form.watch("default") || ""}
+                    onValueChange={(v) => form.setValue("default", v)}
+                  >
+                    <SelectTrigger id="cf-default">
+                      <SelectValue placeholder="No preference" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="true">Yes</SelectItem>
+                      <SelectItem value="false">No</SelectItem>
+                    </SelectContent>
+                  </Select>
+                ) : control === "select" ? (
+                  <Select
+                    value={form.watch("default") || ""}
+                    onValueChange={(v) => form.setValue("default", v)}
+                  >
+                    <SelectTrigger id="cf-default">
+                      <SelectValue placeholder="Choose…" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(form.watch("options") ?? "")
+                        .split("\n")
+                        .map((o) => o.trim())
+                        .filter(Boolean)
+                        .map((option) => (
+                          <SelectItem key={option} value={option}>
+                            {option}
+                          </SelectItem>
+                        ))}
+                    </SelectContent>
+                  </Select>
+                ) : (
+                  <Input
+                    id="cf-default"
+                    type={
+                      control === "number"
+                        ? "number"
+                        : control === "date"
+                          ? "date"
+                          : control === "datetime"
+                            ? "datetime-local"
+                            : control === "color"
+                              ? "color"
+                              : control === "url"
+                                ? "url"
+                                : "text"
+                    }
+                    placeholder={control === "number" ? "2" : "Ayu"}
+                    {...form.register("default")}
+                  />
+                )}
+                <FieldDescription>
+                  Shown on the canvas while you design, and until the customer
+                  fills the field in.
+                </FieldDescription>
+              </Field>
+            )}
 
             <Field>
               <FieldLabel htmlFor="cf-help">Hint</FieldLabel>

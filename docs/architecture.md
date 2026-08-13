@@ -79,8 +79,16 @@ content.values.<fieldName>  →  data.dataSources[{id:"content"}].records[{id:"v
   read time by `withContentValues` and stripped on write by `withoutContentValues` — pure,
   dependency-free, unit-tested — so `data` never holds a second divergent copy. The merge happens
   inside `renderProjectData`, so all four public routes and the editor canvas agree by
-  construction. An unresolvable path renders **empty, never literal**.
-  → [`features/content-fields.md`](./features/content-fields.md)
+  construction. An unresolvable path renders **empty, never literal**. The strip is **ungated**: for
+  a template it normalises the reserved record to the schema defaults, so the stored record is a pure
+  function of the schema rather than a copy nothing reads.
+- **Sample content.** The panel has two modes: *Fields* declares the contract, *Sample* fills it in
+  live. A sample value **is** the field's `default` — the same value the canvas already resolves
+  against and the same one `contentFieldDefaults` seeds a customer's `contentValues` from — so
+  authoring dummy content is what makes a started invitation look complete instead of blank. Defaults
+  are typed, coerced inside `readContentFields` so stored templates are repaired without a migration.
+  → [ADR 0010](./decisions/0010-sample-content-is-the-default.md),
+  [`features/content-fields.md`](./features/content-fields.md)
 
 ### Field kinds — `control` vs. `type`
 
@@ -176,6 +184,8 @@ omits them — published invitations are unlisted-not-secret.
 - **Access / RBAC:** `apps/api/src/collections/*/access.ts`, `apps/api/src/utils/check-rbac.ts`
 - **Editor package:** `packages/editor/src/` (core: `components/Editor/{index,provider}.tsx`; plugin contract: `types/plugin.ts`; env selector: `helper/plugins-for-env.ts`)
 - **Content fields:** contract + control registry + merge helpers `packages/editor/src/content-fields/` (+ `content-fields.test.ts`); designer panel `packages/editor/src/plugins/ContentFields/`; bind UI `packages/editor/src/components/Editor/components/ContentBinding/`; customer form `apps/web/components/pages/panel/invitation-content-form.tsx`; catalog `apps/web/app/(auth)/(panel)/catalog/page.tsx`
+- **Sample content:** the Arrange/Sample toggle `packages/editor/src/plugins/ContentFields/{content,sample-content,sample-repeater,sample-control}.tsx`; the pure half + its tests `plugins/ContentFields/sample-values.ts`; the write seam `packages/editor/src/data-sources/{update-record.ts,record-writer.tsx}` (a context whose *default value* is the plain function, which is why `useRecordField` needs no provider); the widgets, split from their record binding, `plugins/DataSources/data-source-manager/fields/{controls,record-bound}.tsx`. A sample value **is** the shipped `default` — → [ADR 0010](./decisions/0010-sample-content-is-the-default.md)
+- **Repeatable fields:** canvas definition + per-field Blocks entries `packages/editor/src/plugins/ContentFields/repeat-blocks.ts`; the write-path sweep that keeps GrapesJS' clone artifacts out of `data.styles` `packages/editor/src/content-fields/collection-artifacts.ts` (+ its test, and the end-to-end `content-fields/repeater-render.test.ts`); customer row editor `apps/web/components/pages/panel/form-input/repeater-input.tsx`. Rows are an array inside the same reserved `content` record, so nothing else in the pipeline changed — → [ADR 0009](./decisions/0009-repeatable-fields-on-grapesjs-collections.md)
 - **Data sources panel:** `packages/editor/src/plugins/DataSources/data-source-manager/` — record editor, field dialog, renderers `fields/` keyed by control via `fields/registry.tsx`, shared binding `fields/use-record-field.ts`
 - **Assets:** collection `apps/api/src/collections/Media/{index,access,hooks,kinds}.ts`; shared UI `apps/web/components/asset-library/`; editor surfaces `apps/web/components/pages/editor/plugins/asset-manager/`; library page `apps/web/app/(auth)/(panel)/media/page.tsx`
 - **Video:** embed only, and the load-bearing piece is not obvious. GrapesJS's `video` type is *core* (already on the `BUILTIN_COMPONENT_TYPES` allowlist), but `ComponentVideoView.updateSrc` ends with `videoEl.src = src` — it writes the resolved embed URL to the **canvas DOM** and never to the model, so a saved project carries `provider` + `videoId` and no URL, and a headless render emits an iframe with no `src`. `packages/editor/src/plugins/VideoEmbed/` copies the URL onto the model (the builders — `getYoutubeNoCookieSrc` etc. — are on the model prototype, so they work headlessly). It is registered in `apps/web/components/pages/editor/runtime-plugins.ts` for all three environments: `editor` makes the *saved* project correct, `preview`/`production` repair projects saved before it existed. **Import it as `@repo/editor/plugins/VideoEmbed`, never from the `plugins` barrel** — the barrel reaches client-only panels and fails the RSC build from the public render path. The Video block (`packages/editor/src/plugins/Blocks/grapesjs-plugin.tsx`) defaults to `provider: "ytnc"` with `rel: 0`

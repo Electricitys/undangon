@@ -5,7 +5,10 @@ import { useRouter } from "next/navigation";
 import { useCustomMutation } from "@refinedev/core";
 import { toast } from "sonner";
 import { Plugin } from "@repo/editor";
-import { withoutContentValues } from "@repo/editor/content-fields";
+import {
+  withoutCollectionArtifacts,
+  withoutContentValues,
+} from "@repo/editor/content-fields";
 import { withoutGuestValues } from "@repo/editor/guest-fields";
 import { ProjectData } from "@repo/editor/components/Editor/provider";
 import {
@@ -62,9 +65,12 @@ type ResourceEditorConfig = {
   /** Plugin set for this resource — the designer/customer split in the editor. */
   plugins: Plugin[];
   /**
-   * Whether the customer's content answers are merged into the canvas. When
-   * true, they must be stripped again on write so `data` never holds a second,
-   * divergent copy of what `contentValues` owns.
+   * Whether the customer's content answers are merged **into** the canvas — i.e.
+   * whether this resource has a `contentValues` column at all.
+   *
+   * Read-path only. Stripping on write is now unconditional, because for a
+   * template it normalises the reserved record to the schema defaults rather than
+   * leaving a copy nothing reads.
    */
   mergesContentValues?: boolean;
   /**
@@ -200,10 +206,24 @@ export const ResourceEditor: FC<ResourceEditorProps> = ({
       // platform-owned and re-seeded on every load — persisting it would only
       // bake a copy that goes stale when a field is added to the guests table.
       // Runs for both resources, because the canvas seeds it for both.
-      const data = withoutGuestValues(
-        config.mergesContentValues
-          ? withoutContentValues(value.projectData)
-          : value.projectData,
+      //
+      // The collection sweep runs for **both** resources and outside the
+      // `mergesContentValues` gate, because it cleans up after the repeater's
+      // clones rather than after content values: a designer emptying a
+      // repeatable list in a template mints the same `display:none` artifact,
+      // and the orphan `#id` clone rules accumulate on every save either way.
+      //
+      // `withoutContentValues` is **ungated**, like the collection sweep. For an
+      // invitation it strips the customer's answers, as it always has. For a
+      // template it normalises the reserved record back to the schema defaults —
+      // which is what the next load would do anyway (`withContentValues` replaces
+      // the records wholesale) and what copy-on-use reads (it takes the schema,
+      // never the stored record). Gating it meant a template persisted a record
+      // that nothing ever read again: a designer editing those cells in the Data
+      // Sources panel watched their work silently discarded. Now the stored record
+      // is a pure function of the schema, so there is nothing to diverge.
+      const data = withoutCollectionArtifacts(
+        withoutGuestValues(withoutContentValues(value.projectData)),
       );
 
       await mutateAsync({
@@ -255,7 +275,21 @@ export const ResourceEditor: FC<ResourceEditorProps> = ({
           : null
       }
       onSave={async (value) => {
-        await persist(value);
+        try {
+          await persist(value);
+        } catch (err) {
+          // Some save failures are a designer's to fix, not a network blip:
+          // `serializeBlock` refuses a fragment it cannot represent honestly
+          // (an HTML-string subtree, a repeatable list), and its message names
+          // what to do. Surface it verbatim rather than "please try again",
+          // which would send them round the same loop.
+          toast.error(`Could not save ${config.label}`, {
+            richColors: true,
+            description:
+              err instanceof Error ? err.message : "Please try again.",
+          });
+          throw err;
+        }
         toast.success(`Successfully saved ${config.label}`, {
           richColors: true,
           description: `${capitalize(config.label)} "${record.slug}" has been saved successfully.`,

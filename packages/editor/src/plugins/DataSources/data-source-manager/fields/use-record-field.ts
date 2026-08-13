@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useEditorMaybe } from "@grapesjs/react";
 import type { DataRecord } from "grapesjs";
-import { useDataSource } from "../provider";
+import { useRecordWriter } from "../../../../data-sources/record-writer";
 
 /**
  * Two-way binding between an input and one field on a GrapesJS `DataRecord`.
@@ -26,7 +26,9 @@ export function useRecordField<T = string>(
   { debounceMs = 400, empty = "" as unknown as T } = {},
 ) {
   const editor = useEditorMaybe();
-  const { updateRecord } = useDataSource();
+  // Defaults to writing straight onto the record; the Content Fields Sample panel
+  // swaps it for one that also persists the value as the field's default.
+  const write = useRecordWriter();
 
   const read = useCallback((): T => {
     const value = record.get(name);
@@ -36,6 +38,8 @@ export function useRecordField<T = string>(
   const [value, setValue] = useState<T>(read);
   const isEditing = useRef(false);
   const pending = useRef(false);
+  /** The in-flight debounce, so `onBlur` can flush it instead of waiting. */
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Pull external changes in. `data:path:<source>.<record>.<field>` is the real
   // per-field event; the record's own `change` covers a wholesale replace.
@@ -73,12 +77,13 @@ export function useRecordField<T = string>(
     }
     pending.current = true;
     const timeout = setTimeout(() => {
-      updateRecord(record, { [name]: value });
+      write(record, { [name]: value });
       pending.current = false;
     }, debounceMs);
+    timer.current = timeout;
 
     return () => clearTimeout(timeout);
-  }, [value, record, name, read, updateRecord, debounceMs]);
+  }, [value, record, name, read, debounceMs, write]);
 
   /** Spread onto the input to suppress inbound sync while the user types. */
   const focusProps = {
@@ -87,6 +92,14 @@ export function useRecordField<T = string>(
     },
     onBlur: () => {
       isEditing.current = false;
+      // Flush rather than wait out the debounce. Blur is usually caused by a
+      // click on something that acts on this value immediately — "Add row" in the
+      // repeater editor is the sharp case: it re-reads the array from the record,
+      // so a still-pending keystroke would be silently discarded and the cell
+      // would visibly revert.
+      if (timer.current) clearTimeout(timer.current);
+      if (value !== read()) write(record, { [name]: value });
+      pending.current = false;
     },
   };
 

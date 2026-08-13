@@ -259,6 +259,7 @@ pnpm --filter web test:e2e        # five journeys, real browser
   unofficial gateways risk number bans. The delivery layer is the seam if it ever
   lands.
 - **Offline check-in.** The idempotent endpoint is the groundwork.
-- **Repeatable content fields.** Still scalar-only; unrelated to this work but
-  still the blocker for galleries. Not for gift accounts — that N is authored on
-  the canvas, not bound from data ([digital-gift.md](./digital-gift.md)).
+- **Repeatable content fields.** Shipped, and unrelated to this work
+  ([content-fields.md](./content-fields.md#repeatable-fields)). Note that a
+  repeater's rows resolve to `{{…}}` message tokens as nothing — an array has
+  nowhere to go in a WhatsApp message, so `messageTokens` does not offer one.

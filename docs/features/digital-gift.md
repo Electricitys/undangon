@@ -8,14 +8,12 @@
 ## The blocker that turned out not to apply
 
 The roadmap once parked this feature behind **repeatable content fields** — a claim
-also repeated in `content-fields.md` and `rsvp-guests.md`, and still recorded as a
-real constraint in [`../RISKS.md`](../RISKS.md#content-fields-scalar) (it blocks
-galleries, just not this). The reasoning was sound and the conclusion was wrong, so
-it is worth stating exactly where it turns.
+also repeated in `content-fields.md` and `rsvp-guests.md`. The reasoning was sound
+and the conclusion was wrong, so it is worth stating exactly where it turns.
 
-Content-field binding is scalar: one field name resolves to one value, and there
-is no primitive that says "render this subtree once per record". True, still true,
-and still what blocks photo galleries.
+Content-field binding was scalar: one field name resolves to one value, with no
+primitive saying "render this subtree once per record". That was true, and it was
+what blocked photo galleries.
 
 But a gift section does not need N of a **record**. It needs N of a **component** —
 and GrapesJS has always been able to hold N of a component. So each account is its
@@ -29,9 +27,15 @@ Gift has **authored** N, so it does not have to clone anything.
 
 | | Where the N comes from | How it is rendered |
 |---|---|---|
-| **Galleries** | Customer data, unknown at design time | Still blocked — needs the repeater |
+| **Galleries** | Customer data, unknown at design time | A [repeatable field](./content-fields.md#repeatable-fields) over `data-collection` |
 | **Wishes** | Strangers, at read time | Client-side clones of a template item |
 | **Gift** | The designer, at design time | N real components on the canvas |
+
+The repeater has since shipped, so galleries are no longer blocked — but the
+argument above is unchanged and still the right triage. Gift did not need it then
+and does not need it now: adding a rekening is a design decision, not data the
+customer supplies. Ask which kind of N a "repeatable" request is before reaching
+for the repeater.
 
 ## The shape
 

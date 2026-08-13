@@ -4,7 +4,10 @@ import {
   CONTENT_RECORD_ID,
   contentFieldDefaults,
   contentFieldPath,
+  coerceContentDefault,
+  groupContentFields,
   isValidContentFieldName,
+  normalizeRepeaterValue,
   readContentFields,
   withContentValues,
   withoutContentValues,
@@ -261,5 +264,290 @@ describe("helpers", () => {
         project({ a: { type: "string", default: "A" }, b: { type: "string" } }),
       ),
     ).toEqual({ a: "A" });
+  });
+});
+
+/** A repeatable field as the Content Fields dialog writes it. */
+const gallery = (over: Record<string, unknown> = {}) => ({
+  type: "json",
+  control: "repeater",
+  label: "Gallery",
+  itemLabel: "Photo",
+  fields: [
+    { name: "photo", type: "string", control: "image", label: "Photo" },
+    { name: "caption", type: "string", control: "text", label: "Caption" },
+  ],
+  ...over,
+});
+
+describe("repeater fields", () => {
+  it("reads columns, and stores as GrapesJS' `json` primitive", () => {
+    const [field] = readContentFields(project({ gallery: gallery() }));
+
+    expect(field).toMatchObject({
+      name: "gallery",
+      type: "json",
+      control: "repeater",
+      itemLabel: "Photo",
+    });
+    expect(field!.fields).toEqual([
+      { name: "photo", type: "string", control: "image", label: "Photo" },
+      { name: "caption", type: "string", control: "text", label: "Caption" },
+    ]);
+  });
+
+  it("drops unusable, reserved, duplicate and nested columns", () => {
+    const [field] = readContentFields(
+      project({
+        gallery: gallery({
+          fields: [
+            { name: "ok", type: "string", control: "text", label: "Ok" },
+            // A dot is a lodash path separator, so this would resolve to nothing.
+            { name: "a.b", type: "string", control: "text", label: "Dotted" },
+            { name: "id", type: "string", control: "text", label: "Reserved" },
+            { name: "ok", type: "string", control: "text", label: "Duplicate" },
+            { name: "nested", type: "json", control: "repeater", label: "Nested" },
+            "not an object",
+          ],
+        }),
+      }),
+    );
+
+    expect(field!.fields!.map((f) => f.name)).toEqual(["ok"]);
+  });
+
+  it("survives a repeater whose columns are missing or malformed", () => {
+    const [field] = readContentFields(
+      project({ gallery: gallery({ fields: "nonsense" }) }),
+    );
+    // Still listed, so a designer mid-edit does not watch it vanish.
+    expect(field).toMatchObject({ name: "gallery", control: "repeater" });
+    expect(field!.fields).toEqual([]);
+  });
+
+  it("infers `repeater` from a legacy entry that only carries `type: json`", () => {
+    const [field] = readContentFields(project({ agenda: { type: "json" } }));
+    expect(field).toMatchObject({ control: "repeater", type: "json" });
+  });
+
+  it("ignores bounds that are not non-negative integers", () => {
+    const [field] = readContentFields(
+      project({ gallery: gallery({ minItems: -1, maxItems: 2.5 }) }),
+    );
+    expect(field!.minItems).toBeUndefined();
+    expect(field!.maxItems).toBeUndefined();
+  });
+
+  describe("defaults", () => {
+    it("seeds exactly one placeholder row when the designer declared none", () => {
+      // Load-bearing: a collection that renders zero rows bakes a
+      // `#<id>{display:none}` rule into the saved stylesheet.
+      expect(contentFieldDefaults(project({ gallery: gallery() }))).toEqual({
+        gallery: [{ photo: "", caption: "" }],
+      });
+    });
+
+    it("uses the designer's rows when there are some", () => {
+      expect(
+        contentFieldDefaults(
+          project({
+            gallery: gallery({ default: [{ photo: "/a.jpg", caption: "A" }] }),
+          }),
+        ),
+      ).toEqual({ gallery: [{ photo: "/a.jpg", caption: "A" }] });
+    });
+
+    it("gives each column its own declared default", () => {
+      expect(
+        contentFieldDefaults(
+          project({
+            rsvp: gallery({
+              fields: [
+                { name: "name", type: "string", control: "text", label: "Name" },
+                {
+                  name: "coming",
+                  type: "boolean",
+                  control: "boolean",
+                  label: "Coming",
+                },
+                {
+                  name: "seats",
+                  type: "number",
+                  control: "number",
+                  label: "Seats",
+                  default: 2,
+                },
+              ],
+            }),
+          }),
+        ),
+      ).toEqual({ rsvp: [{ name: "", coming: false, seats: 2 }] });
+    });
+  });
+
+  describe("normalizeRepeaterValue", () => {
+    const [field] = readContentFields(project({ gallery: gallery() }));
+
+    it("fills missing columns from the row defaults", () => {
+      expect(normalizeRepeaterValue(field!, [{ photo: "/a.jpg" }])).toEqual([
+        { photo: "/a.jpg", caption: "" },
+      ]);
+    });
+
+    it("drops keys the designer no longer declares", () => {
+      expect(
+        normalizeRepeaterValue(field!, [{ photo: "/a.jpg", stale: "gone" }]),
+      ).toEqual([{ photo: "/a.jpg", caption: "" }]);
+    });
+
+    it("drops rows that are not objects, and rejects non-arrays outright", () => {
+      expect(normalizeRepeaterValue(field!, [1, "two", null, { photo: "x" }]))
+        .toHaveLength(1);
+      // A string would otherwise be spread into one ghost row per character.
+      expect(normalizeRepeaterValue(field!, "abc")).toEqual([]);
+      expect(normalizeRepeaterValue(field!, { photo: "x" })).toEqual([]);
+    });
+  });
+
+  describe("merge", () => {
+    const pd = project({ gallery: gallery() });
+
+    it("replaces the placeholder wholesale rather than merging row by row", () => {
+      const merged = withContentValues(pd, {
+        gallery: [{ photo: "/1.jpg", caption: "One" }],
+      });
+      expect(contentSource(merged).records[0].gallery).toEqual([
+        { photo: "/1.jpg", caption: "One" },
+      ]);
+    });
+
+    it("keeps an explicitly empty list — the customer cleared it", () => {
+      const merged = withContentValues(pd, { gallery: [] });
+      expect(contentSource(merged).records[0].gallery).toEqual([]);
+    });
+
+    it("falls back to the placeholder for an answer that is not a list", () => {
+      const merged = withContentValues(pd, { gallery: "oops" });
+      expect(contentSource(merged).records[0].gallery).toEqual([
+        { photo: "", caption: "" },
+      ]);
+    });
+
+    it("normalises stored rows on the way in", () => {
+      const merged = withContentValues(pd, {
+        gallery: [{ photo: "/1.jpg", stale: "x" }, "junk"],
+      });
+      expect(contentSource(merged).records[0].gallery).toEqual([
+        { photo: "/1.jpg", caption: "" },
+      ]);
+    });
+
+    it("strips back to the placeholder row", () => {
+      const merged = withContentValues(pd, {
+        gallery: [{ photo: "/1.jpg", caption: "One" }],
+      });
+      expect(contentSource(withoutContentValues(merged)).records[0].gallery)
+        .toEqual([{ photo: "", caption: "" }]);
+    });
+  });
+});
+
+describe("coerceContentDefault", () => {
+  it("turns a number field's string default into a real number", () => {
+    // The bug this exists for: the authoring dialog stored every default as a
+    // trimmed string, so `"25"` reached the customer's form, where a number field
+    // is `z.union([z.number(), z.literal("")])` — which rejects it, so
+    // `handleSubmit` never fires and Save silently does nothing.
+    expect(coerceContentDefault("number", "25")).toBe(25);
+    expect(coerceContentDefault("number", 25)).toBe(25);
+    expect(coerceContentDefault("number", "2.5")).toBe(2.5);
+  });
+
+  it("drops an uncoercible number rather than yielding NaN", () => {
+    // `JSON.stringify(NaN)` is `null`, which would re-break the form from the
+    // other side. Absent is the only safe answer.
+    expect(coerceContentDefault("number", "abc")).toBeUndefined();
+    expect(coerceContentDefault("number", "")).toBeUndefined();
+    expect(coerceContentDefault("number", Infinity)).toBeUndefined();
+  });
+
+  it("reads the strings a checkbox round-trips as booleans", () => {
+    for (const truthy of [true, "true", "1", "yes"]) {
+      expect(coerceContentDefault("boolean", truthy)).toBe(true);
+    }
+    for (const falsy of [false, "false", "0", "no"]) {
+      expect(coerceContentDefault("boolean", falsy)).toBe(false);
+    }
+    expect(coerceContentDefault("boolean", "maybe")).toBeUndefined();
+  });
+
+  it("leaves dates as strings", () => {
+    // The customer's date input and `z.string()` both want the wire format, and a
+    // `Date` survives neither JSON nor the form.
+    expect(coerceContentDefault("date", "2026-11-14")).toBe("2026-11-14");
+    expect(coerceContentDefault("datetime", "2026-11-14T09:00")).toBe(
+      "2026-11-14T09:00",
+    );
+  });
+
+  it("trims strings and drops empties and objects", () => {
+    expect(coerceContentDefault("text", "  Ayu  ")).toBe("Ayu");
+    expect(coerceContentDefault("text", "   ")).toBeUndefined();
+    // Would otherwise stringify to "[object Object]".
+    expect(coerceContentDefault("text", { a: 1 })).toBeUndefined();
+  });
+
+  it("accepts only an array for a repeater", () => {
+    expect(coerceContentDefault("repeater", [{ a: 1 }])).toEqual([{ a: 1 }]);
+    expect(coerceContentDefault("repeater", "one, two")).toBeUndefined();
+  });
+});
+
+describe("readContentFields heals stored defaults", () => {
+  it("coerces on read, so templates already saved with strings are repaired", () => {
+    // Applied at the single read gate rather than only on write: the canvas, the
+    // customer's form and copy-on-use all pass through here, so one change fixes
+    // every stored template with no migration.
+    const pd = project({
+      seats: { type: "number", control: "number", label: "Seats", default: "25" },
+      attending: {
+        type: "boolean",
+        control: "boolean",
+        label: "Going",
+        default: "true",
+      },
+      broken: { type: "number", control: "number", label: "Broken", default: "abc" },
+    });
+
+    expect(contentFieldDefaults(pd)).toEqual({ seats: 25, attending: true });
+  });
+});
+
+describe("groupContentFields", () => {
+  const field = (name: string, group?: string) => ({
+    name,
+    type: "string" as const,
+    control: "text" as const,
+    label: name,
+    ...(group && { group }),
+  });
+
+  it("preserves the designer's ordering across sections", () => {
+    expect(
+      groupContentFields([
+        field("a", "Couple"),
+        field("b", "Venue"),
+        field("c", "Couple"),
+      ]).map((g) => [g.name, g.fields.map((f) => f.name)]),
+    ).toEqual([
+      ["Couple", ["a", "c"]],
+      ["Venue", ["b"]],
+    ]);
+  });
+
+  it("buckets ungrouped fields under one heading", () => {
+    const [group] = groupContentFields([field("a"), field("b")]);
+    expect(group).toMatchObject({ name: "Details" });
+    expect(group!.fields).toHaveLength(2);
   });
 });

@@ -19,9 +19,16 @@ import {
   DropdownMenuTrigger,
 } from "@repo/ui/components/ui/dropdown-menu";
 import {
+  Tabs,
+  TabsList,
+  TabsTrigger,
+} from "@repo/ui/components/ui/tabs";
+import {
   ChevronDownIcon,
   ChevronUpIcon,
   ClipboardListIcon,
+  FlaskConicalIcon,
+  ListIcon,
   MoreHorizontalIcon,
   PencilIcon,
   PlusIcon,
@@ -30,6 +37,7 @@ import {
 import { ContentFieldDef, contentFieldPath } from "../../content-fields";
 import { ContentFieldsProvider, useContentFields } from "./provider";
 import { ContentFieldDialog } from "./field-dialog";
+import { SampleContentPanel } from "./sample-content";
 
 export const ContentFieldsPluginContent = () => (
   <WithEditor>
@@ -39,10 +47,18 @@ export const ContentFieldsPluginContent = () => (
   </WithEditor>
 );
 
+/**
+ * **Fields** arranges the contract — which fields exist, in what order.
+ * **Sample** fills it in, and because a sample value *is* the field's stored
+ * default, doing so is also what makes a customer's copy start out complete.
+ */
+type Mode = "fields" | "sample";
+
 const ContentFieldsPanel: FC = () => {
   const { fields, names, upsert, remove, move } = useContentFields();
   const [editing, setEditing] = useState<ContentFieldDef | undefined>();
   const [isOpen, setIsOpen] = useState(false);
+  const [mode, setMode] = useState<Mode>("fields");
 
   const openCreate = () => {
     setEditing(undefined);
@@ -59,18 +75,40 @@ const ContentFieldsPanel: FC = () => {
       <h2 className="h-11 border-b text-sm flex items-center px-2 shrink-0">
         <ClipboardListIcon className="size-4 mr-1" />
         Content Fields
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          onClick={openCreate}
-          title="Add content field"
-        >
-          <PlusIcon />
-        </Button>
+        {mode === "fields" && (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={openCreate}
+            title="Add content field"
+          >
+            <PlusIcon />
+          </Button>
+        )}
       </h2>
 
+      {/* Segmented control, matching the two existing uses in the editor
+          (`StyleManager/fields/field-radio.tsx`, `SelectorManager`): a `Tabs` with
+          a full-width `TabsList` and no `TabsContent`, driven by external state. */}
+      <div className="border-b p-2 shrink-0">
+        <Tabs value={mode} onValueChange={(next) => setMode(next as Mode)}>
+          <TabsList className="w-full">
+            <TabsTrigger value="fields">
+              <ListIcon />
+              Fields
+            </TabsTrigger>
+            <TabsTrigger value="sample">
+              <FlaskConicalIcon />
+              Sample
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
+      </div>
+
       <ScrollArea className="grow h-px">
-        {fields.length === 0 ? (
+        {mode === "sample" ? (
+          <SampleContentPanel />
+        ) : fields.length === 0 ? (
           <Empty className="p-4">
             <EmptyHeader>
               <EmptyTitle className="text-sm">No content fields yet</EmptyTitle>
@@ -103,6 +141,10 @@ const ContentFieldsPanel: FC = () => {
                   </div>
                   <div className="text-muted-foreground text-xs">
                     {field.control}
+                    {field.control === "repeater" &&
+                      ` · ${field.fields?.length ?? 0} ${
+                        field.fields?.length === 1 ? "column" : "columns"
+                      }`}
                     {field.group ? ` · ${field.group}` : ""}
                   </div>
                 </ItemContent>

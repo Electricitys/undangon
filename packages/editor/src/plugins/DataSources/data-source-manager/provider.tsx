@@ -5,6 +5,7 @@ import {
   DataSource,
   DataSourceSchema,
 } from "grapesjs";
+import { updateDataRecord } from "../../../data-sources/update-record";
 import {
   createContext,
   FC,
@@ -109,11 +110,11 @@ export const DataSourceProvider: FC<PropsWithChildren> = ({ children }) => {
     [editor],
   );
 
+  // Delegates, rather than reimplementing: the same two lines are needed by
+  // `useRecordField`, which renders in panels that are not inside this provider.
   const updateRecord = useCallback(
-    (record: DataRecord, attributes: Record<string, any>) => {
-      record.set(attributes);
-      record.collection?.trigger("data");
-    },
+    (record: DataRecord, attributes: Record<string, any>) =>
+      updateDataRecord(record, attributes),
     [],
   );
 

@@ -71,10 +71,26 @@ export type ContentFieldControl =
   | "boolean"
   | "color"
   | "image"
-  | "url";
+  | "url"
+  | "repeater";
 
-/** GrapesJS' own primitive vocabulary for `schema[field].type`. */
-export type ContentFieldType = "string" | "number" | "boolean" | "date";
+/**
+ * Everything a *sub*-field of a repeater may be — that is, every control except
+ * the repeater itself. Repeaters nest one level only; see
+ * `docs/decisions/0009-repeatable-fields-on-grapesjs-collections.md`.
+ */
+export type ScalarContentFieldControl = Exclude<ContentFieldControl, "repeater">;
+
+/**
+ * GrapesJS' own primitive vocabulary for `schema[field].type`.
+ *
+ * `json` is a real member of GrapesJS' `DataFieldPrimitiveType` (alongside
+ * `relation`, which we do not use). It is what lets the repeater live in
+ * {@link CONTENT_FIELD_CONTROLS} like every other kind, rather than beside it —
+ * which in turn keeps `checkContentFields`' `raw.type === control.type`
+ * assertion working unchanged.
+ */
+export type ContentFieldType = "string" | "number" | "boolean" | "date" | "json";
 
 /**
  * The single registry of editable field kinds — the vocabulary shared by the
@@ -96,7 +112,19 @@ export const CONTENT_FIELD_CONTROLS: readonly {
   { value: "boolean", label: "Yes / no", type: "boolean" },
   { value: "date", label: "Date", type: "date" },
   { value: "datetime", label: "Date & time", type: "date" },
+  { value: "repeater", label: "Repeatable list", type: "json" },
 ];
+
+/**
+ * The controls a repeater's sub-fields may use — everything except a repeater.
+ * Kept as a derived filter rather than a second hand-written list, so a kind
+ * added to the registry above becomes available inside a repeater for free.
+ */
+export const SCALAR_CONTENT_FIELD_CONTROLS = CONTENT_FIELD_CONTROLS.filter(
+  (c): c is (typeof CONTENT_FIELD_CONTROLS)[number] & {
+    value: ScalarContentFieldControl;
+  } => c.value !== "repeater",
+);
 
 /** Look up a control definition, falling back to plain text. */
 export const contentFieldControl = (control?: unknown) =>
@@ -119,7 +147,27 @@ export const inferContentFieldControl = (
   if (raw.type === "number") return "number";
   if (raw.type === "boolean") return "boolean";
   if (raw.type === "date") return "date";
+  if (raw.type === "json") return "repeater";
   return "text";
+};
+
+/**
+ * One column of a repeater — a scalar field, repeated per row.
+ *
+ * Deliberately a *subset* of {@link ContentFieldDef}: no `group` (a row is its
+ * own group), no `order` (authoring order is the column order), and no nesting.
+ */
+export type ContentSubFieldDef = {
+  /** Binding key *within a row*. Bound as `{collectionId, path: name}`. */
+  name: string;
+  type: ContentFieldType;
+  control: ScalarContentFieldControl;
+  label: string;
+  required?: boolean;
+  placeholder?: string;
+  helpText?: string;
+  default?: unknown;
+  options?: string[];
 };
 
 export type ContentFieldDef = {
@@ -139,6 +187,13 @@ export type ContentFieldDef = {
   options?: string[];
   /** Sort order within a group; ties fall back to authoring order. */
   order?: number;
+  /** Columns of a row. Only meaningful for `control: "repeater"`. */
+  fields?: ContentSubFieldDef[];
+  /** Singular noun for the add button and row headings: "Photo", "Agenda item". */
+  itemLabel?: string;
+  /** Row-count bounds, enforced in the customer form. */
+  minItems?: number;
+  maxItems?: number;
 };
 
 import {
@@ -150,6 +205,7 @@ import {
 import { CONTENT_DS_ID } from "../data-sources/reserved";
 
 export * from "./data-source";
+export * from "./collection-artifacts";
 
 const isRecord = isPlainRecord;
 
@@ -163,6 +219,142 @@ export const isValidContentFieldName = (name: string): boolean =>
 
 const findContentSourceIndex = (pd: ProjectDataLike): number =>
   findSourceIndex(pd, CONTENT_DS_ID);
+
+/**
+ * A field's `default`, coerced to the type its control actually stores.
+ *
+ * This exists because the Content Fields dialog holds every value in one text
+ * input and used to write it back verbatim and trimmed — so a Number field's
+ * default was the **string** `"25"`. That is not cosmetic. It travels into
+ * `contentValues` on copy-on-use, and the customer's form types a number field as
+ * `z.union([z.number(), z.literal("")])`, which rejects `"25"`. The result is a
+ * Content tab whose **Save button silently does nothing**, because
+ * `handleSubmit` never fires — the same failure class as the repeater bug in
+ * [ADR 0009]. A designer who typed a placeholder into a Number field shipped a
+ * template no customer could save.
+ *
+ * Applied on **read** rather than only on write, so templates already stored with
+ * a string default are repaired everywhere at once — the canvas, the customer's
+ * form and copy-on-use all pass through `readContentFields` — with no migration.
+ *
+ * Conservative by design: a value that cannot be coerced yields `undefined`, i.e.
+ * "no default", which renders as empty. Guessing would be worse than blank on the
+ * public render path. In particular it **never returns `NaN`**, which
+ * `JSON.stringify` writes as `null` — that would re-break the customer's form from
+ * the other direction.
+ *
+ * Dates stay **strings**: the customer's date inputs and `z.string()` both want
+ * `"2026-11-14"` / the `datetime-local` form, and a `Date` survives neither JSON
+ * nor the form.
+ */
+export const coerceContentDefault = (
+  control: ContentFieldControl,
+  raw: unknown,
+): unknown => {
+  if (raw === undefined || raw === null) return undefined;
+
+  switch (control) {
+    case "number": {
+      if (typeof raw === "number") return Number.isFinite(raw) ? raw : undefined;
+      const text = String(raw).trim();
+      if (!text) return undefined;
+      const parsed = Number(text);
+      return Number.isFinite(parsed) ? parsed : undefined;
+    }
+    case "boolean": {
+      if (typeof raw === "boolean") return raw;
+      const text = String(raw).trim().toLowerCase();
+      if (["true", "1", "yes"].includes(text)) return true;
+      if (["false", "0", "no"].includes(text)) return false;
+      return undefined;
+    }
+    case "repeater":
+      // Rows are validated properly by `normalizeRepeaterValue`, which needs the
+      // column list this function does not have. Here, only the shape.
+      return Array.isArray(raw) ? raw : undefined;
+    default: {
+      // Every remaining control stores a string. An object would stringify to
+      // `[object Object]`, which is never a value anyone meant.
+      if (typeof raw === "object") return undefined;
+      const text = String(raw).trim();
+      return text === "" ? undefined : text;
+    }
+  }
+};
+
+/** A finite, non-negative integer, or `undefined`. Anything else is ignored. */
+const positiveInt = (value: unknown): number | undefined =>
+  typeof value === "number" && Number.isInteger(value) && value >= 0
+    ? value
+    : undefined;
+
+/**
+ * The common half of a field definition: everything that does not depend on
+ * whether it is a top-level field or a repeater column.
+ *
+ * Extracted so a sub-field is parsed by exactly the same rules as a field —
+ * including the legacy `control`-stored-as-`type` migration — rather than by a
+ * second, subtly different copy.
+ */
+const readScalarField = (
+  name: string,
+  raw: Record<string, unknown>,
+): Omit<ContentSubFieldDef, "control" | "type"> & {
+  control: ContentFieldControl;
+  type: ContentFieldType;
+} => {
+  const control = contentFieldControl(inferContentFieldControl(raw));
+  // Coerced, not trusted: the authoring dialog wrote every default as a trimmed
+  // string, so stored templates carry `"25"` where a number belongs. See
+  // `coerceContentDefault` for why that breaks the customer's form outright.
+  const fallback = coerceContentDefault(control.value, raw.default);
+
+  return {
+    name,
+    type: control.type,
+    control: control.value,
+    label: typeof raw.label === "string" && raw.label ? raw.label : name,
+    ...(typeof raw.required === "boolean" && { required: raw.required }),
+    ...(typeof raw.placeholder === "string" && { placeholder: raw.placeholder }),
+    ...(typeof raw.helpText === "string" && { helpText: raw.helpText }),
+    ...(fallback !== undefined && { default: fallback }),
+    ...(Array.isArray(raw.options) && {
+      options: raw.options.filter((o): o is string => typeof o === "string"),
+    }),
+  };
+};
+
+/**
+ * A repeater's columns, read out of its `fields` key.
+ *
+ * Tolerant in the same way {@link readContentFields} is, and for the same
+ * reason — this runs on the public render path, where a malformed template must
+ * degrade rather than 500. A column is skipped when its name is unusable, when
+ * it duplicates an earlier one, or when it is itself a repeater: repeaters nest
+ * one level only, and a nested one would mint a duplicate `collectionId` that
+ * GrapesJS rejects at render time anyway.
+ */
+const readSubFields = (raw: unknown): ContentSubFieldDef[] => {
+  if (!Array.isArray(raw)) return [];
+
+  const out: ContentSubFieldDef[] = [];
+  const taken = new Set<string>();
+
+  for (const entry of raw) {
+    if (!isRecord(entry)) continue;
+    const name = entry.name;
+    if (typeof name !== "string" || !isValidContentFieldName(name)) continue;
+    if (taken.has(name)) continue;
+
+    const field = readScalarField(name, entry);
+    if (field.control === "repeater") continue;
+
+    taken.add(name);
+    out.push(field as ContentSubFieldDef);
+  }
+
+  return out;
+};
 
 /**
  * The designer's field definitions, read out of the project JSON.
@@ -189,23 +381,26 @@ export function readContentFields(projectData: unknown): ContentFieldDef[] {
     // data-source editor (which stored the control as the type, e.g.
     // `type: "image"`) still resolves to a sane renderer instead of silently
     // falling back to a text input.
-    const control = contentFieldControl(inferContentFieldControl(raw));
-
-    fields.push({
-      name,
-      type: control.type,
-      control: control.value,
-      label: typeof raw.label === "string" && raw.label ? raw.label : name,
+    const field: ContentFieldDef = {
+      ...readScalarField(name, raw),
       ...(typeof raw.group === "string" && { group: raw.group }),
-      ...(typeof raw.required === "boolean" && { required: raw.required }),
-      ...(typeof raw.placeholder === "string" && { placeholder: raw.placeholder }),
-      ...(typeof raw.helpText === "string" && { helpText: raw.helpText }),
-      ...(raw.default !== undefined && { default: raw.default }),
-      ...(Array.isArray(raw.options) && {
-        options: raw.options.filter((o): o is string => typeof o === "string"),
-      }),
       ...(typeof raw.order === "number" && { order: raw.order }),
-    });
+    };
+
+    if (field.control === "repeater") {
+      // Emitted even with zero surviving columns: a designer mid-edit must not
+      // watch the field vanish from the panel. The form says so instead.
+      field.fields = readSubFields(raw.fields);
+      if (typeof raw.itemLabel === "string" && raw.itemLabel) {
+        field.itemLabel = raw.itemLabel;
+      }
+      const min = positiveInt(raw.minItems);
+      const max = positiveInt(raw.maxItems);
+      if (min !== undefined) field.minItems = min;
+      if (max !== undefined) field.maxItems = max;
+    }
+
+    fields.push(field);
   }
 
   // Stable: explicit `order` first, then authoring order (Object.entries).
@@ -219,16 +414,116 @@ export function readContentFields(projectData: unknown): ContentFieldDef[] {
     .map(({ field }) => field);
 }
 
-/** The designer's defaults, keyed by field name — used to pre-fill a new invitation. */
+/** Heading for fields the designer gave no `group`. */
+export const UNGROUPED_CONTENT_GROUP = "Details";
+
+/**
+ * Fields collected into sections, preserving the designer's ordering.
+ *
+ * Shared by the customer's Content tab and the designer's Sample form so the two
+ * cannot present the same fields in different orders — the Sample form exists
+ * precisely to show a designer what a customer will see, which it fails to do the
+ * moment the groupings diverge.
+ */
+export function groupContentFields(
+  fields: ContentFieldDef[],
+): { name: string; fields: ContentFieldDef[] }[] {
+  return fields.reduce<{ name: string; fields: ContentFieldDef[] }[]>(
+    (acc, field) => {
+      const name = field.group || UNGROUPED_CONTENT_GROUP;
+      const group = acc.find((g) => g.name === name);
+      if (group) group.fields.push(field);
+      else acc.push({ name, fields: [field] });
+      return acc;
+    },
+    [],
+  );
+}
+
+/** A blank row: every declared column at its own default. */
+export function repeaterRowDefaults(
+  field: ContentFieldDef,
+): Record<string, unknown> {
+  const row: Record<string, unknown> = {};
+  for (const sub of field.fields ?? []) {
+    row[sub.name] =
+      sub.default !== undefined
+        ? sub.default
+        : sub.control === "boolean"
+          ? false
+          : "";
+  }
+  return row;
+}
+
+/**
+ * Coerce anything a jsonb column could hold into well-formed rows.
+ *
+ * This is the guard that stands between `contentValues` — which is
+ * `z.record(z.string(), z.unknown())`, so genuinely anything — and GrapesJS'
+ * `ComponentDataCollection`. It matters more than it looks: `getDataSourceItems`
+ * does `Object.assign({}, items)` for a non-array, so the string `"abc"` becomes
+ * a three-key object and renders **three ghost rows**. A customer who typed into
+ * the wrong box would publish nonsense.
+ *
+ * Non-object rows are dropped, undeclared keys are dropped (a renamed column
+ * must not leave its old value behind), and missing keys are filled from
+ * {@link repeaterRowDefaults} so a partially-filled row still resolves.
+ */
+export function normalizeRepeaterValue(
+  field: ContentFieldDef,
+  value: unknown,
+): Record<string, unknown>[] {
+  if (!Array.isArray(value)) return [];
+
+  const defaults = repeaterRowDefaults(field);
+  const names = (field.fields ?? []).map((sub) => sub.name);
+
+  return value.filter(isRecord).map((row) => {
+    const out: Record<string, unknown> = { ...defaults };
+    for (const name of names) {
+      if (row[name] !== undefined && row[name] !== null) out[name] = row[name];
+    }
+    return out;
+  });
+}
+
+/**
+ * The designer's defaults, keyed by field name — used to pre-fill a new invitation.
+ *
+ * A repeater always yields **at least one row**, never `[]`, even when the
+ * designer declared no `default`. That is not cosmetic. GrapesJS'
+ * `getCollectionItems` sets `display:none` on the template item and only clears
+ * it inside a loop that does not run for an empty collection — so a canvas that
+ * renders zero rows bakes a `#<id>{display:none}` rule into the saved
+ * stylesheet. A placeholder row means the designer sees their design, and the
+ * rule is never minted in the first place. {@link withoutCollectionArtifacts}
+ * cleans up after the case this cannot prevent (a customer emptying the list).
+ */
 export function contentFieldDefaults(
   projectData: unknown,
 ): Record<string, unknown> {
+  return defaultsFor(readContentFields(projectData));
+}
+
+/**
+ * {@link contentFieldDefaults} over an already-parsed field list, so the render
+ * path parses the schema once rather than once per helper.
+ */
+const defaultsFor = (fields: ContentFieldDef[]): Record<string, unknown> => {
   const out: Record<string, unknown> = {};
-  for (const field of readContentFields(projectData)) {
+  for (const field of fields) {
+    if (field.control === "repeater") {
+      const declared = normalizeRepeaterValue(field, field.default);
+      out[field.name] = declared.length
+        ? declared
+        : [repeaterRowDefaults(field)];
+      continue;
+    }
     if (field.default !== undefined) out[field.name] = field.default;
   }
   return out;
-}
+};
 
 /**
  * Replaces the reserved `content` record with the customer's answers, returning
@@ -251,13 +546,27 @@ export function withContentValues<T>(
   if (!isRecord(projectData)) return projectData;
 
   const pd = projectData as ProjectDataLike;
-  const defaults = contentFieldDefaults(pd);
+  const fields = readContentFields(pd);
+  const defaults = defaultsFor(fields);
   const answers = isRecord(contentValues) ? contentValues : {};
 
   // Drop undefined/null answers so they fall through to the designer's default.
   const merged: Record<string, unknown> = { ...defaults };
   for (const [key, value] of Object.entries(answers)) {
     if (value !== undefined && value !== null) merged[key] = value;
+  }
+
+  // Repeaters are replaced wholesale, never deep-merged: a customer with two
+  // rows against a designer default of three means two rows, not three with one
+  // overwritten. An explicitly empty array is a real answer — the customer
+  // cleared the list — and survives; anything that is not an array at all is not
+  // an answer, and falls back to the placeholder.
+  for (const field of fields) {
+    if (field.control !== "repeater") continue;
+    const answer = answers[field.name];
+    merged[field.name] = Array.isArray(answer)
+      ? normalizeRepeaterValue(field, answer)
+      : defaults[field.name];
   }
 
   return upsertDataRecord(projectData, {

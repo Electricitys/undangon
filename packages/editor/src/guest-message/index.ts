@@ -99,6 +99,13 @@ export const renderMessageTemplate = (
   return body.replace(TOKEN_RE, (_match, path: string) => {
     const value = resolvePath(root, path);
     if (value === undefined || value === null) return "";
+    // A repeatable field resolves to an array of rows, and `String()` on that is
+    // `"[object Object],[object Object]"` — the single worst thing this function
+    // could put in front of three hundred guests. Anything that is not a
+    // primitive renders empty, for the same reason an unresolvable path does:
+    // a blank is recoverable, a leak already delivered is not. `messageTokens`
+    // does not offer these, so reaching here means a hand-typed path.
+    if (typeof value === "object") return "";
     return String(value);
   });
 };
@@ -143,13 +150,17 @@ export const messageTokens = (projectData: unknown): TokenDef[] => [
       group: "guest",
     }),
   ),
-  ...readContentFields(projectData).map(
-    (field): TokenDef => ({
-      path: `content.values.${field.name}`,
-      label: field.label,
-      group: "content",
-    }),
-  ),
+  ...readContentFields(projectData)
+    // A repeater holds N rows, and a WhatsApp message has nowhere to put them.
+    // Offering it would only let a host pick a token that renders empty.
+    .filter((field) => field.control !== "repeater")
+    .map(
+      (field): TokenDef => ({
+        path: `content.values.${field.name}`,
+        label: field.label,
+        group: "content",
+      }),
+    ),
   ...INVITATION_TOKENS,
 ];
 

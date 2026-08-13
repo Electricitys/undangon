@@ -95,20 +95,79 @@ the built-in grid/header/button blocks in `packages/editor` whose `content` is s
 the editor canvas, so a script defaulting it to `"production"` silently takes the wrong branch
 there.
 
-### Content fields are scalar-only {#content-fields-scalar}
+### A bound text value reaches the published page unescaped {#content-values-unescaped}
 
-Repeatable fields (galleries, an agenda) need a GrapesJS data-collection repeater. This blocks photo
-galleries and is the most-requested shape. It was once recorded as blocking digital gift too; it
-never did — N of a *record* needs the repeater, N of a *component* (gift accounts) does not, and
-those shipped as two component types with no new data. Check which of the two a "repeatable" request
-actually is before pricing the repeater into it.
+**Found while building Sample mode; it pre-dates that work and is not caused by it. Not fixed —
+it needs its own decision, and this entry is the record of that.**
+
+A `{type:"data-variable"}` bound to a text component's `content` is emitted into the HTML
+**verbatim**. Verified through the real production path — `renderProjectData(pd, { env:
+"production", contentValues })` — not just `getHtml`:
+
+```
+contentValues: { n: "<script>alert(document.domain)</script>" }
+  → <div><div><script>alert(document.domain)</script></div></div>
+```
+
+A bound **`src`** *is* escaped (`&lt;img …&gt;`), so this is specific to text content.
+
+Why it matters: `contentValues` is customer-supplied, validated only as
+`z.record(z.string(), z.unknown())` with no sanitisation, and `/i/[slug]` injects the result with
+`dangerouslySetInnerHTML`. So a customer can publish an invitation that runs script in **every
+guest's** browser, first-party on the app's own origin. Guests are the many, and some of them are
+signed-in users. The `/security` page makes checkable commitments, so this is the kind of gap that
+has to be written down rather than left implicit.
+
+What is *not* affected: **wishes**, which are stranger-supplied but written with `textContent` by
+deliberate design (`wishes-block.tsx`); and bound image/style values, which are attribute-escaped.
+The same exposure applies to `guest.values.*`, which the host types.
+
+`asPlainText` on `DataVariableProps` is **not** the fix — it only affects
+`ComponentDataVariableView.postRender`, i.e. the canvas view of a `data-variable` *component*, not a
+`content`-prop binding and not headless output. Candidate fixes, none free: escape/sanitise
+`contentValues` strings on the API write path (needs a decision on whether any markup is allowed);
+or escape at the merge point in `withContentValues`, which would double-escape the already-escaped
+attribute path. Deciding between them is a security change deserving its own review, which is
+precisely why it was not bolted onto a UI feature.
+
+### The repeater rides on GrapesJS internals {#content-fields-scalar}
+
+Repeatable fields ship, on GrapesJS' own `data-collection`. Content fields are no longer
+scalar-only — but the repeater renders by *cloning* its template item into the live tree, and three
+side effects of that leak into saved data. All three were measured, not reasoned about; two are
+handled, one is accepted.
+
+- **Style a repeat item by its class, never its id.** An `#id` rule is cloned per row (`#tpl-2`,
+  `#tpl-3`, …) and accumulates on every save; a `selectorsAdd` rule — the shape `serializeBlock`,
+  `deserialize.mergeStyles` and the AI palette writer all emit — is *wiped* when a second row
+  renders. Only a class rule is stable. The generated item carries `srg-repeat-item` for this
+  reason; removing it is a silent data-loss bug.
+- **A zero-row save bakes `display:none` into the stylesheet**, and on reload with *exactly one*
+  row `rebuildChildrenFromCollection` early-returns and never clears it — the customer's first
+  photo publishes invisible. Defended twice: repeaters default to one placeholder row, and
+  `withoutCollectionArtifacts` sweeps the rule (plus orphaned clone rules) on the write path.
+  Regression-tested in `content-fields/repeater-render.test.ts`; if that test is ever weakened,
+  this comes straight back.
+- **Duplicate ids inside a repeat, accepted.** Clones report the template's id by design upstream,
+  so `#id`-keyed CSS applies to every row. Consequences: invalid HTML, and `#anchor` /
+  `getElementById` resolve to the first row only. Not rewritten, because rewriting would unstyle
+  rows 2..N — valid-and-broken is worse than invalid-and-working. Sold blocks are unaffected:
+  `serializeBlock` refuses repeats outright.
+
+Two limits worth knowing before promising anything: a repeat **cannot be sold as a block** (a
+fragment carries no field definitions, so the buyer has nothing to repeat over), and repeaters
+**nest one level only**. The old triage still holds — N of a *record* needs the repeater, N of a
+*component* (gift accounts) does not, and those shipped without it. Check which a "repeatable"
+request actually is.
 
 ### Field renaming is blocked, not solved {#field-renaming}
 
 A field's `name` is immutable after creation in both the Content Fields and Data Sources panels,
 because a rename would orphan every `<source>.<record>.<field>` resolver already placed on the
-canvas. Supporting it properly means rewriting binding paths across all pages — worth doing, but it
-is its own piece of work.
+canvas. **A repeater column's `name` is immutable for the same reason** — every binding inside the
+repeat is `{collectionId, path: <column>}`, and a rename would blank them all with no warning.
+Supporting it properly means rewriting binding paths across all pages — worth doing, but it is its
+own piece of work.
 
 ---
 

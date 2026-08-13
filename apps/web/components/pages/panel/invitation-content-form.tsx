@@ -10,6 +10,8 @@ import { ChevronDownIcon } from "lucide-react";
 import {
   ContentFieldControl,
   ContentFieldDef,
+  groupContentFields,
+  normalizeRepeaterValue,
   readContentFields,
 } from "@repo/editor/content-fields";
 import { Button } from "@repo/ui/components/ui/button";
@@ -44,13 +46,18 @@ const CONTROL_TO_INPUT: Record<ContentFieldControl, FormInputProps["type"]> = {
   // upload the photo they actually want without leaving the form.
   image: "asset",
   url: "input",
+  repeater: "repeater",
 };
 
-const UNGROUPED = "Details";
 
 /** A boolean is answered by existing; everything else needs a non-empty value. */
 const isFilled = (field: ContentFieldDef, value: unknown): boolean => {
   if (field.control === "boolean") return value !== undefined && value !== null;
+  // Checked before the `String(value)` fallback below, which would call an empty
+  // array `""` but a one-empty-row array `"[object Object]"` — filled, wrongly.
+  if (field.control === "repeater") {
+    return Array.isArray(value) && value.length > 0;
+  }
   if (typeof value === "number") return !Number.isNaN(value);
   return value !== undefined && value !== null && String(value).trim() !== "";
 };
@@ -64,42 +71,80 @@ const isFilled = (field: ContentFieldDef, value: unknown): boolean => {
  * label with nothing behind it — a customer could save a half-filled invitation
  * and only discover the gap on the published page.
  */
+/**
+ * The rule for one scalar control. Shared by top-level fields and by a
+ * repeater's columns, so a `url` column is validated exactly as a `url` field
+ * is — including the two-refine dance that keeps an empty optional link valid.
+ */
+const schemaForControl = (field: {
+  control: ContentFieldControl;
+  label: string;
+  required?: boolean;
+}): z.ZodTypeAny => {
+  const requiredMessage = `${field.label} is required.`;
+
+  switch (field.control) {
+    case "boolean":
+      return z.coerce.boolean();
+    case "number": {
+      const base = z.union([z.number(), z.literal("")]);
+      return field.required
+        ? base.refine((v) => typeof v === "number" && !Number.isNaN(v), {
+            message: requiredMessage,
+          })
+        : base;
+    }
+    case "url":
+      return z
+        .string()
+        .refine((v) => !field.required || v.trim() !== "", {
+          message: requiredMessage,
+        })
+        // An empty optional link must stay valid; only validate what was typed.
+        .refine((v) => v.trim() === "" || /^https?:\/\/|^\//.test(v.trim()), {
+          message: "Enter a full link starting with http:// or https://",
+        });
+    default:
+      return field.required
+        ? z.string().trim().min(1, requiredMessage)
+        : z.string();
+  }
+};
+
 const buildSchema = (fields: ContentFieldDef[]) => {
   const shape: Record<string, z.ZodTypeAny> = {};
 
   for (const field of fields) {
-    const requiredMessage = `${field.label} is required.`;
+    if (field.control === "repeater") {
+      // Without this branch the array would fall through to `z.string()`,
+      // fail silently, and `handleSubmit` would never fire — a Save button
+      // that does nothing at all, with no error anywhere.
+      const row = z.object(
+        Object.fromEntries(
+          (field.fields ?? []).map((sub) => [sub.name, schemaForControl(sub)]),
+        ),
+      );
 
-    switch (field.control) {
-      case "boolean":
-        shape[field.name] = z.coerce.boolean();
-        break;
-      case "number": {
-        const base = z.union([z.number(), z.literal("")]);
-        shape[field.name] = field.required
-          ? base.refine((v) => typeof v === "number" && !Number.isNaN(v), {
-              message: requiredMessage,
-            })
-          : base;
-        break;
+      let list = z.array(row);
+      if (field.minItems) {
+        list = list.min(
+          field.minItems,
+          `Add at least ${field.minItems} ${(field.itemLabel ?? "item").toLowerCase()}${
+            field.minItems === 1 ? "" : "s"
+          }.`,
+        );
       }
-      case "url": {
-        const base = z.string();
-        shape[field.name] = base
-          .refine((v) => !field.required || v.trim() !== "", {
-            message: requiredMessage,
-          })
-          // An empty optional link must stay valid; only validate what was typed.
-          .refine((v) => v.trim() === "" || /^https?:\/\/|^\//.test(v.trim()), {
-            message: "Enter a full link starting with http:// or https://",
-          });
-        break;
+      if (field.maxItems !== undefined) {
+        list = list.max(
+          field.maxItems,
+          `At most ${field.maxItems} allowed.`,
+        );
       }
-      default:
-        shape[field.name] = field.required
-          ? z.string().trim().min(1, requiredMessage)
-          : z.string();
+      shape[field.name] = list;
+      continue;
     }
+
+    shape[field.name] = schemaForControl(field);
   }
 
   // Unknown keys are stripped anyway when the payload is rebuilt below.
@@ -130,6 +175,16 @@ export const InvitationContentForm: FC<{
     const values: Record<string, unknown> = {};
     for (const field of fields) {
       const stored = contentValues?.[field.name];
+      if (field.control === "repeater") {
+        // Normalised rather than trusted: `contentValues` is untyped jsonb, and
+        // a stale row from a since-removed column would otherwise be handed to
+        // `useFieldArray` as a field it has no input for.
+        values[field.name] = normalizeRepeaterValue(
+          field,
+          stored ?? field.default ?? [],
+        );
+        continue;
+      }
       values[field.name] =
         stored ?? field.default ?? (field.control === "boolean" ? false : "");
     }
@@ -159,7 +214,14 @@ export const InvitationContentForm: FC<{
     // Only send declared fields, so a stale key from an earlier template version
     // cannot linger in the stored answers.
     const payload: Record<string, unknown> = {};
-    for (const field of fields) payload[field.name] = values[field.name] ?? "";
+    for (const field of fields) {
+      // The fallback has to match the field's own shape. A repeater defaulting
+      // to `""` would be stored as a string, and GrapesJS' `getDataSourceItems`
+      // spreads a non-array into an object — so a never-touched gallery would
+      // publish one ghost row per character.
+      const empty = field.control === "repeater" ? [] : "";
+      payload[field.name] = values[field.name] ?? empty;
+    }
 
     try {
       await mutateAsync({
@@ -194,17 +256,9 @@ export const InvitationContentForm: FC<{
     );
   }
 
-  // Preserve the designer's ordering while collecting fields into sections.
-  const groups = fields.reduce<{ name: string; fields: ContentFieldDef[] }[]>(
-    (acc, field) => {
-      const name = field.group || UNGROUPED;
-      const group = acc.find((g) => g.name === name);
-      if (group) group.fields.push(field);
-      else acc.push({ name, fields: [field] });
-      return acc;
-    },
-    [],
-  );
+  // Shared with the designer's Sample form, so the two cannot show the same
+  // fields in a different order.
+  const groups = groupContentFields(fields);
 
   const percent = Math.round((filledCount / fields.length) * 100);
 
@@ -304,6 +358,11 @@ const ContentFieldGroup: FC<{
                 label: o,
                 value: o,
               })),
+              // Repeater-only, and inert for every other type.
+              fields: field.fields ?? [],
+              itemLabel: field.itemLabel,
+              minItems: field.minItems,
+              maxItems: field.maxItems,
               className: "w-full",
             } as FormInputProps<Record<string, unknown>>)}
           />

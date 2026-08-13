@@ -156,7 +156,8 @@
     <div class="grid items" id="statusItems">
       <!-- Built -->
       <div class="item s-built"><h4><span class="dot"></span>Visual editor<span class="tag">Built</span></h4><p>GrapesJS + plugin system, unified UserEditor / ResourceEditor.</p></div>
-      <div class="item s-built"><h4><span class="dot"></span>Templates &amp; content fields<span class="tag">Built</span></h4><p>Designer authoring, reserved content source, form → page.</p></div>
+      <div class="item s-built"><h4><span class="dot"></span>Templates &amp; content fields<span class="tag">Built</span></h4><p>Designer authoring, reserved content source, form → page. Two modes: <b>Fields</b> declares the contract, <b>Sample</b> fills it in live &mdash; and a sample value <i>is</i> the shipped default, so a template starts a customer complete rather than blank.</p></div>
+      <div class="item s-built"><h4><span class="dot"></span>Repeatable fields<span class="tag">Built</span></h4><p>Galleries and agendas: a repeater control with columns, a pre-bound block per field, per-row variable binding on GrapesJS data collections. Not sellable as a block; nests one level.</p></div>
       <div class="item s-built"><h4><span class="dot"></span>Publish flow<span class="tag">Built</span></h4><p>Copy-on-use, publish/unpublish, env-consistent shared render.</p></div>
       <div class="item s-built"><h4><span class="dot"></span>Auth &amp; roles<span class="tag">Built</span></h4><p>Cookie sessions, in-place re-login, server guards, users CRUD access closed.</p></div>
       <div class="item s-built"><h4><span class="dot"></span>Teams &amp; spaces<span class="tag">Built</span></h4><p>Personal + shared; a shared team is bought, not created.</p></div>
@@ -179,7 +180,6 @@
       <div class="item s-planned"><h4><span class="dot"></span>Payouts<span class="tag">Planned</span></h4><p>Earnings is a report, not a wallet; plan-included uses are counted, not priced.</p></div>
       <div class="item s-planned"><h4><span class="dot"></span>Payment gateway<span class="tag">Planned</span></h4><p>Deliberately absent — bank transfer, confirmed by an operator.</p></div>
       <div class="item s-planned"><h4><span class="dot"></span>ISO 27001 / 27701<span class="tag">Planned</span></h4><p>Gap analysis written; no controls implemented.</p></div>
-      <div class="item s-planned"><h4><span class="dot"></span>Repeatable fields<span class="tag">Planned</span></h4><p>Scalar-only today; blocks photo galleries.</p></div>
       <div class="item s-planned"><h4><span class="dot"></span>Designer profile<span class="tag">Planned</span></h4><p>Identity is stored; no /designers/[slug] page.</p></div>
     </div>
     <p class="muted" style="margin-top:12px">Live matrix &amp; test counts: <code>docs/STATUS.md</code>.
@@ -202,7 +202,6 @@
           <li><b>Payouts &amp; royalty pricing</b>Turn the earnings report into a wallet; value plan-included uses.</li>
           <li><b>Email delivery</b>In-app notifications ship. Reaching someone not signed in needs a mail transport; digests and term-end notices need a scheduler.</li>
           <li><b>Public designer profile</b>/designers/[slug] so attribution is a link, not a name.</li>
-          <li><b>Repeatable content fields</b>A data-collection repeater → photo galleries.</li>
         </ul>
       </div>
       <div class="col card">
@@ -234,6 +233,8 @@
         <li><span class="date">2026-08-12</span><b>In-app notifications</b><p>A bell with an unread badge on every panel screen, five triggers, one notify() seam. Email is a deliberate typed no-op with a stored preference — nothing claims a send.</p></li>
         <li><span class="date">2026-08-12</span><b>WebP compression + EXIF stripping</b><p>Images convert in the browser and are capped at 2048px before upload. Found and closed a real leak: originals were stored byte-for-byte with their camera GPS intact and served publicly.</p></li>
         <li><span class="date">2026-08-12</span><b>Video by embed</b><p>YouTube/Vimeo instead of hosting. Found that GrapesJS's core video component writes its embed URL to the canvas DOM only &mdash; so it played for the designer and showed an empty box to every guest.</p></li>
+        <li><span class="date">2026-08-13</span><b>Repeatable fields</b><p>Galleries and agendas, on the GrapesJS repeater the library had shipped all along and nothing here used. A headless spike first measured three undocumented clone side effects: id-keyed rules on a repeat item clone and accumulate every save, block-shaped rules are wiped at the second row, class rules are stable &mdash; and a save with an empty list publishes the customer&rsquo;s <em>first</em> photo invisible. Two are avoided by construction, the third is swept on the write path and regression-tested.</p></li>
+        <li><span class="date">2026-08-13</span><b>Sample content</b><p>The Content Fields panel gained a <b>Fields / Sample</b> toggle, and one value learned two jobs: what a designer types as dummy content <i>is</i> the field&rsquo;s shipped default, so making the template look right while designing is the same act as making a customer&rsquo;s copy start out complete. The first design &mdash; an effect that diffed the record against the schema &mdash; was built and thrown away: it wrote on mount for every repeater, and clearing a value never converged. Also fixed a live bug where a Number field&rsquo;s placeholder shipped as the string &ldquo;25&rdquo;, which made the customer&rsquo;s Save button do nothing at all, silently.</p></li>
       </ul>
     </div>
     <p class="muted">Full milestone log with links: <code>docs/journey.md</code>.</p>

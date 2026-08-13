@@ -33,5 +33,8 @@ and all four public routes plus the canvas agree by construction. An unresolvabl
   before the prop is set or the constructor clobbers it.
 - A field's `name` is immutable after creation, because a rename orphans every binding on the canvas
   — supporting rename means rewriting binding paths across all pages. → [RISKS: field-renaming](../RISKS.md#field-renaming)
-- Bindings are scalar-only; repeatable fields (galleries) need a data-collection repeater that does
-  not exist yet. → [RISKS: content-fields-scalar](../RISKS.md#content-fields-scalar)
+- Bindings were scalar-only at the time of this decision; repeatable fields needed a data-collection
+  repeater that did not exist yet. That gap was later closed *on top of* this shape rather than by
+  changing it — a repeater's rows are an array inside the same single `values` record.
+  → [ADR 0009](./0009-repeatable-fields-on-grapesjs-collections.md),
+  [RISKS](../RISKS.md#content-fields-scalar)

@@ -225,3 +225,122 @@ describe("insertBlockFragment", () => {
     ).toThrow(InvalidFragmentError);
   });
 });
+
+describe("repeatable lists cannot be sold as blocks", () => {
+  /** A section containing a repeat over a content field, rendering three rows. */
+  const seedWithRepeat = (editor: Editor) => {
+    const wrapper = editor.Pages.getSelected()!.getMainComponent();
+    const [section] = wrapper.append({
+      tagName: "section",
+      attributes: { class: ["gallery-section"] },
+      components: [
+        {
+          type: "data-collection",
+          dataResolver: {
+            collectionId: "gallery",
+            dataSource: {
+              type: "data-variable",
+              path: "content.values.gallery",
+            },
+          },
+          components: [
+            {
+              type: "data-collection-item",
+              attributes: { class: ["srg-repeat-item"] },
+              components: [
+                {
+                  type: "text",
+                  editable: false,
+                  content: {
+                    type: "data-variable",
+                    collectionId: "gallery",
+                    variableType: "currentItem",
+                    path: "caption",
+                    defaultValue: "",
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    } as never) as never as any[];
+
+    return section as any;
+  };
+
+  /** `pages` is required alongside `projectData` — Canvas.init reads its frames. */
+  const withRows = () =>
+    headless({
+      pages: [{ frames: [{ component: { type: "wrapper" } }] }],
+      dataSources: [
+        {
+          id: "content",
+          schema: {},
+          records: [
+            {
+              id: "values",
+              gallery: [{ caption: "A" }, { caption: "B" }, { caption: "C" }],
+            },
+          ],
+        },
+      ],
+    });
+
+  it("refuses with a message that says what to do", () => {
+    const editor = withRows();
+    const section = seedWithRepeat(editor);
+
+    expect(() => serializeBlock(editor, section)).toThrow(InvalidFragmentError);
+    expect(() => serializeBlock(editor, section)).toThrow(
+      /repeatable list.*cannot be saved as a block/i,
+    );
+  });
+
+  it("refuses before the node-count guard, whose message would mislead", () => {
+    // A rendered collection walks N live nodes against one in JSON — measured 7
+    // against 3 for three rows — so without the earlier refusal a designer would
+    // be told the serializer is "refusing to guess which style belongs to which
+    // element", which is true and useless.
+    const editor = withRows();
+    const section = seedWithRepeat(editor);
+
+    expect(() => serializeBlock(editor, section)).not.toThrow(/Refusing to guess/);
+  });
+
+  it("still serializes a section that has no repeat in it", () => {
+    const editor = withRows();
+    const cover = seedCover(editor);
+
+    expect(() => serializeBlock(editor, cover, { namespace: "cover" })).not.toThrow();
+  });
+});
+
+describe("data bindings survive validation", () => {
+  it("accepts a fragment carrying a repeat's resolver", () => {
+    // `assertNoHtmlStrings` checks `components` only; `dataResolver` and a
+    // resolver-valued `content` are objects, not parsed markup.
+    expect(() =>
+      assertValidFragment({
+        version: BLOCK_FRAGMENT_VERSION,
+        components: [
+          {
+            type: "data-collection",
+            dataResolver: { collectionId: "gallery" },
+            components: [
+              {
+                type: "data-collection-item",
+                components: [
+                  {
+                    type: "text",
+                    content: { type: "data-variable", path: "content.values.x" },
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+    ).not.toThrow();
+  });
+});

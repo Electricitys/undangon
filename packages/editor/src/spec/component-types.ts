@@ -18,7 +18,10 @@
  * vocabulary or not at all.
  */
 
-/** GrapesJS core types. Registered by the library itself, so always present. */
+/**
+ * GrapesJS core types. Registered by the library itself, so always present —
+ * including the `data-*` family, which needs no plugin of ours.
+ */
 export const BUILTIN_COMPONENT_TYPES = [
   /** The page root. One per frame; never emitted as a child. */
   "wrapper",
@@ -30,6 +33,19 @@ export const BUILTIN_COMPONENT_TYPES = [
   "video",
   "link",
   "map",
+  /**
+   * The data-source types, also core — `DomComponents` registers them in its own
+   * constructor, so they are present with zero plugins loaded (verified against a
+   * headless `grapesjs.init({ plugins: [] })`).
+   *
+   * `data-collection` is the repeater: it renders its single
+   * `data-collection-item` child once per row of the array it points at.
+   * `data-variable` is a variable rendered as its own element, rather than
+   * resolved into another component's prop.
+   */
+  "data-collection",
+  "data-collection-item",
+  "data-variable",
 ] as const;
 
 /**

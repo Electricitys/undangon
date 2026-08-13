@@ -1,6 +1,7 @@
 "use client";
 
 import { useEditorMaybe } from "@grapesjs/react";
+import type { DataRecord } from "grapesjs";
 import {
   createContext,
   FC,
@@ -17,6 +18,9 @@ import {
   ContentFieldDef,
   readContentFields,
 } from "../../content-fields";
+import { syncRepeatBlocks } from "./repeat-blocks";
+import { withSchemaDefault } from "./sample-values";
+import { updateDataRecord } from "../../data-sources/update-record";
 
 type ContentFieldsContextValue = {
   fields: ContentFieldDef[];
@@ -26,6 +30,18 @@ type ContentFieldsContextValue = {
   upsert: (field: ContentFieldDef) => void;
   remove: (name: string) => void;
   move: (name: string, direction: -1 | 1) => void;
+  /** The reserved `values` record, created if absent. Sample mode writes here. */
+  contentRecord: () => DataRecord | null;
+  /**
+   * Sample mode's write: the live record **and** the field's stored `default`.
+   *
+   * The two halves are the whole feature. The record is what the canvas resolves
+   * bindings against, so writing it is what makes the design update as the
+   * designer types. The schema `default` is what `contentFieldDefaults` reads, so
+   * writing it is what makes a customer's invitation start out complete rather
+   * than blank.
+   */
+  setSampleValue: (name: string, value: unknown) => void;
 };
 
 const ContentFieldsContext = createContext<ContentFieldsContextValue | null>(null);
@@ -42,6 +58,13 @@ const toSchemaEntry = (field: ContentFieldDef): Record<string, unknown> => ({
   ...(field.default !== undefined && field.default !== "" && { default: field.default }),
   ...(field.options?.length && { options: field.options }),
   ...(field.order !== undefined && { order: field.order }),
+  // Repeater-only. Written unconditionally when present so that clearing the
+  // last column persists as `fields: []` rather than leaving the previous list
+  // behind — `commit` replaces the whole schema, but only with what it is given.
+  ...(field.control === "repeater" && { fields: field.fields ?? [] }),
+  ...(field.itemLabel && { itemLabel: field.itemLabel }),
+  ...(field.minItems !== undefined && { minItems: field.minItems }),
+  ...(field.maxItems !== undefined && { maxItems: field.maxItems }),
 });
 
 /**
@@ -86,6 +109,36 @@ export const ContentFieldsProvider: FC<PropsWithChildren> = ({ children }) => {
       editor.off(events, sync);
     };
   }, [editor, source]);
+
+  /**
+   * Only what a repeat block is actually built from.
+   *
+   * `readContentFields` returns a fresh array on every `data` event, and a schema
+   * write triggers one — so depending on `fields` identity meant every keystroke
+   * in Sample mode removed and re-added every repeat entry (`syncRepeatBlocks` is
+   * remove-then-add by design, because `BlockManager.add` is not an upsert). That
+   * is disruptive if the Blocks panel is open, and pointless: a sample value
+   * changes none of the inputs below.
+   */
+  const repeatSignature = useMemo(
+    () =>
+      JSON.stringify(
+        fields
+          .filter((f) => f.control === "repeater")
+          .map((f) => [f.name, f.label, f.fields]),
+      ),
+    [fields],
+  );
+
+  // One Blocks-panel entry per repeatable field, pre-bound to it. Driven off the
+  // same `fields` the panel renders, so declaring a repeater is all it takes to
+  // be able to place one — there is no second step and nothing to keep in step.
+  useEffect(() => {
+    if (!editor) return;
+    syncRepeatBlocks(editor, readContentFields(editor.getProjectData()));
+    // `repeatSignature` rather than `fields`: see above.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editor, repeatSignature]);
 
   const commit = useCallback(
     (schema: Record<string, unknown>) => {
@@ -147,9 +200,44 @@ export const ContentFieldsProvider: FC<PropsWithChildren> = ({ children }) => {
     [commit, fields, rawSchema],
   );
 
+  /** The single reserved record, created on demand. */
+  const contentRecord = useCallback((): DataRecord | null => {
+    const ds = source();
+    if (!ds) return null;
+    return (
+      ds.getRecord(CONTENT_RECORD_ID) ??
+      ds.addRecord({ id: CONTENT_RECORD_ID }) ??
+      null
+    );
+  }, [source]);
+
+  const setSampleValue = useCallback(
+    (name: string, value: unknown) => {
+      const record = contentRecord();
+      // The canvas first, so the designer sees the change immediately even if the
+      // schema write is the slower half.
+      if (record) updateDataRecord(record, { [name]: value });
+
+      const schema = rawSchema();
+      const next = withSchemaDefault(schema, name, value);
+      // `withSchemaDefault` returns the input untouched for an undeclared field,
+      // which is also the signal that there is nothing to persist.
+      if (next !== schema) commit(next);
+    },
+    [contentRecord, rawSchema, commit],
+  );
+
   const value = useMemo(
-    () => ({ fields, names: fields.map((f) => f.name), upsert, remove, move }),
-    [fields, upsert, remove, move],
+    () => ({
+      fields,
+      names: fields.map((f) => f.name),
+      upsert,
+      remove,
+      move,
+      contentRecord,
+      setSampleValue,
+    }),
+    [fields, upsert, remove, move, contentRecord, setSampleValue],
   );
 
   return (

@@ -16,7 +16,7 @@ export type GjsAssetInput = {
  * This is deliberately *not* a GrapesJS `Asset` model. `AssetManager.select()`
  * runs the value through `am.add()` first and hands the resulting model to the
  * caller — which is why the callers can safely do `asset.getSrc()`
- * (`StyleManager/fields/field-file.tsx`, `DataSources/.../image-field.tsx`).
+ * (`StyleManager/fields/field-file.tsx`, `DataSources/.../controls.tsx`'s `ImageControl`).
  * Passing a raw `Media` instead is what used to break them: it has no `getSrc`.
  */
 export const toGjsAsset = (media: Media): GjsAssetInput => ({

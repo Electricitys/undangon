@@ -38,3 +38,5 @@ An ADR is distinct from the other docs:
 | [0006](./0006-content-fields-reserved-source.md) | Content fields hang off one reserved data source | Accepted |
 | [0007](./0007-block-fragments-no-html-strings.md) | Block fragments are component objects, never HTML strings | Accepted |
 | [0008](./0008-notifications-per-recipient-out-of-transaction.md) | Notifications are per-recipient rows, written outside the caller's transaction | Accepted |
+| [0009](./0009-repeatable-fields-on-grapesjs-collections.md) | Repeatable fields ride on GrapesJS data collections | Accepted |
+| [0010](./0010-sample-content-is-the-default.md) | Sample content is the shipped default | Accepted |

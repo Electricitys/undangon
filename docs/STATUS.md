@@ -3,15 +3,15 @@
 > The live built-vs-planned picture. One home for this matrix — the brief links here rather
 > than repeating it. For what the planned rows involve, see [`ROADMAP.md`](./ROADMAP.md).
 
-**Stage:** Working MVP · **Branch of record:** `overhaul` · **Last reconciled:** 2026-08-12
+**Stage:** Working MVP · **Branch of record:** `overhaul` · **Last reconciled:** 2026-08-13
 
-**Tests, last run:** 339 API integration (27 specs, vitest) · 150 editor unit (8 specs) ·
+**Tests, last run:** 339 API integration (27 specs, vitest) · 242 editor unit (15 specs) ·
 38 Playwright journeys (`apps/web`). Re-run before trusting: `pnpm --filter api test:int` ·
 `pnpm --filter @repo/editor exec vitest run` · `pnpm --filter web test:e2e` (run the last one
 alone — it shares one Postgres with the integration suite).
 
-**Current focus:** documentation consolidation (this restructure). Last product work: plan
-kinds + the user privilege-escalation fix (`5ec695b`, `e80c2d3`).
+**Current focus:** the Content Fields panel's Arrange/Sample split — sample content doubles as the
+shipped default ([ADR 0010](./decisions/0010-sample-content-is-the-default.md)).
 
 ---
 
@@ -21,7 +21,8 @@ kinds + the user privilege-escalation fix (`5ec695b`, `e80c2d3`).
 |---|---|
 | Visual invitation editor | GrapesJS + plugin system, unified `UserEditor` / `ResourceEditor` |
 | Templates (create + public/private) | visibility field, `category` enum, designer authoring |
-| Content fields (designer form → customer form) | reserved `content` data source, authoring panel, bind-to-field UI, render-time merge |
+| Content fields (designer form → customer form) | reserved `content` data source, two-mode authoring panel (**Fields** declares, **Sample** fills in live), bind-to-field UI, render-time merge; a sample value *is* the shipped default, so a template starts a customer complete rather than blank |
+| Repeatable fields (galleries, agendas) | `repeater` control with columns, a pre-bound Blocks entry per field, per-row binding on GrapesJS `data-collection`, add/remove/reorder in the customer form. Not sellable as a block; nests one level — [caveats](./RISKS.md#content-fields-scalar) |
 | Invitation create & publish | copy-on-use, publish/unpublish, env-consistent shared render |
 | Auth & roles | cookie sessions, proactive refresh + in-place re-login, server guards, SSR-as-user; role-gated nav; `users` CRUD access closed (`e80c2d3`) |
 | Video | **embed only** — the Video block defaults to a YouTube **no-cookie** player (`rel=0`, no related-video suggestions); Vimeo and direct-URL sources also selectable. Nothing is uploaded, stored or transcoded: `media.upload.mimeTypes` still excludes `video/*` on purpose. Self-hosting is [deliberately not built](./ROADMAP.md) |
@@ -38,7 +39,7 @@ kinds + the user privilege-escalation fix (`5ec695b`, `e80c2d3`).
 | Designer marketplace | listing lifecycle with admin review; three sale models behind one entitlement check per kind; server-side copy-on-use; indexable `/marketplace`; purchase → licence; earnings report |
 | Sellable blocks & packs | save any section as a block, sell alone or in a pack; anyone saves, only a designer sells; bought inside the canvas; pack membership resolved live |
 | Editor specification | `EDITOR_SPEC` — enumerations interpolated from live registries, worked example tested twice |
-| Automated tests | 371 API integration · 157 editor unit · 44 Playwright |
+| Automated tests | 371 API integration · 242 editor unit · 44 Playwright |
 
 ## Partial
 
@@ -55,7 +56,6 @@ kinds + the user privilege-escalation fix (`5ec695b`, `e80c2d3`).
 | Payment gateway | deliberately absent — upgrades transferred by bank, confirmed by an operator |
 | ISO 27001 / 27701 alignment | gap analysis written, no controls implemented — [roadmap](./compliance/iso-27001-27701-roadmap.md) |
 | Premium platform assets | sequenced after subscriptions — a premium flag needs an entitlement to check |
-| Repeatable content fields | scalar-only today; blocks photo galleries |
 | Public designer profile | `teams.publicProfile` holds the identity; no `/designers/[slug]` page |
 
 See [`RISKS.md`](./RISKS.md) for the pre-scaling register (the `keys` access-control gap is the

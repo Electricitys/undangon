@@ -23,9 +23,11 @@ import {
   FormInputProps,
   ImageFormInput,
   RadioFormInput,
+  RepeaterFormInput,
   SelectFormInput,
   TagsFormInput,
 } from "./types";
+import { RepeaterInput } from "./repeater-input";
 import { TagsInput } from "./tags-input";
 import { ImagePicker } from "./image-picker";
 import { AssetPicker } from "./asset-picker";
@@ -46,6 +48,19 @@ export const FormInput = <
 >(
   props: FormInputProps<TFieldValues, TName, TFieldValues>
 ) => {
+  // Before the destructure and the switch, because a repeater is not one
+  // controlled input: it owns an array and renders a whole sub-form per row.
+  // Routing it through the shared `FormField`/`FormControl` wrapper below would
+  // register the array itself as a single field and hand the row inputs a
+  // `field.value` that is an array.
+  if (props.type === "repeater") {
+    return (
+      <RepeaterInput
+        {...(props as RepeaterFormInput<TFieldValues, TName, TFieldValues>)}
+      />
+    );
+  }
+
   const {
     control,
     label,

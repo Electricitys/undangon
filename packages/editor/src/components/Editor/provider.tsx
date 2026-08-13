@@ -163,8 +163,16 @@ const EditorInner: FC<PropsWithChildren<EditorProps>> = (props) => {
 
     Command.add("core:save", {
       run: async (em) => {
-        await propsRef.current.onSave?.(getData(em), em);
-        Command.stop("core:save");
+        // `stop` in a `finally`, because a rejected `onSave` used to leave the
+        // command running and the rejection unobserved — no toast, no console
+        // entry, and a designer who believed the save had gone through. That is
+        // how `serializeBlock`'s guards, whose whole job is to refuse a save,
+        // managed to refuse it silently. Rethrown so the caller can report it.
+        try {
+          await propsRef.current.onSave?.(getData(em), em);
+        } finally {
+          Command.stop("core:save");
+        }
       },
       stop: async () => {},
     });

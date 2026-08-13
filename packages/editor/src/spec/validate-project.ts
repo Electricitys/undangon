@@ -1,5 +1,8 @@
 import { assertNoHtmlStringsInPages, InvalidFragmentError } from "../blocks/validate";
-import { CONTENT_FIELD_CONTROLS } from "../content-fields";
+import {
+  CONTENT_FIELD_CONTROLS,
+  isValidContentFieldName,
+} from "../content-fields";
 import { findUnrenderableTypes } from "./component-types";
 
 /**
@@ -126,7 +129,95 @@ const checkContentFields = (project: Record<string, unknown>): ProjectProblem[] 
         message: `Field \`${name}\`: control \`${control.value}\` stores \`${control.type}\`, not \`${String(raw.type)}\`.`,
       });
     }
+
+    if (control?.value === "repeater") {
+      problems.push(...checkRepeaterField(name, raw));
+    }
   }
+
+  return problems;
+};
+
+/**
+ * A repeater's own shape, on top of the checks every field gets.
+ *
+ * All four of these are silent at render time — `readContentFields` skips a
+ * malformed column rather than throwing, because it runs on the public path — so
+ * a generator would otherwise emit a repeater with no usable columns and see it
+ * render as one empty row.
+ */
+const checkRepeaterField = (
+  name: string,
+  raw: Record<string, unknown>,
+): ProjectProblem[] => {
+  const problems: ProjectProblem[] = [];
+  const at = `Repeatable field \`${name}\``;
+
+  if (raw.default !== undefined && !Array.isArray(raw.default)) {
+    problems.push({
+      gate: "content-field",
+      message: `${at}: \`default\` must be an array of rows, not \`${typeof raw.default}\`.`,
+    });
+  }
+
+  if (!Array.isArray(raw.fields) || !raw.fields.length) {
+    problems.push({
+      gate: "content-field",
+      message: `${at} declares no \`fields\`. A repeater with no columns renders an empty row and gives the customer nothing to fill.`,
+    });
+    return problems;
+  }
+
+  const taken = new Set<string>();
+
+  raw.fields.forEach((entry, index) => {
+    const where = `${at}, column ${index + 1}`;
+    if (!isRecord(entry)) {
+      problems.push({ gate: "content-field", message: `${where} is not an object.` });
+      return;
+    }
+
+    const subName = entry.name;
+    if (typeof subName !== "string" || !isValidContentFieldName(subName)) {
+      problems.push({
+        gate: "content-field",
+        message: `${where} has an unusable name \`${String(subName)}\`. Bindings resolve it as a path segment, so it must be a plain identifier and not \`id\`.`,
+      });
+      return;
+    }
+    if (taken.has(subName)) {
+      problems.push({
+        gate: "content-field",
+        message: `${where}: duplicate column name \`${subName}\`. The second is dropped at read time.`,
+      });
+      return;
+    }
+    taken.add(subName);
+
+    const subControl = CONTENT_FIELD_CONTROLS.find(
+      (c) => c.value === entry.control,
+    );
+    if (!subControl) {
+      problems.push({
+        gate: "content-field",
+        message: `${where} (\`${subName}\`) has unknown control \`${String(entry.control)}\`.`,
+      });
+      return;
+    }
+    if (subControl.value === "repeater") {
+      problems.push({
+        gate: "content-field",
+        message: `${where} (\`${subName}\`) is itself a repeater. Repeaters nest one level only — a nested one would mint a duplicate collection id, which GrapesJS rejects.`,
+      });
+      return;
+    }
+    if (entry.type !== subControl.type) {
+      problems.push({
+        gate: "content-field",
+        message: `${where} (\`${subName}\`): control \`${subControl.value}\` stores \`${subControl.type}\`, not \`${String(entry.type)}\`.`,
+      });
+    }
+  });
 
   return problems;
 };

@@ -112,13 +112,6 @@ identity: no profile, no portfolio, no payout details. `teams.publicProfile` hol
 there is no `/designers/[slug]` page, so a listing's attribution is a name rather than a link. A
 marketplace needs all three.
 
-### Repeatable content fields → photo galleries
-
-The current binding is scalar-only. Repeatable fields (a gallery, an agenda) need a GrapesJS
-data-collection repeater. Most-requested shape. Note the distinction that already caught this
-once: N of a *record* needs the repeater; N of a *component* (gift accounts) does not, and shipped
-without it.
-
 ---
 
 ## Later — sequenced deliberately

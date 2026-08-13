@@ -67,8 +67,10 @@ export default function TraitPropertyField({
     bound,
     sources,
     contentFields,
+    repeats,
     bind,
     bindContentField,
+    bindInRepeat,
     clear,
   } = useContentBinding(trait.getName());
   const showBindButton = Boolean(canRef) && isBindable;
@@ -177,9 +179,12 @@ export default function TraitPropertyField({
             <ContentBindButton
               contentFields={contentFields}
               sources={sources}
+              repeats={repeats}
               boundPath={bound?.path}
+              boundKey={bound?.key}
               onBindContentField={bindContentField}
               onBindPath={bind}
+              onBindInRepeat={bindInRepeat}
               onClear={clear}
             />
           )}
