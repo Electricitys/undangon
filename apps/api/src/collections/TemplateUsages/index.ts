@@ -27,6 +27,7 @@ export type TemplateUsageVia = (typeof TEMPLATE_USAGE_VIA)[number]
 export const TemplateUsages: CollectionConfig = {
   slug: 'template-usages',
   admin: {
+    group: 'Billing',
     useAsTitle: 'id',
     defaultColumns: ['template', 'designerTeam', 'team', 'via', 'createdAt'],
     description: 'Attribution ledger for marketplace revenue sharing. Append-only.',

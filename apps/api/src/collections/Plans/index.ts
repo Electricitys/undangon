@@ -13,6 +13,7 @@ import { PlansPublicHandler } from './endpoints/plans-public'
 export const Plans: CollectionConfig = {
   slug: 'plans',
   admin: {
+    group: 'Billing',
     useAsTitle: 'name',
     defaultColumns: ['name', 'kind', 'interval', 'priceCents', 'isActive', 'isPublic'],
     description:

@@ -46,6 +46,7 @@ import { WISH_ATTENDANCE, WISH_HIDDEN_REASONS, WISH_STATUSES } from './statuses'
 export const Wishes: CollectionConfig = {
   slug: 'wishes',
   admin: {
+    group: 'Guest data',
     useAsTitle: 'name',
     defaultColumns: ['name', 'invitation', 'status', 'createdAt'],
     description: 'Public messages left on an invitation by anyone holding its link.',

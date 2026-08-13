@@ -9,6 +9,7 @@ const isAdminUser: Access = ({ req }) => isAdmin(authNormalize(req.user)?.user?.
 export const Tags: CollectionConfig = {
   slug: 'tags',
   admin: {
+    group: 'Content',
     useAsTitle: 'name',
   },
   // Tags are a global vocabulary, not owned content: everyone signed in reads

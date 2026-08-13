@@ -189,3 +189,27 @@ Two smaller things: the block's `class: "w-full"` was silently dropped all along
 the end of somebody's wedding video. Also fixed a live bug found on the way: dragging an **audio**
 file onto the canvas created an `image` component pointing at an `.mp3`.
 → [RISKS: embedded-video-third-party](./RISKS.md#embedded-video-third-party)
+
+## 2026-08-12 · The Payload admin, organised
+
+Twenty collections and a global rendered as one flat list, with `Block Usages` beside `Blocks` and
+`Media Thumbnails` beside `Media`. The clustering already existed — as comments in
+`payload.config.ts` and subsystem headings in `architecture.md` — so this moved that knowledge out of
+comments and into the UI: seven `admin.group`s named from vocabulary the repo already owned, plus
+`defaultColumns` for the three list views that had none and four labels that dropped the prefix their
+group heading now supplies (`Media Thumbnails` → Thumbnails, and so on).
+
+Two things worth knowing for anyone editing it. **The `collections` array is now the sidebar order** —
+Payload builds groups on first appearance across `[...collections, ...globals]` — so the file is
+ordered to match the panel and the curated cluster comments moved with their entries. And **it had to
+be all-or-nothing**: the reducer seeds a "Collections" heading first and only drops it when empty, so
+grouping nineteen of twenty would have put a stray heading above the lot.
+
+The usage ledgers went under Billing rather than a Marketplace heading, because marketplace is not a
+collection cluster — it is the `listing` field group on templates, blocks *and* packs, and a
+collection can only live in one group. Nothing was hidden: `group: false` was available for the four
+low-signal entries, but hiding Notifications *because its access rule is strict* would be more
+confusing than showing it.
+
+Verified UI-only the way it should be: `payload-generated-schema.ts` byte-identical, no new migration,
+and the only `payload-types.ts` changes are JSDoc lines from two added descriptions.

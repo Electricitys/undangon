@@ -25,6 +25,7 @@ import { assertPlanFitsSpace } from './plan-fit'
 export const Subscriptions: CollectionConfig = {
   slug: 'subscriptions',
   admin: {
+    group: 'Billing',
     useAsTitle: 'activeKey',
     defaultColumns: ['team', 'plan', 'status', 'currentPeriodEnd'],
     description: 'Granted by admins, or provisioned when an order is marked paid.',

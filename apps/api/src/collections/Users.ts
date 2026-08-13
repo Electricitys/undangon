@@ -12,6 +12,7 @@ import { deleteUserNotifications } from './Notifications/hooks'
 export const Users: CollectionConfig = {
   slug: 'users',
   admin: {
+    group: 'Accounts & access',
     useAsTitle: 'email',
     defaultColumns: ['email', 'username', 'avatarAsset', 'roles'],
   },

@@ -28,6 +28,16 @@ const canManageThumbnail: Access = ({ req }) => {
 
 export const MediaThumbnails: CollectionConfig = {
   slug: 'media-thumbnails',
+  // "Thumbnails" — the group heading already supplies "Assets", and the auto-title
+  // "Media Thumbnails" reads as a variant of `media` rather than a separate thing.
+  labels: { singular: 'Thumbnail', plural: 'Thumbnails' },
+  admin: {
+    group: 'Assets',
+    useAsTitle: 'alt',
+    defaultColumns: ['alt', 'owner', 'createdAt'],
+    description:
+      'Machine-generated canvas snapshots, written only by the editor save endpoints. Derived — not part of the asset library.',
+  },
   upload: {
     staticDir: 'media',
     imageSizes: [

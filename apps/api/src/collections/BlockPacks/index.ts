@@ -47,7 +47,11 @@ import { OwnerField } from '@/fields/owner-field'
  */
 export const BlockPacks: CollectionConfig = {
   slug: 'block-packs',
+  // "Packs", not "Block Packs": the sidebar group already says Content and the
+  // entry sits directly under Blocks, so the prefix is noise.
+  labels: { singular: 'Pack', plural: 'Packs' },
   admin: {
+    group: 'Content',
     useAsTitle: 'title',
     defaultColumns: ['title', 'visibility', 'team'],
   },

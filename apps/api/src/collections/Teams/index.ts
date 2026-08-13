@@ -18,7 +18,9 @@ import {
 export const Teams: CollectionConfig = {
   slug: 'teams',
   admin: {
+    group: 'Spaces & teams',
     useAsTitle: 'name',
+    defaultColumns: ['name', 'owner', 'isPersonal', 'createdAt'],
   },
   access: {
     read: canReadTeam,

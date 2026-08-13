@@ -27,6 +27,7 @@ import { DELIVERY_CHANNELS, RSVP_STATUSES } from './code'
 export const Guests: CollectionConfig = {
   slug: 'guests',
   admin: {
+    group: 'Guest data',
     useAsTitle: 'name',
     defaultColumns: ['name', 'invitation', 'group', 'rsvp', 'createdAt'],
     description: "People invited to a specific invitation, and how they answered.",

@@ -76,6 +76,7 @@ export const licensedItem = (licence: {
 export const Licenses: CollectionConfig = {
   slug: 'licenses',
   admin: {
+    group: 'Billing',
     useAsTitle: 'licenseKey',
     defaultColumns: ['team', 'template', 'kind', 'status'],
   },

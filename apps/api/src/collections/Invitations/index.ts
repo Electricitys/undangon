@@ -35,7 +35,11 @@ import { OwnerField } from '@/fields/owner-field'
 export const Invitations: CollectionConfig = {
   slug: 'invitations',
   admin: {
+    group: 'Content',
     useAsTitle: 'title',
+    // `_status` exists here and not on `templates`, because only this collection
+    // enables `versions.drafts`.
+    defaultColumns: ['title', 'slug', '_status', 'team', 'updatedAt'],
   },
   versions: {
     maxPerDoc: 3,

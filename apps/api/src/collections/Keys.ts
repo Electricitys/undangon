@@ -3,7 +3,11 @@ import type { CollectionConfig } from 'payload'
 export const Keys: CollectionConfig = {
   slug: 'keys',
   admin: {
+    group: 'Accounts & access',
     useAsTitle: 'name',
+    defaultColumns: ['name', 'owner', 'isDeleted', 'createdAt'],
+    description:
+      'Service credentials. A key is a row — named, owned, and revocable without touching the account it acts as.',
   },
   auth: {
     useAPIKey: true,

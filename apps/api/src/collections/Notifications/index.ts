@@ -56,6 +56,7 @@ import { NotificationsReadAllHandler } from './endpoints/notifications-read-all'
 export const Notifications: CollectionConfig = {
   slug: 'notifications',
   admin: {
+    group: 'Platform',
     useAsTitle: 'title',
     defaultColumns: ['title', 'event', 'recipient', 'status', 'createdAt'],
     description:

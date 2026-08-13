@@ -68,24 +68,24 @@ export interface Config {
   };
   blocks: {};
   collections: {
-    users: User;
-    media: Media;
-    'media-thumbnails': MediaThumbnail;
-    keys: Key;
-    teams: Team;
-    tags: Tag;
     templates: Template;
     invitations: Invitation;
-    guests: Guest;
-    wishes: Wish;
     blocks: Block;
     'block-packs': BlockPack;
+    tags: Tag;
+    guests: Guest;
+    wishes: Wish;
+    media: Media;
+    'media-thumbnails': MediaThumbnail;
     plans: Plan;
     subscriptions: Subscription;
     orders: Order;
     licenses: License;
     'template-usages': TemplateUsage;
     'block-usages': BlockUsage;
+    users: User;
+    keys: Key;
+    teams: Team;
     'team-join-requests': TeamJoinRequest;
     notifications: Notification;
     'payload-kv': PayloadKv;
@@ -99,24 +99,24 @@ export interface Config {
     };
   };
   collectionsSelect: {
-    users: UsersSelect<false> | UsersSelect<true>;
-    media: MediaSelect<false> | MediaSelect<true>;
-    'media-thumbnails': MediaThumbnailsSelect<false> | MediaThumbnailsSelect<true>;
-    keys: KeysSelect<false> | KeysSelect<true>;
-    teams: TeamsSelect<false> | TeamsSelect<true>;
-    tags: TagsSelect<false> | TagsSelect<true>;
     templates: TemplatesSelect<false> | TemplatesSelect<true>;
     invitations: InvitationsSelect<false> | InvitationsSelect<true>;
-    guests: GuestsSelect<false> | GuestsSelect<true>;
-    wishes: WishesSelect<false> | WishesSelect<true>;
     blocks: BlocksSelect<false> | BlocksSelect<true>;
     'block-packs': BlockPacksSelect<false> | BlockPacksSelect<true>;
+    tags: TagsSelect<false> | TagsSelect<true>;
+    guests: GuestsSelect<false> | GuestsSelect<true>;
+    wishes: WishesSelect<false> | WishesSelect<true>;
+    media: MediaSelect<false> | MediaSelect<true>;
+    'media-thumbnails': MediaThumbnailsSelect<false> | MediaThumbnailsSelect<true>;
     plans: PlansSelect<false> | PlansSelect<true>;
     subscriptions: SubscriptionsSelect<false> | SubscriptionsSelect<true>;
     orders: OrdersSelect<false> | OrdersSelect<true>;
     licenses: LicensesSelect<false> | LicensesSelect<true>;
     'template-usages': TemplateUsagesSelect<false> | TemplateUsagesSelect<true>;
     'block-usages': BlockUsagesSelect<false> | BlockUsagesSelect<true>;
+    users: UsersSelect<false> | UsersSelect<true>;
+    keys: KeysSelect<false> | KeysSelect<true>;
+    teams: TeamsSelect<false> | TeamsSelect<true>;
     'team-join-requests': TeamJoinRequestsSelect<false> | TeamJoinRequestsSelect<true>;
     notifications: NotificationsSelect<false> | NotificationsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
@@ -194,6 +194,137 @@ export interface KeyAuthOperations {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "templates".
+ */
+export interface Template {
+  id: number;
+  title: string;
+  description?: string | null;
+  slug?: string | null;
+  visibility?: ('private' | 'public' | 'unlisted') | null;
+  category?:
+    ('wedding' | 'engagement' | 'birthday' | 'baby' | 'graduation' | 'thanksgiving' | 'corporate' | 'other') | null;
+  coverAsset?: (number | null) | Media;
+  thumbnailAsset?: (number | null) | MediaThumbnail;
+  assets?: (number | Media)[] | null;
+  data?: {
+    title?: string;
+    state?: string;
+    dataSources: {
+      id?: string;
+      records?: {
+        [k: string]: unknown;
+      }[];
+      [k: string]: unknown;
+    }[];
+    pages: {
+      [k: string]: unknown;
+    }[];
+    fontFamilies?: {
+      [k: string]: unknown;
+    }[];
+    styles?: {
+      [k: string]: unknown;
+    }[];
+    symbols?: {
+      [k: string]: unknown;
+    }[];
+  };
+  meta?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  /**
+   * Marketplace terms. Reviewed by an operator — the template listing endpoint is the only writer of `status`.
+   */
+  listing?: {
+    /**
+     * Designers submit; operators approve. Not directly editable.
+     */
+    status?: ('none' | 'pending' | 'listed' | 'rejected' | 'delisted') | null;
+    /**
+     * free = anyone · included = unlocked by a paid plan · exclusive = bought per template
+     */
+    model?: ('free' | 'included' | 'exclusive') | null;
+    /**
+     * Minor units, `exclusive` only. Rp 25.000 is 2500000.
+     */
+    priceCents?: number | null;
+    currency?: string | null;
+    /**
+     * The *platform's* cut, in percent. Admin-only: it is the deal, not a designer preference.
+     */
+    revenueSharePercent?: number | null;
+    submittedAt?: string | null;
+    listedAt?: string | null;
+    /**
+     * Shown to the designer when a submission is rejected or delisted. Say what to fix.
+     */
+    reviewNote?: string | null;
+  };
+  tags?: string[];
+  owner?: (number | null) | User;
+  team?: (number | null) | Team;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "media".
+ */
+export interface Media {
+  id: number;
+  alt: string;
+  owner?: (number | null) | User;
+  team?: (number | null) | Team;
+  scope?: ('team' | 'platform') | null;
+  kind?: ('photo' | 'illustration' | 'icon' | 'shape' | 'sticker' | 'background' | 'audio') | null;
+  tags?: string[];
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  focalX?: number | null;
+  focalY?: number | null;
+  sizes?: {
+    thumbnail?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+    };
+    card?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+    };
+    tablet?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+    };
+  };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "users".
  */
 export interface User {
@@ -250,54 +381,32 @@ export interface User {
   collection: 'users';
 }
 /**
+ * Service credentials. A key is a row — named, owned, and revocable without touching the account it acts as.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "media".
+ * via the `definition` "keys".
  */
-export interface Media {
+export interface Key {
   id: number;
-  alt: string;
-  owner?: (number | null) | User;
-  team?: (number | null) | Team;
-  scope?: ('team' | 'platform') | null;
-  kind?: ('photo' | 'illustration' | 'icon' | 'shape' | 'sticker' | 'background' | 'audio') | null;
-  tags?: string[];
+  name: string;
+  meta?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  isDeleted?: boolean | null;
+  deletedAt?: string | null;
+  owner: number | User;
   updatedAt: string;
   createdAt: string;
-  url?: string | null;
-  thumbnailURL?: string | null;
-  filename?: string | null;
-  mimeType?: string | null;
-  filesize?: number | null;
-  width?: number | null;
-  height?: number | null;
-  focalX?: number | null;
-  focalY?: number | null;
-  sizes?: {
-    thumbnail?: {
-      url?: string | null;
-      width?: number | null;
-      height?: number | null;
-      mimeType?: string | null;
-      filesize?: number | null;
-      filename?: string | null;
-    };
-    card?: {
-      url?: string | null;
-      width?: number | null;
-      height?: number | null;
-      mimeType?: string | null;
-      filesize?: number | null;
-      filename?: string | null;
-    };
-    tablet?: {
-      url?: string | null;
-      width?: number | null;
-      height?: number | null;
-      mimeType?: string | null;
-      filesize?: number | null;
-      filename?: string | null;
-    };
-  };
+  enableAPIKey?: boolean | null;
+  apiKey?: string | null;
+  apiKeyIndex?: string | null;
+  collection: 'keys';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -496,118 +605,6 @@ export interface Plan {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "templates".
- */
-export interface Template {
-  id: number;
-  title: string;
-  description?: string | null;
-  slug?: string | null;
-  visibility?: ('private' | 'public' | 'unlisted') | null;
-  category?:
-    ('wedding' | 'engagement' | 'birthday' | 'baby' | 'graduation' | 'thanksgiving' | 'corporate' | 'other') | null;
-  coverAsset?: (number | null) | Media;
-  thumbnailAsset?: (number | null) | MediaThumbnail;
-  assets?: (number | Media)[] | null;
-  data?: {
-    title?: string;
-    state?: string;
-    dataSources: {
-      id?: string;
-      records?: {
-        [k: string]: unknown;
-      }[];
-      [k: string]: unknown;
-    }[];
-    pages: {
-      [k: string]: unknown;
-    }[];
-    fontFamilies?: {
-      [k: string]: unknown;
-    }[];
-    styles?: {
-      [k: string]: unknown;
-    }[];
-    symbols?: {
-      [k: string]: unknown;
-    }[];
-  };
-  meta?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  /**
-   * Marketplace terms. Reviewed by an operator — the template listing endpoint is the only writer of `status`.
-   */
-  listing?: {
-    /**
-     * Designers submit; operators approve. Not directly editable.
-     */
-    status?: ('none' | 'pending' | 'listed' | 'rejected' | 'delisted') | null;
-    /**
-     * free = anyone · included = unlocked by a paid plan · exclusive = bought per template
-     */
-    model?: ('free' | 'included' | 'exclusive') | null;
-    /**
-     * Minor units, `exclusive` only. Rp 25.000 is 2500000.
-     */
-    priceCents?: number | null;
-    currency?: string | null;
-    /**
-     * The *platform's* cut, in percent. Admin-only: it is the deal, not a designer preference.
-     */
-    revenueSharePercent?: number | null;
-    submittedAt?: string | null;
-    listedAt?: string | null;
-    /**
-     * Shown to the designer when a submission is rejected or delisted. Say what to fix.
-     */
-    reviewNote?: string | null;
-  };
-  tags?: string[];
-  owner?: (number | null) | User;
-  team?: (number | null) | Team;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "media-thumbnails".
- */
-export interface MediaThumbnail {
-  id: number;
-  alt: string;
-  owner?: (number | null) | User;
-  tags?: string[];
-  updatedAt: string;
-  createdAt: string;
-  url?: string | null;
-  thumbnailURL?: string | null;
-  filename?: string | null;
-  mimeType?: string | null;
-  filesize?: number | null;
-  width?: number | null;
-  height?: number | null;
-  focalX?: number | null;
-  focalY?: number | null;
-  sizes?: {
-    thumbnail?: {
-      url?: string | null;
-      width?: number | null;
-      height?: number | null;
-      mimeType?: string | null;
-      filesize?: number | null;
-      filename?: string | null;
-    };
-  };
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "blocks".
  */
 export interface Block {
@@ -701,6 +698,39 @@ export interface Block {
   createdAt: string;
 }
 /**
+ * Machine-generated canvas snapshots, written only by the editor save endpoints. Derived — not part of the asset library.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "media-thumbnails".
+ */
+export interface MediaThumbnail {
+  id: number;
+  alt: string;
+  owner?: (number | null) | User;
+  tags?: string[];
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  focalX?: number | null;
+  focalY?: number | null;
+  sizes?: {
+    thumbnail?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+    };
+  };
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "block-packs".
  */
@@ -755,43 +785,6 @@ export interface BlockPack {
   tags?: string[];
   owner?: (number | null) | User;
   team?: (number | null) | Team;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "keys".
- */
-export interface Key {
-  id: number;
-  name: string;
-  meta?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  isDeleted?: boolean | null;
-  deletedAt?: string | null;
-  owner: number | User;
-  updatedAt: string;
-  createdAt: string;
-  enableAPIKey?: boolean | null;
-  apiKey?: string | null;
-  apiKeyIndex?: string | null;
-  collection: 'keys';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "tags".
- */
-export interface Tag {
-  id: number;
-  name: string;
-  slug: string;
   updatedAt: string;
   createdAt: string;
 }
@@ -859,6 +852,17 @@ export interface Invitation {
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "tags".
+ */
+export interface Tag {
+  id: number;
+  name: string;
+  slug: string;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * People invited to a specific invitation, and how they answered.
@@ -1120,36 +1124,24 @@ export interface PayloadLockedDocument {
   id: number;
   document?:
     | ({
-        relationTo: 'users';
-        value: number | User;
-      } | null)
-    | ({
-        relationTo: 'media';
-        value: number | Media;
-      } | null)
-    | ({
-        relationTo: 'media-thumbnails';
-        value: number | MediaThumbnail;
-      } | null)
-    | ({
-        relationTo: 'keys';
-        value: number | Key;
-      } | null)
-    | ({
-        relationTo: 'teams';
-        value: number | Team;
-      } | null)
-    | ({
-        relationTo: 'tags';
-        value: number | Tag;
-      } | null)
-    | ({
         relationTo: 'templates';
         value: number | Template;
       } | null)
     | ({
         relationTo: 'invitations';
         value: number | Invitation;
+      } | null)
+    | ({
+        relationTo: 'blocks';
+        value: number | Block;
+      } | null)
+    | ({
+        relationTo: 'block-packs';
+        value: number | BlockPack;
+      } | null)
+    | ({
+        relationTo: 'tags';
+        value: number | Tag;
       } | null)
     | ({
         relationTo: 'guests';
@@ -1160,12 +1152,12 @@ export interface PayloadLockedDocument {
         value: number | Wish;
       } | null)
     | ({
-        relationTo: 'blocks';
-        value: number | Block;
+        relationTo: 'media';
+        value: number | Media;
       } | null)
     | ({
-        relationTo: 'block-packs';
-        value: number | BlockPack;
+        relationTo: 'media-thumbnails';
+        value: number | MediaThumbnail;
       } | null)
     | ({
         relationTo: 'plans';
@@ -1190,6 +1182,18 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'block-usages';
         value: number | BlockUsage;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null)
+    | ({
+        relationTo: 'keys';
+        value: number | Key;
+      } | null)
+    | ({
+        relationTo: 'teams';
+        value: number | Team;
       } | null)
     | ({
         relationTo: 'team-join-requests';
@@ -1253,41 +1257,196 @@ export interface PayloadMigration {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "users_select".
+ * via the `definition` "templates_select".
  */
-export interface UsersSelect<T extends boolean = true> {
-  name?: T;
-  avatarAsset?: T;
+export interface TemplatesSelect<T extends boolean = true> {
+  title?: T;
+  description?: T;
+  slug?: T;
+  visibility?: T;
+  category?: T;
+  coverAsset?: T;
+  thumbnailAsset?: T;
+  assets?: T;
+  data?: T;
   meta?: T;
-  notifications?:
+  listing?:
     | T
     | {
-        emailEnabled?: T;
+        status?: T;
+        model?: T;
+        priceCents?: T;
+        currency?: T;
+        revenueSharePercent?: T;
+        submittedAt?: T;
+        listedAt?: T;
+        reviewNote?: T;
       };
-  isDeleted?: T;
-  roles?: T;
-  deletedAt?: T;
-  apiKeys?: T;
+  tags?: T;
+  owner?: T;
+  team?: T;
   updatedAt?: T;
   createdAt?: T;
-  enableAPIKey?: T;
-  apiKey?: T;
-  apiKeyIndex?: T;
-  email?: T;
-  username?: T;
-  resetPasswordToken?: T;
-  resetPasswordExpiration?: T;
-  salt?: T;
-  hash?: T;
-  loginAttempts?: T;
-  lockUntil?: T;
-  sessions?:
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "invitations_select".
+ */
+export interface InvitationsSelect<T extends boolean = true> {
+  title?: T;
+  description?: T;
+  slug?: T;
+  template?: T;
+  contentValues?: T;
+  assets?: T;
+  thumbnailAsset?: T;
+  data?: T;
+  meta?: T;
+  guestMessages?:
     | T
     | {
+        name?: T;
+        channel?: T;
+        body?: T;
         id?: T;
-        createdAt?: T;
-        expiresAt?: T;
       };
+  wishesClosed?: T;
+  checkinCode?: T;
+  tags?: T;
+  owner?: T;
+  team?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "blocks_select".
+ */
+export interface BlocksSelect<T extends boolean = true> {
+  title?: T;
+  description?: T;
+  slug?: T;
+  visibility?: T;
+  role?: T;
+  coverAsset?: T;
+  thumbnailAsset?: T;
+  content?: T;
+  meta?: T;
+  listing?:
+    | T
+    | {
+        status?: T;
+        model?: T;
+        priceCents?: T;
+        currency?: T;
+        revenueSharePercent?: T;
+        submittedAt?: T;
+        listedAt?: T;
+        reviewNote?: T;
+      };
+  tags?: T;
+  owner?: T;
+  team?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "block-packs_select".
+ */
+export interface BlockPacksSelect<T extends boolean = true> {
+  title?: T;
+  description?: T;
+  slug?: T;
+  visibility?: T;
+  coverAsset?: T;
+  blocks?: T;
+  meta?: T;
+  listing?:
+    | T
+    | {
+        status?: T;
+        model?: T;
+        priceCents?: T;
+        currency?: T;
+        revenueSharePercent?: T;
+        submittedAt?: T;
+        listedAt?: T;
+        reviewNote?: T;
+      };
+  tags?: T;
+  owner?: T;
+  team?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "tags_select".
+ */
+export interface TagsSelect<T extends boolean = true> {
+  name?: T;
+  slug?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "guests_select".
+ */
+export interface GuestsSelect<T extends boolean = true> {
+  invitation?: T;
+  team?: T;
+  code?: T;
+  name?: T;
+  salutation?: T;
+  phone?: T;
+  email?: T;
+  group?: T;
+  seats?: T;
+  rsvp?:
+    | T
+    | {
+        status?: T;
+        partySize?: T;
+        respondedAt?: T;
+      };
+  checkin?:
+    | T
+    | {
+        checkedInAt?: T;
+        checkedInCount?: T;
+        checkedInVia?: T;
+      };
+  delivery?:
+    | T
+    | {
+        channel?: T;
+        sentAt?: T;
+      };
+  openedAt?: T;
+  openCount?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "wishes_select".
+ */
+export interface WishesSelect<T extends boolean = true> {
+  invitation?: T;
+  team?: T;
+  guest?: T;
+  name?: T;
+  message?: T;
+  attendance?: T;
+  status?: T;
+  hiddenReason?: T;
+  hiddenAt?: T;
+  hiddenBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1379,246 +1538,6 @@ export interface MediaThumbnailsSelect<T extends boolean = true> {
               filename?: T;
             };
       };
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "keys_select".
- */
-export interface KeysSelect<T extends boolean = true> {
-  name?: T;
-  meta?: T;
-  isDeleted?: T;
-  deletedAt?: T;
-  owner?: T;
-  updatedAt?: T;
-  createdAt?: T;
-  enableAPIKey?: T;
-  apiKey?: T;
-  apiKeyIndex?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "teams_select".
- */
-export interface TeamsSelect<T extends boolean = true> {
-  name?: T;
-  isPersonal?: T;
-  personalKey?: T;
-  owner?: T;
-  originOrder?: T;
-  joinCode?: T;
-  seatGraceUntil?: T;
-  seatGraceSeats?: T;
-  publicProfile?:
-    | T
-    | {
-        isPublicDesigner?: T;
-        displayName?: T;
-        bio?: T;
-        avatarAsset?: T;
-      };
-  members?:
-    | T
-    | {
-        role?: T;
-        member?: T;
-        id?: T;
-      };
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "tags_select".
- */
-export interface TagsSelect<T extends boolean = true> {
-  name?: T;
-  slug?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "templates_select".
- */
-export interface TemplatesSelect<T extends boolean = true> {
-  title?: T;
-  description?: T;
-  slug?: T;
-  visibility?: T;
-  category?: T;
-  coverAsset?: T;
-  thumbnailAsset?: T;
-  assets?: T;
-  data?: T;
-  meta?: T;
-  listing?:
-    | T
-    | {
-        status?: T;
-        model?: T;
-        priceCents?: T;
-        currency?: T;
-        revenueSharePercent?: T;
-        submittedAt?: T;
-        listedAt?: T;
-        reviewNote?: T;
-      };
-  tags?: T;
-  owner?: T;
-  team?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "invitations_select".
- */
-export interface InvitationsSelect<T extends boolean = true> {
-  title?: T;
-  description?: T;
-  slug?: T;
-  template?: T;
-  contentValues?: T;
-  assets?: T;
-  thumbnailAsset?: T;
-  data?: T;
-  meta?: T;
-  guestMessages?:
-    | T
-    | {
-        name?: T;
-        channel?: T;
-        body?: T;
-        id?: T;
-      };
-  wishesClosed?: T;
-  checkinCode?: T;
-  tags?: T;
-  owner?: T;
-  team?: T;
-  updatedAt?: T;
-  createdAt?: T;
-  _status?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "guests_select".
- */
-export interface GuestsSelect<T extends boolean = true> {
-  invitation?: T;
-  team?: T;
-  code?: T;
-  name?: T;
-  salutation?: T;
-  phone?: T;
-  email?: T;
-  group?: T;
-  seats?: T;
-  rsvp?:
-    | T
-    | {
-        status?: T;
-        partySize?: T;
-        respondedAt?: T;
-      };
-  checkin?:
-    | T
-    | {
-        checkedInAt?: T;
-        checkedInCount?: T;
-        checkedInVia?: T;
-      };
-  delivery?:
-    | T
-    | {
-        channel?: T;
-        sentAt?: T;
-      };
-  openedAt?: T;
-  openCount?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "wishes_select".
- */
-export interface WishesSelect<T extends boolean = true> {
-  invitation?: T;
-  team?: T;
-  guest?: T;
-  name?: T;
-  message?: T;
-  attendance?: T;
-  status?: T;
-  hiddenReason?: T;
-  hiddenAt?: T;
-  hiddenBy?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "blocks_select".
- */
-export interface BlocksSelect<T extends boolean = true> {
-  title?: T;
-  description?: T;
-  slug?: T;
-  visibility?: T;
-  role?: T;
-  coverAsset?: T;
-  thumbnailAsset?: T;
-  content?: T;
-  meta?: T;
-  listing?:
-    | T
-    | {
-        status?: T;
-        model?: T;
-        priceCents?: T;
-        currency?: T;
-        revenueSharePercent?: T;
-        submittedAt?: T;
-        listedAt?: T;
-        reviewNote?: T;
-      };
-  tags?: T;
-  owner?: T;
-  team?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "block-packs_select".
- */
-export interface BlockPacksSelect<T extends boolean = true> {
-  title?: T;
-  description?: T;
-  slug?: T;
-  visibility?: T;
-  coverAsset?: T;
-  blocks?: T;
-  meta?: T;
-  listing?:
-    | T
-    | {
-        status?: T;
-        model?: T;
-        priceCents?: T;
-        currency?: T;
-        revenueSharePercent?: T;
-        submittedAt?: T;
-        listedAt?: T;
-        reviewNote?: T;
-      };
-  tags?: T;
-  owner?: T;
-  team?: T;
-  updatedAt?: T;
-  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1757,6 +1676,91 @@ export interface BlockUsagesSelect<T extends boolean = true> {
   team?: T;
   via?: T;
   planSlug?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "users_select".
+ */
+export interface UsersSelect<T extends boolean = true> {
+  name?: T;
+  avatarAsset?: T;
+  meta?: T;
+  notifications?:
+    | T
+    | {
+        emailEnabled?: T;
+      };
+  isDeleted?: T;
+  roles?: T;
+  deletedAt?: T;
+  apiKeys?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  enableAPIKey?: T;
+  apiKey?: T;
+  apiKeyIndex?: T;
+  email?: T;
+  username?: T;
+  resetPasswordToken?: T;
+  resetPasswordExpiration?: T;
+  salt?: T;
+  hash?: T;
+  loginAttempts?: T;
+  lockUntil?: T;
+  sessions?:
+    | T
+    | {
+        id?: T;
+        createdAt?: T;
+        expiresAt?: T;
+      };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "keys_select".
+ */
+export interface KeysSelect<T extends boolean = true> {
+  name?: T;
+  meta?: T;
+  isDeleted?: T;
+  deletedAt?: T;
+  owner?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  enableAPIKey?: T;
+  apiKey?: T;
+  apiKeyIndex?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "teams_select".
+ */
+export interface TeamsSelect<T extends boolean = true> {
+  name?: T;
+  isPersonal?: T;
+  personalKey?: T;
+  owner?: T;
+  originOrder?: T;
+  joinCode?: T;
+  seatGraceUntil?: T;
+  seatGraceSeats?: T;
+  publicProfile?:
+    | T
+    | {
+        isPublicDesigner?: T;
+        displayName?: T;
+        bio?: T;
+        avatarAsset?: T;
+      };
+  members?:
+    | T
+    | {
+        role?: T;
+        member?: T;
+        id?: T;
+      };
   updatedAt?: T;
   createdAt?: T;
 }

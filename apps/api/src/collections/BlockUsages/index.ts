@@ -25,6 +25,7 @@ export type BlockUsageVia = (typeof BLOCK_USAGE_VIA)[number]
 export const BlockUsages: CollectionConfig = {
   slug: 'block-usages',
   admin: {
+    group: 'Billing',
     useAsTitle: 'id',
     defaultColumns: ['block', 'designerTeam', 'team', 'via', 'createdAt'],
     description: 'Attribution ledger for block revenue sharing. Append-only.',

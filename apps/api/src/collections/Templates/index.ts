@@ -20,7 +20,9 @@ import { OwnerField } from '@/fields/owner-field'
 export const Templates: CollectionConfig = {
   slug: 'templates',
   admin: {
+    group: 'Content',
     useAsTitle: 'title',
+    defaultColumns: ['title', 'slug', 'visibility', 'team', 'updatedAt'],
   },
   versions: {
     maxPerDoc: 10,

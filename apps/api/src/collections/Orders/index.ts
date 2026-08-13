@@ -35,6 +35,7 @@ const generateOrderNumber = (): string => {
 export const Orders: CollectionConfig = {
   slug: 'orders',
   admin: {
+    group: 'Billing',
     useAsTitle: 'orderNumber',
     defaultColumns: ['orderNumber', 'type', 'team', 'amountCents', 'status', 'createdAt'],
     description: 'Manual billing ledger. Marking an order paid provisions entitlements.',

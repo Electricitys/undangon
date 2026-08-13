@@ -86,21 +86,27 @@ export default buildConfig({
     },
   },
   globals: [SettingsGlobal],
+  /**
+   * Ordered to match the admin sidebar, because it *is* the admin sidebar order.
+   *
+   * Payload builds nav groups on **first appearance** while walking
+   * `[...collections, ...globals]` (`@payloadcms/ui`'s `groupNavItems`), so the
+   * order below decides the order of the group headings, and the order within each
+   * cluster decides the order of its entries. Keeping the file in the same shape as
+   * the panel is the only way the two do not drift.
+   *
+   * Two consequences worth knowing before editing:
+   * - **Every collection needs an `admin.group`.** The reducer seeds a default
+   *   "Collections" group *first* and only drops it when empty, so one ungrouped
+   *   collection puts a stray heading above all of these.
+   * - Globals are walked last, which is why `SettingsGlobal` lands at the bottom of
+   *   "Platform" without needing to be positioned here.
+   */
   collections: [
-    Users,
-    Media,
-    MediaThumbnails,
-    Keys,
-    Teams,
-    Tags,
+    // ---- Content -----------------------------------------------------------
+    // What designers and customers actually make.
     Templates,
     Invitations,
-    // Guests belong to an invitation, and are the first personal data here that
-    // is *not* a user's own — a customer's friends, supplied by the customer.
-    Guests,
-    // Wishes are the same again, one step further out: written by anyone holding
-    // the link, and *published* rather than merely stored.
-    Wishes,
     // Reusable sections. The second sellable unit: anyone may save one, only a
     // designer may list one, and `blocks.content` is gated at field level so the
     // shop can advertise a block without giving it away.
@@ -108,18 +114,53 @@ export default buildConfig({
     // A matching set of blocks sold as one purchase. Holds no design of its own
     // — membership is resolved live at entitlement time.
     BlockPacks,
-    // Billing. `plans` is the price list; `subscriptions` and `licenses` are the
-    // two durable entitlements; `orders` is the ledger and the only thing that
-    // grants either; the two `*-usages` tables are the attribution trail for
-    // revenue share — one per sellable kind, because a royalty report has to be
-    // able to tell a template use from a block use.
+    // A global vocabulary shared across every team, so admin-only to write.
+    Tags,
+
+    // ---- Guest data --------------------------------------------------------
+    // Guests belong to an invitation, and are the first personal data here that
+    // is *not* a user's own — a customer's friends, supplied by the customer.
+    Guests,
+    // Wishes are the same again, one step further out: written by anyone holding
+    // the link, and *published* rather than merely stored.
+    Wishes,
+
+    // ---- Assets ------------------------------------------------------------
+    Media,
+    // Derived artefacts, written only by the editor save endpoints. Grouped beside
+    // `media` here because Payload admin is a debugging surface; the rule that they
+    // must not appear in the *asset library* is about the customer-facing UI.
+    MediaThumbnails,
+
+    // ---- Billing -----------------------------------------------------------
+    // `plans` is the price list; `subscriptions` and `licenses` are the two durable
+    // entitlements; `orders` is the ledger and the only thing that grants either;
+    // the two `*-usages` tables are the attribution trail for revenue share — one
+    // per sellable kind, because a royalty report has to be able to tell a template
+    // use from a block use.
+    //
+    // The usage ledgers sit here rather than under a "Marketplace" heading because
+    // marketplace is not a collection cluster — it is the `listing` field group on
+    // templates, blocks and packs, and a collection can only be in one group.
     Plans,
     Subscriptions,
     Orders,
     Licenses,
     TemplateUsages,
     BlockUsages,
+
+    // ---- Accounts & access -------------------------------------------------
+    // One `users` table for customers and designers alike, distinguished by roles.
+    Users,
+    // Service credentials as rows: named, owned, revocable without touching the
+    // account they act as.
+    Keys,
+
+    // ---- Spaces & teams ----------------------------------------------------
+    Teams,
     TeamJoinRequests,
+
+    // ---- Platform ----------------------------------------------------------
     // The only collection here whose rows belong to a *person* rather than a
     // space, which is why it carries its own access rule instead of reusing one —
     // and the only one an admin cannot read (see `Notifications/access.ts`).

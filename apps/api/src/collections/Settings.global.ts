@@ -19,6 +19,11 @@ const isAdmin = ({ req }: { req: { user?: unknown } }): boolean => {
  */
 export const SettingsGlobal: GlobalConfig = {
   slug: 'settings-global',
+  // "Global" in the slug is a Payload artefact, not part of the name.
+  label: 'Settings',
+  admin: {
+    group: 'Platform',
+  },
   access: {
     read: isAdmin,
     update: isAdmin,

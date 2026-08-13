@@ -8,6 +8,11 @@ import { OwnerField } from '@/fields/owner-field'
 
 export const Media: CollectionConfig = {
   slug: 'media',
+  admin: {
+    group: 'Assets',
+    useAsTitle: 'alt',
+    defaultColumns: ['alt', 'kind', 'scope', 'team', 'filesize'],
+  },
   upload: {
     staticDir: 'media',
     imageSizes: [

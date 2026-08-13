@@ -48,6 +48,7 @@ import { OwnerField } from '@/fields/owner-field'
 export const Blocks: CollectionConfig = {
   slug: 'blocks',
   admin: {
+    group: 'Content',
     useAsTitle: 'title',
     defaultColumns: ['title', 'role', 'visibility', 'team'],
   },

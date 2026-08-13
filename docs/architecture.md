@@ -171,6 +171,7 @@ omits them — published invitations are unlisted-not-secret.
 ## Key files reference
 
 - **Backend config:** `apps/api/src/payload.config.ts`
+- **Admin panel organisation:** every collection carries an `admin.group`, and `payload.config.ts`'s `collections` array is **ordered to match the sidebar** — Payload builds nav groups on first appearance while walking `[...collections, ...globals]`, so array order *is* group order. Two traps: the reducer seeds a default "Collections" heading first and only drops it when empty, so **one ungrouped collection puts a stray heading above everything**; and Payload's own `payload-*` collections are `admin.hidden`, so they are filtered out before grouping. Groups: Content · Guest data · Assets · Billing · Accounts & access · Spaces & teams · Platform
 - **Data models:** `apps/api/src/collections/` (`Users`, `Templates`, `Invitations`, `Teams`, `Blocks`, `BlockPacks`, `Media`, `MediaThumbnails`, `Tags`, `Keys`, plus billing: `Plans`, `Subscriptions`, `Orders`, `Licenses`, `TemplateUsages`, `BlockUsages`)
 - **Access / RBAC:** `apps/api/src/collections/*/access.ts`, `apps/api/src/utils/check-rbac.ts`
 - **Editor package:** `packages/editor/src/` (core: `components/Editor/{index,provider}.tsx`; plugin contract: `types/plugin.ts`; env selector: `helper/plugins-for-env.ts`)

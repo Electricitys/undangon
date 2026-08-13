@@ -41,7 +41,10 @@ export const joinRequestKey = (
  */
 export const TeamJoinRequests: CollectionConfig = {
   slug: 'team-join-requests',
+  // "Join Requests" — the group heading already says Spaces & teams.
+  labels: { singular: 'Join Request', plural: 'Join Requests' },
   admin: {
+    group: 'Spaces & teams',
     useAsTitle: 'requestKey',
     defaultColumns: ['team', 'user', 'status', 'createdAt'],
     description: 'Pending asks to join a team via its share link. Approved by the team owner.',
