@@ -1,5 +1,5 @@
 import type { Invitation, Wish } from '@/payload-types'
-import { type PayloadHandler, type PayloadRequest } from 'payload'
+import { type PayloadHandler, type PayloadRequest, type Where } from 'payload'
 import z, { ZodError } from 'zod'
 import { badRequest, notFound } from '@/utils/endpoint-responses'
 import { isInvitationPublished } from '@/utils/public-doc-handler'
@@ -8,14 +8,27 @@ import { relId } from '@/utils/rel-id'
 import { containsLink, WISH_SETTABLE_ATTENDANCE } from '../statuses'
 
 /**
- * The public wishes wall — *Ucapan & Doa*.
+ * The public wishes wall — *Ucapan & Doa* — and the code-less half of RSVP.
  *
- * ## This is the first anonymous write with no capability behind it
+ * ## Two shapes arrive here
  *
- * Every other anonymous route in this system is reached by an unguessable code:
- * `guests.code` for RSVP, `invitations.checkinCode` for the door. Guessing one is
- * not a practical attack, so the rate limiter there is a backstop against somebody
- * *already holding* a real link.
+ * `POST` accepts a wish (`name` + `message`, optionally `attendance`) **and** a bare
+ * attendance declaration (`name` + `attendance`, no message). The second comes from
+ * the RSVP block when the reader has no `?to=` code — which is every reader on a free
+ * plan, since `maxGuests: 0` means there are no codes to hand out.
+ *
+ * Both are guarded identically, and neither touches `guests.rsvp`. That boundary is
+ * the point of routing the code-less answer here rather than at `/invitations/rsvp/:code`:
+ * a countable, caterable number may only be moved by somebody holding a capability.
+ * Message-less rows are filtered off the wall by `WishesListHandler` and read only in
+ * the host's panel.
+ *
+ * ## This is the anonymous write with no capability behind it
+ *
+ * Every *other* anonymous route in this system is reached by an unguessable code:
+ * `guests.code` for a guest's own RSVP, `invitations.checkinCode` for the door.
+ * Guessing one is not a practical attack, so the rate limiter there is a backstop
+ * against somebody *already holding* a real link.
  *
  * Here the address is the invitation URL itself, which is meant to be shared. So
  * the limiter stops being a backstop and becomes a primary control, and it is a
@@ -40,18 +53,58 @@ import { containsLink, WISH_SETTABLE_ATTENDANCE } from '../statuses'
 
 const params = z.object({ slug: z.string().min(1).max(200) })
 
-const wishBody = z.object({
-  name: z.string().trim().min(1).max(60),
-  message: z.string().trim().min(1).max(500),
-  attendance: z.enum(WISH_SETTABLE_ATTENDANCE).optional(),
-  /** The `?to=` code, when the writer opened a personalised link. Optional. */
-  to: z.string().trim().max(64).optional(),
-  /**
-   * The honeypot. Named for what it looks like to a bot filling every field it
-   * finds, not for what it is — a field called `honeypot` would be skipped.
-   */
-  website: z.string().max(200).optional(),
-})
+/**
+ * One endpoint, two body shapes:
+ *
+ * - `{ name, message, attendance? }` — a wish, from the Wishes block.
+ * - `{ name, attendance }` — a code-less attendance declaration, from the RSVP
+ *   block when the reader has no `?to=` code.
+ *
+ * A flat object with `superRefine`, **not** a `z.union`. Two reasons. There is no
+ * discriminant to key on — `attendance` is legal in both shapes — and the catch
+ * block below echoes `err.issues` straight to the client, where a failed union
+ * collapses into a single `invalid_union` issue with the real problems buried in
+ * `unionErrors`. The 400 body would stop telling anybody anything.
+ */
+const wishBody = z
+  .object({
+    name: z.string().trim().min(1).max(60),
+    /**
+     * Optional since the RSVP block's code-less mode. A whitespace-only textarea is
+     * normalised to "absent" rather than rejected: the rule below is about what the
+     * submission *means*, not about how somebody's keyboard behaved.
+     */
+    message: z.preprocess(
+      (value) =>
+        typeof value === 'string' && value.trim() === '' ? undefined : value,
+      z.string().trim().min(1).max(500).optional(),
+    ),
+    attendance: z.enum(WISH_SETTABLE_ATTENDANCE).optional(),
+    /** The `?to=` code, when the writer opened a personalised link. Optional. */
+    to: z.string().trim().max(64).optional(),
+    /**
+     * The honeypot. Named for what it looks like to a bot filling every field it
+     * finds, not for what it is — a field called `honeypot` would be skipped.
+     *
+     * Note this is validated *before* the honeypot check in the handler runs, so a
+     * bot that posts nothing but `website` gets a 400 rather than the friendly fake
+     * 201. That was already true (it would have failed on the missing `name`), and
+     * it is fine — but do not "fix" it by moving the honeypot check above `parse`,
+     * or the honeypot becomes the only validation on the route.
+     */
+    website: z.string().max(200).optional(),
+  })
+  .superRefine((body, ctx) => {
+    // A submission with neither says nothing at all, and is the one thing that is
+    // not a valid row in either shape.
+    if (!body.message && !body.attendance) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['message'],
+        message: 'Tulis ucapan atau pilih kehadiran.',
+      })
+    }
+  })
 
 /** Reading a wall is cheap and repeated; writing to one is neither. */
 const LIST_LIMIT = { limit: 60, windowMs: 60_000 }
@@ -60,7 +113,13 @@ const POST_LIMIT = { limit: 5, windowMs: 10 * 60_000 }
 const MAX_LIMIT = 30
 const DEFAULT_LIMIT = 10
 
-/** Beyond this, an invitation stops accepting wishes. Abuse ceiling, not a plan. */
+/**
+ * Beyond this, an invitation stops accepting rows. Abuse ceiling, not a plan.
+ *
+ * Counts attendance declarations too, deliberately: it is a limit on how many rows
+ * one invitation can accumulate, and the abuse it guards against does not care which
+ * shape it writes.
+ */
 const MAX_WISHES_PER_INVITATION = 1000
 
 /** A repeat of the same text inside this window is treated as a double tap. */
@@ -137,6 +196,17 @@ export const WishesListHandler: PayloadHandler = async (req) => {
         and: [
           { invitation: { equals: invitation.id } },
           { status: { equals: 'visible' } },
+          /**
+           * A row with no message is a code-less attendance declaration, not a
+           * wish. It belongs in the host's panel and nowhere near the wall — a
+           * blank card is not something to render on somebody's wedding page.
+           *
+           * `exists: true` compiles to `IS NOT NULL`. **Not `not_equals: ''`**,
+           * which the Postgres adapter deliberately makes null-tolerant by emitting
+           * `(message IS NULL OR message <> '')` — that would *include* every
+           * message-less row, the exact opposite of the intent.
+           */
+          { message: { exists: true } },
         ],
       },
       sort: '-createdAt',
@@ -203,16 +273,42 @@ export const WishCreateHandler: PayloadHandler = async (req) => {
       return badRequest('Ucapan untuk undangan ini sudah penuh.')
     }
 
-    // A double tap, a flaky connection retried, a refresh: all the same text
+    // A double tap, a flaky connection retried, a refresh: all the same submission
     // within a few minutes. Hand back what already exists rather than a second
     // copy under the same name.
     const since = new Date(Date.now() - DUPLICATE_WINDOW_MS).toISOString()
+
+    /**
+     * What counts as "the same submission", per shape.
+     *
+     * **`{ message: { equals: undefined } }` does not mean "is null".** The Postgres
+     * adapter's `sanitizeQueryValue` hands back `undefined` rather than `null`, so
+     * the `isNull` branch in `parseParams` never fires and drizzle emits
+     * `message = NULL` — which matches nothing, ever. The guard would silently stop
+     * working for the message-less shape and every double tap would store a second
+     * row. `equals: null` is the spelling that becomes `IS NULL`.
+     *
+     * With no text to compare, `attendance` is the only thing separating a double
+     * tap from a correction — so somebody who taps *Hadir* and then immediately
+     * *Tidak Hadir* gets a second row instead of being handed the first one back and
+     * having their change swallowed. Updating the first row is not an option:
+     * `attendance` is `immutableAfterCreate` by design, because a stored declaration
+     * under somebody's name is never rewritten. Two honest rows beat one edited one,
+     * and the only reader is the host.
+     */
+    const sameSubmission: Where[] = body.message
+      ? [{ message: { equals: body.message } }]
+      : [
+          { message: { equals: null } },
+          { attendance: { equals: body.attendance } },
+        ]
+
     const recent = await req.payload.find({
       collection: 'wishes',
       where: {
         and: [
           { invitation: { equals: invitation.id } },
-          { message: { equals: body.message } },
+          ...sameSubmission,
           { name: { equals: body.name } },
           { createdAt: { greater_than: since } },
         ],
@@ -235,7 +331,10 @@ export const WishCreateHandler: PayloadHandler = async (req) => {
     // an error, because the wish itself is perfectly valid without one.
     const guestId = body.to ? await resolveGuest(req, invitation.id, body.to) : null
 
-    const flagged = containsLink(body.message)
+    // Nothing to scan means nothing to quarantine. Dropping an attendance
+    // declaration into *Needs review* would give the host a row they can neither
+    // read nor judge.
+    const flagged = body.message ? containsLink(body.message) : false
 
     const created = (await req.payload.create({
       collection: 'wishes',
@@ -243,7 +342,10 @@ export const WishCreateHandler: PayloadHandler = async (req) => {
         invitation: invitation.id,
         ...(guestId ? { guest: guestId } : {}),
         name: body.name,
-        message: body.message,
+        // Omitted rather than passed as `null`, matching the spread style above:
+        // an absent field is left out of the insert entirely, so Postgres stores
+        // NULL rather than the empty string the wall filter would let through.
+        ...(body.message ? { message: body.message } : {}),
         attendance: body.attendance ?? 'unknown',
         status: flagged ? 'hidden' : 'visible',
         ...(flagged ? { hiddenReason: 'link' as const } : {}),

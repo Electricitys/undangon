@@ -146,16 +146,31 @@ export default function SecurityPage() {
                 per-guest revocation short of deleting the guest.
               </p>
 
-              <h3>The one place with no key at all</h3>
+              <h3>Where there is no key at all</h3>
               <p>
-                The <strong>wishes wall</strong> (<em>Ucapan &amp; Doa</em>) is
-                different, and we would rather say so than let the paragraph above
-                imply otherwise. Anyone who can open a published invitation can
-                write on it — that is the entire point of a public guestbook, and
-                there is no code in front of it. It is the only endpoint here that
-                accepts a write from a complete stranger.
+                Two things can be sent by anyone who can open a published
+                invitation, and we would rather say so than let the paragraph above
+                imply otherwise. There is no code in front of either.
               </p>
-              <p>What stands in for the missing key:</p>
+              <ul>
+                <li>
+                  A message on the <strong>wishes wall</strong> (
+                  <em>Ucapan &amp; Doa</em>). Anyone with the link can write on it —
+                  that is the entire point of a public guestbook.
+                </li>
+                <li>
+                  An <strong>attendance answer without a personalised link</strong>.
+                  Most people open an invitation from a link that was forwarded to
+                  them rather than addressed to them, so the reply form asks for a
+                  name and accepts it. What that produces is a{" "}
+                  <strong>self-declared note, not a confirmed guest</strong>: it is
+                  stored beside the wishes, it is never counted toward the
+                  host&apos;s attendance figures, and it cannot change what a named
+                  guest has replied. A host who needs a strict list can switch this
+                  off and require the personalised link.
+                </li>
+              </ul>
+              <p>What stands in for the missing key, on both:</p>
               <ul>
                 <li>
                   A <strong>rate limit</strong> per visitor on both reading and
@@ -173,19 +188,20 @@ export default function SecurityPage() {
                 </li>
                 <li>
                   Length limits, repeat suppression, and a ceiling on how many
-                  wishes one invitation will accept.
+                  submissions one invitation will accept.
                 </li>
                 <li>
                   The host can <strong>hide any wish</strong> and can{" "}
-                  <strong>close submissions</strong> once the event is over.
+                  <strong>close submissions</strong> once the event is over — which
+                  closes both of these at once.
                 </li>
               </ul>
               <p>
                 Two honest limitations. The rate limit is held{" "}
                 <strong>in the memory of a single server process</strong>: it
                 resets when we deploy, and it counts separately per process if more
-                than one is running. And a host <em>cannot edit</em> a wish — only
-                hide or delete it — which is deliberate, because rewriting
+                than one is running. And a host <em>cannot edit</em> a submission —
+                only hide or delete it — which is deliberate, because rewriting
                 somebody&apos;s words while leaving their name on them would be a
                 worse feature than any it replaced.
               </p>
@@ -340,12 +356,22 @@ export default function SecurityPage() {
                 <li>
                   <strong>Rate limiting that survives more than one server.</strong>{" "}
                   The counter lives in the memory of a single process, so it is
-                  per-instance and it resets on deploy. For RSVP and check-in that
-                  is a backstop — their security rests on an unguessable code. For
-                  the <strong>wishes wall it is a primary control</strong>, which
-                  is a real reduction in assurance and the reason that endpoint
-                  carries four other guards. Moving this to shared storage is the
-                  single highest-value item on this list.
+                  per-instance and it resets on deploy. Where a request carries an
+                  unguessable code — a guest replying from their own link, or a
+                  check-in scan — that limit is only a backstop, because the code is
+                  what actually protects the route. But{" "}
+                  <strong>
+                    two things can be sent by anyone holding an invitation&apos;s
+                    public address
+                  </strong>
+                  : a message on the wishes wall, and an attendance answer from a
+                  reader who has no personalised link. For those the rate limit is a
+                  primary control, and a weak one. That is a real reduction in
+                  assurance, and it is why both go through the same additional guards
+                  — a hidden decoy field, quarantine of anything containing a link,
+                  collapsing of repeat submissions, and a ceiling per invitation.
+                  Moving the counter to shared storage is the single highest-value
+                  item on this list.
                 </li>
                 <li>
                   <strong>Retention enforced in code</strong> for guest lists, so

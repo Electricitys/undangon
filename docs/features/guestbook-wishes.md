@@ -31,22 +31,41 @@ link" branch. Before wishes, a free invitation had no interactive feature at all
 Wishes is the free tier's only channel back from its readers, and the sharing it
 drives is what sells the paid tiers.
 
-### Attendance on a wish is not an RSVP
+### This block no longer asks about attendance
 
-The form asks *Hadir / Tidak Hadir / Mungkin* because that is the standard
-Indonesian layout — but it is **self-declared** and lands on the wish, not on the
-guest. Nothing in `Wishes/` writes to `guests.rsvp`. A public, unauthenticated
-form must never move a number somebody caters against, and keeping the two
-vocabularies in separate modules (`Wishes/statuses.ts` vs `Guests/code.ts`) is what
-stops a future refactor from quietly joining them.
+It used to, under the heading *"Konfirmasi kehadiran"* — **character for character
+the heading the RSVP block uses for its own `<h3>`**. Both blocks on one page asked a
+guest the same question twice, and the two answers went to two tables meaning two
+different things. See [ADR 0011](../decisions/0011-one-attendance-surface-two-write-paths.md).
+
+The RSVP block owns the question now, on **both** tiers — including for a reader with
+no `?to=` code, which is what used to make this block the free tier's only way to ask.
+
+**The table still receives attendance, from the other direction.** A code-less answer
+posts to this endpoint and is stored as a row with **no message**:
+
+| `message` | `attendance` | What it is | On the wall? |
+|---|---|---|---|
+| set | usually `unknown` | a wish, from this block | yes |
+| **null** | set | a code-less answer from the RSVP block | **no** |
+
+So the boundary that matters is unchanged, and it is the reason these are two tables:
+attendance here is **self-declared** and lands on the row, never on the guest. Nothing
+in `Wishes/` writes to `guests.rsvp`, and `attendingHeads` reads `guests` and only
+`guests`. Keeping the two vocabularies in separate modules (`Wishes/statuses.ts` vs
+`Guests/code.ts`) is what stops a future refactor from quietly joining them.
+
+`wishes.attendance` and its badge survive because rows written before this change carry
+a real value; erasing the badge would erase what those people said. New wishes leave it
+`unknown`.
 
 ## What this changed about the system's security story
 
-`POST /invitations/public/:slug/wishes` is **the first anonymous write with no
-capability in front of it**. Every other public route is reached by an unguessable
-code, so `utils/rate-limit.ts` there is a backstop against somebody *already
-holding* a real link. Here it is a primary control, and a weak one — per-process,
-reset on deploy.
+`POST /invitations/public/:slug/wishes` is **the anonymous write with no capability
+in front of it**, and it now serves two things: a wish, and a code-less attendance
+answer. Every other public route is reached by an unguessable code, so
+`utils/rate-limit.ts` there is a backstop against somebody *already holding* a real
+link. Here it is a primary control, and a weak one — per-process, reset on deploy.
 
 That invalidated a claim already written down: the limiter's docstring opened
 *"every anonymous route this guards is reached by an unguessable code"*, and
@@ -60,10 +79,10 @@ The guards that replace the missing key:
 |---|---|
 | Rate limit | reads 60/min, writes 5/10min per client key |
 | Honeypot (`website`) | filled ⇒ **201, nothing stored**. Telling a bot it failed is free tuning feedback for the bot |
-| Link quarantine | a message with a URL is stored `hidden` + `hiddenReason: 'link'`, never rejected — the real person who pasted their Instagram is not lost, and the host sees it under *Needs review* |
-| Duplicates | same name + message within 5 min returns the existing row. A double tap on a phone with two bars is not two wishes |
-| Cap | 1000 per invitation — an **abuse ceiling applied to everyone**, not a plan limit |
-| `wishesClosed` | the host's off switch, because an invitation stays up for years |
+| Link quarantine | a message with a URL is stored `hidden` + `hiddenReason: 'link'`, never rejected — the real person who pasted their Instagram is not lost, and the host sees it under *Needs review*. Skipped when there is no message: an attendance row in *Needs review* is one a host can neither read nor judge |
+| Duplicates | same name + message within 5 min returns the existing row. A double tap on a phone with two bars is not two wishes. With **no** message it keys on name + `attendance` instead — so *Hadir* then *Tidak Hadir* is a correction, not a duplicate. Note `{ message: { equals: undefined } }` compiles to `message = NULL` and matches nothing; `equals: null` is the spelling that means *is null*, and a test exists solely to catch that regression |
+| Cap | 1000 rows per invitation — an **abuse ceiling applied to everyone**, not a plan limit. Counts attendance rows too |
+| `wishesClosed` | the host's off switch, because an invitation stays up for years. Closes **both** shapes, since both arrive here |
 
 The response is deliberately the same 201 for a stored wish, a suppressed
 duplicate and a honeypot trip. The only caller who can tell them apart is the one
@@ -73,7 +92,8 @@ who can look at the wall afterwards.
 
 `name`, `message` and `attendance` carry `access: { update: () => false }`. A host
 may take a wish down; a host may **not** rewrite it and leave it published under
-somebody else's name. That is enforced by the field, not by the panel declining to
+somebody else's name. That immutability is also why a changed attendance answer
+becomes a second row rather than an edit to the first. That is enforced by the field, not by the panel declining to
 offer it — "the UI doesn't have a button" is not a control.
 
 *Needs review* is **not a third status**. It is `hidden` + `hiddenReason: 'link'`,
@@ -113,6 +133,22 @@ returns before any runtime code. In the list state it appends two extra sample
 clones beside the template so a designer can see the spacing between items rather
 than guess it from one.
 
+## The RSVP block gained a code-less mode
+
+Its form used to be hidden entirely without `?to=<code>`, and a free team has
+`maxGuests: 0` — no guests, no codes — so a free invitation could not ask about
+attendance at all. It now shows a **name field** and a honeypot to a reader with no
+code, and posts here.
+
+Party size and the check-in QR stay hidden on that path: there are no `seats` to clamp
+a number against and no code to put in a QR. The `allowPublicRsvp` trait turns it off
+for a host running a strict list, restoring the old notice.
+
+Consequence worth stating: an unknown or forwarded code is **indistinguishable from no
+code**, because `renderPublicProject` stamps `data-guest-code` only for a guest that
+actually resolved. A stale link therefore degrades to the public form rather than to a
+dead end.
+
 ## The RSVP block lost its private message
 
 It had an "Ucapan (opsional)" textarea that wrote `guests.rsvp.message`. That field
@@ -132,8 +168,12 @@ values in development.
 - **Moderation:** plain `PATCH`/`DELETE /wishes/:id` — no custom endpoint, because
   collection + field access make the guarantee stronger than a handler would
 - **Block:** `apps/web/components/pages/editor/plugins/wishes-block.tsx`
+- **The other writer:** `apps/web/components/pages/editor/plugins/rsvp-block.tsx`
+  (its code-less branch posts here)
 - **Panel:** `apps/web/components/pages/panel/wishes/wishes-panel.tsx` (fourth tab)
-- **Tests:** `apps/api/tests/int/wishes.int.spec.ts`, `apps/web/tests/e2e/wishes.e2e.spec.ts`
+- **Tests:** `apps/api/tests/int/wishes.int.spec.ts` (see the
+  *attendance without a code* block), `apps/web/tests/e2e/wishes.e2e.spec.ts`,
+  `apps/web/tests/e2e/public-rsvp.e2e.spec.ts`
 
 ## Not built, deliberately
 

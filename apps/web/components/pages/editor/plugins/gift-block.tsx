@@ -1,10 +1,10 @@
 import type { Plugin } from "grapesjs";
 import type { Plugin as EditorPlugin } from "@repo/editor/types/plugin";
-import { lockDefinitions, SRG_GROUP_PROP } from "@repo/editor/blocks";
-
-type GiftBlockOptions = {
-  category?: string;
-};
+import {
+  BLOCK_CATEGORY_SECTIONS,
+  lockDefinitions,
+  SRG_GROUP_PROP,
+} from "@repo/editor/blocks";
 
 /** A text-bearing node. Inline-editable on canvas, like every other label here. */
 const text = (
@@ -115,8 +115,8 @@ const giftAccountChildren = (
  *    page a `<img>` with no `src` is a visible defect. On the canvas it must stay
  *    visible or it could never be styled — so the hide is `env`-gated.
  */
-export const GjsPluginGiftBlock: Plugin<GiftBlockOptions> = (editor, config) => {
-  const { category = "Seragam" } = config;
+export const GjsPluginGiftBlock: Plugin = (editor) => {
+  const category = BLOCK_CATEGORY_SECTIONS;
 
   editor.Components.addType("srg-comp-gift-account-1", {
     model: {

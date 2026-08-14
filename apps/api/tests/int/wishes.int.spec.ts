@@ -19,17 +19,26 @@ import {
 let payload: Payload
 
 /**
- * The wishes wall — *Ucapan & Doa*.
+ * The wishes wall — *Ucapan & Doa* — and the code-less half of RSVP.
  *
- * This is the **first anonymous write in the system with no capability behind
- * it**: the address is the invitation URL, which is meant to be shared. Every
- * other public write is reached by a ~59-bit code, so the guards asserted here are
- * not defence in depth — several of them are the only defence there is.
+ * This is the **anonymous write in the system with no capability behind it**: the
+ * address is the invitation URL, which is meant to be shared. Every other public
+ * write is reached by a ~59-bit code, so the guards asserted here are not defence in
+ * depth — several of them are the only defence there is.
  *
- * The assertion that matters most is the last one in "moderation": a host may hide
- * a wish and may **not** rewrite it. A guestbook whose owner can edit the words
- * while keeping the attribution is a forgery tool, and "the panel doesn't offer
- * it" is not a control — the field access is.
+ * Two row shapes arrive at the one endpoint: a wish (`name` + `message`) and a bare
+ * attendance declaration (`name` + `attendance`, no message) from a reader with no
+ * `?to=` code. They share this route precisely so they share those guards.
+ *
+ * Two assertions matter more than the rest:
+ *
+ * - **"never moves the number the host caters against."** A declaration is
+ *   self-declared. If it could write `guests.rsvp`, an unauthenticated form would be
+ *   setting catering figures.
+ * - **the last one in "moderation".** A host may hide a wish and may **not** rewrite
+ *   it. A guestbook whose owner can edit the words while keeping the attribution is a
+ *   forgery tool, and "the panel doesn't offer it" is not a control — the field
+ *   access is.
  */
 describe('Wishes', () => {
   let owner: User
@@ -206,6 +215,174 @@ describe('Wishes', () => {
       // earns no badge.
       expect(status).toBe(201)
       expect(body.wish.verified).toBe(false)
+    })
+  })
+
+  /**
+   * The second row shape: a **code-less attendance declaration**, posted by the RSVP
+   * block when the reader has no `?to=` code. No message, an answer, and it must
+   * never reach the wall or the catering number.
+   *
+   * These arrive at the same endpoint on purpose — the guards that make an
+   * uncapability-protected write survivable live there, and a second route would be
+   * a second place to forget one.
+   */
+  describe('attendance without a code', () => {
+    it('accepts a name and an answer with no message', async () => {
+      const { status, body } = await postWish(published.slug, {
+        name: 'Andi',
+        attendance: 'attending',
+      })
+      await track(published.id)
+
+      expect(status).toBe(201)
+      expect(body.ok).toBe(true)
+
+      const stored = await payload.find({
+        collection: 'wishes',
+        where: {
+          and: [
+            { invitation: { equals: published.id } },
+            { name: { equals: 'Andi' } },
+          ],
+        },
+        limit: 1,
+        depth: 0,
+        overrideAccess: true,
+      })
+
+      // NULL, not the empty string — `''` would pass the wall's `IS NOT NULL`
+      // filter and render as a blank card on a published page.
+      expect(stored.docs[0]?.message ?? null).toBeNull()
+      expect(stored.docs[0]?.attendance).toBe('attending')
+    })
+
+    it('rejects a submission that says nothing at all', async () => {
+      const { status } = await postWish(published.slug, { name: 'Kosong' })
+      expect(status).toBe(400)
+    })
+
+    it('treats a whitespace-only message as absent rather than invalid', async () => {
+      const { status } = await postWish(published.slug, {
+        name: 'Spasi',
+        message: '   ',
+        attendance: 'not_attending',
+      })
+      await track(published.id)
+      expect(status).toBe(201)
+    })
+
+    it('keeps declarations off the public wall and out of its totals', async () => {
+      const marker = `Wall Check ${uid()}`
+      await postWish(published.slug, { name: marker, attendance: 'attending' })
+      await track(published.id)
+
+      const { body } = await listWishes(published.slug, '?limit=30')
+
+      expect(body.docs.some((doc: { name: string }) => doc.name === marker)).toBe(
+        false,
+      )
+      // `totalDocs` comes from the same filtered query, so a host reading "N on the
+      // page" and a guest counting cards must agree.
+      expect(body.docs.length).toBeLessThanOrEqual(body.totalDocs)
+      expect(
+        body.docs.every((doc: { message: string | null }) => Boolean(doc.message)),
+      ).toBe(true)
+    })
+
+    it('collapses a double tap into one row', async () => {
+      /**
+       * **The regression this file exists to catch.** The duplicate guard used to
+       * key on `{ message: { equals: body.message } }`, and with no message that
+       * compiles to `message = NULL` in the Postgres adapter — which matches
+       * nothing, so every retry would store another row. Silently, with no error.
+       */
+      const name = `Double ${uid()}`
+      const first = await postWish(published.slug, { name, attendance: 'attending' })
+      const second = await postWish(published.slug, { name, attendance: 'attending' })
+      await track(published.id)
+
+      expect(first.status).toBe(201)
+      expect(second.status).toBe(201)
+      expect(second.body.duplicate).toBe(true)
+
+      const { totalDocs } = await payload.count({
+        collection: 'wishes',
+        where: {
+          and: [{ invitation: { equals: published.id } }, { name: { equals: name } }],
+        },
+        overrideAccess: true,
+      })
+      expect(totalDocs).toBe(1)
+    })
+
+    it('lets somebody change their mind', async () => {
+      // A correction is not a double tap. Rewriting the first row is not an option
+      // either — `attendance` is immutable after create, deliberately.
+      const name = `Berubah ${uid()}`
+      await postWish(published.slug, { name, attendance: 'attending' })
+      const changed = await postWish(published.slug, {
+        name,
+        attendance: 'not_attending',
+      })
+      await track(published.id)
+
+      expect(changed.body.duplicate).toBeUndefined()
+
+      const { totalDocs } = await payload.count({
+        collection: 'wishes',
+        where: {
+          and: [{ invitation: { equals: published.id } }, { name: { equals: name } }],
+        },
+        overrideAccess: true,
+      })
+      expect(totalDocs).toBe(2)
+    })
+
+    it('does not quarantine a declaration whose name contains a link', async () => {
+      // The link guard scans the message, and there isn't one. Hiding it would put a
+      // row into *Needs review* that a host can neither read nor judge.
+      const name = 'bit.ly/x'
+      const { status } = await postWish(published.slug, {
+        name,
+        attendance: 'attending',
+      })
+      await track(published.id)
+      expect(status).toBe(201)
+
+      const stored = await payload.find({
+        collection: 'wishes',
+        where: {
+          and: [
+            { invitation: { equals: published.id } },
+            { name: { equals: name } },
+          ],
+        },
+        limit: 1,
+        depth: 0,
+        overrideAccess: true,
+      })
+      expect(stored.docs[0]?.status).toBe('visible')
+    })
+
+    it('never moves the number the host caters against', async () => {
+      await postWish(published.slug, {
+        name: 'Tamu Palsu',
+        attendance: 'attending',
+        to: guestCode,
+      })
+      await track(published.id)
+
+      // Even *with* a valid code, this path only earns attribution. `attendingHeads`
+      // in the Guests panel reads `guests` and nothing else.
+      const guest = await payload.findByID({
+        collection: 'guests',
+        id: createdGuests[0]!,
+        depth: 0,
+        overrideAccess: true,
+      })
+      expect(guest.rsvp?.status ?? 'pending').toBe('pending')
+      expect(guest.rsvp?.partySize ?? null).toBeNull()
     })
   })
 

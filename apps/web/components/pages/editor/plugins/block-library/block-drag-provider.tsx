@@ -3,7 +3,7 @@
 import type { Block, Editor } from "grapesjs";
 import { useEditor } from "@grapesjs/react";
 import { useCallback, useEffect, useRef, useState, type JSX, type ReactElement } from "react";
-import type { BlockFragment } from "@repo/editor/blocks";
+import { JIT_CATEGORY_ID, type BlockFragment } from "@repo/editor/blocks";
 
 const noop = () => {};
 
@@ -107,7 +107,7 @@ export const BlockDragProvider = ({
           label,
           // Component JSON straight through — no HTML, nothing re-parsed.
           content: fragment.components as never,
-          category: "__jit__",
+          category: JIT_CATEGORY_ID,
         });
 
         blocksApiRef.current.dragStart(block, ev);

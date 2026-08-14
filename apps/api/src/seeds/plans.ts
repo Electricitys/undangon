@@ -76,10 +76,17 @@ const seedPlans = (): SeedPlan[] => [
       { label: 'Semua template gratis di katalog' },
       { label: '50 MB penyimpanan aset' },
       { label: 'Publikasi & bagikan lewat link' },
-      // Not "RSVP": the free tier has no saved guest list (`maxGuests: 0`). What
-      // it does have is the composer — type a name, get a personalised WhatsApp
-      // message, send, repeat, with no limit and nothing stored. Claiming RSVP
-      // here would be the exact over-promise the note above this list is about.
+      // Deliberately **not** the word "RSVP". The free tier has no saved guest list
+      // (`maxGuests: 0`), so it gets no codes, no seats, no party-size limits, no
+      // check-in QR and no attendance total to cater against — all of which is what
+      // a host means by RSVP.
+      //
+      // What it does have, since the RSVP block gained a code-less mode, is a form
+      // that collects a *self-declared* answer: a name somebody typed and Hadir or
+      // Tidak Hadir, stored beside the wishes and never counted. Saying so is the
+      // honest version; calling it RSVP would be the exact over-promise the note
+      // above this list is about.
+      { label: 'Konfirmasi kehadiran sederhana (tanpa daftar tamu)' },
       { label: 'Kirim undangan personal via WhatsApp (tanpa batas)' },
       { label: 'Badge Undangon di halaman' },
     ],

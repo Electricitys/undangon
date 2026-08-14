@@ -32,11 +32,21 @@ server-safe `runtime-plugins.ts`.
 
 Registered plugins:
 
-- Package defaults: `Blocks` (grids, headers, text, image, link, video, map), `Layers`,
-  `DataSources`, `CanvasViewport` (auto-fit), `General`.
-- App-added: `AssetManager`, `FontPicker`, and the four runtime blocks — `Cover/Audio`, `RSVP`,
+- Package defaults: `Blocks` (the primitives — text, image, link, button, video, map), `Columns`
+  (the layout primitive, on every surface), `Layers`, `DataSources`, `CanvasViewport` (auto-fit),
+  `General`.
+- App-added: `AssetManager`, `FontPicker`, and the four runtime blocks — `Cover`, `RSVP`,
   `Wishes`, `Digital Gift` — each running on every surface via `environments`.
 - Template editor only: `ContentFields`.
+
+**The panel groups by four declared categories** — Layout · Basic · Invitation sections · Content —
+defined once in `packages/editor/src/blocks/categories.ts` with explicit `order` and `open`. They are
+real GrapesJS Category objects, not the bare strings they used to be: a string carries no order, so
+the panel inherited plugin registration order by accident. The renderer groups from `blocks` rather
+than `@grapesjs/react`'s `mapCategoryBlocks`, because `getCategoryLabel()` discards the id, the order
+and the open state — and because GrapesJS never removes an emptied Category, so grouping from the
+blocks that actually exist is what makes a section vanish with them. Sorting is explicit: GrapesJS
+reads `order` only as a CSS flex property on its own panel.
 
 **A block behaves like one thing.** Its internals are `draggable`/`removable`/`copyable: false`
 and it shows as a single Layers row, while staying selectable, stylable and text-editable — so a
@@ -198,6 +208,8 @@ omits them — published invitations are unlisted-not-secret.
 - **Marketplace — templates:** `Templates/listing.ts`, `Templates/data-access.ts`, `apps/api/src/utils/template-access.ts`, `Templates/endpoints/*`, and **`Invitations/endpoints/invitation-from-template.ts`** (server-side copy-on-use)
 - **Marketplace — blocks & packs:** `apps/api/src/collections/Blocks/` (`roles.ts`, `fragment-schema.ts`, `content-access.ts`, `listing.ts`, `endpoints/*`); `apps/api/src/utils/block-access.ts`; `collections/BlockPacks/`, `collections/BlockUsages/`; deep dive [`features/block-marketplace.md`](./features/block-marketplace.md)
 - **Block fragment (shared):** `packages/editor/src/blocks/{types,validate,serialize,deserialize}.ts` (+ `blocks.test.ts`, round-trips through a headless render); "Save as block" in `packages/editor/src/plugins/General/grapesjs-plugin.tsx`
+- **Block panel taxonomy:** `packages/editor/src/blocks/categories.ts` (the four categories + `JIT_CATEGORY_ID`), rendered by `packages/editor/src/plugins/Blocks/blocks-manager/index.tsx`. The marketplace Library panel is a separate renderer on a separate vocabulary — `blocks.role` — grouped in `BLOCK_ROLE_LABELS` key order by `plugins/block-library/use-block-library.ts`
+- **Layout primitive:** `packages/editor/src/plugins/Columns/` (+ `columns.test.ts`). Children are the source of truth, `columns` is a trait that mirrors them, `grid-cols-N` is derived; it sets neither `srgGroup` nor the lock, because a container's parts are meant to be moved
 - **Marketplace — web:** `app/(public)/marketplace/`, `components/pages/marketplace/`, `components/pages/public/marketplace-data.ts`, `components/pages/panel/{use-template-dialog,marketplace-listing-card}.tsx`, `app/(auth)/(panel)/studio/earnings/`, `app/(auth)/(panel)/admin/marketplace/`
 - **Guests / RSVP / check-in:** `apps/api/src/collections/Guests/`; endpoints `Guests/endpoints/*` (mounted on `Invitations`); `apps/api/src/utils/rate-limit.ts`; pure modules `packages/editor/src/{guest-fields,guest-message}/` + `data-sources/reserved.ts`; panel `apps/web/components/pages/panel/guests/`; public `app/(public)/i/[slug]/` + `checkin/[code]/`; deep dive [`features/rsvp-guests.md`](./features/rsvp-guests.md)
 - **Wishes:** `apps/api/src/collections/Wishes/`; `Wishes/endpoints/wishes-public.ts`; block + panel in `apps/web`; deep dive [`features/guestbook-wishes.md`](./features/guestbook-wishes.md)

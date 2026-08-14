@@ -10,28 +10,48 @@ import { fixtures } from "./fixtures";
  * failure this guards against is a page that 404s or 500s because there is
  * nobody to greet — turning "my cousin forwarded me the invite" into a broken
  * link on the day.
+ *
+ * Both cases used to render an explanatory line **instead of** a form. They now
+ * render the public form: a name field and Hadir / Tidak Hadir, whose answer is
+ * self-declared and lands in `wishes` rather than on a guest row. See
+ * `public-rsvp.e2e.spec.ts` for what that answer does and does not do.
  */
 test.describe("Published invitation without a guest", () => {
   const paid = fixtures().paid;
 
   test.use({ storageState: { cookies: [], origins: [] } });
 
-  test("renders the plain link, and explains the missing form", async ({ page }) => {
+  test("renders the plain link, and offers the public form", async ({ page }) => {
     const response = await page.goto(`/i/${paid.slug}`);
 
     expect(response?.status()).toBe(200);
-    // Not an error, and not a form that could only fail: the block says why.
-    await expect(page.getByText(/tautan pribadi/i)).toBeVisible();
-    await expect(page.getByRole("button", { name: "Kirim" })).toBeHidden();
+    // Asked who they are, because nobody addressed this page to them.
+    await expect(page.getByLabel("Nama Anda")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Kirim" })).toBeVisible();
+    // The old explanatory line is what this branch used to show *instead of* a
+    // form. It has no place here now.
+    await expect(page.getByText(/tautan pribadi/i)).toBeHidden();
   });
 
-  test("degrades to the generic page for an unknown code", async ({ page }) => {
+  test("degrades to the public form for an unknown code", async ({ page }) => {
     const response = await page.goto(`/i/${paid.slug}?to=definitelynotacode`);
 
     // 200, deliberately. A forwarded or stale code must show the invitation, not
     // a 404 — and it must not confirm whether that code exists anywhere.
     expect(response?.status()).toBe(200);
-    await expect(page.getByText(/tautan pribadi/i)).toBeVisible();
+
+    /**
+     * `data-guest-code` is stamped only for a guest that actually resolved, so an
+     * unknown code is indistinguishable from no code at all — by construction, in
+     * `renderPublicProject`, rather than by this page choosing to be discreet.
+     *
+     * That is also what makes a stale code useful rather than a dead end: the
+     * reader can still answer, as themselves.
+     */
+    await expect(page.getByLabel("Nama Anda")).toBeVisible();
+    // No greeting, because there is nobody to greet — and in particular it must not
+    // say the code was wrong.
+    await expect(page.getByText(/definitelynotacode/i)).toBeHidden();
   });
 
   test("keeps a personalised link out of the index", async ({ page }) => {

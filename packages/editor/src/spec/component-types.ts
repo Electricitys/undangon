@@ -49,12 +49,18 @@ export const BUILTIN_COMPONENT_TYPES = [
 ] as const;
 
 /**
- * Undangon's own runtime blocks — the five types in `UNDANGON_RUNTIME_PLUGINS`
- * that opt into `production`.
+ * Undangon's own runtime types — everything in `UNDANGON_RUNTIME_PLUGINS` that
+ * registers a component type and opts into `production`.
  *
- * Each is a **one-line reference**: `{ "type": "srg-comp-gift-1" }` yields the
+ * Most are **one-line references**: `{ "type": "srg-comp-gift-1" }` yields the
  * whole gift section, locked, with its traits and defaults. Nothing needs to know
  * their internals, and nothing should try to author them by hand.
+ *
+ * `srg-comp-columns-1` is the exception in kind — a layout primitive rather than a
+ * section — but it belongs here for the same reason: its `init` reconciles cells
+ * against the `columns` prop, so `{ "type": "srg-comp-columns-1", "columns": 3 }`
+ * renders three cells only where the type is registered. That is why it is absent
+ * from `RUNTIME_BLOCK_FOR_ROLE` below: it satisfies no section role.
  */
 export const RUNTIME_BLOCK_TYPES = [
   "srg-comp-cover-1",
@@ -62,6 +68,7 @@ export const RUNTIME_BLOCK_TYPES = [
   "srg-comp-wishes-1",
   "srg-comp-gift-1",
   "srg-comp-gift-account-1",
+  "srg-comp-columns-1",
 ] as const;
 
 /**

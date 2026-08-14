@@ -74,8 +74,9 @@ export default function DPAPage() {
                         Storage, structured editing, image and audio processing,
                         server-side rendering and public delivery of invitation
                         pages; storage of a guest list, issuing each guest a
-                        personalised link, recording their RSVP, and recording
-                        arrival at check-in.
+                        personalised link, recording their RSVP, recording
+                        self-declared replies from readers who have no personalised
+                        link, and recording arrival at check-in.
                       </td>
                     </tr>
                     <tr>
@@ -105,7 +106,10 @@ export default function DPAPage() {
                         message each writer submits, and whether they said they
                         were coming —{" "}
                         <strong>published on your invitation by design</strong>,
-                        not merely stored.
+                        not merely stored. Stored alongside those, and{" "}
+                        <em>not</em> published: the name and answer of a reader who
+                        replies without a personalised link, which is self-declared
+                        and is never counted toward your attendance figures.
                       </td>
                     </tr>
                     <tr>

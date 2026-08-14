@@ -359,3 +359,91 @@ new ids, never moved: `componentFirst: true` means `#id` is what the Style Manag
 renaming alone would have traded invalid markup for rows 2..N losing every style. The mirror builds
 rule models directly — `Css.addRules` needs the browser's CSSOM and returns an empty array headless,
 silently, the same trap as `DOMParser` being absent in Node.
+
+## 2026-08-14 · The block panel audits itself: one attendance question, four categories, four fewer blocks
+
+Two problems, found by reading every block in the panel rather than by a bug report.
+
+**Attendance was asked twice.** The Wishes block carried a *Hadir / Tidak Hadir / Mungkin* selector
+under the heading "Konfirmasi kehadiran" — character for character the heading the RSVP block uses
+for its own `<h3>`. Both on one page, which nothing prevented, and a guest answered the same question
+twice into two tables meaning two different things: a badge on a message, and a number a host caters
+against.
+
+The obvious fix had a hole worth recording, because it is the reason the duplication existed at all.
+**The RSVP block was inert without a `?to=` code**, and a free team has `maxGuests: 0` — no guests,
+no codes. Deleting the wish selector would have left the free tier unable to ask the one question
+every invitation asks, and nesting RSVP inside Wishes (always possible; neither type sets `droppable`)
+does not help, because a nested RSVP hid its form too. The duplication was the free tier reaching for
+attendance through the only door it had.
+
+So the RSVP block became the only block that asks, on both tiers, and it picks where the answer lands
+by **whether the reader holds a capability — never by a trait**: with a code, `guests.rsvp`
+(countable, seats, door QR); without one, a `wishes` row with no message (self-declared, never
+totalled, filtered off the wall). Both shapes go to the one existing endpoint because every guard an
+uncapability-protected write needs already lives there. → [ADR 0011](./decisions/0011-one-attendance-surface-two-write-paths.md)
+
+Three things this turned up that no amount of reading the diff would have:
+
+- **The duplicate guard fails silently with no message.** `{ message: { equals: undefined } }`
+  compiles to `message = NULL` in the Postgres adapter, which matches nothing — so every double tap
+  would have stored another row, with no error anywhere. `equals: null` is the spelling that means
+  *is null*. There is now a test whose only job is this, and reverting the fix does make it fail.
+- **`setChoice` recomputes party-size visibility on every click**, so hiding party size for the
+  code-less path with a one-off `hidden = true` was undone the moment somebody pressed "Hadir". It
+  reads a flag held for the whole render instead.
+- **`/security` claimed the wishes wall was "the one place with no key"**, and that RSVP's security
+  "rests on an unguessable code". Public-mode RSVP made both sentences false, and a public page
+  promising a control it does not have outranks every other item in a change. It, the privacy policy
+  and the DPA were rewritten in the same commit — and the privacy page turned out to have been stale
+  since the earlier wishes work, still claiming RSVP stored a private message.
+
+**The category vocabulary was worse than the duplication.** Fifteen of seventeen blocks sat in a
+category labelled **"Seragam"** — a leftover from the `srg-` prefix, shown to users, containing every
+primitive and every invitation section in one undifferentiated pile. Categories were bare strings, so
+ordering fell out of plugin registration order via a `Map`'s insertion order; reordering the plugin
+array silently reordered the UI and nothing asserted it. The `category` plugin option that produced
+"Seragam" was **dead code** — no call site passes `pluginsOpts` — and four blocks bypassed it with the
+literal anyway, so setting it would have split one category in two.
+
+Now: **Layout · Basic · Invitation sections · Content**, declared once in `blocks/categories.ts` as
+real Category objects with explicit `order` and `open`. The panel groups from `blocks` rather than
+`mapCategoryBlocks`, because `getCategoryLabel()` throws away the id, the order and the open state —
+and because GrapesJS never removes an emptied Category, so grouping from the blocks that exist is the
+only way a section disappears with them. `order` had to be sorted by hand: GrapesJS reads it as a CSS
+flex `order` on its own panel and gives a React renderer nothing.
+
+Four blocks went. **Header 1 and Header 2** were unmodified Tailblocks demo navbars, complete with a
+hardcoded "Tailblocks" wordmark and links reading "First Link" through "Fourth Link" — scaffolding
+that shipped, carrying a third party's branding, on a product whose pages have no navbar. **Audio**
+was a second, worse path to something the cover block already owns, and the asset manager already told
+users so. **1/2/3 Grid** became one **Columns** block with a trait.
+
+Columns is where the design work was. The number of children is the source of truth, `columns` is a
+setter and a mirror, and `grid-cols-N` is derived — so a hand-deleted cell, a paste, an undo and a
+generated `{ type, columns: 3 }` all converge. The mirror is deliberately unclamped, and getting that
+right took a test: writing the real count back through the same handler the trait uses ran it through
+`clampColumns`, so a pasted six-column row was **silently amputated to four**, losing two columns of
+content. A flag distinguishes "reporting what exists" from "asking for a number". Shrinking re-parents
+the surplus cells' children rather than deleting them, via `append` — which preserves component
+identity, and with it the ids every style rule the designer wrote is keyed on.
+
+The block is registered on all three environments, which is not decoration: `init` is what reconciles
+cells against `columns`, so without it a project holding the one-line form would publish two cells
+instead of three. And it sets neither `SRG_GROUP_PROP` nor `lockDefinitions` — both belong to the
+section blocks and both would break a layout primitive, the group flag worst of all: it would render
+the row as a leaf in Layers, hiding every cell, and hand every selection inside it a lock button whose
+first press **persistently** freezes the layout and travels to whoever buys the block.
+
+Old `div.srg-layout-row` trees need no migration and got none. They keep their classes, their
+droppable-only-cells restriction and their resize handles, because the HTML parser had already turned
+every `data-gjs-*` attribute into a real prop at drop time. There is deliberately no `isComponent` to
+upgrade them: it runs only in the parser, so it would miss saved JSON entirely while hijacking pasted
+markup — two behaviours for one tree, worse than one honest gap.
+
+One last thing the e2e suite taught: adding two posting tests broke five existing ones, and the
+failure read as a broken feature ("Terlalu banyak percobaan") rather than as test isolation. The
+public write limit is five per ten minutes **per client**, and every Playwright context arrives from
+one loopback address, so the whole suite shared one budget. Specs now bucket as their own clients via
+`x-forwarded-for` — which is not weakening the control, since they *are* separate visitors and the
+limiter is keyed on that header by design.

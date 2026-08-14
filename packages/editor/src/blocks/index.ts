@@ -35,6 +35,16 @@ export {
 } from "./validate";
 
 export {
+  BLOCK_CATEGORIES,
+  BLOCK_CATEGORY_BASIC,
+  BLOCK_CATEGORY_CONTENT,
+  BLOCK_CATEGORY_LAYOUT,
+  BLOCK_CATEGORY_SECTIONS,
+  blockCategoryOrder,
+  JIT_CATEGORY_ID,
+} from "./categories";
+
+export {
   closestGroupBoundary,
   groupChildren,
   isGroupBoundary,

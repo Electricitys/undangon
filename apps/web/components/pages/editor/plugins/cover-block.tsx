@@ -1,10 +1,10 @@
 import type { Plugin } from "grapesjs";
 import type { Plugin as EditorPlugin } from "@repo/editor/types/plugin";
-import { lockDefinitions, SRG_GROUP_PROP } from "@repo/editor/blocks";
-
-type CoverBlockOptions = {
-  category?: string;
-};
+import {
+  BLOCK_CATEGORY_SECTIONS,
+  lockDefinitions,
+  SRG_GROUP_PROP,
+} from "@repo/editor/blocks";
 
 /**
  * A text node bound to a data source, in definition form.
@@ -58,11 +58,8 @@ const text = (
  *    the sample guest; on a plain link with no `?to=` it resolves to empty rather
  *    than to a literal, which is the documented rule for every binding.
  */
-export const GjsPluginCoverBlock: Plugin<CoverBlockOptions> = (
-  editor,
-  config,
-) => {
-  const { category = "Seragam" } = config;
+export const GjsPluginCoverBlock: Plugin = (editor) => {
+  const category = BLOCK_CATEGORY_SECTIONS;
   const bm = editor.BlockManager;
 
   editor.Components.addType("srg-comp-cover-1", {
@@ -234,24 +231,22 @@ export const GjsPluginCoverBlock: Plugin<CoverBlockOptions> = (
     content: { type: "srg-comp-cover-1" },
   });
 
-  bm.add("srg-audio-1", {
-    category,
-    activate: true,
-    select: true,
-    label: "Audio",
-    media: `<svg viewBox="0 0 24 24">
-            <path fill="currentColor" d="M10,15L15.19,12L10,9V15M21.56,7.17C21.69,7.64 21.78,8.27 21.84,9.07C21.91,9.87 21.94,10.56 21.94,11.16L22,12C22,14.19 21.84,15.8 21.56,16.83C21.31,17.73 20.73,18.31 19.83,18.56C19.36,18.69 18.5,18.78 17.18,18.84C15.88,18.91 14.69,18.94 13.59,18.94L12,19C7.81,19 5.2,18.84 4.17,18.56C3.27,18.31 2.69,17.73 2.44,16.83C2.31,16.36 2.22,15.73 2.16,14.93C2.09,14.13 2.06,13.44 2.06,12.84L2,12C2,9.81 2.16,8.2 2.44,7.17C2.69,6.27 3.27,5.69 4.17,5.44C4.64,5.31 5.5,5.22 6.82,5.16C8.12,5.09 9.31,5.06 10.41,5.06L12,5C16.19,5 18.8,5.16 19.83,5.44C20.73,5.69 21.31,6.27 21.56,7.17Z" />
-          </svg>`,
-    content: {
-      type: "video",
-      name: "Audio",
-      src: "https://placeholder.guru/api/audio?type=speech",
-      style: {
-        height: "350px",
-        width: "615px",
-      },
-    },
-  });
+  /**
+   * There was an `srg-audio-1` block here, and it was a second, worse path to
+   * something this plugin already owns.
+   *
+   * Background audio on an invitation is the hidden `<video class="media-player">`
+   * inside the cover above, started by the cover's own script when a guest presses
+   * "Buka Undangan" — which is the only moment a browser will let audio play at
+   * all. The asset manager already knows this: `asset-provider.tsx` refuses an
+   * audio file dropped on the canvas and tells the user to select the cover's audio
+   * layer instead. So the block contradicted the guidance the product gives two
+   * clicks away.
+   *
+   * It was also mistyped — the core `video` type with the default `so` provider
+   * (which `PluginVideoEmbed` deliberately skips) and a 350×615 box, for a file
+   * with nothing to show.
+   */
 };
 
 /**

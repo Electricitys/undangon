@@ -933,7 +933,10 @@ export interface Wish {
   team?: (number | null) | Team;
   guest?: (number | null) | Guest;
   name: string;
-  message: string;
+  /**
+   * Empty means this row is an attendance declaration from somebody without a personal link, not a wish. It never appears on the page.
+   */
+  message?: string | null;
   /**
    * What the writer said. Self-declared and not authoritative — the countable answer lives on the guest’s RSVP.
    */

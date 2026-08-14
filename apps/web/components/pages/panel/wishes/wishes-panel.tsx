@@ -31,21 +31,29 @@ import { cn } from "@repo/ui/lib/utils";
 import { errorMessage } from "@/components/pages/panel/guests/guest-form-dialog";
 import type { Wish } from "@/components/providers/payload-types";
 
-type Filter = "all" | "visible" | "review" | "hidden";
+type Filter = "all" | "visible" | "declared" | "review" | "hidden";
 
 const FILTERS: { value: Filter; label: string }[] = [
   { value: "all", label: "All" },
   { value: "visible", label: "On the page" },
+  { value: "declared", label: "Attendance only" },
   { value: "review", label: "Needs review" },
   { value: "hidden", label: "Hidden" },
 ];
 
 const ATTENDANCE_LABELS: Record<string, string> = {
   attending: "Hadir",
-  not_attending: "Tidak hadir",
+  not_attending: "Tidak Hadir",
   maybe: "Mungkin",
   unknown: "",
 };
+
+/**
+ * A row with no message is not a wish — it is somebody who opened the invitation
+ * from the plain shared link and answered *Hadir* or *Tidak Hadir* on the RSVP
+ * block. Those rows live in this table but never appear on the page.
+ */
+const isDeclaration = (wish: Wish) => !wish.message;
 
 /**
  * Moderating the wishes wall.
@@ -64,6 +72,16 @@ const ATTENDANCE_LABELS: Record<string, string> = {
  * *Needs review* is not a third status. It is `hidden` with `hiddenReason: 'link'`
  * — a wish the link guard quarantined on arrival — so the public query stays the
  * single condition `status === 'visible'` and never has to learn about triage.
+ *
+ * ## Two row shapes arrive here
+ *
+ * *Attendance only* rows have **no message**: somebody opened the invitation from
+ * the plain shared link and answered on the RSVP block. They never reach the wall
+ * (the public query also requires `message` to exist), so they are counted and
+ * filtered separately — "On the page" has to mean what the page actually shows.
+ *
+ * These are **self-declared and not countable**. The number a host caters against
+ * is on the Guests tab, from `guests.rsvp`, and nothing on this tab feeds it.
  */
 export const WishesPanel: FC<{
   invitationId: number | string;
@@ -87,20 +105,28 @@ export const WishesPanel: FC<{
 
   const counts = useMemo(() => {
     let visible = 0;
+    let declared = 0;
     let review = 0;
     let hidden = 0;
     for (const wish of wishes) {
-      if (wish.status === "visible") visible += 1;
+      // Counted apart from `visible`, because "On the page" has to mean what the
+      // wall actually shows — and the wall filters these out (`message` must
+      // exist). Folding them in would report a number a host could disprove by
+      // opening their own invitation.
+      if (isDeclaration(wish)) declared += 1;
+      else if (wish.status === "visible") visible += 1;
       else if (wish.hiddenReason === "link") review += 1;
       else hidden += 1;
     }
-    return { visible, review, hidden, total: wishes.length };
+    return { visible, declared, review, hidden, total: wishes.length };
   }, [wishes]);
 
   const visibleRows = useMemo(
     () =>
       wishes.filter((wish) => {
         if (filter === "all") return true;
+        if (filter === "declared") return isDeclaration(wish);
+        if (isDeclaration(wish)) return false;
         if (filter === "visible") return wish.status === "visible";
         if (filter === "review")
           return wish.status === "hidden" && wish.hiddenReason === "link";
@@ -180,6 +206,7 @@ export const WishesPanel: FC<{
         {[
           { label: "Wishes", value: counts.total },
           { label: "On the page", value: counts.visible },
+          { label: "Attendance only", value: counts.declared },
           { label: "Needs review", value: counts.review },
           { label: "Hidden", value: counts.hidden },
         ].map((tile) => (
@@ -259,8 +286,22 @@ export const WishesPanel: FC<{
                     </span>
                   </div>
 
-                  {/* Rendered as text. It is a string a stranger typed. */}
-                  <p className="whitespace-pre-wrap text-sm">{wish.message}</p>
+                  {/*
+                    Rendered as text. It is a string a stranger typed.
+
+                    A declaration has no message, and `null` renders as nothing —
+                    so without this branch the card would show an empty paragraph
+                    and read like a wish whose text had gone missing. The badge
+                    above is the whole content of such a row.
+                  */}
+                  {wish.message ? (
+                    <p className="whitespace-pre-wrap text-sm">{wish.message}</p>
+                  ) : (
+                    <p className="text-sm italic text-muted-foreground">
+                      Konfirmasi kehadiran, tanpa ucapan — dikirim tanpa tautan
+                      pribadi.
+                    </p>
+                  )}
 
                   <div className="flex items-center justify-end gap-1">
                     {hidden ? (

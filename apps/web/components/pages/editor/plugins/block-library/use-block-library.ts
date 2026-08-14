@@ -3,7 +3,23 @@
 import { useMemo, useState } from "react";
 import { useCustom } from "@refinedev/core";
 import { useSpace } from "@/components/providers/space-provider";
+import { BLOCK_ROLE_LABELS } from "@/components/constants";
 import type { BlockLibraryResponse, BlockLibraryRow } from "./types";
+
+/**
+ * Where a role sits in the reading order of an invitation. Read off
+ * `BLOCK_ROLE_LABELS`' key order rather than imported from the API's
+ * `BLOCK_ROLE_ORDER`: that constant is the server-side copy, and its own
+ * docstring names this map as the web-side mirror kept in the same order. An
+ * unknown role — one the server learned about before this app did — sinks to the
+ * bottom instead of silently heading the list.
+ */
+const ROLE_ORDER = Object.keys(BLOCK_ROLE_LABELS);
+
+const roleRank = (role: string): number => {
+  const index = ROLE_ORDER.indexOf(role);
+  return index < 0 ? Number.MAX_SAFE_INTEGER : index;
+};
 
 export type LibraryFilters = {
   search: string;
@@ -50,9 +66,16 @@ export const useBlockLibrary = () => {
   const docs = result?.data?.docs ?? [];
 
   /**
-   * Grouped by role, in the order the roles arrive from the server — which is
-   * `-updatedAt`, so a designer's newest work heads its own section. Roles with
-   * nothing in them never render.
+   * Grouped by role, in **the reading order of an invitation** — cover, then the
+   * bits after it, with `other` last. That order is `BLOCK_ROLE_LABELS`' key
+   * order, which mirrors `BLOCK_ROLES` in `apps/api/src/collections/Blocks/roles.ts`
+   * and is documented there as being the display order for exactly this panel.
+   *
+   * It used to be whatever order the roles happened to arrive in — `-updatedAt`,
+   * so the sections themselves reshuffled every time a designer saved anything.
+   * A library you cannot form a habit in is a library nobody browses, which is
+   * the thing `roles.ts` closed the enum to avoid. Roles with nothing in them
+   * still never render.
    */
   const groups = useMemo(() => {
     const map = new Map<string, BlockLibraryRow[]>();
@@ -62,7 +85,7 @@ export const useBlockLibrary = () => {
       if (bucket) bucket.push(row);
       else map.set(key, [row]);
     }
-    return Array.from(map);
+    return Array.from(map).sort(([a], [b]) => roleRank(a) - roleRank(b));
   }, [docs]);
 
   return {

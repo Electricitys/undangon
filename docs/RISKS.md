@@ -193,12 +193,34 @@ own piece of work.
 
 ### The wishes rate limiter is load-bearing, not a backstop {#wishes-rate-limit}
 
-`POST /invitations/public/:slug/wishes` is the first anonymous write with **no capability in front
-of it** — the address is the invitation URL, meant to be shared. For RSVP and check-in the ~59-bit
-code is the control and the limiter is a backstop; here the limiter *is* the control, and it is
-per-process and resets on deploy. Hence the honeypot, link quarantine, duplicate suppression and
-per-invitation ceiling on the handler. **Shared-storage rate limiting is the highest-value hardening
-item on this list.**
+`POST /invitations/public/:slug/wishes` is the anonymous write with **no capability in front of
+it** — the address is the invitation URL, meant to be shared. Where a request carries the ~59-bit
+code (a guest's own RSVP, a check-in scan) that code is the control and the limiter is a backstop;
+here the limiter *is* the control, and it is per-process and resets on deploy. Hence the honeypot,
+link quarantine, duplicate suppression and per-invitation ceiling on the handler. **Shared-storage
+rate limiting is the highest-value hardening item on this list.**
+
+Since [ADR 0011](./decisions/0011-one-attendance-surface-two-write-paths.md) this endpoint carries
+**two** shapes, not one: a wish, and a code-less attendance answer from the RSVP block. That widens
+what an abuser can write here but adds no new route and no new guard gap — the point of reusing the
+endpoint was that the guards above already existed. It does mean *"the wishes wall is the one place
+with no key"* is no longer a true sentence, and `/security` was rewritten accordingly; if a third
+open write path is ever added, check that page in the same change.
+
+### An attendance answer with no code is not countable, and nothing may make it so {#public-rsvp-not-countable}
+
+A code-less answer is a self-declared name in `wishes`. `rsvpTotals()` / `attendingHeads`
+(`apps/web/components/pages/panel/guests/types.ts`) read `guests` and only `guests`, and that is
+the boundary the two tables exist to hold: anyone can submit twice from two devices, so joining
+these into a total would put a stranger in charge of a catering figure. The Wishes panel counts
+them under *Attendance only* for the same reason — folding them into "On the page" would also
+report a number the host could disprove by opening their own invitation.
+
+Two traps sit next to this. A message-less row must never reach the public wall (one `where`
+clause: `message: { exists: true }`) or it renders as a blank card on somebody's wedding page. And
+the duplicate guard's null branch is **silent** when wrong — `{ message: { equals: undefined } }`
+compiles to `message = NULL`, matching nothing, so every retry would store another row with no
+error; `equals: null` is the spelling that means *is null*, and one test exists solely to catch it.
 
 ### Guest rate limiting is per-process {#guests-rate-limit}
 

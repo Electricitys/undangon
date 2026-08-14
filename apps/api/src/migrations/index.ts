@@ -19,6 +19,7 @@ import * as migration_20260809_135935_block_packs from './20260809_135935_block_
 import * as migration_20260812_062758_plan_kind from './20260812_062758_plan_kind';
 import * as migration_20260812_124649_notifications from './20260812_124649_notifications';
 import * as migration_20260812_124844_user_notification_prefs from './20260812_124844_user_notification_prefs';
+import * as migration_20260814_073831_wishes_message_nullable from './20260814_073831_wishes_message_nullable';
 
 export const migrations = [
   {
@@ -124,6 +125,11 @@ export const migrations = [
   {
     up: migration_20260812_124844_user_notification_prefs.up,
     down: migration_20260812_124844_user_notification_prefs.down,
-    name: '20260812_124844_user_notification_prefs'
+    name: '20260812_124844_user_notification_prefs',
+  },
+  {
+    up: migration_20260814_073831_wishes_message_nullable.up,
+    down: migration_20260814_073831_wishes_message_nullable.down,
+    name: '20260814_073831_wishes_message_nullable'
   },
 ];

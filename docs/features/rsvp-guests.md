@@ -89,6 +89,43 @@ guest.values.<field>
   (`withoutGuestValues`) — unlike `content`, whose schema is the designer's
   authored field list and must survive.
 
+## A reader with no code can still answer
+
+The block used to hide its form without `?to=<code>`, on the reasoning that there was
+nobody to answer for. That was right about the data and wrong about the product: a free
+team has `maxGuests: 0`, so it has **no codes at all**, and the block was therefore
+inert on every free invitation. Attendance had leaked into the Wishes block instead,
+where it asked the same question in the same words —
+[ADR 0011](../decisions/0011-one-attendance-surface-two-write-paths.md).
+
+So the block now has two write paths, and **which one it uses is decided by whether the
+reader holds a capability — never by a trait**:
+
+| Reader | Posts to | Lands on | Countable? |
+|---|---|---|---|
+| has `?to=<code>` | `/invitations/rsvp/:code` | `guests.rsvp` | **yes** — seats, catering, check-in |
+| no code | `/invitations/public/:slug/wishes` | a `wishes` row with no message | no — self-declared |
+
+Four things follow, and each is load-bearing:
+
+- **The code-less path asks for a name and carries a honeypot.** It is the request with
+  nothing unguessable in front of it, so it takes the wishes wall's guards — that is
+  the whole reason it reuses that endpoint rather than getting one of its own.
+- **Party size and the door QR stay hidden there.** There are no `seats` to clamp a
+  number against, and no code to encode. Note the suppression cannot be a one-off
+  `hidden = true`: `setChoice` recomputes party-size visibility on every click, so it
+  reads a flag held for the whole render.
+- **`attendingHeads` never moves.** `rsvpTotals()` reads `guests` and only `guests`. An
+  unauthenticated form that could change a catered number is the thing the two tables
+  exist to prevent.
+- **An unknown code is indistinguishable from no code**, because `renderPublicProject`
+  stamps `data-guest-code` only for a guest that actually resolved. A forwarded or stale
+  link therefore degrades to the public form, not to a dead end — and it cannot be used
+  to discover which codes are real.
+
+`allowPublicRsvp` (default on) turns the path off for a host running a strict list, which
+restores the old *"open this from your personal link"* notice.
+
 ## Message templates: one dialect, not two
 
 `{{ path }}` where `path` is **the same path a designer binds on the canvas**:
@@ -140,8 +177,9 @@ absence means the editor canvas. Both scripts defaulted the missing value to
 `"production"`, and that single default caused two separate, invisible defects:
 
 - **RSVP:** the canvas has no guest code, so the block took the branch a
-  plain-link visitor takes — the form was hidden and *nothing in it could be
-  selected or styled*.
+  plain-link visitor takes — which at the time hid the form entirely, so *nothing
+  in it could be selected or styled*. (That branch now shows a public form, but the
+  default was still wrong: the canvas is not a rendered page.)
 - **Cover:** `allowForceOpen = !isProduction && !isPreview` was always false, so
   the "hold open" trait did nothing and a designer could never open the cover to
   style what sits underneath it.
@@ -151,9 +189,10 @@ Missing `[data-env]` now means `"editor"` in both.
 ### 2c. Editor state has to be reachable from the parent's properties
 
 A state that only exists once a real guest opens a real link is a state nobody
-can style. The RSVP block takes a `previewState` trait — *form / already answered
-/ just submitted / opened without a personal link* — and paints exactly one of
-them on the canvas, offline, with no listeners and no writes. The cover's
+can style. The RSVP block takes a `previewState` trait — *form / already answered /
+just submitted / no personal link (public form) / no personal link (answering off)*
+— and paints exactly one of them on the canvas, offline, with no listeners and no
+writes. The cover's
 `forceOpen` is the same idea, relabelled *"Preview: hold open in editor"* rather
 than renamed, because the prop is already stored on existing components.
 

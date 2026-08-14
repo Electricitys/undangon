@@ -55,6 +55,7 @@ import {
   type ContentFieldDef,
   type ContentSubFieldDef,
 } from "../../content-fields";
+import { BLOCK_CATEGORY_CONTENT } from "../../blocks/categories";
 
 export const DATA_COLLECTION_TYPE = "data-collection";
 export const DATA_COLLECTION_ITEM_TYPE = "data-collection-item";
@@ -212,7 +213,7 @@ export const syncRepeatBlocks = (
     if (field.control !== "repeater") continue;
     blocks.add(repeatBlockId(field.name), {
       label: `Repeat: ${field.label}`,
-      category: "Content",
+      category: BLOCK_CATEGORY_CONTENT,
       select: true,
       content: repeatCollectionDefinition(field) as never,
     });

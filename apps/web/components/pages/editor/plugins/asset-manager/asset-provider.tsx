@@ -1,6 +1,7 @@
 // asset-provider.tsx
 import type { Editor, Block } from "grapesjs";
 import { useEditor } from "@grapesjs/react";
+import { JIT_CATEGORY_ID } from "@repo/editor/blocks";
 import { toast } from "sonner";
 import {
   useCallback,
@@ -131,7 +132,7 @@ export const AssetProvider = function ({
         const block = Blocks.add(tempId, {
           label: asset.name || "Image",
           content: { type: "image", src: asset.src }, // component JSON, no HTML re-parse
-          category: "__jit__",
+          category: JIT_CATEGORY_ID,
         });
 
         blocksApiRef.current.dragStart(block, ev);

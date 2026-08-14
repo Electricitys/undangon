@@ -1,24 +1,10 @@
 import type { Plugin } from "grapesjs";
 import type { Plugin as EditorPlugin } from "@repo/editor/types/plugin";
-import { lockDefinitions, SRG_GROUP_PROP } from "@repo/editor/blocks";
-
-type WishesBlockOptions = {
-  category?: string;
-};
-
-/** The three answers, which differ only by value and label. */
-const choice = (value: string, label: string) => ({
-  tagName: "button",
-  type: "text",
-  name: label,
-  attributes: {
-    type: "button",
-    "data-wish": "choice",
-    "data-wish-value": value,
-    class: "flex-1 px-3 py-2 rounded-lg border text-sm",
-  },
-  components: [{ type: "textnode", content: label }],
-});
+import {
+  BLOCK_CATEGORY_SECTIONS,
+  lockDefinitions,
+  SRG_GROUP_PROP,
+} from "@repo/editor/blocks";
 
 const label = (text: string) => ({
   tagName: "span",
@@ -31,17 +17,31 @@ const label = (text: string) => ({
  *
  * ## What it is, against the two things it is not
  *
- * - **RSVP** answers "is Budi coming", from a named guest holding a code. It is
- *   countable, it feeds catering and check-in, and it needs the paid guest list.
+ * - **RSVP** answers "is Budi coming". It is the only block that asks about
+ *   attendance — see below.
  * - **Buku tamu** is the register at the door — already built here as QR check-in,
  *   which is why nothing in this file uses that name.
  * - **This** is a message from anyone who opened the link, signed with a name they
- *   typed themselves. Nothing about it is countable, it needs no guest list, and
- *   it is therefore free — which makes it the only interactive feature a free-plan
- *   invitation has at all.
+ *   typed themselves. Nothing about it is countable and it needs no guest list, so
+ *   it is free.
  *
- * The attendance selector here is **self-declared**. It is a badge on a message,
- * never a seat: the block posts to `/wishes`, which does not touch `guests.rsvp`.
+ * ## This block used to ask about attendance too, and that was the bug
+ *
+ * It carried a *Hadir / Tidak Hadir / Mungkin* selector under the heading
+ * "Konfirmasi kehadiran" — **the same words the RSVP block uses for its own
+ * heading**. Both blocks on one page asked a guest the same question twice, and the
+ * two answers landed in two tables meaning two different things: one a badge on a
+ * message, the other a number somebody caters against.
+ *
+ * The RSVP block now owns the question on both tiers, including for a reader with no
+ * `?to=` code — which is what used to make this block the only place a free-plan
+ * invitation could ask at all. A code-less answer still lands in `wishes`, as a row
+ * with no message, so the boundary that matters is unchanged: nothing an
+ * unauthenticated form does can move `guests.rsvp`.
+ *
+ * `wishes.attendance` is therefore `unknown` on everything written from here now.
+ * The badge stays in the template item because rows written before this change carry
+ * a real value, and dropping it would silently erase what those people said.
  *
  * ## Why the list is built in the browser
  *
@@ -57,11 +57,8 @@ const label = (text: string) => ({
  * does to the template lands on `.srg-wish-item` and every clone inherits it.
  * Clones drop their `id` so the rendered DOM stays valid.
  */
-export const GjsPluginWishesBlock: Plugin<WishesBlockOptions> = (
-  editor,
-  config,
-) => {
-  const { category = "Seragam" } = config;
+export const GjsPluginWishesBlock: Plugin = (editor) => {
+  const category = BLOCK_CATEGORY_SECTIONS;
 
   editor.Components.addType("srg-comp-wishes-1", {
     model: {
@@ -69,12 +66,7 @@ export const GjsPluginWishesBlock: Plugin<WishesBlockOptions> = (
         name: "Ucapan & Doa",
         [SRG_GROUP_PROP]: true,
         script,
-        "script-props": [
-          "successMessage",
-          "askAttendance",
-          "pageSize",
-          "previewState",
-        ],
+        "script-props": ["successMessage", "pageSize", "previewState"],
         attributes: {
           class: ["srg-wishes", "w-full", "max-w-sm", "mx-auto", "p-4"],
         },
@@ -149,27 +141,16 @@ export const GjsPluginWishesBlock: Plugin<WishesBlockOptions> = (
                       },
                     ],
                   },
-                  {
-                    tagName: "div",
-                    name: "Attendance",
-                    attributes: {
-                      "data-wish": "attendance",
-                      class: "flex flex-col gap-1 text-sm",
-                    },
-                    components: [
-                      label("Konfirmasi kehadiran"),
-                      {
-                        tagName: "div",
-                        name: "Choices",
-                        attributes: { class: "flex gap-2" },
-                        components: [
-                          choice("attending", "Hadir"),
-                          choice("not_attending", "Tidak Hadir"),
-                          choice("maybe", "Mungkin"),
-                        ],
-                      },
-                    ],
-                  },
+                  // There was a *Hadir / Tidak Hadir / Mungkin* selector here,
+                  // under the heading "Konfirmasi kehadiran" — the same words the
+                  // RSVP block uses for its own heading. Two blocks on one page
+                  // asked a guest the same question twice, and the two answers went
+                  // to two tables and meant two different things. Attendance is the
+                  // RSVP block's job now, on both tiers; this block is messages.
+                  //
+                  // `wishes.attendance` still exists and is still rendered as a
+                  // badge below, because rows written before this change carry a
+                  // real value. New wishes leave it `unknown`.
                   {
                     // The honeypot. Named `website` because that is what a bot
                     // filling every field expects to find; a field called
@@ -316,13 +297,8 @@ export const GjsPluginWishesBlock: Plugin<WishesBlockOptions> = (
             changeProp: true,
             default: "Terima kasih atas ucapannya!",
           },
-          {
-            type: "checkbox",
-            name: "askAttendance",
-            label: "Ask if they are coming",
-            changeProp: true,
-            default: true,
-          },
+          // `askAttendance` was here. Documents saved while it existed still carry
+          // the prop; nothing reads it, and there is no migration for block props.
           {
             type: "number",
             name: "pageSize",
@@ -376,7 +352,6 @@ const script = function (
   this: HTMLElement,
   props: {
     successMessage?: string;
-    askAttendance?: boolean;
     pageSize?: number;
     previewState?: string;
   },
@@ -392,7 +367,6 @@ const script = function (
   const nameInput = part("name") as HTMLInputElement | null;
   const messageInput = part("message") as HTMLTextAreaElement | null;
   const honeypot = part("website") as HTMLInputElement | null;
-  const attendanceWrap = part("attendance");
   const submit = part("submit") as HTMLButtonElement | null;
   const status = part("status");
   const empty = part("empty");
@@ -400,9 +374,16 @@ const script = function (
   const more = part("more") as HTMLButtonElement | null;
   const template = part("item");
 
+  /**
+   * Attendance labels for the badge on a wish.
+   *
+   * Kept even though this block no longer *asks* — wishes written while it did carry
+   * a real value, and dropping the badge would silently erase what those people
+   * said. New wishes are `unknown`, which maps to no badge at all.
+   */
   const BADGES: Record<string, string> = {
     attending: "Hadir",
-    not_attending: "Tidak hadir",
+    not_attending: "Tidak Hadir",
     maybe: "Mungkin",
     unknown: "",
   };
@@ -476,7 +457,6 @@ const script = function (
   if (env === "editor") {
     const state = props.previewState || "list";
 
-    if (attendanceWrap) attendanceWrap.hidden = props.askAttendance === false;
     if (honeypot) honeypot.hidden = false; // still off-screen; just not removed
 
     clearClones();
@@ -537,7 +517,6 @@ const script = function (
   if (bound.__srgWishesBound) return;
   bound.__srgWishesBound = true;
 
-  if (attendanceWrap) attendanceWrap.hidden = props.askAttendance === false;
   // The template is the prototype, not a wish. Hide it before anything renders.
   if (template) template.hidden = true;
   if (more) more.hidden = true;
@@ -546,24 +525,8 @@ const script = function (
   const slug = slugFromPath();
   const pageSize = Math.min(30, Math.max(1, Number(props.pageSize) || 10));
 
-  let attendance = "";
   let page = 0;
   let closed = false;
-
-  const paintChoices = () => {
-    root.querySelectorAll<HTMLElement>('[data-wish="choice"]').forEach((btn) => {
-      const on = btn.getAttribute("data-wish-value") === attendance;
-      btn.setAttribute("data-selected", on ? "true" : "false");
-      btn.setAttribute("aria-pressed", on ? "true" : "false");
-    });
-  };
-
-  root.querySelectorAll<HTMLElement>('[data-wish="choice"]').forEach((btn) => {
-    btn.addEventListener("click", () => {
-      attendance = btn.getAttribute("data-wish-value") ?? "";
-      paintChoices();
-    });
-  });
 
   const loadPage = async (next: number) => {
     if (!slug) return;
@@ -624,7 +587,8 @@ const script = function (
           body: JSON.stringify({
             name,
             message,
-            attendance: attendance || undefined,
+            // No `attendance`: the server defaults it to `unknown`. This block
+            // stopped asking — the RSVP block owns that question on both tiers.
             // Attribution when the reader came from their own link. The server
             // ignores a code that is not this invitation's.
             to: guestCode || undefined,
@@ -651,8 +615,6 @@ const script = function (
       );
 
       if (messageInput) messageInput.value = "";
-      attendance = "";
-      paintChoices();
 
       // Show it immediately rather than making them refresh — except when it is
       // held for review, where claiming it is on the wall would be a lie they
@@ -669,6 +631,5 @@ const script = function (
     }
   });
 
-  paintChoices();
   void loadPage(1);
 };

@@ -77,6 +77,14 @@ export type E2EFixtures = {
     invitationId: number;
     slug: string;
   };
+  /**
+   * A published invitation carrying the **RSVP** block and no guests — the
+   * code-less path, where an answer lands in `wishes` rather than `guests.rsvp`.
+   */
+  publicRsvp: {
+    invitationId: number;
+    slug: string;
+  };
   /** A published invitation carrying the **kado digital** section. */
   gift: {
     invitationId: number;
@@ -470,6 +478,20 @@ async function globalSetup() {
     projectWithWishes(),
   );
 
+  // --- The RSVP block with nobody to address it to --------------------------
+  //
+  // The default project already *is* the RSVP block, so this differs from the `paid`
+  // fixture in exactly one way that matters: it is given **no guests**, so there is
+  // no `?to=` code to be had and every reader takes the code-less path.
+  //
+  // Its own invitation rather than a reuse, for the same reason the wishes fixture
+  // is: this spec *posts*, and what it posts lands in `wishes` — sharing with the
+  // wishes spec would have each asserting on rows the other created.
+  const publicRsvpInvitation = await seedInvitation(
+    paid.ctx,
+    `E2E Public RSVP ${stamp()}`,
+  );
+
   // --- The kado digital section, on its own page ----------------------------
   const giftInvitation = await seedInvitation(
     paid.ctx,
@@ -523,6 +545,10 @@ async function globalSetup() {
     wishes: {
       invitationId: wishesInvitation.id,
       slug: wishesInvitation.slug,
+    },
+    publicRsvp: {
+      invitationId: publicRsvpInvitation.id,
+      slug: publicRsvpInvitation.slug,
     },
     gift: {
       invitationId: giftInvitation.id,

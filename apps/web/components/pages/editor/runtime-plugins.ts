@@ -3,6 +3,7 @@ import type { Plugin } from "@repo/editor/types/plugin";
 // interactive panels, and this file is imported by the public render path. Doing
 // it the barrel way breaks the build with "createContext in a Server Component".
 import { PluginVideoEmbed } from "@repo/editor/plugins/VideoEmbed";
+import { PluginColumns } from "@repo/editor/plugins/Columns";
 import { PluginFontPicker } from "@/components/pages/editor/plugins/font-picker/index";
 import { PluginCoverBlock } from "@/components/pages/editor/plugins/cover-block";
 import { PluginRsvpBlock } from "@/components/pages/editor/plugins/rsvp-block";
@@ -18,6 +19,11 @@ import { PluginGiftBlock } from "@/components/pages/editor/plugins/gift-block";
  */
 export const UNDANGON_RUNTIME_PLUGINS: Plugin[] = [
   PluginFontPicker, // environments: editor, preview, production
+  // The layout primitive, not a feature block — but it must run at render time all
+  // the same: its `init` reconciles cells against the `columns` prop, so a project
+  // holding `{ type: "srg-comp-columns-1", columns: 3 }` would publish two cells
+  // without it.
+  PluginColumns, // environments: editor, preview, production
   PluginCoverBlock, // environments: editor, preview, production
   PluginRsvpBlock, // environments: editor, preview, production
   PluginWishesBlock, // environments: editor, preview, production

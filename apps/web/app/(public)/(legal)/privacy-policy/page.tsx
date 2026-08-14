@@ -126,10 +126,10 @@ export default function PrivacyPolicyPage() {
                 a group label — together with a randomly generated code that
                 gives that guest their own link to your invitation. If a guest
                 replies, we store their <strong>answer</strong>, the{" "}
-                <strong>number of people</strong> they are bringing, any{" "}
-                <strong>message</strong> they leave, and the time they replied
-                and first opened the link. If you use check-in, we store when
-                they arrived.
+                <strong>number of people</strong> they are bringing, and the time
+                they replied and first opened the link. If you use check-in, we
+                store when they arrived. A reply sent this way is{" "}
+                <strong>not</strong> published on the page — only you see it.
               </p>
               <p>
                 <strong>Most of these people are not Undangon users</strong>, and
@@ -149,7 +149,7 @@ export default function PrivacyPolicyPage() {
                 Deleting an invitation deletes its guest list with it.
               </p>
 
-              <h3>Wishes left on a published invitation</h3>
+              <h3>Wishes, and replies sent without a personal link</h3>
               <p>
                 If a customer adds the wishes wall (<em>Ucapan &amp; Doa</em>) to
                 their invitation, anyone who opens that invitation can leave a
@@ -159,7 +159,19 @@ export default function PrivacyPolicyPage() {
                 <strong>not</strong> store the writer&apos;s IP address.
               </p>
               <p>
-                <strong>This is published, not merely stored.</strong> That is the
+                Stored alongside those, and with the same fields and the same
+                retention, are{" "}
+                <strong>attendance replies sent without a personal link</strong> —
+                someone who opened a forwarded invitation, typed a name, and said
+                whether they were coming. These carry no message and are{" "}
+                <strong>not published on the page</strong>; only the customer sees
+                them. They are self-declared, we do not verify them, and they are
+                kept apart from the guest-list replies described below because they
+                are not the same kind of statement: nobody has confirmed that the
+                person typing the name is the person named.
+              </p>
+              <p>
+                <strong>A wish is published, not merely stored.</strong> That is the
                 difference between a wish and everything else on this page: a wish
                 is written to be read by everyone who opens the invitation, and it
                 stays there for as long as the invitation does. Anyone writing one
@@ -253,14 +265,15 @@ export default function PrivacyPolicyPage() {
                     </tr>
                     <tr>
                       <td>
-                        Publish wishes left on an invitation, and let its owner
-                        moderate them
+                        Publish wishes left on an invitation, let its owner moderate
+                        them, and record replies sent without a personal link
                       </td>
-                      <td>Wishes</td>
+                      <td>Wishes and replies without a personal link</td>
                       <td>
                         Performance of a contract — with the customer. The writer
-                        chooses to publish by submitting the form; we act only as
-                        the customer&apos;s processor for what they wrote.
+                        chooses to publish, or to reply, by submitting the form; we
+                        act only as the customer&apos;s processor for what they
+                        wrote.
                       </td>
                     </tr>
                     <tr>

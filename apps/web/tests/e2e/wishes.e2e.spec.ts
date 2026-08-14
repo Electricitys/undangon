@@ -1,13 +1,16 @@
 import { expect, test } from "@playwright/test";
-import { fixtures } from "./fixtures";
+import { asFreshClient, fixtures } from "./fixtures";
 
 /**
  * The wishes wall — *Ucapan & Doa*.
  *
  * The journey that matters runs across two identities and both must be real: a
- * **signed-out stranger** posts (this is the first anonymous write with no code
- * behind it, so testing it while logged in would prove nothing), and then the
- * **host** hides it and it leaves the public page.
+ * **signed-out stranger** posts (an anonymous write with no code behind it, so
+ * testing it while logged in would prove nothing), and then the **host** hides it
+ * and it leaves the public page.
+ *
+ * This block no longer asks about attendance — it duplicated the RSVP block's own
+ * question, word for word. `public-rsvp.e2e.spec.ts` covers that half.
  *
  * Everything else in this file guards a guard: the honeypot, the link
  * quarantine, and the fact that a host cannot edit the words.
@@ -16,9 +19,7 @@ test.describe("Wishes", () => {
   const wishes = fixtures().wishes;
 
   test("a stranger leaves a wish and sees it on the wall", async ({ browser }) => {
-    const anon = await browser.newContext({
-      storageState: { cookies: [], origins: [] },
-    });
+    const anon = await browser.newContext(asFreshClient("wish-post"));
     const page = await anon.newPage();
     const message = `Selamat berbahagia ${Date.now()}`;
 
@@ -26,7 +27,8 @@ test.describe("Wishes", () => {
 
     await page.getByLabel("Nama").fill("Rina");
     await page.getByLabel("Ucapan").fill(message);
-    await page.getByRole("button", { name: "Hadir", exact: true }).click();
+    // No attendance to pick: this block stopped asking. Attendance is the RSVP
+    // block's question now, on both tiers — see `public-rsvp.e2e.spec.ts`.
     await page.getByRole("button", { name: "Kirim Ucapan" }).click();
 
     await expect(page.getByText(/terima kasih/i)).toBeVisible();
@@ -47,9 +49,7 @@ test.describe("Wishes", () => {
   }) => {
     const message = `Ucapan untuk disembunyikan ${Date.now()}`;
 
-    const anon = await browser.newContext({
-      storageState: { cookies: [], origins: [] },
-    });
+    const anon = await browser.newContext(asFreshClient("wish-hide"));
     const guestPage = await anon.newPage();
     await guestPage.goto(`/i/${wishes.slug}`);
     await guestPage.getByLabel("Nama").fill("Perlu disembunyikan");
@@ -75,9 +75,7 @@ test.describe("Wishes", () => {
   test("a message with a link is held back rather than published", async ({
     browser,
   }) => {
-    const anon = await browser.newContext({
-      storageState: { cookies: [], origins: [] },
-    });
+    const anon = await browser.newContext(asFreshClient("wish-link"));
     const page = await anon.newPage();
     const message = `Foto kami di https://example.com/album ${Date.now()}`;
 

@@ -19,17 +19,34 @@ import { WISH_ATTENDANCE, WISH_HIDDEN_REASONS, WISH_STATUSES } from './statuses'
  * - **RSVP** (`guests.rsvp`) — an answer from a *named, invited* person holding a
  *   code. Countable, caterable, feeds check-in. Needs the guest list, so it costs
  *   money.
- * - **Wishes** (this) — a message from *anyone who opened the link*, identified
+ * - **Wishes** (this) — what *anyone who opened the link* told the host, identified
  *   only by a name they typed themselves. Not countable, and needs no guest list —
  *   so it is free, and it is the only interactive feature a free-plan invitation
  *   has at all.
  * - **Buku tamu** — who actually turned up. Already built, as QR check-in. The
  *   Indonesian name belongs to *that*, which is why nothing here uses it.
  *
- * `attendance` on a wish is **self-declared and deliberately not authoritative**.
- * It is a badge on a message, not a seat. Nothing in this collection writes to
- * `guests.rsvp`, and that separation is the point: an unauthenticated public form
- * must never move a number somebody caters against.
+ * ## Two row shapes, one table
+ *
+ * A row here is a message, an attendance declaration, or both:
+ *
+ * | `message` | `attendance` | What it is | On the wall? |
+ * |---|---|---|---|
+ * | set | usually `unknown` | a wish, from the Wishes block | yes |
+ * | **null** | set | a code-less answer from the RSVP block | **no** |
+ *
+ * The second shape exists because the RSVP block is inert without a `?to=` code and
+ * a free team has `maxGuests: 0` — no guests, no codes. Rather than leave the free
+ * tier unable to ask the one question every invitation asks, the RSVP block shows a
+ * name field to a reader with no code and posts here. One question on the page, two
+ * places it can land, chosen by whether the reader is somebody the host invited by
+ * name.
+ *
+ * `attendance` is **self-declared and deliberately not authoritative** in both
+ * shapes. It is a badge on a row, not a seat. Nothing in this collection writes to
+ * `guests.rsvp`, and that separation is the whole point: an unauthenticated public
+ * form must never move a number somebody caters against. `attendingHeads` in the
+ * Guests panel reads `guests` and only `guests`.
  *
  * ## Why the writes are locked down the way they are
  *
@@ -97,10 +114,19 @@ export const Wishes: CollectionConfig = {
       access: { update: immutableAfterCreate },
     },
     {
+      // **Not `required`.** A row with no message is a *code-less attendance
+      // declaration*: somebody who opened the invitation from the plain shared
+      // link, answered Hadir or Tidak Hadir on the RSVP block, and wrote nothing.
+      // Those rows are filtered out of the public wall (`message` must exist) and
+      // are only ever read in the host's panel.
       name: 'message',
       type: 'textarea',
-      required: true,
       access: { update: immutableAfterCreate },
+      admin: {
+        description:
+          'Empty means this row is an attendance declaration from somebody ' +
+          'without a personal link, not a wish. It never appears on the page.',
+      },
     },
     {
       name: 'attendance',
