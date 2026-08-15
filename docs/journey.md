@@ -598,3 +598,74 @@ explicitly: it compared `type === "data-collection"` by string, and `srg-comp-re
 that type, so it would have become sellable **by accident** — sellable being wrong here for one of
 the guard's two reasons (its `selectorsAdd` styling is still wiped at the second row) but not the
 other (the reserved source is injected everywhere, so a buyer's path resolves fine).
+
+## 2026-08-15 · Motion, and the rule that nothing may be hidden by CSS
+
+Nothing in the product moved. The Style Manager offered raw `transition` and `transform` text
+fields and no way to author a keyframe at all, which for an invitation builder is a conspicuous
+hole — motion is most of what separates a template that feels expensive from one that feels like a
+web form. The ask was Framer's model: a trigger, plus entering, loop and leaving animations,
+adjustable.
+
+Four constraints decided the shape before any of it was designed, and each ruled out the obvious
+move. `data` is closed at the top level in three schemas at once and the zod save path strips
+unknown keys *silently*, so a new `animations` key would have vanished on save with a 200. Tailwind
+`animate-*` compiles from classes scraped out of rendered markup against a utilities-only entry, so
+those classes work on the canvas and publish inert — the bug `tailwind-runtime.ts` exists to
+prevent, wearing a new coat. Repeat rows are symbol clones sharing one attributes object, so
+per-row configuration was never available. And a published page is injected with
+`dangerouslySetInnerHTML`, which makes the failure mode of "an element held invisible until
+something reveals it" not a plainer page but a **blank wedding invitation**, discovered by the
+customer after they hit publish.
+
+So animation is `data-anim-*` attributes on the component, one hand-authored stylesheet, and one
+generic runtime — all three derived from the rendered markup at publish time, the same way Tailwind
+already is, so a page that animates nothing ships byte-identical to before. The load-bearing
+decision is that **nothing is hidden by static CSS**. An element waiting to enter is *paused at
+frame 0 of its own entrance*, and only the runtime can put it there. No JavaScript therefore means
+no hidden elements; and because animated values outrank normal declarations, a designer's
+`#id { opacity: 1 }` cannot defeat the pending state either, which a plain `opacity: 0` rule
+(specificity 0-1-0) would have lost to. It is asserted twice — as a regex over the emitted CSS, and
+in a real browser with JavaScript switched off.
+
+The panel is React rather than traits, and that turned out to be the cheaper option as well as the
+better one: the trait manager is a hand-rolled switch with no slider, no grouping and no
+conditional visibility, and traits would have had to be patched onto every registered type,
+missing whatever the marketplace adds later. It also bought the thing that makes the sliders usable
+— a debounced replay on the canvas after every change, because a duration you cannot see is a guess.
+
+Four bugs came out of it, three of which passed every headless test first.
+
+`removeAttributes` destroys `data-variable` resolvers. It reads the previous attributes through
+`getAttributes()`, which *evaluates* them, and writes the literals back; `addAttributes` goes
+through `dataResolverWatchers.getValueOrResolver` and is safe. Animating a block containing a
+countdown would have unbound its date, permanently and silently. The fix is
+`{ skipWatcherUpdates: true }`, and the test that caught it was written before the code.
+
+The obvious way around that — `addAttributes({ key: undefined })` — looked correct everywhere it
+could be measured headlessly. The key vanishes from `getAttributes()`, from `getHtml()` and from
+the saved JSON, because `JSON.stringify` drops undefined values. It stays in the model, and
+`ComponentView.updateAttributes` writes it to the canvas DOM as the literal string `"undefined"`.
+That one was only visible by opening the editor and reading the element's attributes.
+
+`requestAnimationFrame` does not fire in a tab that is not rendering, and an invitation opened from
+a WhatsApp link very often lands in a background tab — so every `load`-triggered element stayed
+invisible until the guest happened to focus it. There is a timer backstop now. The same class of
+assumption applies to `animationend`, which the canvas replay had been trusting to un-hide the
+element it had just hidden; it now caps itself at 4.5 s regardless, because the alternative is an
+element stuck invisible in the editor.
+
+And the canvas stylesheet was being appended to the iframe head on `canvas:frame:load`, which is
+what the font picker does. It never survived: `FrameView.renderBody` rewrites the frame on every
+render. `canvasCss` is the supported seam and needs no event handling at all.
+
+One older thing got written down rather than fixed. Scripts inserted via `innerHTML` never execute,
+so a client-side navigation into `/i/[slug]` runs none of them — true of the countdown, the gallery
+and the RSVP form long before this, and harmless there. Animation is the first feature where it
+would have been catastrophic instead of cosmetic, which is reason enough for it to stop being
+folklore and become [a risk entry](./RISKS.md#scripts-client-nav).
+
+Shipping this also let the accessibility page stop admitting that motion ignores
+`prefers-reduced-motion` — it is now honoured in CSS and in the runtime's first statement. The
+remaining gap, hand-written `transition` values from the Style Manager, is still stated there,
+because it is still true.

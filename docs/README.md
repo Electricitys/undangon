@@ -61,6 +61,9 @@ AI-assistant guidance is in [`../CLAUDE.md`](../CLAUDE.md). This index routes th
   gallery, location and share: the rule that picked exactly those five (*can markup express
   this?*), why the presentational roles ship as seeded fragments instead, and the binding that
   saves itself as a literal if a node declares its classes the usual way.
+- [features/animation.md](./features/animation.md) — entrance, loop and exit motion: the preset
+  vocabulary, the cover gate, and the one rule the whole design turns on — nothing is hidden by
+  static CSS, so a page whose script never runs still renders complete.
 - [features/ai-template-seeding.md](./features/ai-template-seeding.md) — **a plan, not an
   implementation.** Operator-supplied brief → typed design brief → deterministic composer.
 - [features/editor-specification.md](./features/editor-specification.md) — **a plan, not an

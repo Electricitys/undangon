@@ -110,6 +110,11 @@ export type E2EFixtures = {
     invitationId: number;
     slug: string;
   };
+  /** A published invitation carrying **animation** on two elements. */
+  animation: {
+    invitationId: number;
+    slug: string;
+  };
   /** The worked example from `EDITOR_SPEC`, published. */
   specExample: {
     invitationId: number;
@@ -512,6 +517,42 @@ const projectWithUnscannedUtilities = () =>
     },
   ]);
 
+/**
+ * Animation on its own invitation.
+ *
+ * Its own page because animated elements move, and a spec that clicks or counts
+ * would otherwise depend on this one's timing.
+ *
+ * The tall spacer is the point of the fixture: it puts the second element well
+ * below the fold, so "it arrives when the guest scrolls to it" is a real
+ * assertion rather than an accident of viewport height. Durations are short so
+ * the specs wait on state rather than on a clock.
+ */
+const projectWithAnimation = () =>
+  projectWith([
+    {
+      tagName: "div",
+      attributes: {
+        class: "p-6 text-2xl",
+        "data-anim-trigger": "load",
+        "data-anim-in": "fade",
+        "data-anim-in-opts": "d:150",
+      },
+      components: [{ type: "textnode", content: "Right Away" }],
+    },
+    { tagName: "div", attributes: { class: "h-[150vh]" } },
+    {
+      tagName: "div",
+      attributes: {
+        class: "p-6 text-2xl",
+        "data-anim-trigger": "view",
+        "data-anim-in": "rise",
+        "data-anim-in-opts": "d:150",
+      },
+      components: [{ type: "textnode", content: "Scrolled Into View" }],
+    },
+  ]);
+
 /** An invitation that is already live, so `/i/[slug]` renders it. */
 const seedInvitation = async (
   ctx: APIRequestContext,
@@ -638,6 +679,13 @@ async function globalSetup() {
     projectWithUnscannedUtilities(),
   );
 
+  // --- Animation: one element on load, one below the fold --------------------
+  const animationInvitation = await seedInvitation(
+    paid.ctx,
+    `E2E Animation ${stamp()}`,
+    projectWithAnimation(),
+  );
+
   // --- The spec's own worked example, published -----------------------------
   const specExampleInvitation = await seedInvitation(
     paid.ctx,
@@ -697,6 +745,10 @@ async function globalSetup() {
     utilities: {
       invitationId: utilitiesInvitation.id,
       slug: utilitiesInvitation.slug,
+    },
+    animation: {
+      invitationId: animationInvitation.id,
+      slug: animationInvitation.slug,
     },
     specExample: {
       invitationId: specExampleInvitation.id,

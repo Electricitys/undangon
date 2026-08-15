@@ -13,6 +13,7 @@ import {
   invitationUrl,
   requestOrigin,
 } from "@/components/pages/public/request-origin";
+import { collectAnimationAssets } from "@repo/editor/animation";
 import { UNDANGON_RUNTIME_PLUGINS } from "@/components/pages/editor/runtime-plugins";
 import { compileTailwindFor } from "@/components/pages/public/tailwind-runtime";
 import { Watermark } from "@/components/pages/public/watermark";
@@ -74,6 +75,26 @@ export async function renderPublicProject({
    */
   const utilities = await compileTailwindFor(html);
 
+  /**
+   * Motion, derived from the same markup and for the same reason: which presets
+   * a design uses is only knowable from what the render produced.
+   *
+   * `null` when the design animates nothing, which is the common case — such a
+   * page ships byte-identical to how it shipped before animation existed.
+   *
+   * Two things about the placement below are load-bearing:
+   *
+   * - The **script is prepended**, ahead of the markup it governs. It stamps each
+   *   element as the parser produces it, so nothing is ever seen and then hidden.
+   *   Emitting it at the end (which is where GrapesJS puts component scripts)
+   *   would guarantee that flash on exactly the slow mobile connection this
+   *   product is opened on.
+   * - The **animation CSS goes last**, after the project's own rules, because it
+   *   only ever sets custom properties and `animation-*`. A designer's Style
+   *   Manager edit still wins everything it used to win.
+   */
+  const animation = collectAnimationAssets(html);
+
   return (
     <>
       <div
@@ -81,7 +102,10 @@ export async function renderPublicProject({
         data-guest-code={guest?.code || undefined}
         suppressHydrationWarning
         dangerouslySetInnerHTML={{
-          __html: `<style>${utilities}${css}</style>${html}`,
+          __html:
+            `${animation?.script ?? ""}` +
+            `<style>${utilities}${css}${animation?.css ?? ""}</style>` +
+            html,
         }}
       />
       {loaded.watermark && <Watermark />}

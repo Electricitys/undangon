@@ -9,6 +9,7 @@ import {
   PlayIcon,
   RedoIcon,
   RocketIcon,
+  SparklesIcon,
   SquareDashedIcon,
   StickyNoteXIcon,
   UndoIcon,
@@ -16,6 +17,7 @@ import {
 import { FC } from "react";
 import { useEditor as useEditorInstance } from "@grapesjs/react";
 import { useEditorCommandObserve } from "@repo/editor/hooks/use-editor-command-observe";
+import { ANIM_PREVIEW_COMMAND } from "@repo/editor/plugins/Animation";
 import { useEditor } from "../../provider";
 
 export const ActionBar = () => {
@@ -29,6 +31,7 @@ export const ActionBar = () => {
     "core:preview",
     "core:publish",
     "core:save",
+    ANIM_PREVIEW_COMMAND,
   ]);
 
   return (
@@ -54,6 +57,16 @@ export const ActionBar = () => {
           cmdState["core:component-outline"].isActive ? "outline" : "ghost"
         }
         onClick={() => cmdState["core:component-outline"].toggle()}
+      />
+      {/* A separate command from `core:preview`, which `provider.tsx`
+          repurposes to open an external preview tab. Selecting anything stops
+          this one, so a designer cannot be stranded looking at a half-faded
+          element they cannot click. */}
+      <ActionBarButton
+        icon={SparklesIcon}
+        label="Play animations"
+        variant={cmdState[ANIM_PREVIEW_COMMAND].isActive ? "outline" : "ghost"}
+        onClick={() => cmdState[ANIM_PREVIEW_COMMAND].toggle()}
       />
       <ActionBarButton
         icon={PlayIcon}

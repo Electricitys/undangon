@@ -198,6 +198,27 @@ migration plus the versioned `_blocks_v` mirror (`apps/api/src/collections/Block
 is worth folding into a migration cut for another reason. Until then the gap is: designers can drop
 the block, the AI generator cannot.
 
+### Component scripts do not run on a client-side navigation {#scripts-client-nav}
+
+`renderPublicProject` injects the page with `dangerouslySetInnerHTML`, and **scripts inserted via
+`innerHTML` never execute**. On a fresh load the browser parses them normally, which is how every
+guest arriving from a WhatsApp link gets them; but a client-side navigation into `/i/[slug]` sets
+the markup without running anything.
+
+This predates animation — the countdown, the gallery lightbox, the RSVP form and the wishes wall
+all share it, and each degrades visibly but harmlessly (a countdown stuck at `00`, a lightbox that
+does not open). It is written down now because animation was the first feature where the same
+failure would have been **catastrophic rather than cosmetic**: an entrance holds its element
+invisible, so a page whose runtime never ran would publish blank.
+
+What contains it, and what any future feature here must copy: nothing is hidden by static CSS. The
+hidden state is `data-anim-state`, which only the runtime writes, so no runtime means a complete
+static page. Asserted in CSS (`animation-css.test.ts`) and in a browser with JavaScript switched
+off (`animation.e2e.spec.ts`).
+
+**The public routes are `force-dynamic` and reached by direct link, so this is latent rather than
+live. Do not add a client-side link into `/i/` or `/t/` without solving it.**
+
 ### An owner-placed embed talks to a third party directly {#owner-placed-embeds}
 
 A customer may put a map or a video on their page, and the guest's browser then contacts Google or

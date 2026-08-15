@@ -4,6 +4,7 @@ import { FC, PropsWithChildren } from "react";
 import { Layout } from "./components/Layout";
 import { EditorProps, EditorProvider } from "./provider";
 import {
+  PluginAnimation,
   PluginBlocks,
   PluginDataSources,
   PluginLayers,
@@ -17,6 +18,7 @@ export const DEFAULT_EDITOR_PLUGINS = [
   PluginDataSources,
   PluginCanvasViewport,
   PluginGeneral,
+  PluginAnimation,
 ];
 
 export const Editor: FC<PropsWithChildren<EditorProps>> = ({

@@ -1,7 +1,30 @@
 import { EditorConfig } from "grapesjs";
+import { buildAnimationCss } from "../../../animation/animation-css";
+import { PRESETS } from "../../../animation/vocabulary";
 import { DEFAULT_UNDANGON_STYLE_MANAGER_CONFIG } from "./default-undangon-style-manager-config";
 
+/**
+ * The animation stylesheet for the editor canvas.
+ *
+ * **The whole vocabulary, not just what is on the page.** A published page ships
+ * only the presets it uses; the canvas cannot, because the designer is one
+ * dropdown away from any of the others and expects to see the result at once.
+ *
+ * It rides on `canvasCss` rather than being appended to the iframe head by the
+ * plugin. `FrameView.renderBody` writes this string into the frame on **every**
+ * render, so it survives a page switch or an undo remount for free — whereas a
+ * `<style>` appended on `canvas:frame:load` has to win a race with the same
+ * render and, in practice, did not.
+ *
+ * Deliberately absent from `HEADLESS_RENDER_OPTIONS`: a published page gets its
+ * CSS from `collectAnimationAssets`, which emits only what that page uses.
+ */
+const CANVAS_ANIMATION_CSS = buildAnimationCss(
+  PRESETS.map((preset) => preset.id),
+);
+
 export const DEFAULT_EDITOR_OPTIONS: EditorConfig = {
+  canvasCss: CANVAS_ANIMATION_CSS,
   storageManager: false,
   selectorManager: { componentFirst: true },
   assetManager: {

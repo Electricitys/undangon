@@ -18,7 +18,7 @@ An ADR is distinct from the other docs:
 
 ## Convention
 
-- **Numbered, four digits, never reused.** `0015-...` is next.
+- **Numbered, four digits, never reused.** `0016-...` is next.
 - **Immutable once merged.** A decision that changes gets a *new* ADR that supersedes the old one
   (note it in both). You do not rewrite history; you append to it.
 - **One decision per file.** Use [`0000-template.md`](./0000-template.md).
@@ -44,3 +44,4 @@ An ADR is distinct from the other docs:
 | [0012](./0012-runtime-sections-compose-with-repeats.md) | A runtime section composes with a repeat rather than owning one | Accepted |
 | [0013](./0013-naive-dates-carry-an-event-offset.md) | A naive content-field date carries the event's own offset | Accepted |
 | [0014](./0014-a-repeat-template-item-is-never-unlockable.md) | A repeat's template item is never unlockable, and a plain repeat rides on a reserved source | Accepted |
+| [0015](./0015-animation-is-attributes-and-one-stylesheet.md) | Animation is component attributes plus one hand-authored stylesheet | Accepted |

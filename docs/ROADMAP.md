@@ -123,6 +123,63 @@ already the two seams: integrating a gateway means calling the second from a web
 admin button. Recurring billing would additionally need renewal notices and dunning — neither
 exists, because nothing currently renews.
 
+### Animation, phase 2
+
+Two items, both deliberately deferred out of the shipped system and both prompt-ready. The
+constraint they share is [ADR 0015](./decisions/0015-animation-is-attributes-and-one-stylesheet.md):
+the preset taxonomy is *closed*, which is what lets `buildAnimationCss` emit only what a page uses
+and what makes the drift test in `animation-css.test.ts` meaningful. Both of these strain it, in
+different places. Deep dive: [`features/animation.md`](./features/animation.md).
+
+#### a. The animation editor — adjusting a preset into something of your own
+
+Today a designer picks a preset and turns six dials. What they cannot do is *author* motion: change
+the shape of the curve, hold a value, or build a two-stage entrance. That was the "(planned)" half
+of the original ask and it is the natural next step, because everything else about the panel is
+already there.
+
+Scoped smallest-first, each stage shippable alone:
+
+1. **A curve editor.** Replace the four named easings with an optional bezier handle UI (the four
+   stay as presets). `--ain-e` already carries a raw `cubic-bezier(…)` string, so this is a panel
+   change plus one extra opt key — no CSS, no runtime, no schema.
+2. **Copy / paste motion between elements.** `readAnimation` + `writeAnimation` already round-trip
+   the whole config; this is a clipboard and two toolbar buttons. Cheapest useful thing here.
+3. **Named custom presets.** A designer's tuned configuration, saved and reusable. Still no new
+   keyframes — a "preset" at this level is a `SlotConfig`, so it can live beside saved blocks and
+   would be sellable on the same rails.
+4. **Custom keyframes** — the one that actually breaks the model. A designer-authored `@keyframes`
+   cannot be emitted by `buildAnimationCss`, because that function only knows the closed table. It
+   would have to be stored per project (inside `data.styles`, which already carries `atRuleType` and
+   is the only open seam) and emitted alongside. Expect to give up: the "only used presets ship"
+   guarantee, the drift test as written, and the ability to validate a project's motion at all.
+   **Do not start here.** Do 1–3 first and see whether anyone still wants it.
+
+The panel is `components/Editor/components/AnimationManager/`; the vocabulary all stages extend is
+`animation/vocabulary.ts`. Stage 4 needs its own ADR superseding the relevant half of 0015.
+
+#### b. Scroll-linked motion (parallax / scrub)
+
+The shipped system is trigger-fired: something enters view, the animation plays once.
+Scroll-*linked* motion — progress tied to scroll position — is a different runtime, not a new
+preset. `animation-timeline: view()` covers modern Chromium and Firefox; Safari needs a
+`requestAnimationFrame` fallback running on every scroll frame, which is exactly the work a
+mid-range Android cannot afford. It also needs a performance budget of its own, because the
+existing one assumes an animation *ends* — a scrubbed element is live for the whole page.
+
+It fits the existing shape otherwise: a fourth trigger value (`scrub`), its own base rule, and a
+runtime branch that either sets `animation-timeline` or drives progress by hand. The safety
+property is unchanged and non-negotiable — a scrubbed element must still be visible when the
+runtime never runs.
+
+**After** the current system has been in front of real invitations for a while. Its own ADR.
+
+#### The smaller adjacent item
+
+Teach `EDITOR_SPEC` (`packages/editor/src/spec/`) the `data-anim-*` vocabulary, so the AI generator
+can emit motion at all — today it cannot, and a generated template lands completely still. This is
+independent of both items above and much cheaper than either.
+
 ### Premium vs. free platform assets
 
 Tier the asset library so paid plans unlock premium packs. **After** subscriptions and quota — a

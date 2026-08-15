@@ -141,8 +141,11 @@ export default function AccessibilityPage() {
                   claim rests on self-assessment.
                 </li>
                 <li>
-                  <strong>Motion.</strong> Some transitions do not yet respect
-                  the <code>prefers-reduced-motion</code> setting throughout.
+                  <strong>Motion.</strong> Animations added to an invitation
+                  respect the <code>prefers-reduced-motion</code> setting: with
+                  it on, nothing animates and every element is shown at once.
+                  Individual CSS transitions a designer writes by hand are not
+                  yet covered.
                 </li>
               </ul>
             </>

@@ -3,10 +3,10 @@
 > The live built-vs-planned picture. One home for this matrix — the brief links here rather
 > than repeating it. For what the planned rows involve, see [`ROADMAP.md`](./ROADMAP.md).
 
-**Stage:** Working MVP · **Branch of record:** `overhaul` · **Last reconciled:** 2026-08-13
+**Stage:** Working MVP · **Branch of record:** `overhaul` · **Last reconciled:** 2026-08-15
 
-**Tests, last run:** 339 API integration (27 specs, vitest) · 242 editor unit (15 specs) ·
-38 Playwright journeys (`apps/web`). Re-run before trusting: `pnpm --filter api test:int` ·
+**Tests, last run:** 339 API integration (27 specs, vitest) · 488 editor unit (31 specs) ·
+72 Playwright journeys (`apps/web`). Re-run before trusting: `pnpm --filter api test:int` ·
 `pnpm --filter @repo/editor exec vitest run` · `pnpm --filter web test:e2e` (run the last one
 alone — it shares one Postgres with the integration suite).
 
@@ -39,8 +39,9 @@ shipped default ([ADR 0010](./decisions/0010-sample-content-is-the-default.md)).
 | Team seats | per-seat add-on; share link with owner approval; 14-day grace then read-only for members beyond the count |
 | Designer marketplace | listing lifecycle with admin review; three sale models behind one entitlement check per kind; server-side copy-on-use; indexable `/marketplace`; purchase → licence; earnings report |
 | Sellable blocks & packs | save any section as a block, sell alone or in a pack; anyone saves, only a designer sells; bought inside the canvas; pack membership resolved live |
+| Animation (entrance / loop / exit) | Ten entrance presets, seven ambient loops, four exits, three triggers (on load · on scroll into view · when the cover opens), stagger for repeats. Stored as `data-anim-*` attributes; one hand-authored stylesheet and one ~10 KB runtime, both derived from the rendered markup so a page that animates nothing ships unchanged. `prefers-reduced-motion` honoured; a page whose script never runs renders complete ([ADR 0015](./decisions/0015-animation-is-attributes-and-one-stylesheet.md)) |
 | Editor specification | `EDITOR_SPEC` — enumerations interpolated from live registries, worked example tested twice |
-| Automated tests | 371 API integration · 242 editor unit · 44 Playwright |
+| Automated tests | 371 API integration · 488 editor unit (31 specs) · 72 Playwright (16 specs) |
 
 ## Partial
 

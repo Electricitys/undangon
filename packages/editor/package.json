@@ -6,6 +6,7 @@
   "main": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
+    "./animation": "./src/animation/index.ts",
     "./render": "./src/render/render-project-data.ts",
     "./blocks": "./src/blocks/index.ts",
     "./content-fields": "./src/content-fields/index.ts",
