@@ -209,6 +209,39 @@ export * from "./collection-artifacts";
 
 const isRecord = isPlainRecord;
 
+/**
+ * A field definition, as the `content` source's `schema` stores it.
+ *
+ * The inverse of `readContentFields`, and the **only** serializer — it lived in the
+ * Content Fields panel's provider until a block needed to declare its own field on
+ * drop, and two copies of this that can drift is exactly how a field written by one
+ * route stops being readable by the other.
+ *
+ * Note what is omitted: `name`, because it is the schema *key* and storing it twice
+ * invites the two to disagree.
+ */
+export const contentFieldToSchemaEntry = (
+  field: ContentFieldDef,
+): Record<string, unknown> => ({
+  type: field.type,
+  control: field.control,
+  label: field.label,
+  ...(field.group && { group: field.group }),
+  ...(field.required && { required: true }),
+  ...(field.placeholder && { placeholder: field.placeholder }),
+  ...(field.helpText && { helpText: field.helpText }),
+  ...(field.default !== undefined && field.default !== "" && { default: field.default }),
+  ...(field.options?.length && { options: field.options }),
+  ...(field.order !== undefined && { order: field.order }),
+  // Repeater-only. Written unconditionally when present so that clearing the
+  // last column persists as `fields: []` rather than leaving the previous list
+  // behind — a commit replaces the whole schema, but only with what it is given.
+  ...(field.control === "repeater" && { fields: field.fields ?? [] }),
+  ...(field.itemLabel && { itemLabel: field.itemLabel }),
+  ...(field.minItems !== undefined && { minItems: field.minItems }),
+  ...(field.maxItems !== undefined && { maxItems: field.maxItems }),
+});
+
 /** The binding path a component should reference for `name`. */
 export const contentFieldPath = (name: string): string =>
   `${CONTENT_DS_ID}.${CONTENT_RECORD_ID}.${name}`;

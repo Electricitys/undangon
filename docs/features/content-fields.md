@@ -133,14 +133,29 @@ It hides in `getHtml()`, because there the *prop* wins — so the published page
 the canvas was wrong, which is how it shipped. The resolved string was also **saved** into
 `attributes.src`, which the next load then copies over the prop.
 
-Binding the attribute on a `type: "image"` fixes nothing (`updateSrc` overwrites it). The view is the
-problem, so a bound image inside a repeat is a **plain `img` with the resolver in its `src`
-attribute** — no `ComponentImage` view, resolved per instance through `__data_values`, which *is*
-overridden per instance. Both channels do this: `repeatCollectionDefinition` authors that shape, and
-`applyRepeatImageBinding` converts a `type: "image"` the designer dragged in, carrying its classes
-over. The cost is that double-clicking no longer opens the asset manager — correct, since the image
-comes from the row's data. Pinned in `repeater-render.test.ts`, which asserts the **attributes**
-differ, not just the HTML.
+> **This paragraph used to say the opposite, and it was stale.** It described the workaround —
+> a plain `img` with the resolver in its `src` **attribute**, plus an
+> `applyRepeatImageBinding` converter — which was correct until `updateSrc` was repaired at
+> source. The code is newer and the workaround is gone.
+
+A bound image inside a repeat is a **`type: "image"` with the resolver in its `src` prop**, never in
+`attributes.src`. GrapesJS marks a *prop* holding a collection resolver as per-instance, so each row
+resolves its own URL; the attribute is not a workable alternative, because `getAttrToHTML`
+overwrites `attr.src` from the prop and an attribute-bound image would publish the placeholder SVG
+on every row. `columnDefinition` in `repeat-blocks.ts` authors that shape, and
+`galleryRepeatDefinition` follows it. Pinned in `repeater-render.test.ts`, which asserts the
+per-row **props** differ, not just the HTML.
+
+### And the mirror-image trap, for a *non*-`src` attribute
+
+A resolver on any other attribute — a countdown's `data-target-at`, an agenda row's
+`data-agenda-at` — does work, and is what a block binds to when its value is neither text nor an
+image. But it is **destroyed by `attributes: { class: [...] }` on the same node**: `initClasses`
+lifts `class` out of `attributes` with a `set` built from already-evaluated values, so the watcher
+drops its listener and the binding is saved as a literal, while the HTML still renders correctly.
+
+**Put such a node's classes in `classes`.** Measured and pinned, broken case included, in
+`render/attribute-resolver.test.ts`. → [ADR 0013](../decisions/0013-naive-dates-carry-an-event-offset.md)
 
 ### Reading the bound state
 

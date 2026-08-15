@@ -103,7 +103,7 @@ describe("paletteProblems", () => {
 });
 
 describe("runtimeBlockForRole", () => {
-  it("maps the four interactive roles to real component types", () => {
+  it("maps every interactive role to a real component type", () => {
     for (const [role, type] of Object.entries(RUNTIME_BLOCK_FOR_ROLE)) {
       expect(runtimeBlockForRole(role)).toBe(type);
       // Guards against a typo'd type string silently producing a bare div.
@@ -112,8 +112,17 @@ describe("runtimeBlockForRole", () => {
   });
 
   it("returns null for a presentational role", () => {
-    for (const role of ["story", "gallery", "agenda", "footer", "quote"]) {
+    // `gallery` and `agenda` left this list when they gained real blocks — both are
+    // customer-data-driven and cannot be authored as markup. What remains is genuinely
+    // presentational: a generator writes these as Tailwind trees with bindings.
+    for (const role of ["story", "hero", "footer", "quote", "divider", "header"]) {
       expect(runtimeBlockForRole(role)).toBeNull();
     }
+  });
+
+  it("leaves `other` unmapped, so a generator may still author one", () => {
+    // The share block would otherwise have to claim it — and `other` is a catch-all, so
+    // mapping it would forbid authoring *any* other-role section as markup.
+    expect(runtimeBlockForRole("other")).toBeNull();
   });
 });

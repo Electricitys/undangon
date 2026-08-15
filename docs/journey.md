@@ -447,3 +447,81 @@ public write limit is five per ten minutes **per client**, and every Playwright 
 one loopback address, so the whole suite shared one budget. Specs now bucket as their own clients via
 `x-forwarded-for` — which is not weakening the control, since they *are* separate visitors and the
 limiter is keyed on that header by design.
+
+## 2026-08-14 · Five blocks for the rest of the reading order — and a binding that saved itself as a literal
+
+`BLOCK_ROLES` already named fifteen sections an invitation is made of. Four had blocks. The filter for
+which of the remaining eleven deserved one was the rule that map's own docstring states — *"every
+other role is presentational and gets generated"* — applied honestly, and it picked five:
+**countdown** (a ticking clock needs a `script`), **agenda** and **gallery** (the rows are the
+customer's data, so a repeater), **location** (core `map` renders headlessly but **its address cannot
+be bound**, so a customer could not change their own venue), and **share** (clipboard, plus a URL
+that must have the guest's capability code stripped).
+
+Hero, story, quote, footer, divider and a profile pair went the other way entirely: **seeded
+marketplace fragments**, not plugin code. The `blocks` collection, the Library panel and
+`insertBlockFragment` all existed and seeded nothing, and a fragment is editable and resellable by a
+designer where a plugin is neither. The rule, written down: *script or repeat → a plugin; neither → a
+fragment.*
+
+**The finding that changed the block template.** A countdown's target date is neither text nor an
+image, so it cannot go through the bind picker (`content` and `src` only) and has to ride on a custom
+attribute. That works — and it is **silently destroyed by `attributes: { class: [...] }` on the same
+node**, which is how all four earlier blocks write their classes. `initClasses` lifts `class` out of
+`attributes` with a `set` built from already-evaluated values, so the resolver watcher drops its
+listener and the binding is **saved as a literal date**, while the rendered HTML stays correct. A
+customer's field quietly stops driving the block and re-binding by hand is the only repair. Measured
+across three shapes, fixed by using the `classes` key, and pinned by a test that asserts the *broken*
+case on purpose — so a GrapesJS bump fails there rather than by un-binding two shipped blocks.
+
+**A second date problem, one layer down.** A `date` content field stores a naive string, and
+`new Date()` on one is not merely ambiguous but *inconsistently* ambiguous: a date-only value parses
+as **UTC** (seven hours early for everybody) while a datetime value parses as **viewer-local**
+(correct only for a guest whose phone is set to Indonesian time — i.e. wrong for exactly the relative
+abroad a forwarded link reaches). So a naive string is now stamped with the **event's** offset, and
+the offset is a trait rather than a constant, because Indonesia has three zones and a Makassar
+wedding stamped WIB is an hour out for every Jakarta guest. Asserted under two `TZ` values.
+
+**Three more traps, each found by a test rather than by reading:**
+
+- **The countdown's interval cannot be guarded by a boolean.** `ComponentView.reset()` hands the
+  script a brand-new element on every `script-props` change, orphaning the old element's timer — one
+  forever-ticking interval per trait flip. A handle plus `isConnected` self-cleanup is what works, and
+  it is why the cover block's `__srgDialog` pattern was not copied: same hole, benign there only
+  because a detached dialog fails its own `contains` check.
+- **A gallery card with no photo publishes as a grey mountain.** GrapesJS exports its own placeholder
+  SVG for an unset `image`, so four unchosen cards would ship four grey holes onto a wedding page.
+  Hidden on rendered pages, left visible on the canvas — same detection and the same `env` gate the
+  gift block already used for QRIS.
+- **A `<figure>` is not focusable**, so the gallery's cards were unreachable by keyboard and the
+  focus-restore-on-close had nothing to return focus *to*. That is what surfaced it. `tabindex="0"` +
+  `role="button"` + Enter/Space, and the lightbox is now usable without a mouse.
+
+**The gallery's real design problem was commercial, not technical.** A section containing a repeat
+**can never be sold** (`assertNoCollections`), and a gallery is the single most sellable section in
+the product. So it ships *static and sellable*, and the customer-driven version is a second panel
+entry — `Galeri: <label>`, registered per repeater field with an image column — which is the *same
+section* with a collection in its grid slot. The lightbox script cannot tell a static card from a
+repeat row, and must not be able to. The agenda took the opposite trade knowingly: there is no useful
+static schedule, so it owns a collection and accepts never being sellable.
+
+**Adding roles to the map turned out not to be a one-line change.** A runtime block is placed as a
+one-line type reference, so nothing in the AI pipeline discovers which content fields it binds to —
+and the generator's own schema omits `repeater`, so a model could not declare an agenda even if it
+knew to. Without a seeding step, every generated template would have shipped a heading over an empty
+list. `RESERVED_FIELDS_FOR_TYPE` fixes it, and while wiring it up a **third** copy of the content-field
+schema serializer turned up in `spec/assemble.ts` — one that dropped `fields` entirely, so an
+assembler-declared repeater silently lost the column names every per-row resolver is keyed on.
+
+**And the public pages were already wrong.** `/privacy-policy` claimed data reaches third parties in
+"only three ways", which the pre-existing map and video blocks had already made false — a guest's
+browser contacts Google and YouTube directly. There is now a fourth bullet, stating plainly that such
+a party is **not a sub-processor** so Google is deliberately *not* on `/sub-processors` (that would
+imply a DPA that does not exist). The new map block defaults to **click-to-load**, which makes the
+claim checkable rather than merely careful: an e2e test asserts that opening a published invitation
+issues no request to google.com at all.
+
+Retired along the way: `srg-map-1`, which shipped an always-on Google embed and whose address could
+not be bound. And a real bug in `slugFromPath`, shared by the wishes and RSVP blocks — it took the
+*last* path segment, so on `/i/<slug>/preview` it returned `"preview"` and every request built from
+it silently 404'd.

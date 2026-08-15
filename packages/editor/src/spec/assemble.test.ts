@@ -4,6 +4,7 @@ import {
   assembleTemplate,
   PROJECT_KEYS,
   validateProject,
+  withReservedFields,
   type AssembleInput,
   type Palette,
 } from "./index";
@@ -233,5 +234,69 @@ describe("validateProject", () => {
   it("degrades on garbage rather than throwing", () => {
     expect(validateProject(null)[0]!.gate).toBe("envelope");
     expect(validateProject("nope")[0]!.gate).toBe("envelope");
+  });
+});
+
+/**
+ * The half of `RUNTIME_BLOCK_FOR_ROLE` that is easy to forget.
+ *
+ * A runtime block is placed as a one-line type reference, so nothing in the generation
+ * pipeline looks inside it to discover which content fields it binds to — and the
+ * generator's own `ContentFieldSchema` omits `repeater`, so a model could not declare an
+ * agenda even if it knew to. Without this seeding, adding those roles to the map would
+ * make every generated template ship a heading over an empty list.
+ */
+describe("withReservedFields", () => {
+  const countdown = { type: "srg-comp-countdown-1" };
+  const agenda = { type: "srg-comp-agenda-1" };
+
+  it("declares the field a placed countdown binds to", () => {
+    const [field] = withReservedFields([], [countdown]);
+    expect(field?.name).toBe("eventDate");
+    expect(field?.control).toBe("datetime");
+  });
+
+  it("declares the repeater a placed agenda binds to, columns and all", () => {
+    // The column names are what every per-row resolver in the block is keyed on, so
+    // losing them would render an agenda of blank rows.
+    const [field] = withReservedFields([], [agenda]);
+    expect(field?.control).toBe("repeater");
+    expect(field?.fields?.map((column) => column.name)).toContain("startAt");
+    expect(field?.default).toHaveLength(2);
+  });
+
+  it("finds a block nested inside an authored section", () => {
+    // A model may wrap a placed block in its own layout, so the walk cannot look at the
+    // top level only.
+    const nested = { tagName: "section", components: [{ tagName: "div", components: [countdown] }] };
+    expect(withReservedFields([], [nested]).map((f) => f.name)).toEqual(["eventDate"]);
+  });
+
+  it("adds nothing when no runtime block needs it", () => {
+    expect(withReservedFields([], [section, { type: "srg-comp-rsvp-1" }])).toEqual([]);
+  });
+
+  it("leaves a field the model already declared alone", () => {
+    // The model may have a better label for this template's tone, and the assembler has
+    // no business second-guessing it.
+    const own = {
+      name: "eventDate",
+      label: "Hari bahagia",
+      control: "datetime" as const,
+      type: "date" as const,
+    };
+    const result = withReservedFields([own], [countdown]);
+    expect(result).toHaveLength(1);
+    expect(result[0]?.label).toBe("Hari bahagia");
+  });
+
+  it("is what makes a placed agenda actually declare its field end to end", () => {
+    const project = assembleTemplate({ ...input, sections: [agenda] });
+    const schema = (project.dataSources[0] as { schema: Record<string, unknown> }).schema;
+
+    expect(schema).toHaveProperty("agenda");
+    // And the columns survive the schema round trip — the bug the old hand-rolled
+    // serializer in `contentSource` had, which dropped `fields` entirely.
+    expect((schema.agenda as { fields?: unknown[] }).fields).toHaveLength(5);
   });
 });

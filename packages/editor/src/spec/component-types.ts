@@ -56,11 +56,12 @@ export const BUILTIN_COMPONENT_TYPES = [
  * whole gift section, locked, with its traits and defaults. Nothing needs to know
  * their internals, and nothing should try to author them by hand.
  *
- * `srg-comp-columns-1` is the exception in kind — a layout primitive rather than a
- * section — but it belongs here for the same reason: its `init` reconciles cells
- * against the `columns` prop, so `{ "type": "srg-comp-columns-1", "columns": 3 }`
- * renders three cells only where the type is registered. That is why it is absent
- * from `RUNTIME_BLOCK_FOR_ROLE` below: it satisfies no section role.
+ * Two are exceptions in kind. `srg-comp-columns-1` is a layout primitive rather than a
+ * section, and belongs here for the same reason as the rest: its `init` reconciles cells
+ * against the `columns` prop, so `{ "type": "srg-comp-columns-1", "columns": 3 }` renders
+ * three cells only where the type is registered. `srg-comp-share-1` is a section but
+ * satisfies no `blocks.role`. Both are therefore absent from `RUNTIME_BLOCK_FOR_ROLE`
+ * below — see the note under it.
  */
 export const RUNTIME_BLOCK_TYPES = [
   "srg-comp-cover-1",
@@ -68,6 +69,11 @@ export const RUNTIME_BLOCK_TYPES = [
   "srg-comp-wishes-1",
   "srg-comp-gift-1",
   "srg-comp-gift-account-1",
+  "srg-comp-countdown-1",
+  "srg-comp-agenda-1",
+  "srg-comp-gallery-1",
+  "srg-comp-location-1",
+  "srg-comp-share-1",
   "srg-comp-columns-1",
 ] as const;
 
@@ -83,7 +89,18 @@ export const RUNTIME_BLOCK_TYPES = [
  * "srg-comp-gift-1" }` yields the whole gift section already styled, locked, and
  * wired to its endpoints; a generated imitation would be a dead form.
  *
- * Deliberately partial: every other role is presentational and gets generated.
+ * The four that were added later are here because markup cannot express them either: a
+ * countdown needs a ticking `script`, an agenda and a gallery need customer-owned rows
+ * from a repeater — which the generator's own schema cannot even declare — and a
+ * location's address has to be bindable, which core `map` makes impossible.
+ *
+ * ⚠️ **Adding a role here is not a one-line change.** A runtime block is placed as a
+ * one-line type reference, so nothing in the pipeline discovers which content fields it
+ * needs; `RESERVED_FIELDS_FOR_TYPE` in `spec/assemble.ts` is what guarantees they exist.
+ * Grow one without the other and every generated template ships a dead section.
+ *
+ * Still deliberately partial: the remaining roles — hero, story, quote, footer, divider,
+ * header, other — are presentational and get generated.
  */
 export const RUNTIME_BLOCK_FOR_ROLE: Readonly<
   Record<string, (typeof RUNTIME_BLOCK_TYPES)[number]>
@@ -92,7 +109,24 @@ export const RUNTIME_BLOCK_FOR_ROLE: Readonly<
   rsvp: "srg-comp-rsvp-1",
   wishes: "srg-comp-wishes-1",
   gift: "srg-comp-gift-1",
+  countdown: "srg-comp-countdown-1",
+  agenda: "srg-comp-agenda-1",
+  gallery: "srg-comp-gallery-1",
+  location: "srg-comp-location-1",
 };
+
+/**
+ * Three runtime types satisfy **no** section role, each for its own reason:
+ *
+ * - `srg-comp-columns-1` — a layout primitive, not a section.
+ * - `srg-comp-gift-account-1` — a nested child of the gift section.
+ * - `srg-comp-share-1` — it would have to claim `other`, and `other` is a **catch-all**:
+ *   mapping it would forbid a generator from ever authoring *any* other-role section as
+ *   markup, which is a strictly wrong claim. `BLOCK_ROLES` has no `share` value, and
+ *   adding one costs a Postgres enum migration plus the versioned `_blocks_v` mirror —
+ *   worth folding into a migration cut for another reason rather than one of its own.
+ *   Until then a generator cannot place a share section by role. → `docs/RISKS.md`
+ */
 
 /** The runtime block for a section role, or `null` if it is presentational. */
 export const runtimeBlockForRole = (

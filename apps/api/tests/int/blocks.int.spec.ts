@@ -9,7 +9,13 @@ import {
   initPayload,
   uid,
 } from './helpers'
-import { BLOCK_FRAGMENT_VERSION } from '@repo/editor/blocks'
+import {
+  assertValidFragment,
+  BLOCK_FRAGMENT_VERSION,
+  type BlockFragment,
+} from '@repo/editor/blocks'
+import { resolveBlockAccess } from '@/utils/block-access'
+import { SEED_BLOCKS } from '@/seeds/blocks'
 
 let payload: Payload
 
@@ -296,5 +302,87 @@ describe('Blocks', () => {
     await expect(makeBlock({}, capped)).rejects.toThrow(/1 saved blocks/)
 
     await deleteUsers(payload, [capped.id])
+  })
+
+  /**
+   * The starter fragments, and the one claim that is easy to get wrong about them.
+   *
+   * They belong to the seeded admin's personal team, and the whole design rests on that
+   * *not* mattering: a `free` listing resolves for everybody. Three keys carry it —
+   * `visibility: 'public'`, `listing.status: 'listed'`, `listing.model: 'free'` — and
+   * dropping any one makes them invisible or unusable outside the admin's own panel,
+   * silently, on a fresh install.
+   */
+  describe('the seeded starter fragments', () => {
+    it('ships fragments the save path would also accept', () => {
+      // Run here as well as in the seed, so a malformed one fails a test rather than
+      // somebody's boot — `assertValidFragment` is the same gate the endpoint uses.
+      expect(SEED_BLOCKS.length).toBeGreaterThan(0)
+      for (const block of SEED_BLOCKS) {
+        expect(() => assertValidFragment(block.fragment)).not.toThrow()
+      }
+    })
+
+    it('contains no repeat, because a fragment carrying one cannot be saved at all', () => {
+      const types = JSON.stringify(SEED_BLOCKS)
+      expect(types).not.toContain('data-collection')
+    })
+
+    it('is usable by a team that does not own it', async () => {
+      const seeded = await payload.create({
+        collection: 'blocks',
+        data: {
+          title: 'Seeded shape',
+          slug: `seed-shape-${uid()}`,
+          role: 'hero',
+          visibility: 'public',
+          listing: { status: 'listed', model: 'free' },
+          owner: designer.id,
+          team: designerTeam.id,
+          content: SEED_BLOCKS[0]!.fragment as never,
+        },
+        overrideAccess: true,
+      })
+      blocks.push(seeded.id)
+
+      const access = await resolveBlockAccess(
+        payload,
+        seeded as Block,
+        { id: stranger.id, roles: stranger.roles },
+        strangerTeam.id,
+      )
+
+      expect(access.allowed).toBe(true)
+      // `free`, not `plan` or `purchase` — nobody has to own or buy anything.
+      expect(access.allowed && access.via).toBe('free')
+    })
+
+    it('stops being usable the moment the listing model changes', async () => {
+      // The fence under the claim above: it is `free` that carries it, not publicity.
+      const priced = await payload.create({
+        collection: 'blocks',
+        data: {
+          title: 'Priced shape',
+          slug: `seed-priced-${uid()}`,
+          role: 'hero',
+          visibility: 'public',
+          listing: { status: 'listed', model: 'exclusive', priceCents: 5000 },
+          owner: designer.id,
+          team: designerTeam.id,
+          content: SEED_BLOCKS[0]!.fragment as never,
+        },
+        overrideAccess: true,
+      })
+      blocks.push(priced.id)
+
+      const access = await resolveBlockAccess(
+        payload,
+        priced as Block,
+        { id: stranger.id, roles: stranger.roles },
+        strangerTeam.id,
+      )
+
+      expect(access.allowed).toBe(false)
+    })
   })
 })

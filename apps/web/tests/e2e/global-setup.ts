@@ -3,6 +3,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { request, type APIRequestContext } from "@playwright/test";
 import { assembleTemplate, EDITOR_SPEC } from "@repo/editor/spec";
+// The specific module, never the `@repo/editor/plugins` barrel.
+import { gallerySectionComponents, photoCard } from "@repo/editor/plugins/Gallery";
 
 // `apps/web` is an ESM package (`"type": "module"` upstream), so `__dirname`
 // does not exist here. Derived rather than hardcoded so the path survives the
@@ -87,6 +89,19 @@ export type E2EFixtures = {
   };
   /** A published invitation carrying the **kado digital** section. */
   gift: {
+    invitationId: number;
+    slug: string;
+  };
+  /**
+   * Countdown, agenda, location and share on one published page. Together because none
+   * of them overlays another, so one page proves four blocks render.
+   */
+  sections: {
+    invitationId: number;
+    slug: string;
+  };
+  /** The **gallery**, alone, because its lightbox is `fixed inset-0 z-50`. */
+  gallery: {
     invitationId: number;
     slug: string;
   };
@@ -208,7 +223,12 @@ const seedUser = async (
  * registered for `production` in `runtime-plugins.ts`, so the headless render
  * resolves the type and runs its script exactly as it would for a real design.
  */
-const projectWith = (components: unknown[]) => ({
+/**
+ * `dataSources` is a parameter because a gallery or an agenda fixture has to **declare
+ * its content field** — a `data-collection` binds by field name, so with an empty
+ * `dataSources` it resolves to nothing and the section publishes one ghost row.
+ */
+const projectWith = (components: unknown[], dataSources: unknown[] = []) => ({
   pages: [
     {
       id: "home",
@@ -218,7 +238,7 @@ const projectWith = (components: unknown[]) => ({
   ],
   styles: [],
   symbols: [],
-  dataSources: [],
+  dataSources,
 });
 
 const projectWithRsvp = () => projectWith([{ type: "srg-comp-rsvp-1" }]);
@@ -247,6 +267,100 @@ const projectWithCover = () =>
  * would make each depend on the other's ordering.
  */
 const projectWithWishes = () => projectWith([{ type: "srg-comp-wishes-1" }]);
+
+/**
+ * The five blocks that fill the rest of the invitation reading order, on one page.
+ *
+ * Together rather than one each, because none of them overlays another — unlike the cover
+ * (`fixed inset-0 z-50`) and unlike the gallery's lightbox, which is why *that* one is on
+ * its own below. One published page then proves five blocks render, which is the
+ * assertion that would have caught the HTML-string 500.
+ *
+ * The agenda declares its repeater through `dataSources`: `collectionId` **is** the field
+ * name, so without the declaration it resolves to nothing.
+ */
+const AGENDA_FIELD_SCHEMA = {
+  type: "json",
+  control: "repeater",
+  label: "Rangkaian acara",
+  itemLabel: "Acara",
+  default: [
+    {
+      title: "Akad Nikah",
+      startAt: "2026-11-14T09:00",
+      endAt: "2026-11-14T10:30",
+      place: "Masjid Agung",
+      note: "",
+    },
+    {
+      title: "Resepsi",
+      startAt: "2026-11-14T11:00",
+      endAt: "",
+      place: "Gedung Serbaguna",
+      note: "",
+    },
+  ],
+  fields: [
+    { name: "title", type: "string", control: "text", label: "Nama acara" },
+    { name: "startAt", type: "date", control: "datetime", label: "Mulai" },
+    { name: "endAt", type: "date", control: "datetime", label: "Selesai" },
+    { name: "place", type: "string", control: "text", label: "Lokasi" },
+    { name: "note", type: "string", control: "textarea", label: "Catatan" },
+  ],
+};
+
+/** Far enough out that the countdown is still counting whenever this suite runs. */
+const EVENT_DATE_SCHEMA = {
+  type: "date",
+  control: "datetime",
+  label: "Tanggal acara",
+  default: "2099-11-14T09:00",
+};
+
+const projectWithSections = () =>
+  projectWith(
+    [
+      { type: "srg-comp-countdown-1" },
+      { type: "srg-comp-agenda-1" },
+      { type: "srg-comp-location-1", address: "Hotel Mulia, Jakarta" },
+      { type: "srg-comp-share-1" },
+    ],
+    [
+      {
+        id: "content",
+        records: [{ id: "values" }],
+        schema: { agenda: AGENDA_FIELD_SCHEMA, eventDate: EVENT_DATE_SCHEMA },
+      },
+    ],
+  );
+
+/**
+ * The gallery on its own invitation, for the same reason the cover is: its lightbox is
+ * `fixed inset-0 z-50`, so once opened it would swallow every click in a shared spec.
+ *
+ * Real image URLs, because the block **hides a card whose `src` is still GrapesJS's
+ * placeholder** — a spec built on placeholders would assert against an empty grid.
+ */
+const projectWithGallery = () =>
+  projectWith([
+    {
+      type: "srg-comp-gallery-1",
+      /**
+       * Built through the block's own `gallerySectionComponents`, **not** by hand.
+       * Overriding `components` with just a grid drops the heading and — fatally — the
+       * lightbox, so every interaction spec would run against a section that never had
+       * one. Passing the cards in as grid children is the supported seam, and it is the
+       * same call the runtime `Galeri:` panel entry makes.
+       */
+      components: gallerySectionComponents([
+        // The block's **own** `photoCard`, not a hand-rolled copy. A local copy is how the
+        // cards ended up without the `tabindex` that makes them keyboard-reachable, so the
+        // spec was asserting against a card shape no real gallery has.
+        photoCard("Lamaran", "https://placehold.co/600x400/eee/333?text=Satu"),
+        photoCard("Prewedding", "https://placehold.co/600x400/ddd/333?text=Dua"),
+      ]),
+    },
+  ]);
 
 /**
  * The digital gift section, placed by component type with no children — so the
@@ -492,6 +606,20 @@ async function globalSetup() {
     `E2E Public RSVP ${stamp()}`,
   );
 
+  // --- Countdown, agenda, location and share on one page --------------------
+  const sectionsInvitation = await seedInvitation(
+    paid.ctx,
+    `E2E Sections ${stamp()}`,
+    projectWithSections(),
+  );
+
+  // --- The gallery, alone, because its lightbox covers the viewport ----------
+  const galleryInvitation = await seedInvitation(
+    paid.ctx,
+    `E2E Gallery ${stamp()}`,
+    projectWithGallery(),
+  );
+
   // --- The kado digital section, on its own page ----------------------------
   const giftInvitation = await seedInvitation(
     paid.ctx,
@@ -553,6 +681,14 @@ async function globalSetup() {
     gift: {
       invitationId: giftInvitation.id,
       slug: giftInvitation.slug,
+    },
+    sections: {
+      invitationId: sectionsInvitation.id,
+      slug: sectionsInvitation.slug,
+    },
+    gallery: {
+      invitationId: galleryInvitation.id,
+      slug: galleryInvitation.slug,
     },
     utilities: {
       invitationId: utilitiesInvitation.id,

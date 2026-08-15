@@ -119,17 +119,22 @@ export const GjsPluginBasicBlocks: Plugin = (editor) => {
       classes: ["w-full", "aspect-video"],
     },
   });
-  bm.add("srg-map-1", {
-    category,
-    select: true,
-    activate: true,
-    label: "Map",
-    media: `<svg viewBox="0 0 24 24">
-           <path fill="currentColor" d="M20.5,3L20.34,3.03L15,5.1L9,3L3.36,4.9C3.15,4.97 3,5.15 3,5.38V20.5A0.5,0.5 0 0,0 3.5,21L3.66,20.97L9,18.9L15,21L20.64,19.1C20.85,19.03 21,18.85 21,18.62V3.5A0.5,0.5 0 0,0 20.5,3M10,5.47L14,6.87V18.53L10,17.13V5.47M5,6.46L8,5.45V17.15L5,18.31V6.46M19,17.54L16,18.55V6.86L19,5.7V17.54Z" />
-         </svg>`,
-    content: {
-      type: "map",
-      style: { height: "350px" },
-    },
-  });
+  /**
+   * There was an `srg-map-1` block here, dropping a bare core `type: "map"`. It is
+   * superseded by `PluginLocation`'s **Lokasi** section, for two reasons that both
+   * matter more than having a map primitive:
+   *
+   * 1. **It shipped an always-on third-party request.** `ComponentMap`'s constructor
+   *    composes its `src` from the model, so the Google URL was in the published HTML
+   *    and every guest's browser fetched it on load — disclosing their IP, user agent
+   *    and the referring invitation URL, with no way to make it opt-in. The Lokasi
+   *    block defaults to click-to-load.
+   * 2. **Its address could not be bound to a content field.** `address` is a plain
+   *    `changeProp` trait and the bind picker writes only `content` and `src`, so a
+   *    customer could not change their own venue without opening the editor.
+   *
+   * Core `map` remains a legal component type — it is GrapesJS's, and documents that
+   * already contain one keep rendering. There is simply one way to put a venue on a
+   * page now. Same treatment `srg-audio-1` got from the cover block.
+   */
 };

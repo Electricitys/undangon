@@ -4,6 +4,11 @@ import type { Plugin } from "@repo/editor/types/plugin";
 // it the barrel way breaks the build with "createContext in a Server Component".
 import { PluginVideoEmbed } from "@repo/editor/plugins/VideoEmbed";
 import { PluginColumns } from "@repo/editor/plugins/Columns";
+import { PluginCountdownBlock } from "@repo/editor/plugins/Countdown";
+import { PluginAgendaBlock } from "@repo/editor/plugins/Agenda";
+import { PluginGalleryBlock } from "@repo/editor/plugins/Gallery";
+import { PluginLocationBlock } from "@repo/editor/plugins/Location";
+import { PluginShareBlock } from "@repo/editor/plugins/Share";
 import { PluginFontPicker } from "@/components/pages/editor/plugins/font-picker/index";
 import { PluginCoverBlock } from "@/components/pages/editor/plugins/cover-block";
 import { PluginRsvpBlock } from "@/components/pages/editor/plugins/rsvp-block";
@@ -28,6 +33,15 @@ export const UNDANGON_RUNTIME_PLUGINS: Plugin[] = [
   PluginRsvpBlock, // environments: editor, preview, production
   PluginWishesBlock, // environments: editor, preview, production
   PluginGiftBlock, // environments: editor, preview, production
+  // The five that fill the rest of the invitation reading order. Each needs `production`
+  // for a concrete reason: the countdown's clock runs there, the agenda's calendar links
+  // and the location's map URL are composed there, the gallery's lightbox is entirely
+  // script-driven, and the share block's URL is only knowable from `location`.
+  PluginCountdownBlock, // environments: editor, preview, production
+  PluginAgendaBlock, // environments: editor, preview, production
+  PluginGalleryBlock, // environments: editor, preview, production
+  PluginLocationBlock, // environments: editor, preview, production
+  PluginShareBlock, // environments: editor, preview, production
   // Not an Undangon feature block — it repairs GrapesJS's own `video` component,
   // which resolves its embed URL in the view layer and therefore serializes
   // without a `src`. Must run at render time or every embedded video publishes as

@@ -1,6 +1,14 @@
 import type { ComponentDefinition } from "../blocks/types";
 import type { ContentFieldDef } from "../content-fields";
-import { CONTENT_DS_ID, CONTENT_RECORD_ID } from "../content-fields";
+import {
+  CONTENT_DS_ID,
+  CONTENT_RECORD_ID,
+  contentFieldToSchemaEntry,
+} from "../content-fields";
+// The specific modules, never the plugin barrels: these are pure field declarations and
+// must not drag a GrapesJS plugin into a path the API imports for validation.
+import { AGENDA_FIELD } from "../plugins/Agenda/agenda-field";
+import { EVENT_DATE_FIELD } from "../plugins/Countdown/event-date-field";
 import type { Palette } from "./palette";
 
 /**
@@ -83,18 +91,11 @@ const contentSource = (fields: ContentFieldDef[]) => {
   const values: Record<string, unknown> = { id: CONTENT_RECORD_ID };
 
   for (const field of fields) {
-    schema[field.name] = {
-      type: field.type,
-      control: field.control,
-      label: field.label,
-      ...(field.default !== undefined && { default: field.default }),
-      ...(field.group && { group: field.group }),
-      ...(field.placeholder && { placeholder: field.placeholder }),
-      ...(field.helpText && { helpText: field.helpText }),
-      ...(field.required !== undefined && { required: field.required }),
-      ...(field.options && { options: field.options }),
-      ...(field.order !== undefined && { order: field.order }),
-    };
+    // `contentFieldToSchemaEntry`, not a local copy. This function used to hand-roll the
+    // same mapping and **omitted `fields`**, so a repeater declared through the assembler
+    // silently lost its columns — and a column name is what every per-row resolver in an
+    // agenda or a gallery is keyed on.
+    schema[field.name] = contentFieldToSchemaEntry(field);
     if (field.default !== undefined) values[field.name] = field.default;
   }
 
@@ -112,6 +113,67 @@ const contentSource = (fields: ContentFieldDef[]) => {
  * render time, so declaring it here would be a second, stale copy of a schema the
  * backend owns.
  */
+/**
+ * The content fields a placed runtime block binds to, guaranteed present.
+ *
+ * A runtime block is placed as a **one-line type reference** — `{ "type":
+ * "srg-comp-agenda-1" }` — so nothing in the generation pipeline ever looks inside it to
+ * discover that it needs an `agenda` repeater or an `eventDate`. And it could not declare
+ * them anyway: the generator's own `ContentFieldSchema` omits `repeater`, so a model
+ * cannot ask for one.
+ *
+ * Without this, adding those roles to `RUNTIME_BLOCK_FOR_ROLE` would make every generated
+ * template ship an agenda that publishes a heading over an empty list — plus the
+ * `#<id>{display:none}` rule an empty collection mints — and a countdown frozen in its
+ * no-date state. The role map and this table are one change; do not add to one without
+ * the other.
+ */
+const RESERVED_FIELDS_FOR_TYPE: Readonly<Record<string, ContentFieldDef[]>> = {
+  "srg-comp-countdown-1": [EVENT_DATE_FIELD],
+  "srg-comp-agenda-1": [AGENDA_FIELD],
+};
+
+/** Every `type` string in a section tree, however deeply nested. */
+const typesIn = (node: unknown, found: Set<string>): Set<string> => {
+  if (!node || typeof node !== "object") return found;
+
+  if (Array.isArray(node)) {
+    node.forEach((child) => typesIn(child, found));
+    return found;
+  }
+
+  const candidate = node as { type?: unknown; components?: unknown };
+  if (typeof candidate.type === "string") found.add(candidate.type);
+  if (candidate.components) typesIn(candidate.components, found);
+  return found;
+};
+
+/**
+ * The model's own fields, plus any a placed runtime block requires.
+ *
+ * A field the model already declared under the same name **wins** — it may have a better
+ * label for this template's tone, and overwriting it would be the assembler second-
+ * guessing the generator for no reason.
+ */
+export const withReservedFields = (
+  fields: ContentFieldDef[],
+  sections: ComponentDefinition[],
+): ContentFieldDef[] => {
+  const declared = new Set(fields.map((field) => field.name));
+  const present = typesIn(sections, new Set<string>());
+  const extra: ContentFieldDef[] = [];
+
+  for (const type of present) {
+    for (const field of RESERVED_FIELDS_FOR_TYPE[type] ?? []) {
+      if (declared.has(field.name)) continue;
+      declared.add(field.name);
+      extra.push(field);
+    }
+  }
+
+  return [...fields, ...extra];
+};
+
 export const assembleTemplate = (input: AssembleInput): AssembledProject => ({
   title: input.title,
   state: "draft",
@@ -122,7 +184,9 @@ export const assembleTemplate = (input: AssembleInput): AssembledProject => ({
   })),
   styles: [paletteRule(input.palette)],
   symbols: [],
-  dataSources: [contentSource(input.contentFields)],
+  dataSources: [
+    contentSource(withReservedFields(input.contentFields, input.sections)),
+  ],
   pages: [
     {
       id: "home",

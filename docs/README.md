@@ -57,6 +57,10 @@ AI-assistant guidance is in [`../CLAUDE.md`](../CLAUDE.md). This index routes th
 - [features/digital-gift.md](./features/digital-gift.md) — *kado digital*: bank and e-wallet
   accounts with copy-to-clipboard plus a QRIS image, and why authored N needs no repeater even
   though customer-data N still does.
+- [features/invitation-sections.md](./features/invitation-sections.md) — countdown, agenda,
+  gallery, location and share: the rule that picked exactly those five (*can markup express
+  this?*), why the presentational roles ship as seeded fragments instead, and the binding that
+  saves itself as a literal if a node declares its classes the usual way.
 - [features/ai-template-seeding.md](./features/ai-template-seeding.md) — **a plan, not an
   implementation.** Operator-supplied brief → typed design brief → deterministic composer.
 - [features/editor-specification.md](./features/editor-specification.md) — **a plan, not an

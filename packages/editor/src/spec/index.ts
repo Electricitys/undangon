@@ -35,6 +35,7 @@ export {
 
 export {
   assembleTemplate,
+  withReservedFields,
   type AssembledProject,
   type AssembleFont,
   type AssembleInput,

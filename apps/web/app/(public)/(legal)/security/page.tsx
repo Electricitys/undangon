@@ -139,6 +139,15 @@ export default function SecurityPage() {
                   Personalised pages are excluded from search engines both in{" "}
                   <code>robots.txt</code> and per page.
                 </li>
+                <li>
+                  A guest&apos;s link is <strong>never handed to a third party</strong>.
+                  Anything a customer embedded on their page — a map, a video — is
+                  told at most our origin and never the address of the invitation
+                  it sits on. The same holds for the <em>Bagikan</em> button: what
+                  it copies is the invitation&apos;s <strong>general</strong> link,
+                  rebuilt without the guest&apos;s code, so forwarding it to a group
+                  chat cannot pass on the ability to reply as that guest.
+                </li>
               </ul>
               <p>
                 What this does <em>not</em> include, stated so nobody assumes

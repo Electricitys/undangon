@@ -55,7 +55,17 @@ import {
   type ContentFieldDef,
   type ContentSubFieldDef,
 } from "../../content-fields";
-import { BLOCK_CATEGORY_CONTENT } from "../../blocks/categories";
+import {
+  BLOCK_CATEGORY_CONTENT,
+  BLOCK_CATEGORY_SECTIONS,
+} from "../../blocks/categories";
+// The gallery exports builders that take children; the collection node is built here and
+// passed in. Importing `repeatVariable` over there instead would be a module cycle.
+import {
+  GALLERY_COMPONENT_TYPE,
+  GALLERY_ITEM_CLASS,
+  gallerySectionComponents,
+} from "../Gallery/definitions";
 
 export const DATA_COLLECTION_TYPE = "data-collection";
 export const DATA_COLLECTION_ITEM_TYPE = "data-collection-item";
@@ -183,6 +193,85 @@ export const repeatCollectionDefinition = (
   };
 };
 
+/** Prefix for the composed gallery entries, so the sweep below can find them. */
+export const GALLERY_BLOCK_PREFIX = "srg-gallery-repeat-";
+
+export const galleryBlockId = (fieldName: string): string =>
+  `${GALLERY_BLOCK_PREFIX}${fieldName}`;
+
+/** A repeater is gallery-shaped when it has at least one image column. */
+const imageColumn = (field: ContentFieldDef): ContentSubFieldDef | undefined =>
+  (field.fields ?? []).find((sub) => sub.control === "image");
+
+const captionColumn = (field: ContentFieldDef): ContentSubFieldDef | undefined =>
+  (field.fields ?? []).find(
+    (sub) => sub.control === "text" || sub.control === "textarea",
+  );
+
+/**
+ * The collection that goes in a gallery section's grid slot.
+ *
+ * Built here rather than in `plugins/Gallery` because this module already owns
+ * `repeatVariable` and the content-field imports; the gallery exports a builder that
+ * takes children, and the node is passed *in*. The other direction would be a cycle.
+ *
+ * Columns map to slots **explicitly**, and only two of them: the first image column
+ * becomes the photo, the first text column becomes the caption, everything else is
+ * ignored. That mapping is why the panel entry is offered only for a field with an image
+ * column — a repeater of `{time, title}` is an agenda, not a gallery.
+ *
+ * The item carries **both** classes: `srg-repeat-item` so the generic repeat rule
+ * applies, and `srg-gallery-item` so one class rule styles static cards and repeat rows
+ * identically. Styled by class, never by id and never `selectorsAdd` — measured: a
+ * `selectorsAdd` rule is wiped at the second row, an id rule is cloned and accumulates
+ * every save, a class rule is stable.
+ */
+export const galleryRepeatDefinition = (
+  field: ContentFieldDef,
+): Record<string, unknown> => {
+  const collectionId = field.name;
+  const photo = imageColumn(field);
+  const caption = captionColumn(field);
+
+  return {
+    type: DATA_COLLECTION_TYPE,
+    name: `Galeri: ${field.label}`,
+    attributes: { class: [REPEAT_CLASS] },
+    dataResolver: {
+      collectionId,
+      dataSource: { type: DATA_VARIABLE_TYPE, path: contentFieldPath(field.name) },
+    },
+    components: [
+      {
+        type: DATA_COLLECTION_ITEM_TYPE,
+        name: field.itemLabel || "Foto",
+        // `data-gallery="item"` is what the lightbox script enumerates. It is on the
+        // template item, and every clone inherits it because rows share one
+        // `attributes` object.
+        attributes: { "data-gallery": "item", class: [REPEAT_ITEM_CLASS, GALLERY_ITEM_CLASS] },
+        components: [
+          // The resolver goes in the `src` PROP, never `attributes.src`:
+          // `getAttrToHTML` overwrites `attr.src` from the prop, so an
+          // attribute-bound image publishes the placeholder SVG on every row.
+          ...(photo
+            ? [{ type: "image", src: repeatVariable(collectionId, photo.name) }]
+            : []),
+          ...(caption
+            ? [
+                {
+                  type: "text",
+                  editable: false,
+                  attributes: { "data-gallery": "caption" },
+                  content: repeatVariable(collectionId, caption.name),
+                },
+              ]
+            : []),
+        ],
+      },
+    ],
+  };
+};
+
 /**
  * Brings the Blocks panel in line with the current field list.
  *
@@ -206,7 +295,12 @@ export const syncRepeatBlocks = (
 
   for (const block of [...blocks.getAll().models]) {
     const id = String(block.getId());
-    if (id.startsWith(REPEAT_BLOCK_PREFIX)) blocks.remove(id);
+    if (
+      id.startsWith(REPEAT_BLOCK_PREFIX) ||
+      id.startsWith(GALLERY_BLOCK_PREFIX)
+    ) {
+      blocks.remove(id);
+    }
   }
 
   for (const field of fields) {
@@ -216,6 +310,35 @@ export const syncRepeatBlocks = (
       category: BLOCK_CATEGORY_CONTENT,
       select: true,
       content: repeatCollectionDefinition(field) as never,
+    });
+
+    /**
+     * A second entry for a repeater that is gallery-shaped: the same section
+     * `srg-comp-gallery-1` ships, with this field's collection in its grid slot and a
+     * working lightbox around it.
+     *
+     * Offered under **Invitation sections** rather than Content, because what a designer
+     * drops is a whole section, not a bare list. Only for a field with an image column —
+     * see `galleryRepeatDefinition`.
+     *
+     * This entry produces a section that **cannot be saved as a marketplace block**
+     * (`assertNoCollections`). That is contained by construction: `syncRepeatBlocks` is
+     * only ever called by `PluginContentFields`, which is registered in the template
+     * editor alone — so the entry does not exist in the block editor, where saving
+     * happens.
+     */
+    if (!imageColumn(field)) continue;
+
+    blocks.add(galleryBlockId(field.name), {
+      label: `Galeri: ${field.label}`,
+      category: BLOCK_CATEGORY_SECTIONS,
+      select: true,
+      content: {
+        type: GALLERY_COMPONENT_TYPE,
+        // Overrides the type's static grid with this field's collection, leaving the
+        // heading, the lightbox and the script exactly as the type ships them.
+        components: gallerySectionComponents([galleryRepeatDefinition(field)]),
+      } as never,
     });
   }
 };

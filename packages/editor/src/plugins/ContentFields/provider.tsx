@@ -16,6 +16,7 @@ import {
   CONTENT_DS_ID,
   CONTENT_RECORD_ID,
   ContentFieldDef,
+  contentFieldToSchemaEntry,
   readContentFields,
 } from "../../content-fields";
 import { syncRepeatBlocks } from "./repeat-blocks";
@@ -45,27 +46,6 @@ type ContentFieldsContextValue = {
 };
 
 const ContentFieldsContext = createContext<ContentFieldsContextValue | null>(null);
-
-/** Schema keys owned by the field definition, so `remove` can drop them cleanly. */
-const toSchemaEntry = (field: ContentFieldDef): Record<string, unknown> => ({
-  type: field.type,
-  control: field.control,
-  label: field.label,
-  ...(field.group && { group: field.group }),
-  ...(field.required && { required: true }),
-  ...(field.placeholder && { placeholder: field.placeholder }),
-  ...(field.helpText && { helpText: field.helpText }),
-  ...(field.default !== undefined && field.default !== "" && { default: field.default }),
-  ...(field.options?.length && { options: field.options }),
-  ...(field.order !== undefined && { order: field.order }),
-  // Repeater-only. Written unconditionally when present so that clearing the
-  // last column persists as `fields: []` rather than leaving the previous list
-  // behind — `commit` replaces the whole schema, but only with what it is given.
-  ...(field.control === "repeater" && { fields: field.fields ?? [] }),
-  ...(field.itemLabel && { itemLabel: field.itemLabel }),
-  ...(field.minItems !== undefined && { minItems: field.minItems }),
-  ...(field.maxItems !== undefined && { maxItems: field.maxItems }),
-});
 
 /**
  * Read/write access to the designer's content field definitions, which live on
@@ -161,7 +141,7 @@ export const ContentFieldsProvider: FC<PropsWithChildren> = ({ children }) => {
 
   const upsert = useCallback(
     (field: ContentFieldDef) => {
-      commit({ ...rawSchema(), [field.name]: toSchemaEntry(field) });
+      commit({ ...rawSchema(), [field.name]: contentFieldToSchemaEntry(field) });
     },
     [commit, rawSchema],
   );

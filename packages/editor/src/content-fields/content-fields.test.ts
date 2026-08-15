@@ -4,6 +4,7 @@ import {
   CONTENT_RECORD_ID,
   contentFieldDefaults,
   contentFieldPath,
+  contentFieldToSchemaEntry,
   coerceContentDefault,
   groupContentFields,
   isValidContentFieldName,
@@ -549,5 +550,96 @@ describe("groupContentFields", () => {
     const [group] = groupContentFields([field("a"), field("b")]);
     expect(group).toMatchObject({ name: "Details" });
     expect(group!.fields).toHaveLength(2);
+  });
+});
+
+/**
+ * `contentFieldToSchemaEntry` is the inverse of `readContentFields`, and since it is
+ * now the **only** serializer — the Content Fields panel and any block that declares
+ * its own field on drop both go through it — the property worth pinning is that the
+ * two agree. A field written by one route has to be readable by the other.
+ */
+describe("contentFieldToSchemaEntry", () => {
+  const roundTrip = (name: string, entry: Record<string, unknown>) =>
+    readContentFields(project({ [name]: entry }))[0]!;
+
+  it("round-trips a scalar field", () => {
+    const original = readContentFields(
+      project({
+        brideName: {
+          type: "string",
+          control: "text",
+          label: "Bride",
+          required: true,
+          placeholder: "Ayu",
+          helpText: "As it should appear",
+          default: "Ayu",
+          order: 2,
+        },
+      }),
+    )[0]!;
+
+    const again = roundTrip("brideName", contentFieldToSchemaEntry(original));
+    expect(again).toEqual(original);
+  });
+
+  it("round-trips a repeater with its columns", () => {
+    // The shape the Agenda and Gallery blocks declare on drop. `fields` surviving is
+    // the load-bearing part: the columns are what every per-row resolver names.
+    const original = readContentFields(
+      project({
+        agenda: {
+          type: "json",
+          control: "repeater",
+          label: "Rangkaian acara",
+          itemLabel: "Acara",
+          minItems: 1,
+          maxItems: 8,
+          default: [{ title: "Akad", startAt: "2026-11-14T09:00" }],
+          fields: [
+            { name: "title", type: "string", control: "text", label: "Nama acara" },
+            { name: "startAt", type: "date", control: "datetime", label: "Mulai" },
+          ],
+        },
+      }),
+    )[0]!;
+
+    const again = roundTrip("agenda", contentFieldToSchemaEntry(original));
+    expect(again).toEqual(original);
+    expect(again.fields).toHaveLength(2);
+  });
+
+  it("omits `name`, because the schema key already carries it", () => {
+    // Storing it twice is an invitation for the two to disagree after a rename.
+    const field = readContentFields(
+      project({ venue: { type: "string", control: "text", label: "Venue" } }),
+    )[0]!;
+
+    expect(contentFieldToSchemaEntry(field)).not.toHaveProperty("name");
+  });
+
+  it("writes `fields: []` for a repeater whose columns were all cleared", () => {
+    // A commit replaces the whole schema entry, so an omitted `fields` would leave
+    // the previous column list in place — the designer's deletion silently undone.
+    const entry = contentFieldToSchemaEntry({
+      name: "gallery",
+      type: "json",
+      control: "repeater",
+      label: "Gallery",
+    });
+
+    expect(entry.fields).toEqual([]);
+  });
+
+  it("drops an empty default rather than storing one", () => {
+    const entry = contentFieldToSchemaEntry({
+      name: "note",
+      type: "string",
+      control: "text",
+      label: "Note",
+      default: "",
+    });
+
+    expect(entry).not.toHaveProperty("default");
   });
 });

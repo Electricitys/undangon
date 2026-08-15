@@ -18,7 +18,7 @@ An ADR is distinct from the other docs:
 
 ## Convention
 
-- **Numbered, four digits, never reused.** `0012-...` is next.
+- **Numbered, four digits, never reused.** `0014-...` is next.
 - **Immutable once merged.** A decision that changes gets a *new* ADR that supersedes the old one
   (note it in both). You do not rewrite history; you append to it.
 - **One decision per file.** Use [`0000-template.md`](./0000-template.md).
@@ -41,3 +41,5 @@ An ADR is distinct from the other docs:
 | [0009](./0009-repeatable-fields-on-grapesjs-collections.md) | Repeatable fields ride on GrapesJS data collections | Accepted |
 | [0010](./0010-sample-content-is-the-default.md) | Sample content is the shipped default | Accepted |
 | [0011](./0011-one-attendance-surface-two-write-paths.md) | One attendance surface, two write paths | Accepted |
+| [0012](./0012-runtime-sections-compose-with-repeats.md) | A runtime section composes with a repeat rather than owning one | Accepted |
+| [0013](./0013-naive-dates-carry-an-event-offset.md) | A naive content-field date carries the event's own offset | Accepted |

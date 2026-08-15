@@ -354,6 +354,35 @@ export default function PrivacyPolicyPage() {
                 <Link href="/cookie-policy">Cookie Policy</Link> lists each one
                 with its purpose and lifetime.
               </p>
+              <p>
+                <strong>
+                  A published invitation may also contain something its owner
+                  embedded
+                </strong>
+                , and that is not ours to set or clear. Two deliberate choices
+                limit it:
+              </p>
+              <ul>
+                <li>
+                  A <strong>map</strong> does not contact Google at all until the
+                  guest taps <em>Tampilkan peta</em>. Opening an invitation makes
+                  no request to Google and sets none of its cookies.
+                </li>
+                <li>
+                  A <strong>video</strong> uses YouTube&apos;s no-cookie host, so
+                  no tracking cookie is set unless the guest presses play. The
+                  frame itself is still fetched from YouTube when the page loads.
+                </li>
+              </ul>
+              <p>
+                In neither case is the invitation&apos;s own address disclosed. A
+                map embed is sent <strong>no referrer at all</strong>; a video
+                embed is sent <strong>the site&apos;s origin only</strong> — that
+                is, <code>undangon.com</code> and never the path or the{" "}
+                <code>?to=</code> code. That matters because a guest&apos;s
+                personalised link acts as a key, and we do not hand keys to
+                anybody.
+              </p>
             </>
           ),
         },
@@ -364,7 +393,7 @@ export default function PrivacyPolicyPage() {
             <>
               <p>
                 We do not sell personal data and we do not share it for
-                advertising. Data reaches third parties in only three ways:
+                advertising. Data reaches third parties in four ways:
               </p>
               <ul>
                 <li>
@@ -377,6 +406,21 @@ export default function PrivacyPolicyPage() {
                   <strong>People you share with.</strong> Members of a team
                   space you join can see that space&apos;s invitations and
                   templates. Anyone with a published link can see that page.
+                </li>
+                <li>
+                  <strong>Content the invitation&apos;s owner embedded.</strong>{" "}
+                  A customer may place a map or a video on their page. Those load
+                  from Google or YouTube, which means a guest&apos;s browser
+                  contacts that company <em>directly</em> and it sees the
+                  guest&apos;s IP address, browser and the page they came from. We
+                  never send it anything ourselves, and{" "}
+                  <strong>
+                    such a company is not a sub-processor — it does not process
+                    anything on our behalf
+                  </strong>
+                  , which is why it is not on the Sub-processors page. What we do
+                  to keep it contained is in{" "}
+                  <Link href="/privacy-policy#cookies">Cookies</Link>.
                 </li>
                 <li>
                   <strong>Legal compulsion.</strong> A valid order from a court

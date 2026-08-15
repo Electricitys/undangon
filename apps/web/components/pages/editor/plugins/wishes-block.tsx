@@ -402,8 +402,19 @@ const script = function (
     status.hidden = !text;
   };
 
-  const slugFromPath = () =>
-    ((win && win.location.pathname) || "").split("/").filter(Boolean).pop() || "";
+  /**
+   * The invitation's slug, located by its `/i/` segment.
+   *
+   * **Not the last path segment**, which is what this used to be: on
+   * `/i/<slug>/preview` — where a host proofreads — that returns `"preview"`, so every
+   * request built from it silently 404s. Mirrors `canonicalInvitationUrl` in
+   * `@repo/editor/plugins/Share`; a serialized script cannot import, so it is a copy.
+   */
+  const slugFromPath = () => {
+    const parts = ((win && win.location.pathname) || "").split("/").filter(Boolean);
+    const marker = parts.indexOf("i");
+    return (marker >= 0 ? parts[marker + 1] : parts[parts.length - 1]) || "";
+  };
 
   /** Fills one item node from a wish, leaving every style the designer set. */
   const fill = (node: HTMLElement, wish: Record<string, unknown>) => {

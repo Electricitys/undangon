@@ -140,9 +140,30 @@ export default function CookiePolicyPage() {
                 its own cookies, governed by that provider&apos;s policy, not
                 this one.
               </p>
+              <p>Two things we do to keep that as small as possible:</p>
+              <ul>
+                <li>
+                  A <strong>map</strong> loads nothing until the guest taps{" "}
+                  <em>Tampilkan peta</em>. Simply opening an invitation that
+                  contains one makes <strong>no request to Google</strong> and
+                  sets none of its cookies.
+                </li>
+                <li>
+                  A <strong>video</strong> uses YouTube&apos;s no-cookie host, so
+                  no tracking cookie is set unless the guest presses play — though
+                  the player frame itself is fetched from YouTube when the page
+                  loads.
+                </li>
+              </ul>
               <p>
-                If you are publishing an invitation and want to avoid this
-                entirely, do not add embedded map or video blocks.
+                Neither embed is told which invitation it is on: a map is sent no
+                referrer at all, and a video is sent our origin only. A
+                guest&apos;s personalised link is never disclosed to either.
+              </p>
+              <p>
+                If you are publishing an invitation and want to avoid third-party
+                content entirely, do not add a video block; a map block is safe to
+                place, because it stays inert until a guest chooses to load it.
               </p>
             </>
           ),

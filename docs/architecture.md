@@ -35,8 +35,12 @@ Registered plugins:
 - Package defaults: `Blocks` (the primitives — text, image, link, button, video, map), `Columns`
   (the layout primitive, on every surface), `Layers`, `DataSources`, `CanvasViewport` (auto-fit),
   `General`.
-- App-added: `AssetManager`, `FontPicker`, and the four runtime blocks — `Cover`, `RSVP`,
-  `Wishes`, `Digital Gift` — each running on every surface via `environments`.
+- App-added: `AssetManager`, `FontPicker`, and the four original runtime blocks — `Cover`,
+  `RSVP`, `Wishes`, `Digital Gift` — each running on every surface via `environments`.
+- Five more section blocks, in `packages/editor/src/plugins/` rather than `apps/web`, because
+  `apps/web` has no vitest and these are worth unit-testing headlessly: `Countdown`, `Agenda`,
+  `Gallery`, `Location`, `Share`. Every role markup cannot express now has a block; the
+  presentational ones ship as seeded fragments instead.
 - Template editor only: `ContentFields`.
 
 **The panel groups by four declared categories** — Layout · Basic · Invitation sections · Content —
@@ -209,6 +213,8 @@ omits them — published invitations are unlisted-not-secret.
 - **Marketplace — blocks & packs:** `apps/api/src/collections/Blocks/` (`roles.ts`, `fragment-schema.ts`, `content-access.ts`, `listing.ts`, `endpoints/*`); `apps/api/src/utils/block-access.ts`; `collections/BlockPacks/`, `collections/BlockUsages/`; deep dive [`features/block-marketplace.md`](./features/block-marketplace.md)
 - **Block fragment (shared):** `packages/editor/src/blocks/{types,validate,serialize,deserialize}.ts` (+ `blocks.test.ts`, round-trips through a headless render); "Save as block" in `packages/editor/src/plugins/General/grapesjs-plugin.tsx`
 - **Block panel taxonomy:** `packages/editor/src/blocks/categories.ts` (the four categories + `JIT_CATEGORY_ID`), rendered by `packages/editor/src/plugins/Blocks/blocks-manager/index.tsx`. The marketplace Library panel is a separate renderer on a separate vocabulary — `blocks.role` — grouped in `BLOCK_ROLE_LABELS` key order by `plugins/block-library/use-block-library.ts`
+- **Date policy (shared):** `packages/editor/src/datetime/naive-datetime.ts` — a naive content-field date is stamped with the *event's* offset, not the viewer's ([ADR 0013](./decisions/0013-naive-dates-carry-an-event-offset.md)). Blocks carry inlined copies because a serialized `script` cannot import
+- **The binding fence:** `packages/editor/src/render/attribute-resolver.test.ts` — a resolver on a custom attribute works, and is destroyed by `attributes.class` on the same node. Pins the broken case on purpose
 - **Layout primitive:** `packages/editor/src/plugins/Columns/` (+ `columns.test.ts`). Children are the source of truth, `columns` is a trait that mirrors them, `grid-cols-N` is derived; it sets neither `srgGroup` nor the lock, because a container's parts are meant to be moved
 - **Marketplace — web:** `app/(public)/marketplace/`, `components/pages/marketplace/`, `components/pages/public/marketplace-data.ts`, `components/pages/panel/{use-template-dialog,marketplace-listing-card}.tsx`, `app/(auth)/(panel)/studio/earnings/`, `app/(auth)/(panel)/admin/marketplace/`
 - **Guests / RSVP / check-in:** `apps/api/src/collections/Guests/`; endpoints `Guests/endpoints/*` (mounted on `Invitations`); `apps/api/src/utils/rate-limit.ts`; pure modules `packages/editor/src/{guest-fields,guest-message}/` + `data-sources/reserved.ts`; panel `apps/web/components/pages/panel/guests/`; public `app/(public)/i/[slug]/` + `checkin/[code]/`; deep dive [`features/rsvp-guests.md`](./features/rsvp-guests.md)

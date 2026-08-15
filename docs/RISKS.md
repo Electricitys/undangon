@@ -189,6 +189,29 @@ own piece of work.
 
 ---
 
+### `BLOCK_ROLES` has no `share` value {#missing-share-role}
+
+`srg-comp-share-1` is a real section but satisfies no role, so **a generator cannot place it**. It
+could only claim `other`, and `RUNTIME_BLOCK_FOR_ROLE`'s contract is "a role in this map is never
+authored as markup" — which of a catch-all is a wrong claim. Adding a value costs a Postgres enum
+migration plus the versioned `_blocks_v` mirror (`apps/api/src/collections/Blocks/roles.ts`), so it
+is worth folding into a migration cut for another reason. Until then the gap is: designers can drop
+the block, the AI generator cannot.
+
+### An owner-placed embed talks to a third party directly {#owner-placed-embeds}
+
+A customer may put a map or a video on their page, and the guest's browser then contacts Google or
+YouTube itself — disclosing IP, user agent and referring origin. We send nothing, and such a party
+is **not a sub-processor**, so it is deliberately absent from `/sub-processors`.
+
+What contains it: the map is **click-to-load** by default and makes no request until a guest taps
+(asserted on the wire in `sections.e2e.spec.ts`); the video uses YouTube's no-cookie host; and
+neither is told the invitation's own address — the map via `referrerpolicy="no-referrer"`, the video
+via the browser's origin-only default. `/privacy-policy` §sharing had claimed data reached third
+parties in "only three ways", which was already false before this and is now corrected.
+
+**If `mapMode` is ever defaulted to `always`, those pages must change in the same commit.**
+
 ## Guests & wishes
 
 ### The wishes rate limiter is load-bearing, not a backstop {#wishes-rate-limit}

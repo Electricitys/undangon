@@ -1,6 +1,7 @@
 import {
   paletteProblems,
   runtimeBlockForRole,
+  RUNTIME_BLOCK_FOR_ROLE,
   type PaletteProblem,
 } from "@repo/editor/spec";
 import { CONTENT_FIELD_CONTROLS } from "@repo/editor/content-fields";
@@ -126,6 +127,17 @@ export type PlanResult = {
 };
 
 /**
+ * The section kinds a model must not author, read off the role map itself.
+ *
+ * Hardcoded as "Four kinds … cover, rsvp, wishes, gift" until the map grew to eight, at
+ * which point the prompt was quietly wrong and the model was being invited to write a
+ * countdown out of static markup. Derived now, so it cannot drift again.
+ */
+const PLACED_KINDS = Object.keys(RUNTIME_BLOCK_FOR_ROLE)
+  .map((role) => `\`${role}\``)
+  .join(", ");
+
+/**
  * Stage ② — the running order.
  *
  * The human review point. It is cheap, it is instant, and confirming the shape of
@@ -142,8 +154,8 @@ export const generateSectionPlan = async (
 You are producing a **running order** for one invitation page — top to bottom.
 No markup, no styling; just which sections exist, in what order, and why.
 
-Four kinds are **not authored** — they are existing interactive components that
-get placed whole, already styled and wired: \`cover\`, \`rsvp\`, \`wishes\`, \`gift\`.
+These kinds are **not authored** — they are existing interactive components that
+get placed whole, already styled and wired: ${PLACED_KINDS}.
 Include them where they belong and give them a heading; do not describe their
 insides.
 
