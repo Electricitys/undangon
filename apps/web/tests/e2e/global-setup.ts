@@ -324,6 +324,10 @@ const projectWithSections = () =>
       { type: "srg-comp-agenda-1" },
       { type: "srg-comp-location-1", address: "Hotel Mulia, Jakarta" },
       { type: "srg-comp-share-1" },
+      // The plain layout repeat, on this page rather than its own: it overlays nothing,
+      // and the assertion that matters is simply that a published page renders `count`
+      // copies — which is what catches a type missing from `runtime-plugins.ts`.
+      { type: "srg-comp-repeat-1", count: 3 },
     ],
     [
       {

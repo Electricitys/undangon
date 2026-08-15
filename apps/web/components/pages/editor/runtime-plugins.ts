@@ -4,6 +4,7 @@ import type { Plugin } from "@repo/editor/types/plugin";
 // it the barrel way breaks the build with "createContext in a Server Component".
 import { PluginVideoEmbed } from "@repo/editor/plugins/VideoEmbed";
 import { PluginColumns } from "@repo/editor/plugins/Columns";
+import { PluginRepeat } from "@repo/editor/plugins/Repeat";
 import { PluginCountdownBlock } from "@repo/editor/plugins/Countdown";
 import { PluginAgendaBlock } from "@repo/editor/plugins/Agenda";
 import { PluginGalleryBlock } from "@repo/editor/plugins/Gallery";
@@ -29,6 +30,10 @@ export const UNDANGON_RUNTIME_PLUGINS: Plugin[] = [
   // holding `{ type: "srg-comp-columns-1", columns: 3 }` would publish two cells
   // without it.
   PluginColumns, // environments: editor, preview, production
+  // The other layout primitive, and it needs `production` for the same reason: its
+  // `init` reconciles the row count against the `count` prop, so a saved
+  // `{ type: "srg-comp-repeat-1", count: 5 }` would publish as a bare div without it.
+  PluginRepeat, // environments: editor, preview, production
   PluginCoverBlock, // environments: editor, preview, production
   PluginRsvpBlock, // environments: editor, preview, production
   PluginWishesBlock, // environments: editor, preview, production

@@ -19,7 +19,7 @@ shipped default ([ADR 0010](./decisions/0010-sample-content-is-the-default.md)).
 
 | Capability | What exists in code |
 |---|---|
-| Visual invitation editor | GrapesJS + plugin system, unified `UserEditor` / `ResourceEditor`. Blocks panel groups by four declared categories — Layout · Basic · Invitation sections · Content |
+| Visual invitation editor | GrapesJS + plugin system, unified `UserEditor` / `ResourceEditor`. Blocks panel groups by four declared categories — Layout · Basic · Invitation sections · Content. Layout carries **Columns** (N independent cells) and **Repeat** (one template, N synced copies) |
 | Invitation section blocks | **Cover, RSVP, Wishes, Gift, Countdown, Agenda, Gallery, Location, Share** — nine, covering every role markup cannot express. Presentational roles (hero, story, quote, footer, divider, profiles) ship as **seeded marketplace fragments** rather than plugin code ([ADR 0012](./decisions/0012-runtime-sections-compose-with-repeats.md)) |
 | Templates (create + public/private) | visibility field, `category` enum, designer authoring |
 | Content fields (designer form → customer form) | reserved `content` data source, two-mode authoring panel (**Fields** declares, **Sample** fills in live), bind-to-field UI, render-time merge; a sample value *is* the shipped default, so a template starts a customer complete rather than blank |

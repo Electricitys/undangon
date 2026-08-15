@@ -10,6 +10,7 @@ import {
   withoutContentValues,
 } from "@repo/editor/content-fields";
 import { withoutGuestValues } from "@repo/editor/guest-fields";
+import { withoutRepeatCounts } from "@repo/editor/data-sources/repeat-counts";
 import { ProjectData } from "@repo/editor/components/Editor/provider";
 import {
   emptyFragment,
@@ -222,8 +223,13 @@ export const ResourceEditor: FC<ResourceEditorProps> = ({
       // that nothing ever read again: a designer editing those cells in the Data
       // Sources panel watched their work silently discarded. Now the stored record
       // is a pure function of the schema, so there is nothing to diverge.
+      // `withoutRepeatCounts` is unconditional too, and for a simpler reason than the
+      // other two: that source is a pure constant, so there is never a version of it
+      // worth storing. The next load puts it back.
       const data = withoutCollectionArtifacts(
-        withoutGuestValues(withoutContentValues(value.projectData)),
+        withoutRepeatCounts(
+          withoutGuestValues(withoutContentValues(value.projectData)),
+        ),
       );
 
       await mutateAsync({

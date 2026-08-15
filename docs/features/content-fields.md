@@ -146,6 +146,29 @@ on every row. `columnDefinition` in `repeat-blocks.ts` authors that shape, and
 `galleryRepeatDefinition` follows it. Pinned in `repeater-render.test.ts`, which asserts the
 per-row **props** differ, not just the HTML.
 
+### The template item cannot be deleted, and that is not just a GrapesJS default
+
+A `data-collection` holds **exactly one** `data-collection-item`. Every rendered row is a throwaway
+clone; `toJSON` serializes only that first child. Lose it and the block is dead permanently —
+`rebuildChildrenFromCollection` early-returns when `totalItems === children.length`, so zero of both
+never self-heals, and the next save emits `components: [undefined]`.
+
+GrapesJS does set `removable: false, draggable: false` on the item by default. That was not enough
+twice over: `copyable` is **not** in those defaults and inherits `true`, and the block-lock button's
+*unlock* branch handed `{ draggable: true, removable: true, copyable: true }` to every descendant —
+straight through the gallery's deliberately-unlocked grid and into the collection.
+
+So every item now goes through one builder, `blocks/collection-item.ts`, which sets all three
+explicitly; and `setSubtreeLocked` never unlocks a collection item while still descending into it,
+so the *container* is fixed and the row's contents stay editable.
+
+⚠️ `draggable` is **`false`, never a selector** like `'[data-gjs-type=data-collection]'`. A selector
+would correctly express "may only live inside a collection" — GrapesJS matches it against the
+prospective parent — but any *truthy* `draggable` re-enables the move toolbar button and makes
+`isSubtreeLocked` (which tests `=== false`) read a locked subtree as unlocked, so the first press of
+the lock button would *lock* instead of unlock. With one item per collection, "move within" means
+nothing anyway. → [ADR 0014](../decisions/0014-a-repeat-template-item-is-never-unlockable.md)
+
 ### And the mirror-image trap, for a *non*-`src` attribute
 
 A resolver on any other attribute — a countdown's `data-target-at`, an agenda row's

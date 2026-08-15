@@ -4,6 +4,7 @@ import { FC, useMemo } from "react";
 import { Editor, Plugin } from "@repo/editor";
 import { withContentValues } from "@repo/editor/content-fields";
 import { SAMPLE_GUEST, withGuestValues } from "@repo/editor/guest-fields";
+import { withRepeatCounts } from "@repo/editor/data-sources/repeat-counts";
 import { ProjectData } from "@repo/editor/components/Editor/provider";
 import { htmlToBase64 } from "@/components/hooks/html-to-base64";
 import { generateId } from "@repo/ui/lib/generate-id";
@@ -102,7 +103,11 @@ export const UserEditor: FC<EditorWrapperProps> = ({
     // designing — and without it the binding picker would have nothing to offer
     // and "Kepada {guest.values.greeting}" would lay out against an empty line.
     // It is stripped again on save; see `resource-editor.tsx`.
-    return withGuestValues(withContentValues(data, contentValues), SAMPLE_GUEST);
+    // The `repeat` source is a constant the plain Repeat block iterates — no user
+    // data, identical in every project, and stripped again on save.
+    return withRepeatCounts(
+      withGuestValues(withContentValues(data, contentValues), SAMPLE_GUEST),
+    );
   }, [title, projectData, contentValues]);
 
   // Snapshots the current project into an EditorSaveResult (with a thumbnail of

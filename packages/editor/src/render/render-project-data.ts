@@ -3,6 +3,7 @@ import { Plugin } from "../types/plugin";
 import { pluginsForEnv } from "../helper/plugins-for-env";
 import { withContentValues } from "../content-fields";
 import { withGuestValues, type GuestValues } from "../guest-fields";
+import { withRepeatCounts } from "../data-sources/repeat-counts";
 import { HEADLESS_RENDER_OPTIONS } from "../components/Editor/constants/default-options";
 import { mirrorRulesForRenamedIds, withUniqueIds } from "./repeat-row-ids";
 
@@ -42,9 +43,14 @@ export function renderProjectData(
   },
 ): RenderResult {
   const editor = grapesjs.init({
-    projectData: withGuestValues(
-      withContentValues(projectData, opts.contentValues),
-      opts.guest,
+    // `withRepeatCounts` outermost, and unconditional: it is a constant the plain
+    // Repeat block iterates, and it has to be *in* `projectData` — the `dataSources`
+    // init option alone is reset by the load, which resolves every repeat to one row.
+    projectData: withRepeatCounts(
+      withGuestValues(
+        withContentValues(projectData, opts.contentValues),
+        opts.guest,
+      ),
     ),
     headless: true,
     plugins: pluginsForEnv(opts.plugins, opts.env).map((p) => p.plugin!),

@@ -17,6 +17,10 @@
       "./src/components/*.tsx",
       "./src/components/*.ts"
     ],
+    "./data-sources/*": [
+      "./src/data-sources/*.ts",
+      "./src/data-sources/*.tsx"
+    ],
     "./hooks/*": "./src/hooks/*.ts",
     "./plugins": "./src/plugins/index.ts",
     "./plugins/*": [

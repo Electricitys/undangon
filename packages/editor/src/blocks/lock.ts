@@ -48,6 +48,8 @@
 
 import type { ComponentDefinition } from "./types";
 
+import { isCollectionItem } from "./collection-item";
+
 /**
  * Marks a component as a **group boundary**: it shows as a single row in the
  * Layers panel, and it is where {@link lockDefinitions} stops descending.
@@ -221,6 +223,11 @@ export const closestGroupBoundary = <T>(component: T): T | null => {
 export const isSubtreeLocked = (root: unknown): boolean => {
   for (const child of childComponents(root)) {
     if (isGroupBoundary(child)) continue;
+    // A collection item is *always* `draggable: false` — see `collection-item.ts`. It
+    // therefore says nothing about whether the block is locked, and answering from it
+    // would make every repeat-bearing block report "locked" for ever, so the button
+    // would offer to unlock something already unlocked.
+    if (isCollectionItem(child)) continue;
     return (child as ComponentLike).get("draggable") === false;
   }
   return true;
@@ -246,7 +253,33 @@ export const setSubtreeLocked = (root: unknown, locked: boolean): void => {
   const walk = (parent: unknown) => {
     for (const child of childComponents(parent)) {
       if (isGroupBoundary(child)) continue;
-      (child as ComponentLike).set?.({ ...props });
+
+      /**
+       * ⚠️ **A collection's template item is never unlocked.**
+       *
+       * This is the one exception to "an unlock is the designer's to make", and it is
+       * here because the accident it prevents is unrecoverable rather than merely
+       * annoying. A `data-collection` holds exactly one item; delete it and the block is
+       * dead permanently — `rebuildChildrenFromCollection` early-returns when
+       * `totalItems === children.length`, so zero of both never self-heals, and the next
+       * save emits `components: [undefined]`.
+       *
+       * Without this the protection was one click from gone: the unlock branch handed
+       * `{ draggable: true, removable: true, copyable: true }` to every descendant, and
+       * the gallery's grid is deliberately unlocked, so the walk went straight through it
+       * into the collection.
+       *
+       * The walk still **descends** — the row's contents stay editable, which is the
+       * whole point of protecting the container rather than the subtree.
+       *
+       * Second-order benefit: this walk also reaches the rendered clone rows, and only
+       * `locked`, `layerable` and `__data_values` are per-instance symbol overrides — so
+       * writes to a clone propagate back to the template. Skipping items removes that
+       * path too.
+       */
+      (child as ComponentLike).set?.(
+        isCollectionItem(child) ? { ...LOCK_PROPS } : { ...props },
+      );
       walk(child);
     }
   };

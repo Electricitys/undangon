@@ -240,6 +240,84 @@ describe("the live-component side: closest / isSubtreeLocked / setSubtreeLocked"
   });
 });
 
+/**
+ * ⚠️ The regression that matters most in this file.
+ *
+ * A `data-collection` holds exactly one template item, and losing it is unrecoverable —
+ * the collection never self-heals and the next save emits `components: [undefined]`.
+ * GrapesJS defends the item with `removable: false, draggable: false` defaults, but
+ * `setSubtreeLocked(root, false)` used to hand `{ draggable: true, removable: true,
+ * copyable: true }` to **every** descendant. The gallery's grid is deliberately unlocked,
+ * so that walk went straight through it into the collection, and the block-lock button
+ * sits on every selection inside a block.
+ *
+ * Without these assertions the fix is one tidy-up away from silently reverting, and the
+ * symptom would be a customer's gallery going blank days later.
+ */
+describe("a collection item is never unlocked", () => {
+  /** A gallery-shaped tree: locked heading, unlocked grid, a collection inside it. */
+  const gallery = () => {
+    const bound = cmp({ name: "photo", draggable: false, removable: false });
+    const item = cmp(
+      { name: "item", type: "data-collection-item", draggable: false, removable: false, copyable: false },
+      [bound],
+    );
+    const collection = cmp({ name: "collection", type: "data-collection" }, [item]);
+    const grid = cmp({ name: "grid", draggable: true, removable: true }, [collection]);
+    const heading = cmp({ name: "heading", draggable: false, removable: false });
+    const root = cmp({ name: "gallery", [SRG_GROUP_PROP]: true }, [heading, grid]);
+    return { root, grid, collection, item, bound, heading };
+  };
+
+  it("keeps the item fixed when the block is unlocked", () => {
+    const { root, item } = gallery();
+
+    setSubtreeLocked(root, false);
+
+    expect(item.get("removable")).toBe(false);
+    expect(item.get("draggable")).toBe(false);
+    expect(item.get("copyable")).toBe(false);
+  });
+
+  it("still unlocks everything else, including the item's own contents", () => {
+    // The scope is the *container*, not the subtree: a designer must still be able to
+    // restructure the row — add a caption, reorder the bound fields.
+    const { root, grid, heading, bound } = gallery();
+
+    setSubtreeLocked(root, false);
+
+    expect(grid.get("removable")).toBe(true);
+    expect(heading.get("removable")).toBe(true);
+    expect(bound.get("removable")).toBe(true);
+  });
+
+  it("locks the item along with everything else when locking", () => {
+    const { root, item, bound } = gallery();
+
+    setSubtreeLocked(root, false);
+    setSubtreeLocked(root, true);
+
+    expect(item.get("removable")).toBe(false);
+    expect(bound.get("removable")).toBe(false);
+  });
+
+  it("reads the lock state past a collection item rather than from it", () => {
+    /**
+     * An item is *always* `draggable: false`, so answering from one would make every
+     * repeat-bearing block report "locked" for ever — and the button would offer to
+     * unlock something already unlocked.
+     */
+    const item = cmp({ type: "data-collection-item", draggable: false });
+    const sibling = cmp({ name: "sibling", draggable: true });
+    const root = cmp({ [SRG_GROUP_PROP]: true }, [item, sibling]);
+
+    expect(isSubtreeLocked(root)).toBe(false);
+
+    sibling.set({ draggable: false });
+    expect(isSubtreeLocked(root)).toBe(true);
+  });
+});
+
 describe("assertNoHtmlStringsInPages", () => {
   const frames = (component: unknown) => [
     { id: "home", name: "Home", frames: [{ id: "frame", component }] },

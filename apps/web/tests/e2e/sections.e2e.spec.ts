@@ -30,11 +30,28 @@ test.describe("Invitation sections", () => {
     await expect(page.locator('[data-agenda="calendar"]').first()).toBeAttached();
     await expect(page.locator('[data-loc="map"]')).toBeAttached();
     await expect(page.locator('[data-share="copy"]')).toBeAttached();
+    await expect(page.locator(".srg-repeat-layout")).toBeAttached();
 
     // No binding token survived to the page.
     const html = await page.content();
     expect(html).not.toContain("content.values");
     expect(html).not.toContain("{{");
+  });
+
+  test.describe("Repeat", () => {
+    test("publishes `count` copies of its one template", async ({ page }) => {
+      /**
+       * The saved document holds a single template item plus a number — `toJSON` on a
+       * collection emits only `firstChild`. So three copies on the page prove the type
+       * was registered for `production` and its `init` reconciled them; a type missing
+       * from `runtime-plugins.ts` degrades to a bare div with no error anywhere.
+       */
+      await page.goto(`/i/${sections.slug}`);
+
+      const repeat = page.locator(".srg-repeat-layout");
+      await expect(repeat).toBeAttached();
+      await expect(repeat.locator(".srg-repeat-item")).toHaveCount(3);
+    });
   });
 
   test.describe("Countdown", () => {

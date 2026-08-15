@@ -33,7 +33,7 @@ server-safe `runtime-plugins.ts`.
 Registered plugins:
 
 - Package defaults: `Blocks` (the primitives — text, image, link, button, video, map), `Columns`
-  (the layout primitive, on every surface), `Layers`, `DataSources`, `CanvasViewport` (auto-fit),
+  and `Repeat` (the two layout primitives, both on every surface), `Layers`, `DataSources`, `CanvasViewport` (auto-fit),
   `General`.
 - App-added: `AssetManager`, `FontPicker`, and the four original runtime blocks — `Cover`,
   `RSVP`, `Wishes`, `Digital Gift` — each running on every surface via `environments`.
@@ -215,7 +215,8 @@ omits them — published invitations are unlisted-not-secret.
 - **Block panel taxonomy:** `packages/editor/src/blocks/categories.ts` (the four categories + `JIT_CATEGORY_ID`), rendered by `packages/editor/src/plugins/Blocks/blocks-manager/index.tsx`. The marketplace Library panel is a separate renderer on a separate vocabulary — `blocks.role` — grouped in `BLOCK_ROLE_LABELS` key order by `plugins/block-library/use-block-library.ts`
 - **Date policy (shared):** `packages/editor/src/datetime/naive-datetime.ts` — a naive content-field date is stamped with the *event's* offset, not the viewer's ([ADR 0013](./decisions/0013-naive-dates-carry-an-event-offset.md)). Blocks carry inlined copies because a serialized `script` cannot import
 - **The binding fence:** `packages/editor/src/render/attribute-resolver.test.ts` — a resolver on a custom attribute works, and is destroyed by `attributes.class` on the same node. Pins the broken case on purpose
-- **Layout primitive:** `packages/editor/src/plugins/Columns/` (+ `columns.test.ts`). Children are the source of truth, `columns` is a trait that mirrors them, `grid-cols-N` is derived; it sets neither `srgGroup` nor the lock, because a container's parts are meant to be moved
+- **Layout primitives:** `packages/editor/src/plugins/Columns/` (N independent cells) and `packages/editor/src/plugins/Repeat/` (one template, N symbol-instance copies, counted by a trait that repoints the reserved `repeat` data source)
+- **The repeat item guarantee:** `packages/editor/src/blocks/collection-item.ts` — one builder, three props, and `lock.ts` refusing to hand them back ([ADR 0014](./decisions/0014-a-repeat-template-item-is-never-unlockable.md)) (+ `columns.test.ts`). Children are the source of truth, `columns` is a trait that mirrors them, `grid-cols-N` is derived; it sets neither `srgGroup` nor the lock, because a container's parts are meant to be moved
 - **Marketplace — web:** `app/(public)/marketplace/`, `components/pages/marketplace/`, `components/pages/public/marketplace-data.ts`, `components/pages/panel/{use-template-dialog,marketplace-listing-card}.tsx`, `app/(auth)/(panel)/studio/earnings/`, `app/(auth)/(panel)/admin/marketplace/`
 - **Guests / RSVP / check-in:** `apps/api/src/collections/Guests/`; endpoints `Guests/endpoints/*` (mounted on `Invitations`); `apps/api/src/utils/rate-limit.ts`; pure modules `packages/editor/src/{guest-fields,guest-message}/` + `data-sources/reserved.ts`; panel `apps/web/components/pages/panel/guests/`; public `app/(public)/i/[slug]/` + `checkin/[code]/`; deep dive [`features/rsvp-guests.md`](./features/rsvp-guests.md)
 - **Wishes:** `apps/api/src/collections/Wishes/`; `Wishes/endpoints/wishes-public.ts`; block + panel in `apps/web`; deep dive [`features/guestbook-wishes.md`](./features/guestbook-wishes.md)

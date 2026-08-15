@@ -8,13 +8,25 @@ import {
   contentFieldPath,
   readContentFields,
 } from "../../../../content-fields";
+import { contentFieldNameFromPath } from "../../../../plugins/ContentFields/repeat-blocks";
 import {
-  contentFieldNameFromPath,
-  DATA_COLLECTION_TYPE,
-} from "../../../../plugins/ContentFields/repeat-blocks";
+  COLLECTION_SOURCE_TRAIT,
+  isCollection,
+} from "../../../../blocks/collection-item";
 
-/** Traits that can carry a binding, and how each is written. */
-export type BindableTrait = "content" | "src";
+/**
+ * Traits that can carry a binding, and how each is written.
+ *
+ * `collection` is the odd one: it does not live on a prop at all, but on the
+ * `dataResolver.dataSource` of a repeater. It is here rather than behind a bespoke
+ * dropdown so there is **one** way to express "this comes from a data source" — the same
+ * button, the same picker, the same list of real paths. A parallel control listing only
+ * content fields could never offer any other source, and two affordances for one concept
+ * is the drift this codebase keeps being bitten by.
+ */
+export type BindableTrait = "content" | "src" | "collection";
+
+
 
 const DATA_VARIABLE = "data-variable";
 
@@ -151,7 +163,11 @@ const collectEnclosingRepeats = (
   const scopes: RepeatScope[] = [];
 
   for (let node = selected?.parent(); node; node = node.parent()) {
-    if (node.get("type") !== DATA_COLLECTION_TYPE) continue;
+    // `isCollection`, not `type === DATA_COLLECTION_TYPE`: the plain Repeat block
+    // *extends* that type, so an equality check skipped it entirely — a designer who
+    // pointed one at a content field was offered no columns to bind to, with nothing to
+    // say why. See `blocks/collection-item.ts`.
+    if (!isCollection(node)) continue;
 
     const resolver = node.get("dataResolver") as
       | { collectionId?: string; dataSource?: { path?: string } }
@@ -215,8 +231,18 @@ export function useContentBinding(traitName: string) {
   const editor = useEditor();
   const selected = editor.getSelected();
 
+  /**
+   * Which kind of binding this trait carries, if any.
+   *
+   * The collection case is gated on the **component** as well as the trait name, so an
+   * unrelated trait that happens to be called `source` never picks up a bind button.
+   */
   const bindable: BindableTrait | null =
-    traitName === "content" || traitName === "src" ? traitName : null;
+    traitName === "content" || traitName === "src"
+      ? traitName
+      : traitName === COLLECTION_SOURCE_TRAIT && isCollection(selected)
+        ? "collection"
+        : null;
 
   const [bound, setBound] = useState<BoundState>(null);
   const [sources, setSources] = useState<BindableSource[]>([]);
@@ -227,6 +253,18 @@ export function useContentBinding(traitName: string) {
     if (!selected || !bindable) return null;
     // Public typed API, rather than the private `__data_values` reach-in the
     // style binding uses.
+    if (bindable === "collection") {
+      const resolver = (
+        selected.get("dataResolver") as
+          | { dataSource?: { type?: string; path?: string } }
+          | undefined
+      )?.dataSource;
+      if (!resolver || resolver.type !== DATA_VARIABLE) return null;
+      const path = resolver.path;
+      if (typeof path !== "string" || !path) return null;
+      return { path, label: labelForPath(path), key: bindKey({ path }) };
+    }
+
     const resolvers = selected.dataResolverWatchers.getValueOrResolver("props");
     // The attribute fallback is for **legacy documents only**: repeat images
     // used to carry their resolver there. `normalizeProjectData` migrates those
@@ -302,7 +340,8 @@ export function useContentBinding(traitName: string) {
     (resolver: Record<string, unknown>, next: BoundState) => {
       if (!selected || !bindable) return;
 
-      if (bindable === "content") applyTextBinding(selected, resolver);
+      if (bindable === "collection") applyCollectionBinding(selected, resolver);
+      else if (bindable === "content") applyTextBinding(selected, resolver);
       else applyImageBinding(selected, resolver);
 
       setBound(next);
@@ -358,6 +397,16 @@ export function useContentBinding(traitName: string) {
   const clear = useCallback(() => {
     if (!selected || !bindable) return;
 
+    if (bindable === "collection") {
+      // Back to layout mode. The block's own `change:dataResolver` handling repoints at
+      // the counts source, so clearing a binding restores a working repeat rather than
+      // leaving a collection pointed at nothing.
+      selected.set("source", "" as never);
+      setBound(null);
+      editor.trigger("component:update", selected);
+      return;
+    }
+
     if (bindable === "content") {
       // A plain-string `set` is what drops the resolver listener — the same
       // mechanism that made `editable: true` unsafe while bound.
@@ -411,4 +460,30 @@ function applyTextBinding(cmp: Component, resolver: object) {
 function applyImageBinding(cmp: Component, resolver: object) {
   cmp.removeAttributes("src");
   cmp.set("src", resolver as never);
+}
+
+/**
+ * Points a repeater at a data-source path.
+ *
+ * Unlike the other two this writes no prop: a collection iterates
+ * `dataResolver.dataSource`, and GrapesJS rebuilds its rows off `change:dataResolver`.
+ *
+ * The **`collectionId` becomes the bound field's name**, which is not cosmetic — it is
+ * what `collectEnclosingRepeats` matches on to offer that field's columns to the row's
+ * children, and what a `currentItem` resolver names. Without it the rows would render and
+ * nothing inside them could be bound.
+ *
+ * `source` is set alongside so the block's own handler knows it is bound and stops
+ * treating `count` as authoritative; setting it here rather than letting the block infer
+ * it keeps one writer for the whole switch.
+ */
+function applyCollectionBinding(cmp: Component, resolver: object) {
+  const path = (resolver as { path?: string }).path ?? "";
+  const fieldName = contentFieldNameFromPath(path) ?? path;
+
+  cmp.set("source", fieldName as never);
+  cmp.set("dataResolver", {
+    collectionId: fieldName,
+    dataSource: { type: DATA_VARIABLE, path },
+  } as never);
 }

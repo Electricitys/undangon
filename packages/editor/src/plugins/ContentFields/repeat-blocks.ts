@@ -66,9 +66,17 @@ import {
   GALLERY_ITEM_CLASS,
   gallerySectionComponents,
 } from "../Gallery/definitions";
+// The one builder every collection item goes through, so the three props that keep a
+// template from being deleted cannot be forgotten by one call site. In `blocks/` rather
+// than in a plugin, because all three repeaters need it and two of them must not import
+// each other.
+import {
+  DATA_COLLECTION_ITEM_TYPE,
+  DATA_COLLECTION_TYPE,
+  repeatItemDefinition,
+} from "../../blocks/collection-item";
 
-export const DATA_COLLECTION_TYPE = "data-collection";
-export const DATA_COLLECTION_ITEM_TYPE = "data-collection-item";
+export { DATA_COLLECTION_TYPE, DATA_COLLECTION_ITEM_TYPE };
 const DATA_VARIABLE_TYPE = "data-variable";
 
 /** Prefix for the Blocks-panel entries this module owns, so it can clean up. */
@@ -242,14 +250,8 @@ export const galleryRepeatDefinition = (
       dataSource: { type: DATA_VARIABLE_TYPE, path: contentFieldPath(field.name) },
     },
     components: [
-      {
-        type: DATA_COLLECTION_ITEM_TYPE,
-        name: field.itemLabel || "Foto",
-        // `data-gallery="item"` is what the lightbox script enumerates. It is on the
-        // template item, and every clone inherits it because rows share one
-        // `attributes` object.
-        attributes: { "data-gallery": "item", class: [REPEAT_ITEM_CLASS, GALLERY_ITEM_CLASS] },
-        components: [
+      repeatItemDefinition(
+        [
           // The resolver goes in the `src` PROP, never `attributes.src`:
           // `getAttrToHTML` overwrites `attr.src` from the prop, so an
           // attribute-bound image publishes the placeholder SVG on every row.
@@ -267,7 +269,17 @@ export const galleryRepeatDefinition = (
               ]
             : []),
         ],
-      },
+        {
+          name: field.itemLabel || "Foto",
+          // `data-gallery="item"` is what the lightbox script enumerates. It is on the
+          // template item, and every clone inherits it because rows share one
+          // `attributes` object.
+          attributes: {
+            "data-gallery": "item",
+            class: [REPEAT_ITEM_CLASS, GALLERY_ITEM_CLASS],
+          },
+        },
+      ),
     ],
   };
 };

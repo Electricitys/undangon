@@ -8,6 +8,7 @@ import type {
 } from "./types";
 import { BLOCK_FRAGMENT_VERSION, fontNames } from "./types";
 import { assertNoHtmlStrings, InvalidFragmentError } from "./validate";
+import { COLLECTION_TYPES } from "./collection-item";
 
 /**
  * Turning a selection on the canvas into a portable, sellable block.
@@ -49,8 +50,15 @@ const tokensOf = (selector: string): SelectorToken[] => {
   return tokens;
 };
 
-/** GrapesJS' repeater. Its live tree holds N rows; its JSON holds one template. */
-const DATA_COLLECTION_TYPE = "data-collection";
+/**
+ * Every repeater type. Their live trees hold N rows; their JSON holds one template.
+ *
+ * `srg-comp-repeat-1` is the plain layout repeat, which `extend`s `data-collection` —
+ * so it would have slipped past a `type === "data-collection"` string comparison **by
+ * accident** rather than by decision. Naming it here is that decision; see
+ * `assertNoCollections` for which half of the reasoning still applies to it.
+ */
+
 
 /** Every component in the subtree, in `toJSON()` order. */
 const flatten = (component: Component): Component[] => {
@@ -79,9 +87,21 @@ const flatten = (component: Component): Component[] => {
  * Half-supporting this would ship a block that is broken in two ways a designer
  * cannot see from their own canvas. Refusing names the limit where the designer
  * can still do something about it.
+ *
+ * ## The plain layout repeat is refused too, on reason 1 alone
+ *
+ * `srg-comp-repeat-1` iterates the reserved `repeat` source, which is injected into
+ * every project — so **reason 2 does not apply to it**: the buyer's path resolves
+ * fine. Reason 1 does, unchanged and on its own sufficient: its template item's
+ * `selectorsAdd` styling is still wiped the moment a second row renders, so a sold
+ * one would look right at count 1 and lose its styling at 2.
+ *
+ * Recorded because the asymmetry invites exactly one wrong inference — "the binding
+ * problem is solved, so this one is sellable" — and the type extends
+ * `data-collection`, so a string comparison would have let it through silently.
  */
 const assertNoCollections = (nodes: Component[]): void => {
-  const found = nodes.find((node) => node.get("type") === DATA_COLLECTION_TYPE);
+  const found = nodes.find((node) => COLLECTION_TYPES.has(String(node.get("type"))));
   if (!found) return;
 
   throw new InvalidFragmentError(

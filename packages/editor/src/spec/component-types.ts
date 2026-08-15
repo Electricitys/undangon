@@ -56,12 +56,13 @@ export const BUILTIN_COMPONENT_TYPES = [
  * whole gift section, locked, with its traits and defaults. Nothing needs to know
  * their internals, and nothing should try to author them by hand.
  *
- * Two are exceptions in kind. `srg-comp-columns-1` is a layout primitive rather than a
- * section, and belongs here for the same reason as the rest: its `init` reconciles cells
- * against the `columns` prop, so `{ "type": "srg-comp-columns-1", "columns": 3 }` renders
- * three cells only where the type is registered. `srg-comp-share-1` is a section but
- * satisfies no `blocks.role`. Both are therefore absent from `RUNTIME_BLOCK_FOR_ROLE`
- * below — see the note under it.
+ * Three are exceptions in kind. `srg-comp-columns-1` and `srg-comp-repeat-1` are layout
+ * primitives rather than sections, and belong here for the same reason as the rest: each
+ * one's `init` reconciles its children against a prop, so
+ * `{ "type": "srg-comp-columns-1", "columns": 3 }` renders three cells — and
+ * `{ "type": "srg-comp-repeat-1", "count": 5 }` five rows — only where the type is
+ * registered. `srg-comp-share-1` is a section but satisfies no `blocks.role`. All three
+ * are therefore absent from `RUNTIME_BLOCK_FOR_ROLE` below — see the note under it.
  */
 export const RUNTIME_BLOCK_TYPES = [
   "srg-comp-cover-1",
@@ -75,6 +76,7 @@ export const RUNTIME_BLOCK_TYPES = [
   "srg-comp-location-1",
   "srg-comp-share-1",
   "srg-comp-columns-1",
+  "srg-comp-repeat-1",
 ] as const;
 
 /**
@@ -116,9 +118,9 @@ export const RUNTIME_BLOCK_FOR_ROLE: Readonly<
 };
 
 /**
- * Three runtime types satisfy **no** section role, each for its own reason:
+ * Four runtime types satisfy **no** section role, each for its own reason:
  *
- * - `srg-comp-columns-1` — a layout primitive, not a section.
+ * - `srg-comp-columns-1`, `srg-comp-repeat-1` — layout primitives, not sections.
  * - `srg-comp-gift-account-1` — a nested child of the gift section.
  * - `srg-comp-share-1` — it would have to claim `other`, and `other` is a **catch-all**:
  *   mapping it would forbid a generator from ever authoring *any* other-role section as

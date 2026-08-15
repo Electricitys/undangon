@@ -525,3 +525,76 @@ Retired along the way: `srg-map-1`, which shipped an always-on Google embed and 
 not be bound. And a real bug in `slugFromPath`, shared by the wishes and RSVP blocks — it took the
 *last* path segment, so on `/i/<slug>/preview` it returned `"preview"` and every request built from
 it silently 404'd.
+
+## 2026-08-14 · A repeat for layout, and a template item one click from deletion
+
+Two requests, and the second named a bug that was already there.
+
+**The repeat.** The only way to get one was to declare a repeater *content field* first, so there
+was no way to express "this card, five times" as structure. `Columns` is not the same thing: it
+gives N *independent* cells, where a repeat gives N copies of **one** item that all follow when you
+edit it.
+
+Three mechanisms were measured and two died. A literal `[{},{},{}]` as the `dataSource` yields
+nothing — `listDataSourceItems` reads only `dataSource.path`, so no path means zero rows *and* a
+`display:none` baked onto the template. `endIndex` cannot invent a count either; it is clamped by
+`Math.min(actualItemCount - 1, …)`, so it only shrinks a window that already exists. What works is
+`extend: "data-collection"` plus a `count` trait that **repoints the path** at a reserved `repeat`
+source holding `n1 … n12` — arrays of that many empty objects, of which only `length` is ever read.
+
+Extending rather than writing a fresh type is what buys the thing that matters: rows are symbol
+instances of the template (`firstChild.clone({ symbol: true, symbolInv: true })`, GrapesJS's own
+doing), so one edit reaches all four copies — measured 4/4 — with no symbol code of our own. It also
+inherits the forced `droppable: false` and `toJSON → firstChild`, so a saved document is one template
+plus a number rather than N copies.
+
+A trap on the way in: **the `dataSources` init option alone does nothing.** Loading a `projectData`
+with no `dataSources` key resets it, the path resolves to nothing, and every repeat renders a single
+row — silently. The source has to be injected *into* `projectData`, which is what the existing
+`guest` helpers already do, and stripped again on save because it is a constant.
+
+**The item.** A `data-collection` holds exactly one `data-collection-item`; every row is a clone and
+`toJSON` keeps only that first child. Delete it and the block is dead *permanently* —
+`rebuildChildrenFromCollection` early-returns when `totalItems === children.length`, so zero of both
+never self-heals and the next save emits `components: [undefined]`.
+
+GrapesJS does defend it, with `removable: false, draggable: false` defaults. That was not enough
+twice: `copyable` is **not** among them and inherits `true`, and — the real finding —
+`setSubtreeLocked(root, false)` handed `{ draggable: true, removable: true, copyable: true }` to
+every non-boundary descendant. The gallery's grid is deliberately unlocked, so the walk went straight
+through it into the collection, and the block-lock button sits on every selection inside a block. One
+click, and the template was deletable.
+
+So the item is now the **one exception to the lock system**: `setSubtreeLocked` applies the lock
+props in *both* directions while still descending, so the container is fixed and the row's contents
+stay editable. That inconsistency is deliberate — elsewhere an unlock is a recoverable authoring
+decision; here it is one click from an unrecoverable one. The regression is pinned, and verified by
+reverting the fix and watching the test fail.
+
+**And then it grew a second mode.** The same block binds to a data source, which makes it the *base*
+of a repeater rather than a layout-only toy: drop one, style the item, bind it when a field exists.
+The first attempt was a bespoke dropdown of declared repeater fields — built, and thrown away. It
+could only ever offer `content`, and it was a *second* way to say "this comes from a data source"
+when the product already had a bind button on every bindable trait. Riding that picker instead means
+real data-source paths, so any source binds; and `bindOnly` makes the input read-only, which answers
+the objection `repeat-blocks.ts` raised against a generic repeater control — an unresolvable field
+name renders empty with no error anywhere — more strongly than the dropdown had, because there is no
+text input to mistype into. Binding the row's children to columns needed no new code at all: the
+picker already resolves an enclosing collection to a field and offers its columns; it just had to
+stop comparing `type === "data-collection"`, which is now one shared set instead of three copies.
+
+One more silent bug came out of that. Rewriting a descendant's binding when the source changes reads
+`get("content")` in the obvious version — and that returns the **resolved value**, not the resolver,
+so the code type-checked, ran, and rewrote nothing. `dataResolverWatchers.getValueOrResolver("props")`
+is the way back to the definition. A test caught it, twice over: first the assertion, then the
+implementation underneath it.
+
+Three smaller things fell out. `isSubtreeLocked` had to *skip* collection items when reading, since
+an item is always `draggable: false` and answering from one would make every repeat-bearing block
+report "locked" for ever. `draggable` stayed `false` rather than becoming a selector — a selector
+would correctly say "only inside a collection", but any truthy value re-enables the move button and
+makes a locked subtree read as unlocked. And `assertNoCollections` had to name the new type
+explicitly: it compared `type === "data-collection"` by string, and `srg-comp-repeat-1` *extends*
+that type, so it would have become sellable **by accident** — sellable being wrong here for one of
+the guard's two reasons (its `selectorsAdd` styling is still wiped at the second row) but not the
+other (the reserved source is injected everywhere, so a buyer's path resolves fine).
