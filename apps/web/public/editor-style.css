@@ -1,13 +1,14 @@
-[data-gjs-type]:empty:not(.empty):after {
-  content: "Empty block. Drag something here";
-  text-align: center;
-  height: 100%;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  color: #777;
-  background-color: #eee;
-  padding: 8px;
-  font-size: 12px;
-  pointer-events: none;
-}
+/*
+ * Canvas-only stylesheet, linked from `canvas.styles` in
+ * `@repo/editor`'s `components/Editor/constants/default-options.ts`.
+ *
+ * The empty-block rule that used to live here has moved into
+ * `@repo/editor`'s `plugins/EmptyState/empty-state-css.ts`, and is mounted via
+ * `canvasCss` instead. It had to move: the selectors and the attributes the
+ * plugin stamps have to agree, and they cannot do that across a package
+ * boundary. `canvasCss` is also re-written into the frame on every render,
+ * which a linked stylesheet is not guaranteed to survive.
+ *
+ * Anything genuinely document-level — a font face, a reset the canvas needs and
+ * the published page does not — still belongs here.
+ */

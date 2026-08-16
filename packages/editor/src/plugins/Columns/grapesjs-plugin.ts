@@ -124,7 +124,18 @@ const cellDefinition = (): ComponentDefinition => ({
   // Explicit rather than inherited: accepting content is the entire job.
   droppable: true,
   resizable: CELL_RESIZER,
-  attributes: { class: [CELL_CLASS, "h-20"] },
+  /**
+   * No `h-20`. It was here so a freshly dropped cell was tall enough to see and
+   * click, which is an **authoring** problem — and it solved it by shipping 80px
+   * of phantom height into every published page, on a cell the designer may well
+   * have left empty on purpose.
+   *
+   * `PluginEmptyState` reserves that height in the canvas instead, from
+   * `canvasCss`, where it cannot reach a published page. Cells in documents saved
+   * before this keep their `h-20`: it was baked into the stored class list at drop
+   * time and nothing migrates it.
+   */
+  attributes: { class: [CELL_CLASS] },
 });
 
 const clampColumns = (value: unknown): number => {

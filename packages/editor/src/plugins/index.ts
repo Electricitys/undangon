@@ -3,6 +3,7 @@ export { PluginLayers } from "./Layers";
 export { PluginDataSources } from "./DataSources";
 export { PluginContentFields } from "./ContentFields";
 export { PluginCanvasViewport } from "./CanvasViewport";
+export { PluginEmptyState } from "./EmptyState";
 export {
   PluginAnimation,
   ANIM_PREVIEW_COMMAND,

@@ -750,3 +750,43 @@ image and the `noindex` on personalised links is untouched.
 The remaining hole is now precisely one: a generated template still persists with neither image,
 because the generator never opens an editor. Everything else either snapshots on save or has a
 picker. That one needs a headless render — the piece nothing in the repo has yet.
+
+## 2026-08-16 · An empty box you can see, and one that knows when to stay quiet
+
+The editor's answer to an empty container was a single rule in `apps/web/public/editor-style.css`:
+`[data-gjs-type]:empty:not(.empty):after` with a fixed sentence and `height: 100%`. It had never
+really worked. `height: 100%` on a pseudo-element resolves against a parent with no intrinsic
+height, so it measured **0px** — the label only ever appeared on boxes that were already tall. The
+workaround was sitting two files away: `cellDefinition()` hardcoded `h-20` on every column cell, an
+authoring fix that shipped 80px of phantom height into every published page.
+
+`:empty` was also answering the wrong question. It is true of `<hr>`, `<br>`, `<img>`, and of every
+spacer and background-only div, so all of them got the sentence and the only way out was an
+undiscoverable `.empty` class. At three columns deep the canvas read as a wall of identical grey
+paragraphs.
+
+What the editors this is measured against — Webflow, Framer, Elementor, Notion — actually do is
+narrower than "write something in the box": reserve space so the target is clickable, draw a
+hairline rather than prose at rest, escalate to a label on hover or selection, light everything up
+during a drag, and leave leaves alone. GrapesJS already ships the outline layer
+(`.gjs-dashed *[data-gjs-highlightable]`, behind the Outline button), so the gap was only the
+reserved height and a contextual label.
+
+`PluginEmptyState` stamps `data-srg-empty="<copy>"` through `getEl().setAttribute` — **never**
+`addClass` or `addAttributes`, the same discipline `Animation` keeps for `data-anim-state`. A model
+write would land in the saved JSON, the published HTML, the SelectorManager and the undo stack: one
+history entry per hover. The price of staying in the DOM is that `ComponentView.updateAttributes`
+calls `__clearAttributes()`, which strips **every** attribute before re-applying the model's — so the
+flush is a microtask, not a direct write, because the view listens to the same model change we do and
+would otherwise erase us a moment later.
+
+Two things only the browser could settle. **A `textnode`'s `getEl()` is a DOM `Text`** — connected,
+element-shaped enough to pass an existence check, and with no `removeAttribute`, so it threw instead
+of being skipped; the guard is `nodeType === 1`. And the first cut put the hairline on the
+*collapsed* attribute, reasoning that a box with height needs no drawing. An empty grid cell
+stretches to its filled sibling's height: tall, and still showing nothing at all. Height and
+visibility are different questions, so the hairline moved to every empty target and `min-height`
+stayed with the measured-short ones.
+
+`h-20` is gone from new cells. Documents saved before this keep theirs — it was baked into the stored
+class list at drop time and nothing migrates it.

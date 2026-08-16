@@ -9,6 +9,7 @@ import {
   PluginDataSources,
   PluginLayers,
   PluginCanvasViewport,
+  PluginEmptyState,
   PluginGeneral,
 } from "@repo/editor/plugins";
 
@@ -19,6 +20,7 @@ export const DEFAULT_EDITOR_PLUGINS = [
   PluginCanvasViewport,
   PluginGeneral,
   PluginAnimation,
+  PluginEmptyState,
 ];
 
 export const Editor: FC<PropsWithChildren<EditorProps>> = ({

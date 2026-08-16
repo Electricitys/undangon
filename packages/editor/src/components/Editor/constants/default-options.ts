@@ -1,6 +1,9 @@
 import { EditorConfig } from "grapesjs";
 import { buildAnimationCss } from "../../../animation/animation-css";
 import { PRESETS } from "../../../animation/vocabulary";
+// The CSS module directly, never `plugins/EmptyState` — that barrel pulls in the
+// GrapesJS init fn, and this file is on the headless render path.
+import { EMPTY_STATE_CSS } from "../../../plugins/EmptyState/empty-state-css";
 import { DEFAULT_UNDANGON_STYLE_MANAGER_CONFIG } from "./default-undangon-style-manager-config";
 
 /**
@@ -24,7 +27,10 @@ const CANVAS_ANIMATION_CSS = buildAnimationCss(
 );
 
 export const DEFAULT_EDITOR_OPTIONS: EditorConfig = {
-  canvasCss: CANVAS_ANIMATION_CSS,
+  // Both sheets ride here for the same reason, and both are absent from
+  // `HEADLESS_RENDER_OPTIONS` — which is what keeps either of them off a
+  // published page.
+  canvasCss: `${CANVAS_ANIMATION_CSS}\n${EMPTY_STATE_CSS}`,
   storageManager: false,
   selectorManager: { componentFirst: true },
   assetManager: {
