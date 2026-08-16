@@ -1,6 +1,7 @@
 import { ReactElement } from "react";
 import { fetchPublicDoc } from "@/components/pages/public/public-doc";
 import { renderPublicProject } from "@/components/pages/public/render-public-project";
+import { SITE_URL } from "@/components/pages/legal/legal-meta";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 120;
@@ -24,10 +25,26 @@ export async function generateMetadata({ params, searchParams }: Props) {
   }
 
   const addressed = Boolean(guestCode((await searchParams).to));
+  const description = doc.description || `You are invited to ${doc.title}`;
 
   return {
     title: `${doc.title} - Undangon`,
-    description: doc.description || `You are invited to ${doc.title}`,
+    description,
+    // The picture a chat app draws when this link is pasted — which is how an
+    // invitation is actually delivered. The API already resolved cover-then-
+    // snapshot; absolute because Open Graph consumers do not resolve relative
+    // URLs. Identical for an addressed link and a bare one: it carries no guest
+    // data, so there is nothing here for `?to=` to leak.
+    ...(doc.shareImageUrl
+      ? {
+          openGraph: {
+            title: doc.title ?? "Undangon",
+            description,
+            type: "website",
+            images: [{ url: `${SITE_URL}${doc.shareImageUrl}` }],
+          },
+        }
+      : {}),
     // A personalised URL carries somebody's guest code, which is a capability:
     // whoever holds it can read that guest's name and answer on their behalf. It
     // must never end up in an index. `app/robots.ts` already disallows `/i/`, so

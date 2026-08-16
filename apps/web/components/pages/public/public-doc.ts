@@ -17,6 +17,12 @@ export type PublicDoc = {
    * `resolveWatermark` so the renderer never has to know what a plan is.
    */
   watermark?: boolean;
+  /**
+   * Invitations only, and derived: the chosen cover or the canvas snapshot,
+   * flattened to a relative path by the API. Feeds `og:image` — see the note in
+   * `utils/public-doc-handler.ts` on why the raw upload is not exposed.
+   */
+  shareImageUrl?: string | null;
   updatedAt?: string;
 };
 

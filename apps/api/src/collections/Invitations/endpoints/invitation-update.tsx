@@ -15,6 +15,9 @@ const dataSchema = z.object({
   title: z.string().optional(),
   description: z.string().optional(),
   slug: z.string().optional(),
+  /** The customer's chosen share image, as an id. `null` clears it. */
+  coverAsset: z.union([z.string(), z.number(), z.null()]).optional(),
+  /** Base64 canvas snapshot, turned into a `media-thumbnails` row below. */
   thumbnailAsset: z.string().optional(),
   assets: z.array(z.number()).optional(),
   contentValues: z.record(z.string(), z.unknown()).optional(),
@@ -131,6 +134,12 @@ export const InvitationUpdateByIdHandler: PayloadHandler = async (req) => {
       ...(data.title !== undefined && { title: data.title }),
       ...(data.description !== undefined && { description: data.description }),
       ...(data.slug !== undefined && { slug: data.slug }),
+      // `null` is a meaningful value here, not an omission — it clears the
+      // chosen cover and drops the invitation back to its canvas snapshot. So
+      // this tests `!== undefined` and must not be shortened to a truthy check.
+      ...(data.coverAsset !== undefined && {
+        coverAsset: data.coverAsset === null ? null : Number(data.coverAsset),
+      }),
       ...(data.assets !== undefined && { assets: data.assets as any }),
       ...(data.contentValues !== undefined && { contentValues: data.contentValues }),
       ...(data.data !== undefined && { data: data.data }),

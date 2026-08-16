@@ -265,7 +265,6 @@ export const ResourceEditor: FC<ResourceEditorProps> = ({
   const editor = (
     <UserEditor
       title={record.title}
-      slug={record.slug as string}
       projectData={
         {
           ...((config.toProjectData

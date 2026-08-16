@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { useCustom, useGetIdentity, useOne, useUpdate } from "@refinedev/core";
 import { useParams } from "next/navigation";
 import { useDocumentTitle } from "@refinedev/nextjs-router/pages";
@@ -19,7 +18,6 @@ import {
 import { Input } from "@repo/ui/components/ui/input";
 import { Label } from "@repo/ui/components/ui/label";
 import { Textarea } from "@repo/ui/components/ui/textarea";
-import { AspectRatio } from "@repo/ui/components/ui/aspect-ratio";
 import { Badge } from "@repo/ui/components/ui/badge";
 import {
   Select,
@@ -38,6 +36,7 @@ import {
   blockRoleLabel,
 } from "@/components/constants";
 import { useOrigin } from "@/components/hooks/use-hostname";
+import { CoverImageField } from "@/components/pages/panel/cover-image-field";
 import type { EntitlementsResponse } from "@/components/pages/panel/billing/types";
 import type { Block, Media, User } from "@/components/providers/payload-types";
 
@@ -64,6 +63,16 @@ export default function BlockEdit() {
   const [description, setDescription] = useState("");
   const [role, setRole] = useState("other");
   const [visibility, setVisibility] = useState("private");
+  /**
+   * The whole `Media` when we have it, because picking an image has to show it
+   * straight away and an id on its own carries no URL.
+   *
+   * A bare id is still accepted, and that is the point: were this narrowed to
+   * `Media | null`, a record that ever came back at depth 0 would seed `null`
+   * here and the next Save would send `coverAsset: null` — silently deleting a
+   * cover the user never touched.
+   */
+  const [cover, setCover] = useState<Media | number | null>(null);
 
   useEffect(() => {
     if (!record) return;
@@ -71,6 +80,7 @@ export default function BlockEdit() {
     setDescription(record.description ?? "");
     setRole(record.role ?? "other");
     setVisibility(record.visibility ?? "private");
+    setCover((record.coverAsset as Media | number | null) ?? null);
   }, [record]);
 
   const block = record;
@@ -88,18 +98,19 @@ export default function BlockEdit() {
 
   const isDesigner = (user?.roles ?? []).some((r) => DESIGNER_ROLES.includes(r ?? ""));
 
-  const cover = (block?.thumbnailAsset ?? block?.coverAsset) as Media | null;
-  const coverUrl =
-    cover && typeof cover === "object"
-      ? `${origin}${cover.thumbnailURL ?? cover.url}`
-      : null;
-
   const save = async () => {
     try {
       await update({
         resource: "blocks",
         id,
-        values: { title, description, role },
+        // `null` clears the relationship, dropping the block back to its
+        // automatic canvas snapshot.
+        values: {
+          title,
+          description,
+          role,
+          coverAsset: (typeof cover === "object" ? cover?.id : cover) ?? null,
+        },
         successNotification: false,
         errorNotification: false,
       });
@@ -162,26 +173,15 @@ export default function BlockEdit() {
           </CardHeader>
 
           <CardContent className="space-y-4">
-            <AspectRatio
+            <CoverImageField
+              cover={cover}
+              thumbnail={block?.thumbnailAsset}
+              onChange={setCover}
+              alt={block?.title ?? "Block preview"}
+              origin={origin}
               ratio={16 / 9}
-              className="bg-muted relative overflow-hidden rounded-md border"
-            >
-              {coverUrl ? (
-                <Image
-                  src={coverUrl}
-                  alt=""
-                  fill
-                  sizes="720px"
-                  className="object-contain"
-                  unoptimized
-                />
-              ) : (
-                <div className="text-muted-foreground flex h-full flex-col items-center justify-center gap-2 text-sm">
-                  <ShapesIcon className="size-6" />
-                  Open the block in the editor and save once to get a preview.
-                </div>
-              )}
-            </AspectRatio>
+              emptyHint="Save the block from the editor to get a snapshot, or choose a cover."
+            />
 
             <div className="space-y-1.5">
               <Label htmlFor="title">Name</Label>

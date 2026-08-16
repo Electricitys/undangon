@@ -808,6 +808,7 @@ export interface Invitation {
     | boolean
     | null;
   assets?: (number | Media)[] | null;
+  coverAsset?: (number | null) | Media;
   thumbnailAsset?: (number | null) | MediaThumbnail;
   data?:
     | {
@@ -1302,6 +1303,7 @@ export interface InvitationsSelect<T extends boolean = true> {
   template?: T;
   contentValues?: T;
   assets?: T;
+  coverAsset?: T;
   thumbnailAsset?: T;
   data?: T;
   meta?: T;

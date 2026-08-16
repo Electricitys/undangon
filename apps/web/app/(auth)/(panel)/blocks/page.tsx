@@ -21,7 +21,8 @@ import {
 } from "@repo/ui/components/ui/empty";
 import { blockRoleLabel, formatPrice } from "@/components/constants";
 import { useOrigin } from "@/components/hooks/use-hostname";
-import type { Block, Media } from "@/components/providers/payload-types";
+import type { Block } from "@/components/providers/payload-types";
+import { previewUrlOf } from "@/components/utils/preview-image";
 
 /**
  * The space's saved blocks.
@@ -50,12 +51,7 @@ export default function BlockList() {
     pagination: { pageSize: 60 },
   });
 
-  const imageOf = (block: Block): string | null => {
-    const asset = (block.thumbnailAsset ?? block.coverAsset) as Media | null;
-    if (!asset || typeof asset !== "object") return null;
-    const path = asset.thumbnailURL ?? asset.url;
-    return path ? `${origin}${path}` : null;
-  };
+  const imageOf = (block: Block): string | null => previewUrlOf(block, origin);
 
   return (
     <ListView>

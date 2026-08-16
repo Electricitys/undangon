@@ -5,10 +5,12 @@ import { authNormalize } from '@/utils/user-normalize'
 import { OwnerField } from '@/fields/owner-field'
 
 /**
- * Machine-generated canvas thumbnails for templates and invitations — written by
- * the `update-template` / `update-invitation` endpoints, never by a user
- * directly. Kept separate from `media` on purpose: these are derived artefacts
- * and must not show up in the asset library.
+ * Machine-generated canvas thumbnails for templates, invitations and blocks —
+ * written by the `update-template` / `update-invitation` / `update-block`
+ * endpoints, never by a user directly. Kept separate from `media` on purpose:
+ * these are derived artefacts, they must not show up in the asset library, and
+ * they do not count against a team's storage quota. A *chosen* cover image is
+ * an ordinary `media` upload and does count.
  *
  * They are still *read* anonymously (the catalog and public pages render them),
  * so the static-file branch mirrors `canReadMedia`.

@@ -113,6 +113,31 @@ export const resolveWatermark = async (
   }
 }
 
+/**
+ * The image a link preview should show: the chosen cover, else the canvas
+ * snapshot. Same precedence as everywhere else — see
+ * `apps/api/src/marketplace/projection.ts`.
+ *
+ * Emitted as a bare relative path rather than the populated upload, because the
+ * whitelist this feeds exists to keep `owner`, `team` and the rest of a `Media`
+ * row out of an anonymous response. A URL is all a link preview needs.
+ *
+ * Note the image is not a secret and does not have to be: an invitation is
+ * unlisted, not private, and this is the picture its owner is pasting into a
+ * chat. No guest data is involved, so a `?to=` link and a bare link share one.
+ */
+export const resolveShareImage = (
+  doc: Record<string, unknown>,
+): { shareImageUrl: string | null } => {
+  const pathOf = (asset: unknown): string | null => {
+    if (!asset || typeof asset !== 'object') return null
+    const media = asset as { url?: string | null; thumbnailURL?: string | null }
+    return media.url ?? media.thumbnailURL ?? null
+  }
+
+  return { shareImageUrl: pathOf(doc.coverAsset) ?? pathOf(doc.thumbnailAsset) }
+}
+
 /** An invitation goes live when the editor publishes it (`data.state`). */
 export const isInvitationPublished = (doc: Record<string, unknown>): boolean =>
   (doc.data as { state?: string } | undefined)?.state === 'production'

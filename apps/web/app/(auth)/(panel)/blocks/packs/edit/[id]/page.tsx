@@ -32,8 +32,14 @@ import {
 } from "@/components/pages/panel/marketplace-listing-card";
 import { blockRoleLabel, formatPrice } from "@/components/constants";
 import { useSpace } from "@/components/providers/space-provider";
+import { useOrigin } from "@/components/hooks/use-hostname";
+import { CoverImageField } from "@/components/pages/panel/cover-image-field";
 import type { EntitlementsResponse } from "@/components/pages/panel/billing/types";
-import type { Block, BlockPack } from "@/components/providers/payload-types";
+import type {
+  Block,
+  BlockPack,
+  Media,
+} from "@/components/providers/payload-types";
 
 const relId = (value: unknown): number | null =>
   typeof value === "object" && value !== null
@@ -50,6 +56,7 @@ const relId = (value: unknown): number | null =>
 export default function BlockPackEdit() {
   const params = useParams();
   const id = params?.id as string;
+  const origin = useOrigin();
   const { activeTeamId } = useSpace();
   useDocumentTitle("Block pack");
 
@@ -80,6 +87,17 @@ export default function BlockPackEdit() {
   const [description, setDescription] = useState("");
   const [visibility, setVisibility] = useState("private");
   const [members, setMembers] = useState<number[]>([]);
+  /**
+   * The whole `Media` when we have it, so picking an image shows it immediately
+   * — an id on its own carries no URL. A bare id is still accepted, so a record
+   * that came back at depth 0 cannot seed `null` here and have the next Save
+   * silently delete a cover nobody touched.
+   *
+   * A pack is the one sellable thing with **no** canvas snapshot to fall back
+   * on: it has no editor and no page, so `packSubmissionProblems` requires this
+   * cover and nothing else can satisfy it.
+   */
+  const [cover, setCover] = useState<Media | number | null>(null);
 
   useEffect(() => {
     if (!pack) return;
@@ -87,6 +105,7 @@ export default function BlockPackEdit() {
     setDescription(pack.description ?? "");
     setVisibility(pack.visibility ?? "private");
     setMembers((pack.blocks ?? []).map(relId).filter((v): v is number => v != null));
+    setCover((pack.coverAsset as Media | number | null) ?? null);
   }, [pack]);
 
   const save = async () => {
@@ -94,7 +113,12 @@ export default function BlockPackEdit() {
       await update({
         resource: "block-packs",
         id,
-        values: { title, description, blocks: members },
+        values: {
+          title,
+          description,
+          blocks: members,
+          coverAsset: (typeof cover === "object" ? cover?.id : cover) ?? null,
+        },
         successNotification: false,
         errorNotification: false,
       });
@@ -142,6 +166,16 @@ export default function BlockPackEdit() {
             <CardDescription>{members.length} blocks in this pack</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
+            <CoverImageField
+              cover={cover}
+              thumbnail={null}
+              onChange={setCover}
+              alt={pack?.title ?? "Pack cover"}
+              origin={origin}
+              ratio={16 / 9}
+              emptyHint="A pack has no page of its own, so this cover is the whole shop window — and it is required before you can list one."
+            />
+
             <div className="space-y-1.5">
               <Label htmlFor="title">Name</Label>
               <Input

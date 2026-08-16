@@ -7,7 +7,6 @@ import { SAMPLE_GUEST, withGuestValues } from "@repo/editor/guest-fields";
 import { withRepeatCounts } from "@repo/editor/data-sources/repeat-counts";
 import { ProjectData } from "@repo/editor/components/Editor/provider";
 import { htmlToBase64 } from "@/components/hooks/html-to-base64";
-import { generateId } from "@repo/ui/lib/generate-id";
 import { type Editor as GjsEditor } from "grapesjs";
 import {
   UNDANGON_EDITOR_PLUGINS,
@@ -31,7 +30,6 @@ export type EditorSaveResult = {
 
 type EditorWrapperProps = {
   title: string;
-  slug: string;
   projectData: Partial<ProjectData>;
   /** Plugin set for this resource; defaults to the shared editor set. */
   plugins?: Plugin[];
@@ -51,7 +49,6 @@ export const UserEditor: FC<EditorWrapperProps> = ({
   onPreview,
 
   title,
-  slug,
   projectData,
   plugins,
   contentValues,
@@ -136,11 +133,10 @@ export const UserEditor: FC<EditorWrapperProps> = ({
     // canvas render (flat colour, large uniform areas, crisp text) WebP at 0.8 is
     // typically 50-70% smaller than that.
     //
-    // The server derives the stored filename from this data URL's mime prefix
-    // (`base64ToFileBuffer` → `extForMime`), so the extension here only has to
-    // agree with `mime`; it is never what lands on disk.
+    // Nothing is passed for the filename: the server names the row itself from
+    // this data URL's mime prefix (`base64ToFileBuffer` → `extForMime`), so a
+    // name invented here would never reach disk.
     const fileBase64 = await htmlToBase64(html, {
-      filename: `${slug}_thumbnail_${generateId()}.webp`,
       mime: "image/webp",
       quality: 0.8,
     });

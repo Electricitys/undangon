@@ -34,7 +34,6 @@ import {
 import type {
   Block,
   BlockPack,
-  Media,
   Template,
 } from "@/components/providers/payload-types";
 import {
@@ -44,6 +43,7 @@ import {
 } from "@/components/constants";
 import { relationLabelOrDash } from "@/components/pages/panel/relation-label";
 import { useOrigin } from "@/components/hooks/use-hostname";
+import { previewUrlOf } from "@/components/utils/preview-image";
 
 dayjs.extend(relativeTime);
 
@@ -197,10 +197,7 @@ export default function AdminMarketplacePage() {
         ) : (
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {templates.map((template) => {
-              const thumbnail = (template.thumbnailAsset ??
-                template.coverAsset) as Media | null;
-              const thumbnailPath = thumbnail?.thumbnailURL ?? thumbnail?.url;
-              const thumbnailUrl = thumbnailPath ? `${origin}${thumbnailPath}` : null;
+              const thumbnailUrl = previewUrlOf(template, origin);
               const model = template.listing?.model ?? "free";
               // The one line that genuinely differs per kind. A block has no
               // page to open, so its cover above *is* the review — which is

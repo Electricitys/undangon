@@ -94,7 +94,13 @@ export const toMarketplaceListing = (
   description: item.description ?? null,
   category: item.category ?? null,
   role: item.role ?? null,
-  thumbnailUrl: uploadUrl(item.thumbnailAsset) ?? uploadUrl(item.coverAsset),
+  // Cover first, snapshot second. `coverAsset` is a deliberate upload and
+  // `thumbnailAsset` is a machine screenshot of the canvas, so a designer who
+  // takes the trouble to choose a shop image has to out-rank the automatic one —
+  // otherwise the upload silently does nothing. This is the single place the
+  // precedence is decided for every public surface; the panel's own copy of the
+  // rule lives in `apps/web/components/utils/preview-image.ts`.
+  thumbnailUrl: uploadUrl(item.coverAsset) ?? uploadUrl(item.thumbnailAsset),
   coverUrl: uploadUrl(item.coverAsset),
   model: item.listing?.model ?? 'free',
   priceCents: item.listing?.priceCents ?? 0,

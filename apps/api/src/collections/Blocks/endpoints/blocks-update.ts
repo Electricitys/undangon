@@ -25,7 +25,8 @@ const dataSchema = z.object({
   description: z.string().max(2000).optional(),
   slug: z.string().optional(),
   role: z.enum(BLOCK_ROLES).optional(),
-  coverAsset: z.union([z.string(), z.number()]).optional(),
+  /** The designer's chosen shop image, as an id. `null` clears it. */
+  coverAsset: z.union([z.string(), z.number(), z.null()]).optional(),
   /** Base64 canvas snapshot, turned into a `media-thumbnails` row below. */
   thumbnailAsset: z.string().optional(),
   // `visibility` is deliberately absent: this is the editor's save path, and a
@@ -130,7 +131,11 @@ export const BlocksUpdateByIdHandler: PayloadHandler = async (req) => {
         ...(data.description !== undefined && { description: data.description }),
         ...(data.slug !== undefined && { slug: data.slug }),
         ...(data.role !== undefined && { role: data.role }),
-        ...(data.coverAsset !== undefined && { coverAsset: Number(data.coverAsset) }),
+        // `null` clears the cover rather than meaning "unspecified" — and it has
+        // to be handled before `Number()`, which would turn it into 0.
+        ...(data.coverAsset !== undefined && {
+          coverAsset: data.coverAsset === null ? null : Number(data.coverAsset),
+        }),
         ...(data.content !== undefined && { content: data.content }),
         ...(data.meta !== undefined && { meta: data.meta }),
         ...(data.tags !== undefined && { tags: data.tags }),

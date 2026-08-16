@@ -707,3 +707,46 @@ accept knowingly": the [stored XSS on `contentValues`](./RISKS.md#content-values
 lets a customer run script in every guest's browser on our own origin, and
 [`keys` having no access rule at all](./RISKS.md#keys-access). Neither is caused by this change.
 Both are the sort of thing a launch checklist exists to stop, and neither was on it.
+
+## 2026-08-16 · A block gets a face, and an upload finally outranks a screenshot
+
+A block saved from the editor had no picture. Everywhere one was wanted — the sidebar tile, the
+`/blocks` grid, the admin review queue, the public marketplace card — it drew a `ShapesIcon` or a
+`placehold.co` "No preview yet". For a block that is worse than for a template, because a block has
+no page of its own: the image *is* the listing.
+
+The interesting part was how little was missing. `blocks.thumbnailAsset` existed. The save endpoint
+already decoded a base64 canvas snapshot into a `media-thumbnails` row. `blocks.coverAsset` existed
+and the listing validator already **required** one. Three things had simply never been connected.
+
+**`save-block-dialog.tsx` sent `{ content: fragment }` and nothing else.** The live GrapesJS
+`Component` was in scope and `htmlToBase64` already knew how to rasterise a subtree — the standalone
+block editor had been minting thumbnails this way all along. So a block only had a picture if the
+designer separately reopened it and saved, which is what the edit page's own empty state told them
+to do. It now snapshots the selected element at save time, and *fails soft*: a canvas that will not
+rasterise costs a picture, never the design.
+
+**`coverAsset` had no UI at all.** `grep coverAsset apps/web` returned reads only. The listing
+validator was demanding something no screen could supply — and packs, which have no canvas snapshot
+to fall back on, were therefore **unlistable through the product**. One `CoverImageField` over the
+existing `AssetBrowser` fixed all four collections. It is a near-twin of `form-input/asset-picker.tsx`
+and deliberately not merged with it: that one stores `media.url`, because content-field values get
+written straight into an `img src` by the headless renderer, while an upload relationship wants
+`media.id`. Only one of those can be right per field.
+
+**And the precedence was backwards.** `thumbnailAsset ?? coverAsset`, in the marketplace projection
+and repeated inline in four panel screens. A designer who took the trouble to choose a shop image
+would have watched a screenshot outrank it — the upload would have changed nothing visible, so the
+field may as well not have existed. Cover now wins, stated once server-side in
+`marketplace/projection.ts` and once in the panel's `utils/preview-image.ts`.
+
+Invitations got the field too, for a different reason: not a shop window but the picture WhatsApp
+draws when the link is pasted, which is how an invitation is actually delivered. That meant adding
+`shareImageUrl` to the anonymous public endpoint — as a **derived path**, through the `augment` slot
+rather than the field whitelist, so the populated `Media` row (owner, team, tags) never reaches an
+anonymous caller. It carries no guest data, so an addressed `?to=` link and a bare one share one
+image and the `noindex` on personalised links is untouched.
+
+The remaining hole is now precisely one: a generated template still persists with neither image,
+because the generator never opens an editor. Everything else either snapshots on save or has a
+picker. That one needs a headless render — the piece nothing in the repo has yet.

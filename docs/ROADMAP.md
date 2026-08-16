@@ -26,8 +26,12 @@ it an operator tool rather than a CLI experiment:
   endpoints for templates and blocks but not on plain collection *create*, so an authenticated
   caller can still plant an unrenderable tree. A collection-level `beforeChange` on templates,
   blocks and invitations closes it. This is the top functional gap the generator exposed.
-- **A thumbnail for persisted templates.** A generated template has no `coverAsset`/`thumbnailAsset`,
-  so it renders an empty card anywhere the catalog shows one. First thing to hit once one is published.
+- **A thumbnail for persisted templates.** Still open, and now the *only* place this gap remains:
+  every other route to a template, block or pack either snapshots the canvas on save or offers a
+  cover picker, but the generator writes its template without opening an editor — so it has neither
+  `coverAsset` nor `thumbnailAsset` and renders an empty card wherever the catalog shows one. A
+  person can set a cover by hand on `/templates/edit/[id]`; generating one needs a headless render,
+  which is the piece nothing else in the repo has. First thing to hit once one is published.
 - **A repair loop for stage ①.** Sections repair themselves; a failing palette only reports and
   exits. The contrast messages are already written to be handed back to a model — but the palette
   has passed AA unprompted on every real run, so this is hardening against an unobserved failure.

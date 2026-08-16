@@ -7,6 +7,7 @@ import { useCreate, useCustomMutation } from "@refinedev/core";
 import { toast } from "sonner";
 import { serializeBlock, InvalidFragmentError } from "@repo/editor/blocks";
 import { BLOCK_SAVE_REQUEST_EVENT } from "@repo/editor/plugins";
+import { htmlToBase64 } from "@/components/hooks/html-to-base64";
 import { Button } from "@repo/ui/components/ui/button";
 import {
   Dialog,
@@ -28,6 +29,44 @@ import {
 } from "@repo/ui/components/ui/select";
 import { BLOCK_ROLE_LABELS } from "@/components/constants";
 import { useSpace } from "@/components/providers/space-provider";
+
+/**
+ * Rasterises the selected section into a WebP data URL for `thumbnailAsset`.
+ *
+ * A block is the one sellable thing with no page of its own, so this snapshot is
+ * the whole shop window — the sidebar tile, the `/blocks` grid, the review queue
+ * and the marketplace card all render it, and `blockSubmissionProblems` refuses
+ * to list a block that has neither this nor a chosen cover.
+ *
+ * Returns `undefined` rather than throwing: a block that saves without a picture
+ * is a cosmetic problem the designer can fix by opening it and saving again, and
+ * a design lost to a canvas quirk is not.
+ */
+const snapshotOf = async (component: Component): Promise<string | undefined> => {
+  const el = component.getEl();
+  if (!el) return undefined;
+
+  try {
+    return await htmlToBase64(el, {
+      // Matches the full-canvas thumbnail in `editor.tsx` — WebP at an explicit
+      // 0.8, because this rides to the server base64-encoded inside a JSON body.
+      mime: "image/webp",
+      quality: 0.8,
+      // The component is selected at this moment by construction (that is how
+      // the toolbar button was reached), and GrapesJS marks selection with a
+      // class *inside* the canvas iframe. Left alone, the snapshot of a single
+      // block is mostly selection outline.
+      onclone: (_document, clone) => {
+        clone.classList.remove("gjs-selected", "gjs-hovered");
+        clone
+          .querySelectorAll(".gjs-selected, .gjs-hovered")
+          .forEach((node) => node.classList.remove("gjs-selected", "gjs-hovered"));
+      },
+    });
+  } catch {
+    return undefined;
+  }
+};
 
 const slugish = (value: string): string =>
   value
@@ -100,11 +139,18 @@ export const SaveBlockDialog = () => {
       const fragment = serializeBlock(editor, component, {
         namespace: slugish(block.slug || title),
       });
+      const thumbnail = await snapshotOf(component);
 
       await update({
         method: "patch",
         url: `/blocks/update-block/${block.id}`,
-        values: { content: fragment },
+        values: {
+          content: fragment,
+          // Omitted rather than sent empty when the snapshot failed — the
+          // endpoint treats an absent key as "leave it alone", and there is
+          // nothing here worth overwriting a good thumbnail with.
+          ...(thumbnail ? { thumbnailAsset: thumbnail } : {}),
+        },
         successNotification: false,
         errorNotification: false,
       });

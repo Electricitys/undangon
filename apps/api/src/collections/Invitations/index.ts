@@ -6,6 +6,7 @@ import { attachTeamBeforeChange } from '@/utils/attach-team-hook'
 import {
   createPublicDocHandler,
   isInvitationPublished,
+  resolveShareImage,
   resolveWatermark,
 } from '@/utils/public-doc-handler'
 import { InvitationUpdateByIdHandler } from './endpoints/invitation-update'
@@ -101,6 +102,15 @@ export const Invitations: CollectionConfig = {
       relationTo: 'media',
       hasMany: true,
       defaultValue: [],
+    },
+    {
+      // The customer's chosen share image. An invitation is not sold, so unlike
+      // a template or a block this is not a shop window — it is what WhatsApp
+      // draws when the link is pasted, and what the panel shows instead of the
+      // canvas snapshot. Falls back to `thumbnailAsset` when unset.
+      name: 'coverAsset',
+      type: 'upload',
+      relationTo: 'media',
     },
     {
       name: 'thumbnailAsset',
@@ -238,11 +248,17 @@ export const Invitations: CollectionConfig = {
       // `GET /teams/:id/entitlements`, because a badge that appears only in
       // production is the same preview/production divergence `contentValues`
       // once caused.
+      // `shareImageUrl` is derived too — the cover or the snapshot, flattened to
+      // a path so the populated `Media` row (owner, team, tags) never reaches an
+      // anonymous caller. It is what `/i/[slug]` puts in `og:image`.
       handler: createPublicDocHandler(
         'invitations',
         isInvitationPublished,
         ['contentValues'],
-        resolveWatermark,
+        async (doc, req) => ({
+          ...(await resolveWatermark(doc, req)),
+          ...resolveShareImage(doc),
+        }),
       ),
     },
   ],

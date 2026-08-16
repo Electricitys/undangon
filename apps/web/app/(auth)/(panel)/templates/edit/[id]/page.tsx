@@ -17,7 +17,6 @@ import {
   EditView,
   EditViewHeader,
 } from "@/components/refine-ui/views/edit-view";
-import { AspectRatio } from "@repo/ui/components/ui/aspect-ratio";
 import { Badge } from "@repo/ui/components/ui/badge";
 import {
   Card,
@@ -38,7 +37,7 @@ import {
   TabsList,
   TabsTrigger,
 } from "@repo/ui/components/ui/tabs";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   Media,
   Team,
@@ -65,6 +64,7 @@ import { RecordMetaCard } from "@/components/pages/panel/record-meta-card";
 import { StickySaveBar } from "@/components/pages/panel/sticky-save-bar";
 import { getTemplateStatus } from "@/components/pages/panel/record-status";
 import { useUnsavedChangesGuard } from "@/components/pages/panel/use-unsaved-changes-guard";
+import { CoverImageField } from "@/components/pages/panel/cover-image-field";
 import { PreviewButton } from "./preview-button";
 import { GoToButton } from "./goto-button";
 
@@ -75,6 +75,14 @@ const templateSchema = z.object({
   description: z.string().optional(),
   slug: z.string().readonly(),
   tags: z.array(z.string()),
+  /**
+   * The `coverAsset` relationship, held as the id the column stores.
+   *
+   * Named apart from `coverAsset` on purpose: the record keeps the *populated*
+   * upload under that key so the sidebar can draw the picture, and a form field
+   * of the same name would be seeded with a whole `Media` where a number belongs.
+   */
+  coverAssetId: z.number().nullable(),
 });
 
 type TemplateFormData = z.infer<typeof templateSchema>;
@@ -86,6 +94,7 @@ const EMPTY_FORM: TemplateFormData = {
   slug: "",
   description: "",
   tags: [],
+  coverAssetId: null,
 };
 
 /**
@@ -103,6 +112,12 @@ const normalizeTemplate = (record: BaseRecord) => ({
   slug: record.slug || "",
   description: record.description || "",
   tags: record.tags || [],
+  // Flattened beside the untouched `coverAsset`, which stays populated for the
+  // sidebar's preview. Depth-1 gives an object; a lower depth gives a bare id.
+  coverAssetId:
+    (typeof record.coverAsset === "object"
+      ? (record.coverAsset?.id as number | undefined)
+      : (record.coverAsset as number | undefined)) ?? null,
 });
 
 const toFormValues = (record?: BaseRecord): TemplateFormData =>
@@ -114,6 +129,7 @@ const toFormValues = (record?: BaseRecord): TemplateFormData =>
         slug: record.slug,
         description: record.description,
         tags: record.tags,
+        coverAssetId: record.coverAssetId ?? null,
       }
     : EMPTY_FORM;
 
@@ -149,6 +165,7 @@ export default function TemplateEditPage() {
           title: true,
           category: true,
           visibility: true,
+          coverAsset: true,
           thumbnailAsset: true,
           description: true,
           slug: true,
@@ -194,15 +211,26 @@ export default function TemplateEditPage() {
     [record?.data],
   );
 
-  const thumbnailUrl = useMemo(() => {
-    const serverOrigin = new URL(apiUrl).origin;
-    if (!record?.thumbnailAsset) return undefined;
-    return `${serverOrigin}${((record.thumbnailAsset || {}) as unknown as Media).url}`;
-  }, [record, apiUrl]);
+  const serverOrigin = useMemo(() => new URL(apiUrl).origin, [apiUrl]);
+
+  // The picked image is held locally so the preview updates on click; the id
+  // that actually gets saved lives in the form, which is what makes choosing a
+  // cover mark the page dirty and light up the save bar.
+  const [pickedCover, setPickedCover] = useState<Media | null>(null);
+  const coverAssetId = form.watch("coverAssetId");
+  const coverDoc =
+    coverAssetId == null
+      ? null
+      : pickedCover?.id === coverAssetId
+        ? pickedCover
+        : ((record?.coverAsset ?? coverAssetId) as Media | number);
 
   useUnsavedChangesGuard(form.formState.isDirty);
 
   const handleSubmit = (values: TemplateFormData) => {
+    // `onFinish` is typed to the *form's* shape, and one field does not share a
+    // name with its column: the form holds `coverAssetId`, the document holds
+    // `coverAsset`. The cast is the width of that one rename.
     onFinish({
       title: values.title,
       category: values.category,
@@ -210,7 +238,9 @@ export default function TemplateEditPage() {
       slug: values.slug,
       description: values.description,
       tags: values.tags,
-    });
+      // `null` clears the relationship, dropping back to the canvas snapshot.
+      coverAsset: values.coverAssetId,
+    } as unknown as TemplateFormData);
     // `onFinish` resolves after the mutation, but the query refetch that follows
     // re-seeds the form; resetting to the submitted values now clears the dirty
     // flag immediately so the save bar doesn't linger over a saved form.
@@ -412,29 +442,33 @@ export default function TemplateEditPage() {
                 <CardTitle>Preview</CardTitle>
               </CardHeader>
               <CardContent className="flex flex-col gap-3">
-                <AspectRatio className="overflow-hidden rounded-xl border bg-muted dark:bg-muted-foreground">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    className="size-full object-contain"
-                    alt={record?.title || "Template preview"}
-                    style={{ backgroundImage: "var(--srg-bg-checker)" }}
-                    src={
-                      thumbnailUrl ||
-                      "https://placehold.co/384x480?text=No+preview+yet"
-                    }
-                  />
-                </AspectRatio>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={!record?.slug}
-                  onClick={() =>
-                    router.push(`/templates/editor/${record?.slug}`)
-                  }
+                <CoverImageField
+                  cover={coverDoc}
+                  thumbnail={record?.thumbnailAsset}
+                  onChange={(media) => {
+                    setPickedCover(media);
+                    form.setValue("coverAssetId", media?.id ?? null, {
+                      shouldDirty: true,
+                    });
+                  }}
+                  alt={record?.title || "Template preview"}
+                  origin={serverOrigin}
+                  ratio={1}
+                  emptyHint="Save the template from the editor to get a snapshot, or choose a cover."
                 >
-                  <PencilIcon />
-                  Open in editor
-                </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={!record?.slug}
+                    onClick={() =>
+                      router.push(`/templates/editor/${record?.slug}`)
+                    }
+                  >
+                    <PencilIcon />
+                    Open in editor
+                  </Button>
+                </CoverImageField>
               </CardContent>
             </Card>
 

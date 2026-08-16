@@ -21,7 +21,8 @@ const dataSchema = z.object({
   // it. Zod strips the key, so an older client that still sends it gets a 200
   // and is simply ignored rather than a 400.
   category: z.string().optional(),
-  coverAsset: z.string().optional(),
+  /** The designer's chosen shop image, as an id. `null` clears it. */
+  coverAsset: z.union([z.string(), z.number(), z.null()]).optional(),
   thumbnailAsset: z.string().optional(),
   assets: z.array(z.number()).optional(),
   data: z
@@ -124,7 +125,11 @@ export const TemplatesUpdateByIdHandler: PayloadHandler = async (req) => {
       ...(data.description !== undefined && { description: data.description }),
       ...(data.slug !== undefined && { slug: data.slug }),
       ...(data.category !== undefined && { category: data.category as any }),
-      ...(data.coverAsset !== undefined && { coverAsset: data.coverAsset as any }),
+      // `null` clears the cover rather than meaning "unspecified", so this tests
+      // `!== undefined` and must not be shortened to a truthy check.
+      ...(data.coverAsset !== undefined && {
+        coverAsset: data.coverAsset === null ? null : Number(data.coverAsset),
+      }),
       ...(data.assets !== undefined && { assets: data.assets as any }),
       ...(data.data !== undefined && { data: data.data }),
       ...(data.meta !== undefined && { meta: data.meta }),

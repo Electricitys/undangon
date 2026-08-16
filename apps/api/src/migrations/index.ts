@@ -20,6 +20,7 @@ import * as migration_20260812_062758_plan_kind from './20260812_062758_plan_kin
 import * as migration_20260812_124649_notifications from './20260812_124649_notifications';
 import * as migration_20260812_124844_user_notification_prefs from './20260812_124844_user_notification_prefs';
 import * as migration_20260814_073831_wishes_message_nullable from './20260814_073831_wishes_message_nullable';
+import * as migration_20260816_065331_invitation_cover_asset from './20260816_065331_invitation_cover_asset';
 
 export const migrations = [
   {
@@ -130,6 +131,11 @@ export const migrations = [
   {
     up: migration_20260814_073831_wishes_message_nullable.up,
     down: migration_20260814_073831_wishes_message_nullable.down,
-    name: '20260814_073831_wishes_message_nullable'
+    name: '20260814_073831_wishes_message_nullable',
+  },
+  {
+    up: migration_20260816_065331_invitation_cover_asset.up,
+    down: migration_20260816_065331_invitation_cover_asset.down,
+    name: '20260816_065331_invitation_cover_asset'
   },
 ];
