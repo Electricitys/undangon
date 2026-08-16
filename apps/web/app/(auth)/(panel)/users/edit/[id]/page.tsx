@@ -1,14 +1,13 @@
 "use client";
 
-import { useForm as useFormDispatch } from "@refinedev/core";
+import { useUpdate, type BaseRecord, type HttpError } from "@refinedev/core";
+import { useForm as useRefineForm } from "@refinedev/react-hook-form";
 import { LoadingOverlay } from "@/components/refine-ui/layout/loading-overlay";
 import { useParams } from "next/navigation";
 import * as z from "zod";
-import { useEffect } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Form } from "@repo/ui/components/ui/form";
 import { useForm } from "react-hook-form";
-import { User } from "@/components/providers/payload-types";
 import { Separator } from "@repo/ui/components/ui/separator";
 import { ROLE_OPTIONS } from "@/components/constants";
 import { Button } from "@repo/ui/components/ui/button";
@@ -37,29 +36,60 @@ const passwordSchema = z.object({
 type UserFormData = z.infer<typeof userSchema>;
 type PasswordFormData = z.infer<typeof passwordSchema>;
 
+/**
+ * Fills the nullable columns the form treats as required-with-a-default, once,
+ * at the edge of the query — `useForm` seeds registered fields straight from the
+ * record, and a null reaching an `<input value>` makes it uncontrolled.
+ */
+const normalizeUser = (record: BaseRecord) => ({
+  ...record,
+  email: record.email || "",
+  name: record.name || "",
+  username: record.username || "",
+  roles: record.roles || [],
+});
+
 export default function UserEdit() {
   const { id } = useParams();
+
+  // One hook, not two: `useForm` owns both the record query and the field state,
+  // and seeds the registered fields as soon as the query resolves — replacing
+  // the `form.reset(...)` effect this page used to need.
   const {
-    onFinish,
-    formLoading,
-    mutation: { isPending },
-    query,
-  } = useFormDispatch<UserFormData>({
-    redirect: "list",
-    resource: "users",
-    action: "edit",
-    id: id as string,
-  });
-
-  const defaultValues = query?.data?.data as unknown as User;
-
-  const form = useForm<UserFormData>({
+    refineCore: {
+      onFinish,
+      formLoading,
+      mutation: { isPending },
+    },
+    ...form
+  } = useRefineForm<BaseRecord, HttpError, UserFormData>({
     resolver: zodResolver(userSchema),
+    refineCoreProps: {
+      redirect: "list",
+      resource: "users",
+      action: "edit",
+      id: id as string,
+      queryOptions: {
+        select: (response) => ({
+          ...response,
+          data: normalizeUser(response.data),
+        }),
+      },
+    },
   });
 
+  // Stays plain react-hook-form with its own mutation: it has no record to load,
+  // and a password change writes a different set of fields than the profile —
+  // routing it through the profile form's `onFinish` only worked while that
+  // callback was untyped.
   const passwordForm = useForm<PasswordFormData>({
     resolver: zodResolver(passwordSchema),
+    defaultValues: { password: "", confirm_password: "" },
   });
+  const {
+    mutate: updateUser,
+    mutation: { isPending: savingPassword },
+  } = useUpdate();
 
   const handleSubmit = (values: UserFormData) => {
     onFinish({
@@ -71,20 +101,15 @@ export default function UserEdit() {
   };
 
   const handleSubmitPassword = (values: PasswordFormData) => {
-    onFinish({
-      password: values.password,
-    });
+    updateUser(
+      {
+        resource: "users",
+        id: id as string,
+        values: { password: values.password },
+      },
+      { onSuccess: () => passwordForm.reset() },
+    );
   };
-
-  useEffect(() => {
-    if (!defaultValues) return;
-    form.reset({
-      email: defaultValues.email || "",
-      name: defaultValues.name || "",
-      username: defaultValues.username || "",
-      roles: defaultValues.roles || [],
-    });
-  }, [defaultValues]);
 
   return (
     <EditView>
@@ -135,7 +160,12 @@ export default function UserEdit() {
               </Button>
             </div>
           </form>
-          <Separator className="my-6" />
+        </Form>
+        <Separator className="my-6" />
+        {/* Its own provider: `FormField` takes `control` explicitly, but
+            `FormMessage` reads errors from context — under the profile form's
+            provider the password fields could never surface a validation error. */}
+        <Form {...passwordForm}>
           <form
             onSubmit={passwordForm.handleSubmit(handleSubmitPassword)}
             className="px-12 flex flex-col gap-5 mb-36"
@@ -151,14 +181,14 @@ export default function UserEdit() {
             />
             <FormInput
               control={passwordForm.control}
-              name="password_confirm"
+              name="confirm_password"
               type="input"
               label="Confirm Password"
               placeholder="Enter your Confirm Password"
             />
             <div className="flex space-x-2">
-              <Button type="submit" disabled={isPending}>
-                {isPending ? "Updating..." : "Update password"}
+              <Button type="submit" disabled={savingPassword}>
+                {savingPassword ? "Updating..." : "Update password"}
               </Button>
             </div>
           </form>

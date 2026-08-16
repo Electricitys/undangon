@@ -8,45 +8,30 @@ import {
 } from "@repo/ui/components/ui/form";
 import { Input } from "@repo/ui/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@repo/ui/components/ui/radio-group";
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectTrigger,
-  SelectValue,
-} from "@repo/ui/components/ui/select";
 import { Textarea } from "@repo/ui/components/ui/textarea";
 import { ControllerProps, FieldPath, FieldValues } from "react-hook-form";
 import {
+  AnyFormInput,
+  Choices,
   FormInputProps,
-  ImageFormInput,
-  RadioFormInput,
   RepeaterFormInput,
-  SelectFormInput,
-  TagsFormInput,
 } from "./types";
 import { RepeaterInput } from "./repeater-input";
 import { TagsInput } from "./tags-input";
+import { SelectControl } from "./select-control";
+import { Options } from "./option-source";
 import { ImagePicker } from "./image-picker";
 import { AssetPicker } from "./asset-picker";
 import { Switch } from "@repo/ui/components/ui/switch";
 import { InputColor } from "@repo/ui/components/ui/seragam/input-color";
 import { cn } from "@repo/ui/lib/utils";
 import { Skeleton } from "@repo/ui/components/ui/skeleton";
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-} from "@repo/ui/components/ui/empty";
 
 export const FormInput = <
   TFieldValues extends FieldValues = FieldValues,
   TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>,
 >(
-  props: FormInputProps<TFieldValues, TName, TFieldValues>
+  props: FormInputProps<TFieldValues, TName, TFieldValues>,
 ) => {
   // Before the destructure and the switch, because a repeater is not one
   // controlled input: it owns an array and renders a whole sub-form per row.
@@ -72,8 +57,13 @@ export const FormInput = <
     loading,
     required,
     disabled: _disabled,
+    // Pulled out of `rest` deliberately: `rest` is spread onto DOM-ish inputs,
+    // and a `source` object reaching an `<input>` is a React warning at best.
+    options,
+    source,
     ...rest
-  } = props;
+  } = props as AnyFormInput<TFieldValues, TName, TFieldValues>;
+  const choices = { options, source } as Choices;
   let renderInput: ControllerProps["render"] = (props) => (
     <div {...props}>Please add type for FormInput {name}</div>
   );
@@ -93,51 +83,33 @@ export const FormInput = <
       break;
     }
     case "select": {
-      const { options } = props as SelectFormInput;
+      // An element, not inlined markup: `SelectControl` runs the options query
+      // itself when handed a `source`, and a hook cannot live in this closure.
       renderInput = ({ field }) => (
-        // `value` is required: without it the trigger never reflects
-        // `form.reset(...)`, so every edit form silently showed an empty
-        // dropdown over a real stored value.
-        <Select
-          value={field.value ? String(field.value) : ""}
-          onValueChange={(value) => field.onChange(value)}
-        >
-          <SelectTrigger className="w-full">
-            <SelectValue placeholder={rest.placeholder} />
-          </SelectTrigger>
-          <SelectContent>
-            {options.length > 0 ? (
-              <SelectGroup>
-                <SelectLabel>{label}</SelectLabel>
-                {options.map(({ label, value }) => (
-                  <SelectItem key={value} value={value as string}>
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            ) : (
-              <SelectGroup>
-                <Empty>
-                  <EmptyHeader>
-                    <EmptyTitle>Empty</EmptyTitle>
-                    <EmptyDescription>No data found</EmptyDescription>
-                  </EmptyHeader>
-                </Empty>
-              </SelectGroup>
-            )}
-          </SelectContent>
-        </Select>
+        <SelectControl
+          {...choices}
+          value={field.value}
+          onChange={(value) => field.onChange(value)}
+          label={label}
+          placeholder={rest.placeholder}
+          disabled={rest.readOnly}
+        />
       );
       break;
     }
     case "radio": {
-      const { options } = props as RadioFormInput;
       renderInput = ({ field }) => (
-        <RadioGroup {...field}>
-          {options.map(({ label, value }) => (
-            <RadioGroupItem value={value as string}>{label}</RadioGroupItem>
-          ))}
-        </RadioGroup>
+        <Options {...choices} selected={field.value}>
+          {({ options: resolved }) => (
+            <RadioGroup {...field}>
+              {resolved.map(({ label, value }) => (
+                <RadioGroupItem key={value} value={value as string}>
+                  {label}
+                </RadioGroupItem>
+              ))}
+            </RadioGroup>
+          )}
+        </Options>
       );
       break;
     }
@@ -201,11 +173,10 @@ export const FormInput = <
       break;
     }
     case "image": {
-      const { options } = props as ImageFormInput;
       renderInput = ({ field }) => (
         <ImagePicker
           value={(field.value as string) || ""}
-          options={options}
+          options={options ?? []}
           onChange={(v) => field.onChange(v)}
           placeholder={rest.placeholder}
         />
@@ -213,20 +184,19 @@ export const FormInput = <
       break;
     }
     case "tags": {
-      const { options } = props as TagsFormInput;
       renderInput = ({ field, fieldState }) => {
         const values = (field.value || []) as string[];
         return (
           <TagsInput
+            {...choices}
             values={values}
-            options={options}
             onChange={(v) => {
               field.onChange(v);
             }}
             triggerProps={{
               "aria-invalid": fieldState.invalid,
             }}
-            {...rest}
+            placeholder={rest.placeholder}
           />
         );
       };

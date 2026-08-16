@@ -2,11 +2,12 @@
 
 import { LoadingOverlay } from "@/components/refine-ui/layout/loading-overlay";
 import {
-  useForm as useFormDispatch,
   useApiUrl,
   useCustom,
-  useList,
+  type BaseRecord,
+  type HttpError,
 } from "@refinedev/core";
+import { useForm } from "@refinedev/react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Form } from "@repo/ui/components/ui/form";
 import * as z from "zod";
@@ -37,11 +38,9 @@ import {
   TabsList,
   TabsTrigger,
 } from "@repo/ui/components/ui/tabs";
-import { useForm } from "react-hook-form";
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import {
   Media,
-  Tag,
   Team,
   Template,
   User,
@@ -89,64 +88,89 @@ const EMPTY_FORM: TemplateFormData = {
   tags: [],
 };
 
+/**
+ * Fills the nullable columns the form treats as required-with-a-default, once,
+ * at the edge of the query. `useForm` seeds registered fields straight from the
+ * record, so normalising here is what stops a null `description` reaching a
+ * `<Textarea>` — and it means the defaulting rule lives in exactly one place.
+ * Everything else passes through: the sidebar still reads `data`, `listing`,
+ * `owner` and `team` off the same object.
+ */
+const normalizeTemplate = (record: BaseRecord) => ({
+  ...record,
+  category: record.category || "other",
+  visibility: record.visibility || "private",
+  slug: record.slug || "",
+  description: record.description || "",
+  tags: record.tags || [],
+});
+
+const toFormValues = (record?: BaseRecord): TemplateFormData =>
+  record
+    ? {
+        title: record.title,
+        category: record.category,
+        visibility: record.visibility,
+        slug: record.slug,
+        description: record.description,
+        tags: record.tags,
+      }
+    : EMPTY_FORM;
+
 export default function TemplateEditPage() {
   const router = useRouter();
   const { id } = useParams();
   const apiUrl = useApiUrl();
 
+  // One hook, not two: `useForm` owns both the record query and the field state,
+  // and seeds the registered fields as soon as the query resolves. That is what
+  // replaced the `form.reset(storedValues)` effect this page used to need.
   const {
-    onFinish,
-    formLoading,
-    mutation: { isPending },
-    query,
-  } = useFormDispatch<TemplateFormData, any, any, Template>({
-    // Saving keeps you on the page: this is a workspace now, not a one-shot
-    // form, and bouncing to the list after every edit made the publish card and
-    // the content-field list unreachable without navigating back.
-    redirect: false,
-    resource: "templates",
-    action: "edit",
-    id: id as string,
-    meta: {
-      select: {
-        title: true,
-        category: true,
-        visibility: true,
-        thumbnailAsset: true,
-        description: true,
-        slug: true,
-        tags: true,
-        owner: true,
-        team: true,
-        listing: true,
-        // The designer's content-field definitions live on the reserved
-        // `content` data source's schema, inside the project JSON. Not a cheap
-        // select, but the only source of the field list.
-        data: true,
+    refineCore: {
+      onFinish,
+      formLoading,
+      mutation: { isPending },
+      query,
+    },
+    ...form
+  } = useForm<BaseRecord, HttpError, TemplateFormData>({
+    resolver: zodResolver(templateSchema),
+    defaultValues: EMPTY_FORM,
+    refineCoreProps: {
+      // Saving keeps you on the page: this is a workspace now, not a one-shot
+      // form, and bouncing to the list after every edit made the publish card and
+      // the content-field list unreachable without navigating back.
+      redirect: false,
+      resource: "templates",
+      action: "edit",
+      id: id as string,
+      meta: {
+        select: {
+          title: true,
+          category: true,
+          visibility: true,
+          thumbnailAsset: true,
+          description: true,
+          slug: true,
+          tags: true,
+          owner: true,
+          team: true,
+          listing: true,
+          // The designer's content-field definitions live on the reserved
+          // `content` data source's schema, inside the project JSON. Not a cheap
+          // select, but the only source of the field list.
+          data: true,
+        },
+        depth: 1,
       },
-      depth: 1,
+      queryOptions: {
+        select: (response) => ({
+          ...response,
+          data: normalizeTemplate(response.data),
+        }),
+      },
     },
   });
-
-  const {
-    query: { isFetching: tagsLoading },
-    result: { data: tags },
-  } = useList<Tag>({
-    resource: "tags",
-    pagination: { pageSize: 100 },
-    meta: {
-      select: {
-        slug: true,
-        name: true,
-        id: true,
-      },
-    },
-  });
-
-  const tagOptions = tags.map((tag) => ({
-    label: tag.name,
-    value: tag.slug,
-  }));
 
   const record = query?.data?.data as unknown as Template | undefined;
 
@@ -161,7 +185,9 @@ export default function TemplateEditPage() {
     queryOptions: { enabled: ownerTeamId != null },
   });
 
-  const canSell = Boolean(entitlementsResult?.data?.entitlements?.canSellTemplates);
+  const canSell = Boolean(
+    entitlementsResult?.data?.entitlements?.canSellTemplates,
+  );
   const status = getTemplateStatus(record);
   const contentFields = useMemo(
     () => readContentFields(record?.data),
@@ -173,32 +199,6 @@ export default function TemplateEditPage() {
     if (!record?.thumbnailAsset) return undefined;
     return `${serverOrigin}${((record.thumbnailAsset || {}) as unknown as Media).url}`;
   }, [record, apiUrl]);
-
-  const form = useForm<TemplateFormData>({
-    resolver: zodResolver(templateSchema),
-    defaultValues: EMPTY_FORM,
-  });
-
-  const storedValues = useMemo<TemplateFormData>(
-    () =>
-      record
-        ? {
-            title: record.title,
-            category: record.category || "other",
-            visibility: (record.visibility ||
-              "private") as TemplateFormData["visibility"],
-            slug: record.slug || "",
-            description: record.description || "",
-            tags: record.tags || [],
-          }
-        : EMPTY_FORM,
-    [record],
-  );
-
-  useEffect(() => {
-    if (!record) return;
-    form.reset(storedValues);
-  }, [storedValues, record, form]);
 
   useUnsavedChangesGuard(form.formState.isDirty);
 
@@ -321,14 +321,18 @@ export default function TemplateEditPage() {
                     name="tags"
                     label="Tags"
                     className="w-full max-w-xl"
-                    options={tagOptions}
-                    loading={tagsLoading}
+                    source={{
+                      resource: "tags",
+                      optionLabel: "name",
+                      optionValue: "slug",
+                      meta: { select: { slug: true, name: true, id: true } },
+                    }}
                   />
 
                   <StickySaveBar
                     dirty={form.formState.isDirty}
                     saving={isPending}
-                    onDiscard={() => form.reset(storedValues)}
+                    onDiscard={() => form.reset(toFormValues(record))}
                   />
                 </form>
               </Form>
@@ -344,10 +348,10 @@ export default function TemplateEditPage() {
                   <EmptyHeader>
                     <EmptyTitle>No content fields yet</EmptyTitle>
                     <EmptyDescription>
-                      Declare the details a customer must supply — names, photos,
-                      the date — in the editor&apos;s Content Fields panel. They
-                      become a plain form on every invitation made from this
-                      template.
+                      Declare the details a customer must supply — names,
+                      photos, the date — in the editor&apos;s Content Fields
+                      panel. They become a plain form on every invitation made
+                      from this template.
                     </EmptyDescription>
                   </EmptyHeader>
                   <Button
@@ -362,8 +366,8 @@ export default function TemplateEditPage() {
               ) : (
                 <div className="flex max-w-2xl flex-col gap-4">
                   <p className="text-sm text-muted-foreground">
-                    Customers filling in an invitation from this template will see
-                    these {contentFields.length} field
+                    Customers filling in an invitation from this template will
+                    see these {contentFields.length} field
                     {contentFields.length === 1 ? "" : "s"}. Edit them in the
                     editor&apos;s Content Fields panel.
                   </p>
@@ -424,7 +428,9 @@ export default function TemplateEditPage() {
                   type="button"
                   variant="outline"
                   disabled={!record?.slug}
-                  onClick={() => router.push(`/templates/editor/${record?.slug}`)}
+                  onClick={() =>
+                    router.push(`/templates/editor/${record?.slug}`)
+                  }
                 >
                   <PencilIcon />
                   Open in editor
@@ -445,7 +451,8 @@ export default function TemplateEditPage() {
                   button is binary and deliberately preserves Unlisted. */}
               <p className="text-xs text-muted-foreground">
                 Need a link-only template? Set Visibility to{" "}
-                <span className="font-medium">Unlisted</span> on the Details tab.
+                <span className="font-medium">Unlisted</span> on the Details
+                tab.
               </p>
             </PublishCard>
 

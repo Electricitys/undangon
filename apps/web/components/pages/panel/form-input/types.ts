@@ -1,10 +1,50 @@
 import { Control, FieldPath, FieldValues } from "react-hook-form";
 import type { ContentSubFieldDef } from "@repo/editor/content-fields";
+import type {
+  BaseRecord,
+  CrudFilter,
+  CrudSort,
+  MetaQuery,
+} from "@refinedev/core";
 
 export type Option = {
   label: string;
   value: string | number;
 };
+
+/**
+ * Where a choice list comes from when the API owns it, rather than a closed
+ * enum the client already knows (those stay literal `options`, see
+ * `components/constants.ts`).
+ *
+ * The point is that a call site never hand-rolls `useList` + `.map()` + a
+ * `loading` prop again: hand `FormInput` a `source` and it runs the query,
+ * shows its own busy state, and resolves the stored value even when the record
+ * behind it is not on the fetched page.
+ */
+export type OptionSource<TItem extends BaseRecord = BaseRecord> = {
+  resource: string;
+  /** Field used for the visible text, or a builder. Refine's default: `"title"`. */
+  optionLabel?: (keyof TItem & string) | ((item: TItem) => string);
+  /** Field stored as the form value. Refine's default: `"id"`. */
+  optionValue?: (keyof TItem & string) | ((item: TItem) => string);
+  filters?: CrudFilter[];
+  sorters?: CrudSort[];
+  /** Passed to the data provider — use it to project columns. */
+  meta?: MetaQuery;
+  /** @default 100 */
+  pageSize?: number;
+  /** Refetch with a server-side filter as the user types. Off by default. */
+  searchable?: boolean;
+};
+
+/**
+ * Static or fetched, never both and never neither — the `never` members are
+ * what make TypeScript reject a call site that passes the wrong pair.
+ */
+export type Choices<TItem extends BaseRecord = BaseRecord> =
+  | { options: Option[]; source?: never }
+  | { options?: never; source: OptionSource<TItem> };
 
 export type GeneralFormInput<
   TFieldValues extends FieldValues = FieldValues,
@@ -26,7 +66,14 @@ export type GeneralFormInput<
   placeholder?: string;
   // onChange?: (value: string | number) => void;
   // value: string;
-  control: Control<TFieldValues, TName, TTransformedValues>;
+  /**
+   * The middle slot is react-hook-form's `TContext`, not a field name — it used
+   * to be passed `TName`, which only ever type-checked because a bare
+   * `useForm<T>()` leaves the context `any`. `FormInput` never reads the
+   * context, so it stays deliberately open: an adapter that pins it (as
+   * `@refinedev/react-hook-form` does, to `{}`) is still a valid control.
+   */
+  control: Control<TFieldValues, any, TTransformedValues>;
 };
 export type InputFormInput<
   TFieldValues extends FieldValues = FieldValues,
@@ -48,16 +95,14 @@ export type SelectFormInput<
   TTransformedValues = TFieldValues,
 > = GeneralFormInput<TFieldValues, TName, TTransformedValues> & {
   type: "select";
-  options: Option[];
-};
+} & Choices;
 export type RadioFormInput<
   TFieldValues extends FieldValues = FieldValues,
   TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>,
   TTransformedValues = TFieldValues,
 > = GeneralFormInput<TFieldValues, TName, TTransformedValues> & {
   type: "radio";
-  options: Option[];
-};
+} & Choices;
 export type FileFormInput<
   TFieldValues extends FieldValues = FieldValues,
   TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>,
@@ -71,8 +116,7 @@ export type TagsFormInput<
   TTransformedValues = TFieldValues,
 > = GeneralFormInput<TFieldValues, TName, TTransformedValues> & {
   type: "tags";
-  options: Option[];
-};
+} & Choices;
 export type NumberFormInput<
   TFieldValues extends FieldValues = FieldValues,
   TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>,
@@ -141,6 +185,20 @@ export type RepeaterFormInput<
   itemLabel?: string;
   minItems?: number;
   maxItems?: number;
+};
+
+/**
+ * The union flattened into one optional-everything shape, for `FormInput`'s
+ * dispatcher only. It reads members that exist on some variants and not others,
+ * and a single cast here beats a `props as XFormInput` in every `case`.
+ */
+export type AnyFormInput<
+  TFieldValues extends FieldValues = FieldValues,
+  TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>,
+  TTransformedValues = TFieldValues,
+> = GeneralFormInput<TFieldValues, TName, TTransformedValues> & {
+  options?: Option[];
+  source?: OptionSource;
 };
 
 export type FormInputProps<

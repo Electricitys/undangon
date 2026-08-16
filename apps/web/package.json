@@ -24,6 +24,7 @@
     "@payloadcms/sdk": "^3.85.0",
     "@refinedev/core": "^5.0.12",
     "@refinedev/nextjs-router": "^7.0.5",
+    "@refinedev/react-hook-form": "^5.0.4",
     "@refinedev/react-table": "^6.0.1",
     "@refinedev/simple-rest": "^6.0.1",
     "@repo/editor": "workspace:*",

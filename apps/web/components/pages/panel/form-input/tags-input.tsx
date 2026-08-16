@@ -1,5 +1,5 @@
-import { FC, KeyboardEvent, useEffect, useState } from "react";
-import { Option } from "./types";
+import { FC, KeyboardEvent, useMemo, useState } from "react";
+import { Choices, Option } from "./types";
 import {
   Tags,
   TagsContent,
@@ -14,10 +14,10 @@ import {
 } from "@repo/ui/components/ui/tags";
 import { Button } from "@repo/ui/components/ui/button";
 import { CheckIcon, PlusIcon } from "lucide-react";
+import { Options, type ResolvedOptions } from "./option-source";
 
-type TagsInputProps = {
+type TagsInputProps = Choices & {
   values: string[];
-  options: Option[];
   onChange?: (value: string[]) => void;
 
   placeholder?: string;
@@ -29,57 +29,86 @@ type TagsInputProps = {
 export const TagsInput: FC<TagsInputProps> = ({
   values = [],
   onChange,
-  options,
-
   placeholder,
+  triggerProps,
+  contentProps,
+  ...choices
+}) => (
+  <Options {...choices} selected={values}>
+    {({ options, loading }) => (
+      <TagsBody
+        values={values}
+        options={options}
+        loading={loading}
+        onChange={onChange}
+        placeholder={placeholder}
+        triggerProps={triggerProps}
+        contentProps={contentProps}
+      />
+    )}
+  </Options>
+);
 
+const TagsBody: FC<
+  Pick<ResolvedOptions, "options" | "loading"> &
+    Omit<TagsInputProps, "options" | "source">
+> = ({
+  values = [],
+  onChange,
+  options,
+  loading,
+  placeholder,
   triggerProps,
   contentProps,
 }) => {
-  const [localOptions, setLocalOptions] = useState<Option[]>(options);
+  // Only tags the user typed in live here. The fetched list stays a prop, so
+  // options arriving after mount actually show up — snapshotting them into state
+  // is what used to leave an async list permanently empty.
+  const [created, setCreated] = useState<Option[]>([]);
   const [newTag, setNewTag] = useState("");
-  const [localValues, setLocalValues] = useState<string[]>(values);
+
+  const allOptions = useMemo(() => {
+    const known = new Set(options.map(({ value }) => String(value)));
+    return [...options, ...created.filter((o) => !known.has(String(o.value)))];
+  }, [options, created]);
 
   const handleAdd = (value: string) => {
-    if (values.indexOf(value) > -1) {
-      handleRemove(value);
-    } else {
-      setLocalValues([...values, value]);
-    }
+    onChange?.(
+      values.includes(value)
+        ? values.filter((v) => v !== value)
+        : [...values, value],
+    );
   };
 
   const handleRemove = (value: string) => {
-    setLocalValues([...values.filter((v) => v !== value)]);
+    onChange?.(values.filter((v) => v !== value));
   };
+
   const handleNewTag = () => {
-    setLocalOptions((s) => {
-      return [...s, { label: newTag, value: newTag }];
-    });
+    setCreated((s) => [...s, { label: newTag, value: newTag }]);
     handleAdd(newTag);
     setNewTag("");
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.code === "Enter" && newTag !== "") {
-      if (!localOptions.find(({ value }) => value === newTag)) handleNewTag();
+      if (!allOptions.find(({ value }) => value === newTag)) handleNewTag();
     }
   };
-
-  useEffect(() => {
-    onChange?.(localValues);
-  }, [localValues]);
 
   return (
     <Tags>
       <TagsTrigger {...triggerProps}>
-        {(values as string[]).map((value, idx) => {
-          const option = localOptions.find(({ value: v }) => v === value);
+        {values.map((value, idx) => {
+          const option = allOptions.find(({ value: v }) => String(v) === value);
           return (
             <TagsValue
               key={`${idx}-${value}`}
               onRemove={() => handleRemove(value)}
             >
-              {option?.label}
+              {/* Before the list lands there is no label to show, but the value
+                  is still a real saved tag — render it rather than an empty chip. */}
+              {option?.label ?? value}
             </TagsValue>
           );
         })}
@@ -92,7 +121,9 @@ export const TagsInput: FC<TagsInputProps> = ({
           placeholder={placeholder}
         />
         <TagsEmpty>
-          {newTag ? (
+          {loading ? (
+            "Loading…"
+          ) : newTag ? (
             <Button variant={"ghost"} onClick={handleNewTag}>
               <PlusIcon />
               Create new tag {newTag}
@@ -102,7 +133,7 @@ export const TagsInput: FC<TagsInputProps> = ({
           )}
         </TagsEmpty>
         <TagsGroup>
-          {localOptions.map(({ label, value }) => (
+          {allOptions.map(({ label, value }) => (
             <TagsItem key={`${value}`} value={`${value}`} onSelect={handleAdd}>
               {label}
               {values.includes(`${value}`) && (

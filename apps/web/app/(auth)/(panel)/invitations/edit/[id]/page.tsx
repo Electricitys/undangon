@@ -1,7 +1,8 @@
 "use client";
 
 import { LoadingOverlay } from "@/components/refine-ui/layout/loading-overlay";
-import { useForm as useFormDispatch, useApiUrl, useList } from "@refinedev/core";
+import { useApiUrl, type BaseRecord, type HttpError } from "@refinedev/core";
+import { useForm } from "@refinedev/react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Form } from "@repo/ui/components/ui/form";
 import * as z from "zod";
@@ -24,12 +25,10 @@ import {
   TabsList,
   TabsTrigger,
 } from "@repo/ui/components/ui/tabs";
-import { useForm } from "react-hook-form";
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import {
   Invitation,
   Media,
-  Tag,
   Team,
   Template,
   User,
@@ -65,71 +64,91 @@ const EMPTY_FORM: InvitationFormData = {
   tags: [],
 };
 
+/**
+ * Fills the nullable columns the form treats as required-with-a-default, once,
+ * at the edge of the query — `useForm` seeds registered fields straight from the
+ * record, and a null `description` reaching a `<Textarea>` is an uncontrolled
+ * input. Everything else passes through: the tabs and sidebar still read `data`,
+ * `contentValues`, `template` and `guestMessages` off the same object.
+ */
+const normalizeInvitation = (record: BaseRecord) => ({
+  ...record,
+  slug: record.slug || "",
+  description: record.description || "",
+  tags: record.tags || [],
+});
+
+const toFormValues = (record?: BaseRecord): InvitationFormData =>
+  record
+    ? {
+        title: record.title,
+        slug: record.slug,
+        description: record.description,
+        tags: record.tags,
+      }
+    : EMPTY_FORM;
+
 export default function InvitationEditPage() {
   const router = useRouter();
   const { id } = useParams();
   const apiUrl = useApiUrl();
 
+  // One hook, not two: `useForm` owns both the record query and the field state,
+  // and seeds the registered fields as soon as the query resolves. That is what
+  // replaced the `form.reset(storedValues)` effect this page used to need.
   const {
-    onFinish,
-    formLoading,
-    mutation: { isPending },
-    query,
-  } = useFormDispatch<InvitationFormData>({
-    // Was `"show"`, which is not a registered route for this resource — the
-    // redirect silently did nothing. Staying put is what we want anyway.
-    redirect: false,
-    resource: "invitations",
-    action: "edit",
-    id: id as string,
-    meta: {
-      select: {
-        thumbnailAsset: true,
-        title: true,
-        description: true,
-        slug: true,
-        tags: true,
-        owner: true,
-        team: true,
-        template: true,
-        // `data` carries the designer's content-field definitions (they live on
-        // the reserved `content` data source's schema) and the publish flag
-        // (`data.state`), and `contentValues` the customer's answers. `data` is
-        // the project JSON, so this is not a cheap field to select — but it is
-        // the only source of the field list.
-        data: true,
-        contentValues: true,
-        // The Guests tab needs both: `guestMessages` is the saved WhatsApp
-        // template, `checkinCode` the usher link (null until one is minted).
-        guestMessages: true,
-        checkinCode: true,
-        // The Wishes tab's off switch. The form does a *projected* read, so a
-        // field the tab needs but does not ask for here simply arrives undefined.
-        wishesClosed: true,
+    refineCore: {
+      onFinish,
+      formLoading,
+      mutation: { isPending },
+      query,
+    },
+    ...form
+  } = useForm<BaseRecord, HttpError, InvitationFormData>({
+    resolver: zodResolver(invitationSchema),
+    defaultValues: EMPTY_FORM,
+    refineCoreProps: {
+      // Was `"show"`, which is not a registered route for this resource — the
+      // redirect silently did nothing. Staying put is what we want anyway.
+      redirect: false,
+      resource: "invitations",
+      action: "edit",
+      id: id as string,
+      meta: {
+        select: {
+          thumbnailAsset: true,
+          title: true,
+          description: true,
+          slug: true,
+          tags: true,
+          owner: true,
+          team: true,
+          template: true,
+          // `data` carries the designer's content-field definitions (they live on
+          // the reserved `content` data source's schema) and the publish flag
+          // (`data.state`), and `contentValues` the customer's answers. `data` is
+          // the project JSON, so this is not a cheap field to select — but it is
+          // the only source of the field list.
+          data: true,
+          contentValues: true,
+          // The Guests tab needs both: `guestMessages` is the saved WhatsApp
+          // template, `checkinCode` the usher link (null until one is minted).
+          guestMessages: true,
+          checkinCode: true,
+          // The Wishes tab's off switch. The form does a *projected* read, so a
+          // field the tab needs but does not ask for here simply arrives undefined.
+          wishesClosed: true,
+        },
+        depth: 1,
       },
-      depth: 1,
+      queryOptions: {
+        select: (response) => ({
+          ...response,
+          data: normalizeInvitation(response.data),
+        }),
+      },
     },
   });
-
-  const {
-    query: { isFetching: tagsLoading },
-    result: { data: tags },
-  } = useList<Tag>({
-    resource: "tags",
-    pagination: { pageSize: 100 },
-    meta: {
-      select: {
-        slug: true,
-        name: true,
-        id: true,
-      },
-    },
-  });
-
-  const tagOptions = tags.map((tag) => ({
-    label: tag.name,
-    value: tag.slug,
-  }));
 
   const record = query?.data?.data as unknown as Invitation | undefined;
   const status = getInvitationStatus(record);
@@ -140,29 +159,6 @@ export default function InvitationEditPage() {
     if (!record?.thumbnailAsset) return undefined;
     return `${serverOrigin}${((record.thumbnailAsset || {}) as unknown as Media).url}`;
   }, [record, apiUrl]);
-
-  const form = useForm<InvitationFormData>({
-    resolver: zodResolver(invitationSchema),
-    defaultValues: EMPTY_FORM,
-  });
-
-  const storedValues = useMemo<InvitationFormData>(
-    () =>
-      record
-        ? {
-            title: record.title,
-            slug: record.slug || "",
-            description: record.description || "",
-            tags: record.tags || [],
-          }
-        : EMPTY_FORM,
-    [record],
-  );
-
-  useEffect(() => {
-    if (!record) return;
-    form.reset(storedValues);
-  }, [storedValues, record, form]);
 
   useUnsavedChangesGuard(form.formState.isDirty);
 
@@ -302,14 +298,18 @@ export default function InvitationEditPage() {
                     name="tags"
                     label="Tags"
                     className="w-full max-w-xl"
-                    options={tagOptions}
-                    loading={tagsLoading}
+                    source={{
+                      resource: "tags",
+                      optionLabel: "name",
+                      optionValue: "slug",
+                      meta: { select: { slug: true, name: true, id: true } },
+                    }}
                   />
 
                   <StickySaveBar
                     dirty={form.formState.isDirty}
                     saving={isPending}
-                    onDiscard={() => form.reset(storedValues)}
+                    onDiscard={() => form.reset(toFormValues(record))}
                   />
                 </form>
               </Form>
