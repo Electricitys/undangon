@@ -14,6 +14,7 @@ import {
   type ListingStatus,
 } from '../listing'
 import { blockSubmissionProblems } from '../listing'
+import { closedPaidListingProblem } from '@/marketplace/paid-items'
 
 const paramsSchema = z.object({ id: z.string() })
 
@@ -157,8 +158,14 @@ export const BlockListingHandler: PayloadHandler = async (req) => {
 
     if (!Object.keys(listing).length) return badRequest('Nothing to change.')
 
-    // A priced listing with no price is a listing that cannot be bought.
     const merged = { ...block.listing, ...listing }
+
+    // Per-item sales are closed until payouts exist. See the template endpoint —
+    // the three copies of this shape must refuse the same requests.
+    const closed = closedPaidListingProblem(body.model, merged)
+    if (closed) return badRequest(closed)
+
+    // A priced listing with no price is a listing that cannot be bought.
     if (merged.status === 'listed' && isPriced(merged.model) && !merged.priceCents) {
       return badRequest('A listed exclusive block needs a price.')
     }

@@ -669,3 +669,41 @@ Shipping this also let the accessibility page stop admitting that motion ignores
 `prefers-reduced-motion` — it is now honoured in CSS and in the runtime's first statement. The
 remaining gap, hand-written `transition` values from the Style Manager, is still stated there,
 because it is still true.
+
+## 2026-08-16 · The marketplace closes the one door that owes money
+
+Per-item sales (`exclusive`) are switched off. Not because they are broken — they run on the same
+manual-billing rails that already carry plans, teams and seats, and a purchase would complete
+today — but because the money has nowhere to go afterwards. `/studio/earnings` is a report with no
+wallet behind it, and nothing prices a plan-`included` use at all. A completed sale would leave the
+platform holding a designer's 70% with no mechanism to forward it.
+
+That reframed the whole question. The instinct was to remove `exclusive` from `LISTING_MODELS`,
+which turns out to be the dangerous version: it costs a Postgres enum migration across three
+collections plus their versioned `_v` mirrors, and it leaves the entitlement resolvers reading a
+value they no longer expect. A resolver that stops recognising a model is one refactor away from
+handing a paid design out for free. **A flag fails closed; a deletion fails open.** So
+`MARKETPLACE_PAID_ITEMS` gates the two *write* paths — the three listing endpoints and
+`purchaseProblem()` — and the resolvers are untouched, still answering `needs_purchase` for any
+row listed before the pause ([ADR 0016](./decisions/0016-per-item-sales-closed-until-payouts.md)).
+
+One thing the first draft got wrong. Reading through to the stored model to catch a designer
+submitting `{status:'pending'}` on an already-priced row also blocked *converting* and *taking
+down* that row — which is exactly the pre-deploy cleanup the change requires. The guard now refuses
+naming the priced model and refuses advertising it, and leaves every way out open. The cleanup must
+not need the shop reopened to perform it.
+
+The larger finding was not the flag. **`included` was promising money too** — *"You earn a royalty
+each time it is used"* — while included uses are counted and never valued. Closing `exclusive` and
+leaving that copy would have swapped one unkeepable promise for another. So the sweep went wider
+than the feature: the sale-model help text, step 4 of the public `for-designers` section (wrong in
+both directions now — it once understated the marketplace, then overstated it), and the plan labels
+that sold *"Jual template & blok"* on a Rp 149.000/year tier. `ensureSeedPlan` never modifies an
+existing row, so on a live database that last one is an operator's job in Payload admin, and it is
+on the deploy checklist as such.
+
+That checklist gained two gates while this was being written, both promoted out of "known gaps to
+accept knowingly": the [stored XSS on `contentValues`](./RISKS.md#content-values-unescaped), which
+lets a customer run script in every guest's browser on our own origin, and
+[`keys` having no access rule at all](./RISKS.md#keys-access). Neither is caused by this change.
+Both are the sort of thing a launch checklist exists to stop, and neither was on it.

@@ -83,6 +83,15 @@ plainly there is no balance to withdraw. Nothing computes a royalty for a plan-`
 those are counted, not valued. Before onboarding designers who expect income, decide the royalty
 basis and who runs the payout, or the honest report becomes an unkept promise.
 
+**This item now also owns reopening per-item sales.** `exclusive` is refused on both write paths
+behind `MARKETPLACE_PAID_ITEMS` (default off) precisely because a completed sale would create a
+debt nothing can settle — [ADR 0016](./decisions/0016-per-item-sales-closed-until-payouts.md).
+Flipping it back on is one env var per app plus a web rebuild, but it is **not** only a flag:
+the same change has to restore the copy that was written down to match the closed state — step 4
+of `components/pages/welcome/for-designers.tsx`, the `included` line in `MODEL_COPY`, and the
+*"Daftarkan template & blok"* plan labels in `seeds/plans.ts` (plus the live rows in Payload
+admin, since `ensureSeedPlan` never modifies an existing plan).
+
 ### Notifications — the two halves that are left
 
 In-app notifications ship (see [`STATUS.md`](./STATUS.md) and

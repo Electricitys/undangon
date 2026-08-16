@@ -3,9 +3,9 @@
 > The live built-vs-planned picture. One home for this matrix — the brief links here rather
 > than repeating it. For what the planned rows involve, see [`ROADMAP.md`](./ROADMAP.md).
 
-**Stage:** Working MVP · **Branch of record:** `overhaul` · **Last reconciled:** 2026-08-15
+**Stage:** Working MVP · **Branch of record:** `overhaul` · **Last reconciled:** 2026-08-16
 
-**Tests, last run:** 339 API integration (27 specs, vitest) · 488 editor unit (31 specs) ·
+**Tests, last run:** 387 API integration (28 specs, vitest) · 490 editor unit (31 specs) ·
 72 Playwright journeys (`apps/web`). Re-run before trusting: `pnpm --filter api test:int` ·
 `pnpm --filter @repo/editor exec vitest run` · `pnpm --filter web test:e2e` (run the last one
 alone — it shares one Postgres with the integration suite).
@@ -37,11 +37,11 @@ shipped default ([ADR 0010](./decisions/0010-sample-content-is-the-default.md)).
 | Public legal & trust surface | 9 documents + `/legal` index, generated from one registry; UU PDP-first, GDPR-structured; sitemap + robots exclude `/i/`, `/t/` |
 | Billing & plans (manually operated) | typed plans + `subscriptions`/`orders`; team-scoped entitlement resolver; six enforced limits (invitations, templates, saved blocks, storage — on upload **and** file replacement, seats, watermark) + guests + check-in; `/billing`; data-driven `/pricing`; admin order queue; plans typed **individual/team** and enforced per space |
 | Team seats | per-seat add-on; share link with owner approval; 14-day grace then read-only for members beyond the count |
-| Designer marketplace | listing lifecycle with admin review; three sale models behind one entitlement check per kind; server-side copy-on-use; indexable `/marketplace`; purchase → licence; earnings report |
+| Designer marketplace | listing lifecycle with admin review; three sale models behind one entitlement check per kind; server-side copy-on-use; indexable `/marketplace`; purchase → licence; earnings report. **Ships selling `free` + `included` only** — per-item sales (`exclusive`) are refused on both write paths behind `MARKETPLACE_PAID_ITEMS` (default off) until payouts exist; the resolvers still honour a legacy priced row ([ADR 0016](./decisions/0016-per-item-sales-closed-until-payouts.md)) |
 | Sellable blocks & packs | save any section as a block, sell alone or in a pack; anyone saves, only a designer sells; bought inside the canvas; pack membership resolved live |
 | Animation (entrance / loop / exit) | Ten entrance presets, seven ambient loops, four exits, three triggers (on load · on scroll into view · when the cover opens), stagger for repeats. Stored as `data-anim-*` attributes; one hand-authored stylesheet and one ~10 KB runtime, both derived from the rendered markup so a page that animates nothing ships unchanged. `prefers-reduced-motion` honoured; a page whose script never runs renders complete ([ADR 0015](./decisions/0015-animation-is-attributes-and-one-stylesheet.md)) |
 | Editor specification | `EDITOR_SPEC` — enumerations interpolated from live registries, worked example tested twice |
-| Automated tests | 371 API integration · 488 editor unit (31 specs) · 72 Playwright (16 specs) |
+| Automated tests | 387 API integration (28 specs) · 490 editor unit (31 specs) · 72 Playwright (16 specs) |
 
 ## Partial
 
@@ -54,7 +54,7 @@ shipped default ([ADR 0010](./decisions/0010-sample-content-is-the-default.md)).
 
 | Capability | Note |
 |---|---|
-| Payouts | earnings is a report, not a wallet; plan-included uses are counted, not priced |
+| Payouts | earnings is a report, not a wallet; plan-included uses are counted, not priced. **Blocks per-item sales**, which are switched off until this lands — see [ADR 0016](./decisions/0016-per-item-sales-closed-until-payouts.md) |
 | Payment gateway | deliberately absent — upgrades transferred by bank, confirmed by an operator |
 | ISO 27001 / 27701 alignment | gap analysis written, no controls implemented — [roadmap](./compliance/iso-27001-27701-roadmap.md) |
 | Premium platform assets | sequenced after subscriptions — a premium flag needs an entitlement to check |

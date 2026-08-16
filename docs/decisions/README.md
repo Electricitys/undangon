@@ -45,3 +45,4 @@ An ADR is distinct from the other docs:
 | [0013](./0013-naive-dates-carry-an-event-offset.md) | A naive content-field date carries the event's own offset | Accepted |
 | [0014](./0014-a-repeat-template-item-is-never-unlockable.md) | A repeat's template item is never unlockable, and a plain repeat rides on a reserved source | Accepted |
 | [0015](./0015-animation-is-attributes-and-one-stylesheet.md) | Animation is component attributes plus one hand-authored stylesheet | Accepted |
+| [0016](./0016-per-item-sales-closed-until-payouts.md) | Per-item sales are closed until payouts exist | Accepted |

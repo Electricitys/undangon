@@ -5,17 +5,31 @@ import { Loader2Icon, SearchIcon } from "lucide-react";
 import { Input } from "@repo/ui/components/ui/input";
 import { ScrollArea } from "@repo/ui/components/ui/scroll-area";
 import { Button } from "@repo/ui/components/ui/button";
-import { blockRoleLabel } from "@/components/constants";
+import {
+  blockRoleLabel,
+  MARKETPLACE_PAID_ITEMS_ENABLED,
+} from "@/components/constants";
 import type { BlockDragState } from "../block-drag-provider";
 import { useBlockInsert } from "../use-block-insert";
 import { useBlockLibrary } from "../use-block-library";
 import { BlockTile } from "./tile";
 
+/**
+ * The sale-model filter chips.
+ *
+ * "Paid" drops out while per-item sales are closed: no *new* block can be listed
+ * that way, so the filter is a category the panel can only ever populate from
+ * rows that predate the pause. The tiles themselves still render a legacy price
+ * honestly — this hides a way to *search* for something that is not on offer, not
+ * the fact that it exists.
+ */
 const MODELS: { value: string | null; label: string }[] = [
   { value: null, label: "All" },
   { value: "free", label: "Free" },
   { value: "included", label: "With a plan" },
-  { value: "exclusive", label: "Paid" },
+  ...(MARKETPLACE_PAID_ITEMS_ENABLED
+    ? [{ value: "exclusive", label: "Paid" }]
+    : []),
 ];
 
 export const BlockLibraryContent: FC<{ drag: BlockDragState }> = ({ drag }) => {

@@ -12,6 +12,11 @@ services:
       # /public/:slug endpoints); this is only a fallback for server-side calls
       # made outside a user session.
       - SERVER_API_KEY=${SERVER_API_KEY:-}
+      # NEXT_PUBLIC_MARKETPLACE_PAID_ITEMS is deliberately *not* here: Next inlines
+      # every NEXT_PUBLIC_* value at build time, so setting it as a container env
+      # var does nothing. It comes from apps/web/.env when the image is built, the
+      # same way NEXT_PUBLIC_SERVER_URL does. Turning per-item sales on therefore
+      # means a web rebuild plus the API's own MARKETPLACE_PAID_ITEMS below.
     ports:
       - ${WEB_PORT:-3000}:3000
   api:
@@ -29,6 +34,10 @@ services:
       - SERVER_URL=localhost:3001
       # Origins allowed to send cookie-authenticated requests (CORS + CSRF).
       - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-http://localhost:3000}
+      # Per-item marketplace sales. Off unless exactly `on` — there are no payouts
+      # yet, so a completed sale would leave us holding the designer's share.
+      # See docs/decisions/0016-per-item-sales-closed-until-payouts.md.
+      - MARKETPLACE_PAID_ITEMS=${MARKETPLACE_PAID_ITEMS:-off}
     ports:
       # Bound to loopback only. `web` reaches the API over the internal Docker
       # network (http://api:3001), so this mapping exists purely so you can open

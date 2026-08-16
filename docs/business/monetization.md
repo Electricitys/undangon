@@ -9,7 +9,14 @@
 > The public [legal pages](../../apps/web/app/(public)/(legal)/) are what customers
 > are *promised*; nothing here may contradict them.
 >
-> **Last verified against the code:** 12 August 2026.
+> **Last verified against the code:** 16 August 2026.
+>
+> **Per-item sales (`exclusive`) are currently closed.** The model exists, the rails
+> exist, and every entitlement check still honours a row that carries it — but both
+> write paths are refused behind `MARKETPLACE_PAID_ITEMS`, which defaults to off,
+> because there are no payouts. Read every `exclusive` passage below as *what the
+> code does when the flag is on*; §7 says what is refused while it is off.
+> → [ADR 0016](../decisions/0016-per-item-sales-closed-until-payouts.md)
 
 ---
 
@@ -22,7 +29,7 @@ Undangon makes money four ways, and all of them run through one ledger.
 | **Plans** | A tier with enforced limits, per team | The team owner | The platform |
 | **Teams** | A shared space, created by the purchase itself | Its buyer | The platform |
 | **Seats** | One extra person on a team's plan | The team owner | The platform |
-| **Marketplace** | A **template**, a **block** (one section), a **block pack** (a matching set), or plan-included access to many | A customer | The designer, minus a platform cut |
+| **Marketplace** | A **template**, a **block** (one section), a **block pack** (a matching set), or plan-included access to many | A customer | The designer, minus a platform cut — **paused, see §7** |
 
 **The marketplace sells three kinds of thing on one set of rails.** Templates,
 blocks and packs share the `listing` group, the three sale models, the review
@@ -58,8 +65,9 @@ Read this section first to answer "can X do Y".
 
 ### Customer (any signed-in user, `roles: ['user']`)
 - Create invitations, upload assets, publish pages — subject to their team's plan.
-- Use `free` marketplace templates; use `included` ones if their plan grants it;
-  buy `exclusive` ones.
+- Use `free` marketplace templates; use `included` ones if their plan grants it.
+  Buying an `exclusive` one is **refused while per-item sales are closed** — an
+  order request for one 400s, whatever the row says.
 - Request a plan upgrade for a space they own, and withdraw that request while it
   is unpaid.
 - **Buy a team** — request one; they do not own it until the order is paid.
@@ -394,9 +402,31 @@ preference rather than enabling delivery. What that leaves:
   14-day seat grace is still carried by in-app banners alone. This remains the most
   acute gap.
 
-**No payouts.** `/studio/earnings` is a report, not a wallet — it says so on the
-page. Royalties for plan-included uses are **counted, not priced**: there is no
-per-use rate anywhere.
+**No payouts — and per-item sales are closed because of it.** `/studio/earnings`
+is a report, not a wallet, and it says so on the page. Royalties for plan-included
+uses are **counted, not priced**: there is no per-use rate anywhere.
+
+Since nothing sends money out, the one stream that would create a debt at the
+moment of purchase is switched off. `paidItemsEnabled()`
+(`apps/api/src/marketplace/paid-items.ts`) reads `MARKETPLACE_PAID_ITEMS`, which
+defaults to **off**, and two write paths consult it:
+
+| Path | Closed behaviour |
+|---|---|
+| `PATCH /<templates\|blocks\|block-packs>/listing/:id` | 400 on setting `model: 'exclusive'`, and on submitting or listing a row that already carries it |
+| `POST /orders/request` (`template_purchase`, `block_purchase`, `block_pack_purchase`) | 400, via the first clause of `purchaseProblem()` |
+
+What is **not** gated, deliberately: `LISTING_MODELS` still has three members and
+`resolveTemplateAccess` / `resolveBlockAccess` still answer `needs_purchase` for a
+legacy priced row, so closing the shop never turns a paid design into a free one.
+Converting such a row to `free`/`included` and taking it down both still work —
+the cleanup must not require reopening the shop to perform it.
+
+The web app mirrors this in `MARKETPLACE_PAID_ITEMS_ENABLED`
+(`apps/web/components/constants.ts`) to hide the *choice*. It hides nothing that is
+already priced: the shop, the tiles and the operator queue keep rendering what the
+data says. Reasoning and the reopening checklist:
+[ADR 0016](../decisions/0016-per-item-sales-closed-until-payouts.md).
 
 **No public designer profile.** `teams.publicProfile` holds the identity and
 attribution is opt-in, but there is no page for it, so a designer name is text

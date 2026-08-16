@@ -14,6 +14,7 @@ import {
   listingSubmissionProblems,
   type ListingStatus,
 } from '../listing'
+import { closedPaidListingProblem } from '@/marketplace/paid-items'
 
 const paramsSchema = z.object({ id: z.string() })
 
@@ -149,8 +150,16 @@ export const TemplateListingHandler: PayloadHandler = async (req) => {
       return badRequest('Nothing to change.')
     }
 
-    // A priced listing with no price is a listing that cannot be bought.
     const merged = { ...template.listing, ...listing }
+
+    // Per-item sales are closed until payouts exist. Checked here rather than
+    // beside the terms assignment so it sees the listing as it *will* be —
+    // which is what lets a legacy exclusive row still be converted or taken
+    // down while the flag is off.
+    const closed = closedPaidListingProblem(body.model, merged)
+    if (closed) return badRequest(closed)
+
+    // A priced listing with no price is a listing that cannot be bought.
     if (merged.status === 'listed' && isPriced(merged.model) && !merged.priceCents) {
       return badRequest('A listed exclusive template needs a price.')
     }

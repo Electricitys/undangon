@@ -8,6 +8,7 @@ const schema = z.object({
   POSTGRES_PUSH: z.coerce.boolean(),
   SQLITE_URI: z.string(),
   SQLITE_PUSH: z.coerce.boolean(),
+  MARKETPLACE_PAID_ITEMS: z.union([z.literal('on'), z.literal('off')]),
 })
 
 export function envConfigure() {

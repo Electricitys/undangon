@@ -10,6 +10,7 @@ import { badRequest, forbidden, notFound } from '@/utils/endpoint-responses'
 import { findOpenOrder, ORDER_ALREADY_OPEN, orderSummary } from '../open-order'
 import { findLiveSubscription } from '@/collections/Subscriptions/live'
 import { isListed, isPriced } from '@/marketplace/listing'
+import { paidItemsEnabled } from '@/marketplace/paid-items'
 import type { StoredListing } from '@/marketplace/listing-fields'
 import { planSpaceMismatch } from '@/collections/Plans/features'
 
@@ -21,6 +22,13 @@ import { planSpaceMismatch } from '@/collections/Plans/features'
  * and a zero-amount order an operator has to guess at.
  */
 const purchaseProblem = (noun: string, listing?: StoredListing | null): string | null => {
+  // Per-item sales are closed until payouts exist. First clause on purpose: it is
+  // the one that has to hold against a *legacy* row, which is still listed and
+  // still priced and would otherwise pass every check below. All three kinds
+  // route through here, so this is the whole of the buy-side closure.
+  if (!paidItemsEnabled()) {
+    return `${noun}s are not sold individually right now — only free ones and those included with a plan.`
+  }
   if (!isListed(listing?.status)) return `That ${noun} is not for sale.`
   if (!isPriced(listing?.model)) {
     return `That ${noun} does not need buying — it is free, or included with a plan.`

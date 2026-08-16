@@ -196,9 +196,11 @@ Four things are sold, all through one ledger and one provisioning path
 - **Teams** — a shared space itself; paying the order is what creates it.
 - **Seats** — extra members on a shared team, priced per seat; a team over its seats gets a 14-day
   grace, then members beyond the count become read-only (never removed).
-- **Marketplace** — designers sell **templates**, single **blocks**, and **block packs**, each on
+- **Marketplace** — designers list **templates**, single **blocks**, and **block packs**, each on
   three terms (`free` / `included` / `exclusive`, 30% platform default). Blocks are bought inside
-  the editor.
+  the editor. **`exclusive` is switched off** until payouts exist, so today the marketplace ships
+  as a distribution channel plus a plan benefit rather than a shop
+  ([ADR 0016](./docs/decisions/0016-per-item-sales-closed-until-payouts.md)).
 
 **Payment is manual by design.** No gateway, nothing recurring: a customer transfers by bank
 quoting an order number, and an operator marks the order paid — the single act that grants anything.

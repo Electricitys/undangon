@@ -62,6 +62,13 @@ balance to withdraw. Nothing computes a royalty for a plan-included use — thos
 Before onboarding designers who expect income, decide the royalty basis and who runs the payout.
 → [`ROADMAP.md`](./ROADMAP.md)
 
+**Contained, not closed.** Per-item sales are now refused behind `MARKETPLACE_PAID_ITEMS` (default
+off), so the platform can no longer take money it cannot forward
+([ADR 0016](./decisions/0016-per-item-sales-closed-until-payouts.md)). That removes the debt, not
+the gap: `included` uses are still recorded against designers with no rate attached, and the copy
+promising otherwise had to be rewritten in three places. Reopening the shop means solving payouts
+*and* restoring that copy in the same change.
+
 ### Designer identity is still thin {#designer-identity}
 
 The split is enforced (guards, nav, editor surfaces), but `designer` is a role flag, not an

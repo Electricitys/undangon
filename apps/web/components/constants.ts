@@ -184,6 +184,26 @@ export const LISTING_MODEL_LABELS: Record<string, string> = {
   exclusive: "Paid",
 };
 
+/**
+ * Whether a designer may put a price on a single item (`listing.model:
+ * 'exclusive'`). Mirrors `PAID_ITEMS_ENABLED` in
+ * `apps/api/src/marketplace/paid-items.ts`, which is where the reasoning lives
+ * and — importantly — where the rule is *enforced*.
+ *
+ * **This constant hides a choice; it never grants one.** The API refuses a priced
+ * listing and a purchase order on its own flag, so if the two ever drift the
+ * failure is a UI that offers something the server rejects — visible, and safe in
+ * the direction that matters. Two env vars rather than one shared source because
+ * the web app cannot read the API's environment, and inventing a config endpoint
+ * for a boolean that flips once would be the more expensive mistake.
+ *
+ * Deliberately **not** used to hide price *display*. `LISTING_MODEL_LABELS`,
+ * `priceLabel`, the block tiles and the operator queue all keep rendering what
+ * the data says, so a row listed before this landed still reads honestly.
+ */
+export const MARKETPLACE_PAID_ITEMS_ENABLED =
+  process.env.NEXT_PUBLIC_MARKETPLACE_PAID_ITEMS === "on";
+
 /** Display labels for `orders.status`. */
 export const ORDER_STATUS_LABELS: Record<string, string> = {
   pending: "Awaiting payment",

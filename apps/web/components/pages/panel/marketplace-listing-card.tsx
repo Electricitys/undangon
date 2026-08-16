@@ -24,7 +24,10 @@ import {
   SelectValue,
 } from "@repo/ui/components/ui/select";
 import { Separator } from "@repo/ui/components/ui/separator";
-import { formatPrice } from "@/components/constants";
+import {
+  formatPrice,
+  MARKETPLACE_PAID_ITEMS_ENABLED,
+} from "@/components/constants";
 
 /** Mirrors the shared `listing` group on templates, blocks and packs. */
 export type MarketplaceListingTerms = {
@@ -58,9 +61,18 @@ const statusCopy = (noun: string): Record<string, { label: string; help: string 
   },
 });
 
+/**
+ * What each sale model means for the designer.
+ *
+ * `included` deliberately does **not** say "you earn a royalty". Included uses are
+ * recorded against the item and shown on `/studio/earnings`, but nothing prices
+ * them — there is no per-use rate anywhere in the product — so promising income
+ * here would be the same unkeepable promise that `exclusive` is closed for.
+ */
 const MODEL_COPY: Record<string, string> = {
   free: "Anyone with an account can use it. No earnings.",
-  included: "Unlocked by any paid plan. You earn a royalty each time it is used.",
+  included:
+    "Unlocked by any paid plan. Every use is recorded against it in your earnings report — the rate paid for an included use is not set yet.",
   exclusive: "Bought once, at your price. You keep the majority of each sale.",
 };
 
@@ -118,6 +130,17 @@ export const MarketplaceListingCard: FC<{
     setModel(listing?.model ?? "free");
     setPrice(listing?.priceCents ? String(Math.round(listing.priceCents / 100)) : "");
   }, [listing?.model, listing?.priceCents]);
+
+  /**
+   * Per-item sales are paused until payouts exist (the API enforces it; this only
+   * hides the choice). The option is still rendered for an item that *already*
+   * carries the model, so a legacy listing shows its real terms rather than
+   * snapping the select to a value nobody chose — and converting it stays an
+   * explicit act by the designer rather than a silent one by this component.
+   */
+  const paidItemsOpen = MARKETPLACE_PAID_ITEMS_ENABLED;
+  const isLegacyPaid = !paidItemsOpen && listing?.model === "exclusive";
+  const showPaidOption = paidItemsOpen || isLegacyPaid;
 
   const { mutateAsync: patch, mutation } = useCustomMutation();
 
@@ -206,13 +229,25 @@ export const MarketplaceListingCard: FC<{
                 <SelectContent>
                   <SelectItem value="free">Free</SelectItem>
                   <SelectItem value="included">Included with a plan</SelectItem>
-                  <SelectItem value="exclusive">Buy once</SelectItem>
+                  {showPaidOption && (
+                    <SelectItem value="exclusive" disabled={isLegacyPaid}>
+                      Buy once
+                    </SelectItem>
+                  )}
                 </SelectContent>
               </Select>
               <p className="text-muted-foreground text-xs">{MODEL_COPY[model]}</p>
+              {isLegacyPaid && model === "exclusive" && (
+                <p className="flex items-start gap-2 text-xs text-amber-600 dark:text-amber-500">
+                  <AlertTriangleIcon className="mt-0.5 size-3.5 shrink-0" />
+                  Selling items one by one is paused while we finish paying
+                  designers out. Choose Free or Included with a plan to list this{" "}
+                  {noun}.
+                </p>
+              )}
             </div>
 
-            {model === "exclusive" && (
+            {model === "exclusive" && showPaidOption && (
               <div className="space-y-1.5">
                 <Label htmlFor="listingPrice">Price (IDR)</Label>
                 <Input
@@ -243,7 +278,13 @@ export const MarketplaceListingCard: FC<{
               </Button>
               <Button
                 size="sm"
-                disabled={mutation.isPending || !isPublic || !canSell}
+                disabled={
+                  mutation.isPending ||
+                  !isPublic ||
+                  !canSell ||
+                  // The API refuses this too; the button is the earlier, kinder no.
+                  (model === "exclusive" && !paidItemsOpen)
+                }
                 onClick={() => send({ ...terms, status: "pending" }, "Submitted for review.")}
               >
                 Submit for review

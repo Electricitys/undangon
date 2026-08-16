@@ -180,9 +180,9 @@ const seedPlans = (): SeedPlan[] => [
   {
     name: 'Profesional',
     slug: 'profesional',
-    tagline: 'Buat banyak, jual lagi.',
+    tagline: 'Buat banyak, bagikan ke mana-mana.',
     description:
-      'For one designer making this a living: unlimited work and the right to sell on the marketplace.',
+      'For one designer making this a living: unlimited work and the right to list on the marketplace.',
     // `individual`, deliberately. Selling is not a team feature — a solo designer
     // must not have to buy colleagues in order to list a template.
     kind: 'individual',
@@ -205,7 +205,11 @@ const seedPlans = (): SeedPlan[] => [
     },
     marketingFeatures: [
       { label: 'Undangan & template tanpa batas' },
-      { label: 'Jual template & blok di marketplace' },
+      // "Daftarkan", not "Jual". `canSellTemplates` still grants exactly what it
+      // always did — the right to list — but per-item sales are closed until
+      // payouts exist, so a label promising a sale would be selling a plan on a
+      // transaction that cannot complete. Restore "Jual" when the flag flips.
+      { label: 'Daftarkan template & blok di marketplace' },
       { label: 'Tamu tanpa batas, dengan link & RSVP personal' },
       { label: 'Check-in QR di lokasi acara' },
       { label: '10 GB penyimpanan aset' },
@@ -247,7 +251,11 @@ const seedPlans = (): SeedPlan[] => [
       { label: '5 anggota dalam satu ruang kerja' },
       { label: 'Tambah anggota kapan saja' },
       { label: 'Undangan & template tanpa batas' },
-      { label: 'Jual template & blok di marketplace' },
+      // "Daftarkan", not "Jual". `canSellTemplates` still grants exactly what it
+      // always did — the right to list — but per-item sales are closed until
+      // payouts exist, so a label promising a sale would be selling a plan on a
+      // transaction that cannot complete. Restore "Jual" when the flag flips.
+      { label: 'Daftarkan template & blok di marketplace' },
       { label: 'Check-in QR di lokasi acara' },
       { label: '50 GB penyimpanan aset' },
     ],

@@ -86,6 +86,30 @@ describe('Marketplace', () => {
     return { status: res.status, body: (await res.json()) as Record<string, any> }
   }
 
+  /**
+   * Opens per-item sales for the enclosing `describe`.
+   *
+   * `MARKETPLACE_PAID_ITEMS` is unset by default, so the suite runs against the
+   * shop as it is actually deployed today — closed. The blocks that call this are
+   * describing the shop as it behaves *when payouts exist*, and they stay green
+   * for a reason: the flag is a switch, not a deletion, and these cases are the
+   * contract it flips back to. If they are ever deleted rather than maintained,
+   * turning per-item sales on again becomes an unreviewed change.
+   *
+   * Safe to interleave with the closed-state cases because `paidItemsEnabled()`
+   * reads the environment at call time rather than at import.
+   */
+  const withPaidItemsOpen = () => {
+    const previous = process.env.MARKETPLACE_PAID_ITEMS
+    beforeAll(() => {
+      process.env.MARKETPLACE_PAID_ITEMS = 'on'
+    })
+    afterAll(() => {
+      if (previous === undefined) delete process.env.MARKETPLACE_PAID_ITEMS
+      else process.env.MARKETPLACE_PAID_ITEMS = previous
+    })
+  }
+
   const makeTemplate = async (extra: Record<string, unknown>) =>
     payload.create({
       collection: 'templates',
@@ -337,6 +361,10 @@ describe('Marketplace', () => {
 
   // --- listing lifecycle -------------------------------------------------
   describe('PATCH /templates/listing/:id', () => {
+    // The lifecycle itself is model-agnostic, but one case below prices a
+    // listing, so the whole block runs with the shop open.
+    withPaidItemsOpen()
+
     let draft: Template
 
     it('refuses to submit an incomplete template, naming what is missing', async () => {
@@ -584,6 +612,8 @@ describe('Marketplace', () => {
 
   // --- buying ------------------------------------------------------------
   describe('buying a template', () => {
+    withPaidItemsOpen()
+
     it('prices the order from the listing and freezes the split', async () => {
       const { status, body } = await order(
         { type: 'template_purchase', templateId: paidTemplate.id },
@@ -646,6 +676,91 @@ describe('Marketplace', () => {
       // this purchase must not produce two live rows.
       expect(licences.totalDocs).toEqual(1)
       createdLicenses.push(...licences.docs.map((d) => d.id))
+    })
+  })
+
+  // --- per-item sales closed (the deployed default) -----------------------
+  /**
+   * The shop as it actually ships: `MARKETPLACE_PAID_ITEMS` unset, so no new
+   * priced listing can be made and no purchase order can be raised.
+   *
+   * The third case is the one that matters most and the reason the flag gates the
+   * *write* paths only. `paidTemplate` is a row that was listed as `exclusive`
+   * before the pause; closing the shop must not turn it into a giveaway. If a
+   * later refactor "simplifies" `resolveTemplateAccess` by dropping the model it
+   * no longer expects to see, this is what fails.
+   */
+  describe('with per-item sales closed', () => {
+    it('refuses to price a listing', async () => {
+      const draft = await makeTemplate({ listing: { model: 'free', status: 'none' } })
+
+      const { status, body } = await listing(
+        draft.id,
+        { model: 'exclusive', priceCents: 2_500_000 },
+        designer,
+      )
+      expect(status).toEqual(400)
+      expect(JSON.stringify(body)).toMatch(/not open yet/)
+
+      await deleteDocs(payload, 'templates', [draft.id])
+    })
+
+    it('refuses to submit a listing that already carries the priced model, but still lets it be converted or taken down', async () => {
+      // Complete enough to pass `listingSubmissionProblems`, or it would be
+      // refused for a missing preview and prove nothing about the flag.
+      const thumbnail = await payload.create({
+        collection: 'media-thumbnails',
+        file: await imageFile(`mp-closed-${uid()}.png`),
+        data: { alt: 'Preview' },
+        overrideAccess: true,
+      })
+      createdThumbnails.push(thumbnail.id)
+
+      const legacy = await makeTemplate({
+        thumbnailAsset: thumbnail.id,
+        listing: { model: 'exclusive', priceCents: 2_500_000, status: 'none' },
+      })
+
+      // Advertising it is refused...
+      const submitted = await listing(legacy.id, { status: 'pending' }, designer)
+      expect(submitted.status).toEqual(400)
+      expect(JSON.stringify(submitted.body)).toMatch(/not open yet/)
+
+      // ...but the way out stays open, or the pre-deploy cleanup would need the
+      // shop reopened to do it.
+      const converted = await listing(legacy.id, { model: 'included' }, designer)
+      expect(converted.status).toEqual(200)
+      expect((converted.body.listing as any).model).toEqual('included')
+
+      await deleteDocs(payload, 'templates', [legacy.id])
+    })
+
+    it('refuses a purchase order', async () => {
+      const { status, body } = await order(
+        { type: 'template_purchase', templateId: paidTemplate.id },
+        customer,
+      )
+      expect(status).toEqual(400)
+      expect(JSON.stringify(body)).toMatch(/not sold individually/)
+    })
+
+    it('still withholds a legacy exclusive template from a team with no licence', async () => {
+      // A fresh account on purpose: `customer` bought this template earlier in the
+      // suite, and asserting against a team that already holds the licence would
+      // pass no matter what the resolver did.
+      const outsider = await createTestUser(payload, { prefix: 'mp-outsider' })
+      const outsiderTeam = await ensurePersonalTeam(payload, outsider.id)
+
+      const access = await resolveTemplateAccess(
+        payload,
+        paidTemplate,
+        { id: outsider.id, roles: outsider.roles },
+        outsiderTeam.id,
+      )
+      expect(access.allowed).toBe(false)
+      expect(access).toMatchObject({ reason: 'needs_purchase', model: 'exclusive' })
+
+      await deleteUsers(payload, [outsider.id])
     })
   })
 

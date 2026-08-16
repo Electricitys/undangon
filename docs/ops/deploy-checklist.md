@@ -4,6 +4,23 @@
 > [`../RISKS.md`](../RISKS.md). Do not skip the legal and secret rows — a policy naming a
 > placeholder entity, or a leaked signing key, is worse than a missing feature.
 
+## Security — fix before a public URL
+
+- [ ] **Close the stored XSS on `contentValues`.** A `{type:"data-variable"}` bound to a text
+      component's `content` is emitted **verbatim** by `withContentValues`, `contentValues` is
+      customer-supplied and validated only as `z.record(z.string(), z.unknown())`, and `/i/[slug]`
+      injects the result with `dangerouslySetInnerHTML`. So a customer can publish an invitation
+      that runs script in **every guest's browser, first-party on our own origin** — and some
+      guests are signed-in users. This is a **gate, not a known gap**: it is the one open item that
+      turns a launch into an incident. Needs a decision (escape on the API write path, or at the
+      merge point) before it needs code, and a test that renders through
+      `renderProjectData(pd, { env: 'production', contentValues })` rather than `getHtml`.
+      → [RISKS: content-values-unescaped](../RISKS.md#content-values-unescaped)
+- [ ] **Give `keys` an access rule.** It declares none, so Payload's default (`Boolean(user)`)
+      applies and any authenticated user can read and mutate every API-key row, including other
+      people's. One `access.ts` in the shape the other collections already have.
+      → [RISKS: keys-access](../RISKS.md#keys-access)
+
 ## Secrets & network
 
 - [ ] **Rotate `PAYLOAD_SECRET` and `SERVER_API_KEY`.** The dev values have been exposed in
@@ -40,6 +57,43 @@
       UPDATE plans SET is_active = false, is_public = false WHERE slug = 'studio';
       ```
 
+## Marketplace — settle what the closed shop cannot serve
+
+Per-item sales are refused while `MARKETPLACE_PAID_ITEMS` is off
+([ADR 0016](../decisions/0016-per-item-sales-closed-until-payouts.md)). Nothing in a row's stored
+data says so, which means an item listed as `exclusive` beforehand still renders a price and a Buy
+button the API now refuses.
+
+- [ ] **Audit priced listings** and, with each designer, either convert them to `free`/`included`
+      or take them down. Do it **through `PATCH /<slug>/listing/:id`**, not in SQL, so the
+      versioned `_templates_v` / `_blocks_v` mirrors stay consistent. Both moves work with the flag
+      off; only creating and advertising a priced listing are refused.
+
+      ```sql
+      SELECT 'template' AS kind, id, title, listing_status, listing_price_cents
+        FROM templates   WHERE listing_model = 'exclusive' AND listing_status <> 'none'
+      UNION ALL SELECT 'block', id, title, listing_status, listing_price_cents
+        FROM blocks      WHERE listing_model = 'exclusive' AND listing_status <> 'none'
+      UNION ALL SELECT 'pack',  id, title, listing_status, listing_price_cents
+        FROM block_packs WHERE listing_model = 'exclusive' AND listing_status <> 'none';
+      ```
+
+- [ ] **Cancel orphaned purchase orders** and tell the buyers — a `pending` one can no longer be
+      re-raised if it is cancelled by mistake, so read before writing:
+
+      ```sql
+      SELECT id, order_number, type, amount_cents, requested_by
+      FROM orders
+      WHERE status = 'pending'
+        AND type IN ('template_purchase','block_purchase','block_pack_purchase');
+      ```
+
+- [ ] **Fix the plan copy on a live database.** `ensureSeedPlan` never modifies an existing row, so
+      the reworded *"Daftarkan template & blok di marketplace"* label and the Profesional
+      tagline/description reach fresh installs only. On an existing deployment, edit them in
+      `/admin/collections/plans` — a tier sold on *"Jual template"* while per-item sales are closed
+      is a paid plan advertising a transaction that cannot complete.
+
 ## Verify
 
 - [ ] Suites green: `pnpm --filter api test:int` · `pnpm --filter @repo/editor exec vitest run` ·
@@ -50,7 +104,6 @@
 
 These are not blockers, but deploy with eyes open — each is in [`../RISKS.md`](../RISKS.md):
 
-- **`keys` has no access control** ([keys-access](../RISKS.md#keys-access)) — the top open item.
 - **Rate limiting is per-process** ([wishes](../RISKS.md#wishes-rate-limit),
   [guests](../RISKS.md#guests-rate-limit)) — revisit before running more than one API instance.
 - **An order arriving notifies operators in-app only** ([manual-money](../RISKS.md#manual-money)) —
