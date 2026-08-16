@@ -790,3 +790,95 @@ stayed with the measured-short ones.
 
 `h-20` is gone from new cells. Documents saved before this keep theirs — it was baked into the stored
 class list at drop time and nothing migrates it.
+
+---
+
+## 2026-08-16 · A deck you flick through, and a class that only worked on the canvas
+
+The format the market actually uses — each section filling the screen, one flick per section — was
+the one layout the editor could not express. `Columns` and `Repeat` are both flow layout; nothing in
+the package or the render path mentioned `scroll-snap`.
+
+**Scroll snap is a self-contained scroll port and nothing else.** No serialized runtime, no observer,
+no failsafe. `scroll-snap-type` and `scroll-snap-align` are CSS the browser already implements, with
+momentum and accessibility handled better than a reimplementation would; the whole block is Tailwind
+classes, so it works with scripts disabled and adds zero bytes to a guest on mobile data. One
+`snapHeight` trait decides whether it is a full-screen deck (`h-dvh`, dropped as the only top-level
+block) or an in-page carousel (`h-[Npx]`). The rejected alternative was a page-level snap mode, which
+needed `html, body { overflow: hidden }` — impossible to scope, since the rendered markup is injected
+into a `<div>` inside a Next page shared with every legal page and the watermark
+([ADR 0017](./decisions/0017-a-snap-deck-is-a-self-contained-scroll-port.md)).
+
+Three things only building it settled.
+
+**Arbitrary-variant classes never reached a published page.** `hideScrollbar` needs
+`[&::-webkit-scrollbar]:hidden`; `getHtml()` runs attribute values through `escapeAttrValue`, so it
+serialised as `[&amp;::-webkit-scrollbar]:hidden`, which is not a valid arbitrary variant, and
+Tailwind compiled *nothing* for it. The canvas was fine — the browser un-escapes while parsing and
+the JIT reads the live DOM — so this was the exact canvas-versus-production divergence
+`tailwind-runtime.ts` exists to kill, reappearing one level below it, and it silently applied to
+every `[&>*]:gap-4` any designer had ever typed. The extractor now entity-decodes, and lives in
+`packages/editor/src/render/` next to the renderer whose escaping it has to match. `&amp;` decodes
+**last**, or `&amp;gt;` double-decodes to `>`.
+
+**The container and the panel both write to a panel's class list**, which is only safe because their
+families are disjoint — the port owns snap-stop and height, the panel owns its alignment. And the
+port carries `h-*` while the panel carries `min-h-*`, never `h-full`: the canvas neutralises the port
+to `height: auto` so panels stack and stay droppable, and `height: 100%` against an `auto` parent
+resolves to `auto` and collapses every panel to nothing. The same split is what lets a panel grow and
+scroll at 400% zoom instead of clipping.
+
+**A permanent class set only in `defaults` is not permanent.** A node bringing its own
+`attributes.class` replaces the type's default wholesale, and that is a legal generator shape. The
+browser check caught it: a panel built that way published without `shrink-0`, so every panel shrank
+to fit and the deck collapsed into one screen with nothing to scroll — and without `srg-snap-panel`,
+so the canvas stylesheet and the port's `droppable` selector both stopped matching. Permanent classes
+are re-asserted on every sync now.
+
+`motion-reduce:snap-none` is always on and deliberately not a trait: mandatory snap is most hostile
+to exactly the people who set that flag, and under reduced motion the deck degrades to an ordinary
+scroller with every panel present, in order.
+
+---
+
+## 2026-08-16 · A splash that cannot trap anyone, and a gate that was already the right shape
+
+The first seconds of a published invitation are a reflow. Designer faces come from the jsDelivr
+fontsource CDN with `font-display: swap` and **no preload** — they are `@font-face` text inside the
+page's one inline `<style>` — and photographs are plain `<img>` with no priority hints. So a guest
+sees fallback type, then the real type, then the pictures. The conventional cover for that is a
+splash, and there was none.
+
+The interesting part was not building it. It was that **ADR 0015 forbids the obvious version.** Its
+rule is *nothing may be hidden by CSS*, because a published page is injected with
+`dangerouslySetInnerHTML` and an element hidden by something that can fail is a blank wedding
+invitation, found by the customer after they publish. A loading screen cannot obey that literally —
+hiding the page is the feature.
+
+So it obeys the property instead of the rule, by moving the script to the other side of the
+mechanism. **The overlay is ordinary markup that covers the page by existing, and the reveal is a
+CSS animation.** No JavaScript is required to get the invitation back; a live runtime just makes it
+happen sooner, disarming the CSS failsafe as its first act so the two never race. A timer would
+have been the wrong tool for the failsafe, since a timer is JavaScript and JavaScript is what is
+being insured against. The delay is derived rather than written down — the first draft wrote the JS
+ceiling and the CSS failsafe by hand and set them equal, which would have let the stylesheet reveal
+the page while the runtime still thought it was loading ([ADR 0018](./decisions/0018-the-loading-screen-is-markup-and-the-reveal-is-css.md)).
+
+**The animation gate needed no change at all.** The plan had budgeted for widening it: `load`
+entrances would otherwise burn unseen behind the splash. Reading the runtime showed it already
+watches `.srg-dialog[data-open="true"]` subtree-wide for the cover block — and a loading screen is
+the same kind of thing. Carrying that class and writing `data-open="false"` on dismissal was the
+entire integration; nothing in the 695-line serialized runtime moved.
+
+The browser caught the bug the unit tests could not. **The script is emitted before the markup it
+governs**, so the first version's `querySelectorAll` found nothing, returned early, and never
+armed — leaving the entrance behind it gated at `pending`, which is to say *invisible*, forever.
+Not a lingering splash: lost content. The animation runtime solves this with a `MutationObserver`
+because it must stamp elements as they are parsed; this one does not need to be eager at all, since
+the overlay hides by existing, so it simply waits for the document. There is also now a ceiling
+scheduled before the document is even parsed that re-queries at fire time, so a page whose setup
+never ran still dismisses.
+
+One cost is stated rather than hidden: a guest with JavaScript disabled looks at the splash for
+fifteen seconds. Asserted in a real browser with `javaScriptEnabled: false`, along with the thing
+that makes it acceptable — the content underneath was never hidden, only covered.

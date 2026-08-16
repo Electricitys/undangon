@@ -45,6 +45,53 @@ test.describe("Tailwind parity on published pages", () => {
     expect(html).toContain("rotate: 7deg");
   });
 
+  /**
+   * The harder half of the same bug, and the only place it is provable end to end.
+   *
+   * An arbitrary variant contains `&` — and `getHtml()` escapes it to `&amp;`
+   * before the Tailwind compiler ever sees the markup. The canvas is unaffected
+   * (the browser un-escapes it while parsing, and the JIT scans the live DOM), so
+   * this failed *only* after publish, which is the failure mode
+   * `tailwind-runtime.ts` exists to prevent.
+   *
+   * `letter-spacing: 0.31em` is the declaration; the `> *` selector it hangs off
+   * is Tailwind's to escape however it likes.
+   */
+  test("compiles an arbitrary variant, whose ampersand getHtml escapes", async ({
+    request,
+  }) => {
+    const html = await (await request.get(`/i/${utilities.slug}`)).text();
+
+    // The premise: the markup really does carry the escaped form.
+    expect(html).toContain("&amp;&gt;*");
+
+    expect(html).toContain("letter-spacing: 0.31em");
+  });
+
+  /**
+   * The snap deck end to end: registered as a type, reconciled to two panels, and
+   * every class it derived compiled.
+   *
+   * It ships no runtime JS, so if the CSS is not on the page there is nothing
+   * else that could make it snap. The scrollbar rule is the arbitrary-variant case
+   * again, arrived at from a real block rather than a synthetic fixture class.
+   */
+  test("publishes a snap deck as pure CSS", async ({ request }) => {
+    const html = await (await request.get(`/i/${utilities.slug}`)).text();
+
+    // The type was registered: `panels: 2` became two real panels.
+    expect(html.match(/class="[^"]*srg-snap-panel/g) ?? []).toHaveLength(2);
+
+    expect(html).toContain("scroll-snap-type");
+    expect(html).toContain("scroll-snap-align: start");
+    expect(html).toContain("scroll-snap-stop: always");
+    expect(html).toContain("height: 100dvh");
+    // The hidden scrollbar, which only reaches the page via the entity decode.
+    expect(html).toContain("::-webkit-scrollbar");
+    // Reduced motion turns the deck into an ordinary scroller.
+    expect(html).toContain("prefers-reduced-motion: reduce");
+  });
+
   test("still emits the project's own stylesheet alongside", async ({ request }) => {
     // The utilities are prepended to `getCss()` output, not substituted for it.
     // A regression that returned only one of the two would still pass the test

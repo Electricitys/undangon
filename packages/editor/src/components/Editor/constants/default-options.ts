@@ -4,6 +4,8 @@ import { PRESETS } from "../../../animation/vocabulary";
 // The CSS module directly, never `plugins/EmptyState` — that barrel pulls in the
 // GrapesJS init fn, and this file is on the headless render path.
 import { EMPTY_STATE_CSS } from "../../../plugins/EmptyState/empty-state-css";
+import { SCROLL_SNAP_CANVAS_CSS } from "../../../plugins/ScrollSnap/scroll-snap-css";
+import { LOADER_CANVAS_CSS } from "../../../plugins/LoadingScreen/loader-canvas-css";
 import { DEFAULT_UNDANGON_STYLE_MANAGER_CONFIG } from "./default-undangon-style-manager-config";
 
 /**
@@ -27,10 +29,10 @@ const CANVAS_ANIMATION_CSS = buildAnimationCss(
 );
 
 export const DEFAULT_EDITOR_OPTIONS: EditorConfig = {
-  // Both sheets ride here for the same reason, and both are absent from
-  // `HEADLESS_RENDER_OPTIONS` — which is what keeps either of them off a
+  // All four sheets ride here for the same reason, and all four are absent
+  // from `HEADLESS_RENDER_OPTIONS` — which is what keeps any of them off a
   // published page.
-  canvasCss: `${CANVAS_ANIMATION_CSS}\n${EMPTY_STATE_CSS}`,
+  canvasCss: `${CANVAS_ANIMATION_CSS}\n${EMPTY_STATE_CSS}\n${SCROLL_SNAP_CANVAS_CSS}\n${LOADER_CANVAS_CSS}`,
   storageManager: false,
   selectorManager: { componentFirst: true },
   assetManager: {

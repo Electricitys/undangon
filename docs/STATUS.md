@@ -5,8 +5,8 @@
 
 **Stage:** Working MVP · **Branch of record:** `overhaul` · **Last reconciled:** 2026-08-16
 
-**Tests, last run:** 387 API integration (28 specs, vitest) · 490 editor unit (31 specs) ·
-72 Playwright journeys (`apps/web`). Re-run before trusting: `pnpm --filter api test:int` ·
+**Tests, last run:** 387 API integration (28 specs, vitest) · 563 editor unit (36 specs) ·
+78 Playwright journeys (`apps/web`). Re-run before trusting: `pnpm --filter api test:int` ·
 `pnpm --filter @repo/editor exec vitest run` · `pnpm --filter web test:e2e` (run the last one
 alone — it shares one Postgres with the integration suite).
 
@@ -19,7 +19,7 @@ shipped default ([ADR 0010](./decisions/0010-sample-content-is-the-default.md)).
 
 | Capability | What exists in code |
 |---|---|
-| Visual invitation editor | GrapesJS + plugin system, unified `UserEditor` / `ResourceEditor`. Blocks panel groups by four declared categories — Layout · Basic · Invitation sections · Content. Layout carries **Columns** (N independent cells) and **Repeat** (one template, N synced copies) |
+| Visual invitation editor | GrapesJS + plugin system, unified `UserEditor` / `ResourceEditor`. Blocks panel groups by four declared categories — Layout · Basic · Invitation sections · Content. Layout carries **Columns** (N independent cells), **Repeat** (one template, N synced copies) and **Scroll snap** (a self-contained scroll port whose panels snap — a full-screen deck, or an in-page carousel, depending on one trait). Scroll snap ships **no runtime JS**: it is Tailwind classes only, so it works with scripts disabled ([ADR 0017](./decisions/0017-a-snap-deck-is-a-self-contained-scroll-port.md)) |
 | Invitation section blocks | **Cover, RSVP, Wishes, Gift, Countdown, Agenda, Gallery, Location, Share** — nine, covering every role markup cannot express. Presentational roles (hero, story, quote, footer, divider, profiles) ship as **seeded marketplace fragments** rather than plugin code ([ADR 0012](./decisions/0012-runtime-sections-compose-with-repeats.md)) |
 | Templates (create + public/private) | visibility field, `category` enum, designer authoring |
 | Content fields (designer form → customer form) | reserved `content` data source, two-mode authoring panel (**Fields** declares, **Sample** fills in live), bind-to-field UI, render-time merge; a sample value *is* the shipped default, so a template starts a customer complete rather than blank |
@@ -41,8 +41,9 @@ shipped default ([ADR 0010](./decisions/0010-sample-content-is-the-default.md)).
 | Sellable blocks & packs | save any section as a block, sell alone or in a pack; anyone saves, only a designer sells; bought inside the canvas; pack membership resolved live |
 | Preview & cover images | "Save as block" snapshots the selected section into `thumbnailAsset` at save time (client-side `html2canvas`, same path templates and invitations already used). A chosen `coverAsset` can be uploaded for blocks, packs, templates and invitations, and **outranks** the machine snapshot everywhere — one rule, in `marketplace/projection.ts` server-side and `utils/preview-image.ts` in the panel. An invitation's cover doubles as its `og:image` |
 | Animation (entrance / loop / exit) | Ten entrance presets, seven ambient loops, four exits, three triggers (on load · on scroll into view · when the cover opens), stagger for repeats. Stored as `data-anim-*` attributes; one hand-authored stylesheet and one ~10 KB runtime, both derived from the rendered markup so a page that animates nothing ships unchanged. `prefers-reduced-motion` honoured; a page whose script never runs renders complete ([ADR 0015](./decisions/0015-animation-is-attributes-and-one-stylesheet.md)) |
+| Loading screen | A splash that covers the invitation until `window` load **and** `document.fonts.ready`, clamped by a minimum and a timeout. The overlay is markup and the reveal is a CSS animation, so a page whose script never runs still becomes readable; it carries `.srg-dialog` + `data-open`, so the animation cover gate holds entrances behind it and releases them as it lifts, with no change to that runtime ([ADR 0018](./decisions/0018-the-loading-screen-is-markup-and-the-reveal-is-css.md)) |
 | Editor specification | `EDITOR_SPEC` — enumerations interpolated from live registries, worked example tested twice |
-| Automated tests | 387 API integration (28 specs) · 490 editor unit (31 specs) · 72 Playwright (16 specs) |
+| Automated tests | 387 API integration (28 specs) · 563 editor unit (36 specs) · 78 Playwright (17 specs) |
 
 ## Partial
 

@@ -42,6 +42,7 @@
  * function body and would be lost in serialization.
  */
 
+import { stripForInlineScript } from "../inline-script";
 import { EASINGS, slotDefaults, type SlotId } from "./vocabulary";
 
 export type AnimRuntimeSlotDefaults = {
@@ -609,72 +610,6 @@ export function srgAnimRuntime(
 }
 
 /* eslint-enable @typescript-eslint/no-explicit-any, no-var, @typescript-eslint/no-unused-vars */
-
-/**
- * Comments and indentation out of serialized source.
- *
- * `String(fn)` returns the source *text*, so without this every explanatory
- * comment in this file — and every tab of indentation — is downloaded by every
- * guest opening the invitation on mobile data. It roughly halves the payload,
- * and it keeps internal commentary off a page strangers can read.
- *
- * Deliberately not a minifier. Newlines are preserved, so automatic semicolon
- * insertion behaves exactly as it did in the source; only comments and leading
- * whitespace go. String literals are tracked so a `//` inside one survives.
- *
- * The one thing it cannot see is a regex literal — `/x/` would be read as the
- * start of a comment. The runtime contains none, and `animation-css.test.ts`
- * parses the output with `new Function` so mangling it would fail there rather
- * than on a published page.
- */
-const stripForInlineScript = (source: string): string => {
-  let out = "";
-  let quote = "";
-
-  for (let index = 0; index < source.length; index++) {
-    const char = source[index]!;
-    const next = source[index + 1];
-
-    if (quote) {
-      out += char;
-      if (char === "\\") {
-        out += source[++index] ?? "";
-      } else if (char === quote) {
-        quote = "";
-      }
-      continue;
-    }
-
-    if (char === '"' || char === "'" || char === "`") {
-      quote = char;
-      out += char;
-      continue;
-    }
-
-    if (char === "/" && next === "/") {
-      while (index < source.length && source[index] !== "\n") index++;
-      out += "\n";
-      continue;
-    }
-
-    if (char === "/" && next === "*") {
-      index += 2;
-      while (index < source.length && !(source[index] === "*" && source[index + 1] === "/")) {
-        index++;
-      }
-      index++;
-      continue;
-    }
-
-    out += char;
-  }
-
-  return out
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .join("\n");
-};
 
 /**
  * The `<script>` tag for a published page.

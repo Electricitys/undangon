@@ -14,6 +14,7 @@ import {
   requestOrigin,
 } from "@/components/pages/public/request-origin";
 import { collectAnimationAssets } from "@repo/editor/animation";
+import { collectLoaderAssets } from "@repo/editor/loader";
 import { UNDANGON_RUNTIME_PLUGINS } from "@/components/pages/editor/runtime-plugins";
 import { compileTailwindFor } from "@/components/pages/public/tailwind-runtime";
 import { Watermark } from "@/components/pages/public/watermark";
@@ -95,6 +96,22 @@ export async function renderPublicProject({
    */
   const animation = collectAnimationAssets(html);
 
+  /**
+   * The loading screen, derived the same way and `null` for the vast majority of
+   * pages that have none.
+   *
+   * Its script is prepended for the same no-flash reason as animation's, and it
+   * disarms the stylesheet's no-JS failsafe as its first act — so on a page with
+   * a working script the CSS timer never competes.
+   *
+   * The **CSS goes last, after animation's**, which matters in one specific way:
+   * both sheets write `animation`, and the overlay's own failsafe must not be
+   * reachable by an entrance preset a designer happened to put on the splash.
+   * Ordering it last means the loader's `animation: none` on the armed and done
+   * states wins, so a decorated overlay still dismisses.
+   */
+  const loader = collectLoaderAssets(html);
+
   return (
     <>
       <div
@@ -104,7 +121,8 @@ export async function renderPublicProject({
         dangerouslySetInnerHTML={{
           __html:
             `${animation?.script ?? ""}` +
-            `<style>${utilities}${css}${animation?.css ?? ""}</style>` +
+            `${loader?.script ?? ""}` +
+            `<style>${utilities}${css}${animation?.css ?? ""}${loader?.css ?? ""}</style>` +
             html,
         }}
       />

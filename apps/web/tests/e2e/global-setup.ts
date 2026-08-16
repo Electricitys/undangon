@@ -115,6 +115,11 @@ export type E2EFixtures = {
     invitationId: number;
     slug: string;
   };
+  /** A published invitation with a **loading screen** over one animated element. */
+  loader: {
+    invitationId: number;
+    slug: string;
+  };
   /** The worked example from `EDITOR_SPEC`, published. */
   specExample: {
     invitationId: number;
@@ -395,6 +400,21 @@ export const UNSCANNED_CLASSES = {
   tracking: "tracking-[0.47em]",
   bg: "bg-[#a3b18a]",
   rotate: "rotate-[7deg]",
+  /**
+   * An **arbitrary variant**, which is a strictly harder case than the three
+   * above and was broken on its own.
+   *
+   * `getHtml()` escapes attribute values, so this serialises as
+   * `[&amp;>*]:tracking-[0.31em]`. The candidate scanner used to hand Tailwind
+   * that literal string, which is not a valid arbitrary variant, so it compiled
+   * nothing — while the canvas, where the browser JIT reads the un-escaped live
+   * DOM, rendered it perfectly. `@repo/editor/render/class-candidates`
+   * entity-decodes to close that gap.
+   *
+   * The `>` matters as much as the `&`: both are escaped, and the decode order
+   * has to handle them without double-decoding.
+   */
+  arbitraryVariant: "[&>*]:tracking-[0.31em]",
 } as const;
 
 /**
@@ -504,7 +524,7 @@ const projectWithUnscannedUtilities = () =>
     {
       tagName: "div",
       attributes: {
-        class: `${UNSCANNED_CLASSES.bg} ${UNSCANNED_CLASSES.rotate} p-6`,
+        class: `${UNSCANNED_CLASSES.bg} ${UNSCANNED_CLASSES.rotate} ${UNSCANNED_CLASSES.arbitraryVariant} p-6`,
       },
       components: [
         {
@@ -515,6 +535,16 @@ const projectWithUnscannedUtilities = () =>
         },
       ],
     },
+    /**
+     * The snap deck lives on this fixture rather than its own, because it *is* a
+     * Tailwind-parity case: the block ships no runtime JS at all, so every part
+     * of it that a guest can perceive is a class that had to survive the compile.
+     *
+     * Written as the one-line generator form on purpose — that also proves the
+     * type is registered in `production`, since without it `panels: 2` would
+     * publish as a bare `<div>` with no panels and nothing to assert.
+     */
+    { type: "srg-comp-snap-1", panels: 2 },
   ]);
 
 /**
@@ -527,6 +557,14 @@ const projectWithUnscannedUtilities = () =>
  * below the fold, so "it arrives when the guest scrolls to it" is a real
  * assertion rather than an accident of viewport height. Durations are short so
  * the specs wait on state rather than on a clock.
+ *
+ * The *trailing* spacer is not decoration. The runtime's IntersectionObserver
+ * uses `rootMargin: "0px 0px -12% 0px"`, so an element only counts as arrived
+ * once it is ~12% of the viewport above the bottom edge. Without room below it,
+ * the page bottom clamps the scroll: at 1280×720 the last element came to rest
+ * at 640–720px with the observer's edge at 633.6px, so it could never intersect
+ * and stayed `pending` forever — a fixture too short to express its own
+ * assertion, which read as a runtime bug.
  */
 const projectWithAnimation = () =>
   projectWith([
@@ -550,6 +588,36 @@ const projectWithAnimation = () =>
         "data-anim-in-opts": "d:150",
       },
       components: [{ type: "textnode", content: "Scrolled Into View" }],
+    },
+    { tagName: "div", attributes: { class: "h-[150vh]" } },
+  ]);
+
+/**
+ * A loading screen on its own invitation, with one `load`-triggered animation
+ * behind it.
+ *
+ * Its own page because the overlay is `fixed inset-0` and would cover every
+ * other spec's assertions for as long as it is up.
+ *
+ * The animated element is the point of the fixture, not decoration: the loader
+ * and the animation runtime meet through the `.srg-dialog[data-open]` cover
+ * contract, and that meeting is invisible when it works and catastrophic when it
+ * does not — an entrance held `pending` is *invisible*, so a splash that never
+ * dismisses takes the content down with it. `min:0` so the spec waits on state
+ * rather than on a clock.
+ */
+const projectWithLoader = () =>
+  projectWith([
+    { type: "srg-comp-loader-1", min: 0, fade: 100 },
+    {
+      tagName: "div",
+      attributes: {
+        class: "p-6 text-2xl",
+        "data-anim-trigger": "load",
+        "data-anim-in": "fade",
+        "data-anim-in-opts": "d:150",
+      },
+      components: [{ type: "textnode", content: "Behind The Splash" }],
     },
   ]);
 
@@ -679,6 +747,13 @@ async function globalSetup() {
     projectWithUnscannedUtilities(),
   );
 
+  // --- Loading screen: a splash, and an animation gated behind it ------------
+  const loaderInvitation = await seedInvitation(
+    paid.ctx,
+    `E2E Loader ${stamp()}`,
+    projectWithLoader(),
+  );
+
   // --- Animation: one element on load, one below the fold --------------------
   const animationInvitation = await seedInvitation(
     paid.ctx,
@@ -749,6 +824,10 @@ async function globalSetup() {
     animation: {
       invitationId: animationInvitation.id,
       slug: animationInvitation.slug,
+    },
+    loader: {
+      invitationId: loaderInvitation.id,
+      slug: loaderInvitation.slug,
     },
     specExample: {
       invitationId: specExampleInvitation.id,

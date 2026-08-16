@@ -6,6 +6,7 @@ import {
 } from "@repo/ui/components/ui/tooltip";
 import {
   LucideIcon,
+  MagnetIcon,
   PlayIcon,
   RedoIcon,
   RocketIcon,
@@ -18,6 +19,7 @@ import { FC } from "react";
 import { useEditor as useEditorInstance } from "@grapesjs/react";
 import { useEditorCommandObserve } from "@repo/editor/hooks/use-editor-command-observe";
 import { ANIM_PREVIEW_COMMAND } from "@repo/editor/plugins/Animation";
+import { SNAP_PREVIEW_COMMAND } from "@repo/editor/plugins/ScrollSnap";
 import { useEditor } from "../../provider";
 
 export const ActionBar = () => {
@@ -32,6 +34,7 @@ export const ActionBar = () => {
     "core:publish",
     "core:save",
     ANIM_PREVIEW_COMMAND,
+    SNAP_PREVIEW_COMMAND,
   ]);
 
   return (
@@ -67,6 +70,16 @@ export const ActionBar = () => {
         label="Play animations"
         variant={cmdState[ANIM_PREVIEW_COMMAND].isActive ? "outline" : "ghost"}
         onClick={() => cmdState[ANIM_PREVIEW_COMMAND].toggle()}
+      />
+      {/* Snap decks are dismantled on the canvas by default so every panel stays
+          visible and droppable. This puts the real scroll port back. Unlike the
+          animation toggle it survives a selection — clicking a panel while
+          snapping is on is the point — and stops only on a drag. */}
+      <ActionBarButton
+        icon={MagnetIcon}
+        label="Live snap"
+        variant={cmdState[SNAP_PREVIEW_COMMAND].isActive ? "outline" : "ghost"}
+        onClick={() => cmdState[SNAP_PREVIEW_COMMAND].toggle()}
       />
       <ActionBarButton
         icon={PlayIcon}

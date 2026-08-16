@@ -175,7 +175,10 @@ The panel is `components/Editor/components/AnimationManager/`; the vocabulary al
 
 The shipped system is trigger-fired: something enters view, the animation plays once.
 Scroll-*linked* motion — progress tied to scroll position — is a different runtime, not a new
-preset. `animation-timeline: view()` covers modern Chromium and Firefox; Safari needs a
+preset. **Not to be confused with the Scroll snap block, which shipped 2026-08-16**: that is how a
+page is *traversed* (pure CSS, no runtime at all), this is how an element *moves as you traverse
+it*. They compose, with one caveat already recorded in [`RISKS.md`](./RISKS.md#anim-in-nested-scroller):
+a `view`-triggered element inside a snap carousel the guest never reaches stays invisible. `animation-timeline: view()` covers modern Chromium and Firefox; Safari needs a
 `requestAnimationFrame` fallback running on every scroll frame, which is exactly the work a
 mid-range Android cannot afford. It also needs a performance budget of its own, because the
 existing one assumes an animation *ends* — a scrubbed element is live for the whole page.

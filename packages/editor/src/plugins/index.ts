@@ -9,6 +9,10 @@ export {
   ANIM_PREVIEW_COMMAND,
   ANIM_REPLAY_COMMAND,
 } from "./Animation";
+// Only the *preview* half of ScrollSnap. `PluginScrollSnap` itself registers the
+// component types and runs in the server render path, so it follows the rule
+// below — deep-path it from `@repo/editor/plugins/ScrollSnap`.
+export { PluginScrollSnapPreview, SNAP_PREVIEW_COMMAND } from "./ScrollSnap";
 // `PluginVideoEmbed` is deliberately NOT re-exported here. It runs in the
 // headless/server render path, and this barrel pulls in client-only panels —
 // importing it from here fails the RSC build. Use

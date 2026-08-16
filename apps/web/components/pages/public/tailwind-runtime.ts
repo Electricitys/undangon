@@ -1,5 +1,6 @@
 import "server-only";
 import { compile } from "@tailwindcss/node";
+import { extractClassCandidates } from "@repo/editor/render/class-candidates";
 
 /**
  * Tailwind for a published invitation, compiled on the server from the classes
@@ -52,9 +53,6 @@ import { compile } from "@tailwindcss/node";
 const ENTRY =
   '@reference "tailwindcss"; @import "tailwindcss/utilities.css" layer(utilities);';
 
-/** Matches the value of every `class` attribute in the rendered markup. */
-const CLASS_ATTR_RE = /class="([^"]*)"/g;
-
 type Build = (candidates: string[]) => string;
 
 /**
@@ -74,33 +72,20 @@ const getBuilder = (): Promise<Build> =>
   }).then((result) => result.build));
 
 /**
- * Every distinct class token in the markup.
- *
- * Deliberately naive: Tailwind's own `build()` silently ignores candidates that
- * are not utilities, so passing it `srg-gift-account` alongside `flex` costs a
- * lookup and produces nothing. Filtering here would mean re-implementing
- * Tailwind's parser to save that lookup.
- */
-const extractCandidates = (html: string): string[] => {
-  const found = new Set<string>();
-  for (const match of html.matchAll(CLASS_ATTR_RE)) {
-    for (const token of match[1]!.split(/\s+/)) {
-      if (token) found.add(token);
-    }
-  }
-  return [...found];
-};
-
-/**
  * The utility CSS for `html`, or `""` if it needs none.
  *
  * **Never throws.** This runs on the public render path, where a styling failure
  * must degrade to a plainer page rather than a 500 — the same rule the rest of
  * that path follows. A compile error is logged once and the page ships with the
  * project's own stylesheet only.
+ *
+ * The candidate scan lives in `@repo/editor/render/class-candidates`, next to the
+ * renderer whose escaping it has to agree with. It entity-decodes, without which
+ * every arbitrary-variant class (`[&>*]:gap-4`) compiled on the canvas and shipped
+ * nothing — see that module's docblock.
  */
 export const compileTailwindFor = async (html: string): Promise<string> => {
-  const candidates = extractCandidates(html);
+  const candidates = extractClassCandidates(html);
   if (!candidates.length) return "";
 
   try {

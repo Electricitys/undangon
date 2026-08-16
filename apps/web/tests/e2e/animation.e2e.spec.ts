@@ -80,7 +80,11 @@ test.describe("animation on a published invitation", () => {
     await expect(below).toHaveAttribute("data-anim-state", "pending");
     await expect(below).not.toBeInViewport();
 
-    await below.scrollIntoViewIfNeeded();
+    // Centred, not `scrollIntoViewIfNeeded` — that scrolls the least it can get
+    // away with, which parks the element in the bottom 12% the observer
+    // deliberately ignores. A guest scrolling to read something puts it on
+    // screen, not one pixel over the edge; this asks for the same thing.
+    await below.evaluate((el) => el.scrollIntoView({ block: "center" }));
     await expect(below).toHaveAttribute("data-anim-state", "idle");
     await expect(below).toBeVisible();
     await expect(below).toHaveCSS("opacity", "1");

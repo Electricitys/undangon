@@ -83,11 +83,77 @@ identity: no public profile, no portfolio, no payout details. A marketplace need
 The canvas runs the Tailwind browser JIT, so every utility works there; the published page used to
 carry only what Next compiled by **scanning source files**, and a class a designer typed lives in
 the database, which nothing scans. `components/pages/public/tailwind-runtime.ts` now compiles the
-page's own classes server-side. Two things to remember: the guard test's fixture uses classes that
+page's own classes server-side. Three things to remember: the guard test's fixture uses classes that
 appear nowhere in the repo **on purpose** — hard-code one and the test silently stops proving
-anything — and **`@tailwindcss/node` must stay in `serverExternalPackages`**, because Turbopack
+anything; **`@tailwindcss/node` must stay in `serverExternalPackages`**, because Turbopack
 cannot trace its native `lightningcss` binding and the failure mode is a **500 on every published
-invitation**, not a build error. → [`refactors/editor-render-consistency.md`](./refactors/editor-render-consistency.md)
+invitation**, not a build error; and **the candidate scanner and GrapesJS's serializer must agree
+about escaping**. `getHtml()` runs attribute values through `escapeAttrValue`, so
+`[&::-webkit-scrollbar]:hidden` serialises as `[&amp;::-webkit-scrollbar]:hidden` — not a valid
+arbitrary variant, so Tailwind compiled *nothing* for it, while the canvas rendered it perfectly
+because the browser un-escapes it while parsing. Every arbitrary variant a designer could type
+(`[&>*]:gap-4`, `[&:hover]:scale-105`) was silently dropped from published pages until
+`packages/editor/src/render/class-candidates.ts` started entity-decoding. It lives next to the
+renderer whose escaping it has to match, not next to the consumer, and the decode order is
+load-bearing — `&amp;` is decoded **last**, or `&amp;gt;` double-decodes to `>`.
+→ [`refactors/editor-render-consistency.md`](./refactors/editor-render-consistency.md)
+
+### A `view` animation inside a nested scroll port can stay invisible for good {#anim-in-nested-scroller}
+
+The **Scroll snap** block is a real nested scroll port. The animation runtime's
+`IntersectionObserver` handles that correctly — with `root: null` the algorithm still intersects
+against every overflow-clipping ancestor, so no change was needed there. The consequence is
+elsewhere: `play()` is one-shot and observer-driven, and the 3-second failsafe only covers
+`start()` never running at all. So a `view`-triggered element on panel 4 of a **fixed** carousel
+that the guest never swipes to stays `pending` — which means **invisible**, not merely unanimated —
+indefinitely. Inside a carousel the correct trigger is `load`. Related: a `view` entrance on the
+*port itself* makes every animation in every panel wait for it (`blockingAncestor`), which is
+pre-existing behaviour for any animated container but surprising when the container is the whole
+page.
+
+### A loading screen holds the cover gate, so `cover` triggers wait for it {#loader-holds-the-cover-gate}
+
+The loading screen carries `.srg-dialog` + `data-open="true"` on purpose — that is how the
+animation runtime's existing gate holds `load` entrances behind the splash and releases them as it
+lifts, with no change to that runtime. The side effect: on a page that has a loading screen but
+**no cover block**, a `cover`-triggered animation now waits for the *splash* to lift rather than
+firing immediately (previously `kick()` played it at once, because `hasCover` was false). It still
+fires and nothing hangs, but the trait's name no longer describes what it waits for.
+
+The sharper edge is shared with the cover block and is not new: an overlay that never writes
+`data-open="false"` holds every gated entrance at `pending`, and `pending` is **invisible** — the
+animation runtime's 3-second failsafe only covers `start()` never running, not a gate that never
+opens. The loader defends against its own version of this with a ceiling timer scheduled before
+the document is parsed that re-queries at fire time, so a page whose setup never ran still
+dismisses. The cover block has no equivalent.
+
+### A `view` animation at the very bottom of a page never arrives {#anim-view-at-document-bottom}
+
+Same failure as the entry above — `pending` means **invisible**, not merely unanimated — reached by a
+different route, and this one needs no carousel and no guest who declines to swipe.
+
+The runtime observes with `rootMargin: "0px 0px -12% 0px"` (`packages/editor/src/animation/runtime.ts`),
+so an element counts as arrived only once its top edge is 12% of a viewport height above the bottom
+of the screen. At the document's end there is nothing left to scroll: the last screenful is clamped,
+and any element whose **top** sits within `0.12 × viewport height` of the document bottom can never
+cross that line. It stays held at frame 0 for good. Measured on the published animation fixture at
+1280×720: page 1264px, max scroll 544px, and at that scroll the element rested at 640–720px with the
+observer's edge at 633.6px.
+
+Who this hits is narrow but plausible: a **short** element at the very end — a closing line, a credit,
+a "Terima kasih" — since a tall one's top edge is far enough up to intersect. The 3-second failsafe
+does not cover it (that only fires when `start()` never runs at all), and neither does anything else;
+`play()` is one-shot and observer-driven.
+
+Found by the e2e suite rather than in the wild: `animation.e2e.spec.ts` → *"arrives when the guest
+scrolls to it"* put its `view` element last on the page and then failed, permanently, for exactly this
+reason — the fixture was too short to express its own assertion. Fixed by giving the fixture a
+trailing spacer and scrolling to `block: "center"` instead of `scrollIntoViewIfNeeded()`, which
+scrolls the least it can and parks the element in the ignored band. **The product behaviour is
+unchanged and unfixed.** Options if it ever matters: shrink or drop the bottom margin for elements
+near the document end, or treat "scrolled to the bottom" as an arrival for anything still `pending`.
+Both are runtime changes to the one feature whose half-working state is a blank invitation, so
+neither was bolted onto a test fix.
 
 ### An HTML-string `components` breaks the published page, but only once used {#html-string-components}
 

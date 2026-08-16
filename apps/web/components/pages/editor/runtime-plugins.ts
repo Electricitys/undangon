@@ -5,6 +5,8 @@ import type { Plugin } from "@repo/editor/types/plugin";
 import { PluginVideoEmbed } from "@repo/editor/plugins/VideoEmbed";
 import { PluginColumns } from "@repo/editor/plugins/Columns";
 import { PluginRepeat } from "@repo/editor/plugins/Repeat";
+import { PluginScrollSnap } from "@repo/editor/plugins/ScrollSnap";
+import { PluginLoadingScreen } from "@repo/editor/plugins/LoadingScreen";
 import { PluginCountdownBlock } from "@repo/editor/plugins/Countdown";
 import { PluginAgendaBlock } from "@repo/editor/plugins/Agenda";
 import { PluginGalleryBlock } from "@repo/editor/plugins/Gallery";
@@ -34,6 +36,14 @@ export const UNDANGON_RUNTIME_PLUGINS: Plugin[] = [
   // `init` reconciles the row count against the `count` prop, so a saved
   // `{ type: "srg-comp-repeat-1", count: 5 }` would publish as a bare div without it.
   PluginRepeat, // environments: editor, preview, production
+  // The third layout primitive — a self-contained scroll port whose panels snap.
+  // It ships no runtime JS (it is only Tailwind classes), but the *types* still have
+  // to be registered here: the port's `init` reconciles panels against the `panels`
+  // prop and derives every class from the traits, so a saved
+  // `{ type: "srg-comp-snap-1", panels: 5 }` would publish as a bare div with no
+  // panels and no snapping. The **Live snap** canvas toggle is a separate,
+  // editor-only plugin and deliberately not in this list.
+  PluginScrollSnap, // environments: editor, preview, production
   PluginCoverBlock, // environments: editor, preview, production
   PluginRsvpBlock, // environments: editor, preview, production
   PluginWishesBlock, // environments: editor, preview, production
@@ -52,4 +62,10 @@ export const UNDANGON_RUNTIME_PLUGINS: Plugin[] = [
   // without a `src`. Must run at render time or every embedded video publishes as
   // an empty iframe.
   PluginVideoEmbed, // environments: editor, preview, production
+  // The splash that covers an invitation until it is readable. Needs `production`
+  // for two attributes: `data-srg-loader`, which is what `collectLoaderAssets`
+  // scans the rendered markup for, and `data-open`, which the animation runtime's
+  // cover gate reads. Unregistered, it publishes as a bare section — the splash
+  // appears inline, halfway down the invitation.
+  PluginLoadingScreen, // environments: editor, preview, production
 ];

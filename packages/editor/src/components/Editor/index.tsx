@@ -11,6 +11,7 @@ import {
   PluginCanvasViewport,
   PluginEmptyState,
   PluginGeneral,
+  PluginScrollSnapPreview,
 } from "@repo/editor/plugins";
 
 export const DEFAULT_EDITOR_PLUGINS = [
@@ -21,6 +22,10 @@ export const DEFAULT_EDITOR_PLUGINS = [
   PluginGeneral,
   PluginAnimation,
   PluginEmptyState,
+  // The canvas toggle only. The component types it toggles come from
+  // `PluginScrollSnap`, which is in `UNDANGON_RUNTIME_PLUGINS` because they have
+  // to be registered on the server render path too.
+  PluginScrollSnapPreview,
 ];
 
 export const Editor: FC<PropsWithChildren<EditorProps>> = ({
