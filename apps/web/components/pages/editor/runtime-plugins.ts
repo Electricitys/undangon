@@ -7,6 +7,7 @@ import { PluginColumns } from "@repo/editor/plugins/Columns";
 import { PluginRepeat } from "@repo/editor/plugins/Repeat";
 import { PluginScrollSnap } from "@repo/editor/plugins/ScrollSnap";
 import { PluginLoadingScreen } from "@repo/editor/plugins/LoadingScreen";
+import { PluginLottie } from "@repo/editor/plugins/Lottie";
 import { PluginCountdownBlock } from "@repo/editor/plugins/Countdown";
 import { PluginAgendaBlock } from "@repo/editor/plugins/Agenda";
 import { PluginGalleryBlock } from "@repo/editor/plugins/Gallery";
@@ -68,4 +69,10 @@ export const UNDANGON_RUNTIME_PLUGINS: Plugin[] = [
   // cover gate reads. Unregistered, it publishes as a bare section — the splash
   // appears inline, halfway down the invitation.
   PluginLoadingScreen, // environments: editor, preview, production
+  // An uploaded Lottie animation. Needs `production` for the poster as much as
+  // for the animation: unregistered, the type degrades to a bare div and the
+  // still `<img>` that a page shows when the player is blocked or slow is not in
+  // the markup at all — so the failure mode would be a hole rather than a
+  // plainer page. `data-srg-lottie` is also what `collectLottieAssets` scans for.
+  PluginLottie, // environments: editor, preview, production
 ];

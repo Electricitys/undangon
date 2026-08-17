@@ -8,6 +8,7 @@
     ".": "./src/index.ts",
     "./animation": "./src/animation/index.ts",
     "./loader": "./src/loader/index.ts",
+    "./lottie": "./src/lottie/index.ts",
     "./render": "./src/render/render-project-data.ts",
     "./render/*": "./src/render/*.ts",
     "./blocks": "./src/blocks/index.ts",

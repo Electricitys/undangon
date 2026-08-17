@@ -41,12 +41,38 @@ export const ASSET_KIND_LABELS: Record<MediaKind, string> = {
   sticker: "Stickers",
   background: "Backgrounds",
   audio: "Audio",
+  animation: "Animations",
 };
 
 export const ASSET_KINDS = Object.keys(ASSET_KIND_LABELS) as MediaKind[];
 
-/** Mime types `media` accepts, mirrored from the collection's `upload.mimeTypes`. */
+/**
+ * Extensions that mean "Lottie animation".
+ *
+ * `.lottie` is a ZIP; `.json` is the plain document. Both are unpacked and
+ * validated into one canonical `application/json` by `normalizeLottieUpload`
+ * before Payload's own mime check ever sees them — which is why the dropzone
+ * matches on the extension rather than on a mime type the browser reports
+ * inconsistently (a `.lottie` arrives as `application/zip`, `application/octet-stream`
+ * or `""` depending on the OS).
+ */
+export const ASSET_ANIMATION_EXTENSIONS = [".lottie", ".json"] as const;
+
+/** Whether a dropped file should take the animation path through `upload()`. */
+export const isAnimationFile = (file: File): boolean => {
+  const name = file.name.toLowerCase();
+  return ASSET_ANIMATION_EXTENSIONS.some((ext) => name.endsWith(ext));
+};
+
+/**
+ * What the dropzone accepts, mirrored from the collection's `upload.mimeTypes`.
+ *
+ * The animation entry keys off `application/json` but lists both extensions,
+ * because react-dropzone matches an entry when *either* the reported mime type
+ * or the extension lines up — and a `.lottie` reports whatever the OS feels like.
+ */
 export const ASSET_ACCEPT = {
   "image/*": [],
   "audio/*": [],
+  "application/json": [...ASSET_ANIMATION_EXTENSIONS],
 };

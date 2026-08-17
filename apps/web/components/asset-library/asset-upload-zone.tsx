@@ -26,6 +26,7 @@ export type AssetUploadZoneProps = {
 type Status =
   | { kind: "idle" }
   | { kind: "compressing" }
+  | { kind: "poster" }
   | { kind: "uploading"; at: number; of: number };
 
 /**
@@ -83,7 +84,9 @@ export const AssetUploadZone = ({
             setStatus(
               stage === "compressing"
                 ? { kind: "compressing" }
-                : { kind: "uploading", at: index + 1, of: files.length },
+                : stage === "poster"
+                  ? { kind: "poster" }
+                  : { kind: "uploading", at: index + 1, of: files.length },
             ),
           onCompressed: (result) => {
             savedFrom += result.originalBytes;
@@ -112,11 +115,16 @@ export const AssetUploadZone = ({
   const label =
     status.kind === "compressing"
       ? "Optimising image…"
-      : status.kind === "uploading"
-        ? status.of > 1
-          ? `Uploading ${status.at} of ${status.of}…`
-          : "Uploading…"
-        : "Drag and drop, or click to upload";
+      : status.kind === "poster"
+        ? // An animation's still frame, rendered in this browser after the upload
+          // — see `capture-lottie-poster.ts`. Named rather than folded into
+          // "Uploading…" because it is the slow step and silence reads as a hang.
+          "Capturing a still…"
+        : status.kind === "uploading"
+          ? status.of > 1
+            ? `Uploading ${status.at} of ${status.of}…`
+            : "Uploading…"
+          : "Drag and drop, or click to upload";
 
   return (
     <Dropzone
@@ -137,8 +145,15 @@ export const AssetUploadZone = ({
              * file sizes and would render this static copy as "25.00MB". Still
              * derived from the constants so the copy cannot drift from the guard.
              */}
+            {/*
+             * Animations carry no number here on purpose. Their limit applies to
+             * the *normalised* document — a `.lottie` is unpacked and its images
+             * inlined server-side — so a figure quoted against the dropped file
+             * would be wrong in both directions. `parseLottieUpload` refuses with
+             * the real size and the real limit when it matters.
+             */}
             {hint ??
-              `Images up to ${MAX_INPUT_BYTES / 1024 / 1024} MB (optimised automatically) · audio up to ${MAX_AUDIO_BYTES / 1024 / 1024} MB`}
+              `Images up to ${MAX_INPUT_BYTES / 1024 / 1024} MB (optimised automatically) · audio up to ${MAX_AUDIO_BYTES / 1024 / 1024} MB · Lottie animations (.lottie, .json)`}
           </p>
         </div>
       </DropzoneEmptyState>

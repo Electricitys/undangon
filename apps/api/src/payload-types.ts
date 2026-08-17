@@ -283,7 +283,8 @@ export interface Media {
   owner?: (number | null) | User;
   team?: (number | null) | Team;
   scope?: ('team' | 'platform') | null;
-  kind?: ('photo' | 'illustration' | 'icon' | 'shape' | 'sticker' | 'background' | 'audio') | null;
+  kind?: ('photo' | 'illustration' | 'icon' | 'shape' | 'sticker' | 'background' | 'audio' | 'animation') | null;
+  posterAsset?: (number | null) | MediaThumbnail;
   tags?: string[];
   updatedAt: string;
   createdAt: string;
@@ -1463,6 +1464,7 @@ export interface MediaSelect<T extends boolean = true> {
   team?: T;
   scope?: T;
   kind?: T;
+  posterAsset?: T;
   tags?: T;
   updatedAt?: T;
   createdAt?: T;

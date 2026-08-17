@@ -18,6 +18,13 @@ export const MEDIA_KINDS = [
   'sticker',
   'background',
   'audio',
+  /**
+   * A Lottie animation, always stored as a normalised JSON document — see
+   * `lottie.ts`. Unlike every other kind it is not an image, so it has no
+   * `sizes` and its library tile and published-page fallback both come from
+   * `posterAsset`.
+   */
+  'animation',
 ] as const
 
 export type MediaKind = (typeof MEDIA_KINDS)[number]

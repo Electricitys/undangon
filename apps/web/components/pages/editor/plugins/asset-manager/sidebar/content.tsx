@@ -39,9 +39,16 @@ export const AssetManagerSidebarContent: FC<AssetState> = ({
             id: String(asset.id),
             src: asset.url as string,
             name: asset.alt || (asset.filename as string),
-            // Threaded through so `dragAssetStart` can refuse a non-image rather
-            // than turning it into a broken `image` component.
+            // Threaded through so `dragAssetStart` can pick the right component
+            // type — or refuse — rather than turning everything into an `image`.
             mimeType: asset.mimeType ?? undefined,
+            kind: asset.kind ?? undefined,
+            // An animation's still. Dropping one without it would put a block on
+            // the canvas whose no-JavaScript rendering is an empty box.
+            posterSrc:
+              asset.kind === "animation" && asset.posterAsset && typeof asset.posterAsset !== "number"
+                ? (asset.posterAsset.url ?? undefined)
+                : undefined,
           },
           event.nativeEvent,
         )

@@ -243,6 +243,16 @@ export default function SecurityPage() {
                   device at all.
                 </li>
                 <li>
+                  Animation files (Lottie) are{" "}
+                  <strong>parsed and rebuilt on arrival</strong>: only a file
+                  that really is an animation is stored, it is saved under a file
+                  type we set rather than one the uploader claims, and any
+                  embedded scripting the format allows is removed. The player
+                  used on a published invitation cannot run that scripting at
+                  all. Only administrators can add animations, to a shared
+                  library everyone draws from.
+                </li>
+                <li>
                   Documents keep up to <strong>10 versions</strong>, so an
                   accidental edit can be rolled back without a restore from
                   backup.

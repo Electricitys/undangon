@@ -14,9 +14,21 @@ import type { Media } from "@/components/providers/payload-types";
 import { AssetBrowser } from "@/components/asset-library/asset-browser";
 import { toGjsAsset } from "@/components/asset-library/to-gjs-asset";
 
-type AssetManagerDrawerProps = Pick<AssetsResultProps, "close" | "select">;
+type AssetManagerDrawerProps = Pick<AssetsResultProps, "close" | "select" | "types">;
 
-const AssetManagerDrawerContent: FC<AssetManagerDrawerProps> = ({ close, select }) => {
+const AssetManagerDrawerContent: FC<AssetManagerDrawerProps> = ({ close, select, types }) => {
+  /**
+   * `types` is whatever the opener passed to `AssetManager.open({ types })`, and
+   * it is the only channel a caller has to say what it can accept.
+   *
+   * Only `animation` is honoured. The other openers pass `["image"]` or nothing
+   * and have always been shown the whole library — narrowing them now would
+   * change behaviour nobody asked to change. An animation picker is different in
+   * kind: a Lottie block handed a `.jpg` produces a block that renders nothing,
+   * with no error anywhere to explain it.
+   */
+  const lockKind = types?.includes("animation") ? ("animation" as const) : null;
+
   /**
    * Hand the pick back to whoever *opened* the asset manager.
    *
@@ -39,9 +51,11 @@ const AssetManagerDrawerContent: FC<AssetManagerDrawerProps> = ({ close, select 
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Assets</DialogTitle>
+        <DialogTitle>{lockKind ? "Animations" : "Assets"}</DialogTitle>
         <DialogDescription>
-          Your uploads, your team&apos;s shared files, and the platform library.
+          {lockKind
+            ? "Lottie animations from the platform library."
+            : "Your uploads, your team's shared files, and the platform library."}
         </DialogDescription>
       </DialogHeader>
 
@@ -49,6 +63,7 @@ const AssetManagerDrawerContent: FC<AssetManagerDrawerProps> = ({ close, select 
         columns={4}
         variant="card"
         onSelect={handleSelect}
+        lockKind={lockKind}
         gridClassName="h-[60vh]"
       />
 
@@ -64,10 +79,10 @@ const AssetManagerDrawerContent: FC<AssetManagerDrawerProps> = ({ close, select 
 export const AssetManagerDrawer = () => {
   return (
     <AssetsProvider>
-      {({ open, close, select }) => (
+      {({ open, close, select, types }) => (
         <Dialog open={open} onOpenChange={(value) => !value && close()}>
           <DialogContent className="sm:max-w-3xl p-3" showCloseButton={false}>
-            <AssetManagerDrawerContent close={close} select={select} />
+            <AssetManagerDrawerContent close={close} select={select} types={types} />
           </DialogContent>
         </Dialog>
       )}

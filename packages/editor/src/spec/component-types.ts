@@ -65,8 +65,10 @@ export const BUILTIN_COMPONENT_TYPES = [
  * registered. `srg-comp-snap-panel-1` is that last one's child, the way
  * `srg-comp-gift-account-1` is the gift section's. `srg-comp-share-1` is a section but
  * satisfies no `blocks.role`. `srg-comp-loader-1` is a section but satisfies no role
- * either — a splash is not part of the invitation's reading order. All six are
- * therefore absent from `RUNTIME_BLOCK_FOR_ROLE` below — see the note under it.
+ * either — a splash is not part of the invitation's reading order. `srg-comp-lottie-1`
+ * is a *primitive* like an image: a piece of artwork placed inside a section, not a
+ * section of its own. All seven are therefore absent from `RUNTIME_BLOCK_FOR_ROLE`
+ * below — see the note under it.
  */
 export const RUNTIME_BLOCK_TYPES = [
   "srg-comp-cover-1",
@@ -84,6 +86,7 @@ export const RUNTIME_BLOCK_TYPES = [
   "srg-comp-snap-1",
   "srg-comp-snap-panel-1",
   "srg-comp-loader-1",
+  "srg-comp-lottie-1",
 ] as const;
 
 /**
@@ -125,10 +128,12 @@ export const RUNTIME_BLOCK_FOR_ROLE: Readonly<
 };
 
 /**
- * Seven runtime types satisfy **no** section role, each for its own reason:
+ * Eight runtime types satisfy **no** section role, each for its own reason:
  *
  * - `srg-comp-columns-1`, `srg-comp-repeat-1`, `srg-comp-snap-1` — layout primitives,
  *   not sections.
+ * - `srg-comp-lottie-1` — a content primitive, like an image. It is placed *inside* a
+ *   section, and which section is a design decision no role can express.
  * - `srg-comp-gift-account-1`, `srg-comp-snap-panel-1` — nested children of the gift
  *   section and the snap deck respectively.
  * - `srg-comp-loader-1` — a section, but not one in the invitation's reading order: it

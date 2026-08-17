@@ -14,6 +14,7 @@ import { cn } from "@repo/ui/lib/utils";
 import { BookDashedIcon, FileAudioIcon, PencilIcon, Trash2Icon } from "lucide-react";
 import type { Media } from "@/components/providers/payload-types";
 import { VirtualizedInfiniteGrid } from "@/components/seragam/virtualized-infinite-grid";
+import { LottiePreview } from "./lottie-preview";
 
 export type AssetGridProps = {
   assets: Media[];
@@ -41,23 +42,36 @@ export type AssetGridProps = {
   className?: string;
 };
 
-/** Audio uploads have no `sizes`; images get the 400x300 derivative, not the original. */
 /**
  * The tile image.
  *
- * Falls back to `asset.url` because non-images have no `sizes` — Payload only
- * derives variants for what sharp can process. That fallback is safe only while
- * every non-audio row is an image: **a video row would render
- * `<img src="….webm">`**, because `isAudio` would be false and the `!thumbnail`
- * escape hatch never fires on a truthy url. Unreachable today (video is not an
- * accepted mime type) and left alone for that reason — see the note in
- * `to-gjs-asset.ts`.
+ * Three cases, and the order matters:
+ *
+ * 1. **An animation** is JSON, so it has no `sizes` *and* its `url` is not an
+ *    image — the general fallback below would render `<img src="….json">`. Its
+ *    picture is `posterAsset`, the still captured at upload. Checked first
+ *    because it is the one row whose `url` must never reach an `<img>`.
+ * 2. **An image** gets the 400×300 derivative, not the original.
+ * 3. **Audio** has no `sizes` either, and is drawn as an icon by the caller
+ *    rather than through this function.
+ *
+ * The `asset.url` fallback is still safe only while every remaining row is an
+ * image — **a video row would render `<img src="….webm">`**. Unreachable today
+ * (video is not an accepted mime type); see the note in `to-gjs-asset.ts`.
  */
-const thumbnailFor = (asset: Media): string | null =>
-  asset.sizes?.thumbnail?.url || asset.url || null;
+const thumbnailFor = (asset: Media): string | null => {
+  if (isAnimation(asset)) {
+    const poster = asset.posterAsset;
+    if (!poster || typeof poster === "number") return null;
+    return poster.sizes?.thumbnail?.url || poster.url || null;
+  }
+  return asset.sizes?.thumbnail?.url || asset.url || null;
+};
 
 const isAudio = (asset: Media): boolean =>
   Boolean(asset.mimeType?.startsWith("audio/"));
+
+const isAnimation = (asset: Media): boolean => asset.kind === "animation";
 
 const DefaultEmptyState = (
   <Empty>
@@ -120,7 +134,15 @@ export const AssetGrid = ({
           <ItemHeader>
             <ItemMedia className="w-full">
               <AspectRatio>
-                {isAudio(asset) || !thumbnail ? (
+                {isAnimation(asset) ? (
+                  // Its own component: an animation tile plays on hover, and the
+                  // still underneath is what a tile shows the rest of the time.
+                  <LottiePreview
+                    src={asset.url ?? ""}
+                    poster={thumbnail}
+                    alt={asset.alt}
+                  />
+                ) : isAudio(asset) || !thumbnail ? (
                   <div className="size-full flex items-center justify-center text-muted-foreground">
                     <FileAudioIcon className="size-6" />
                   </div>

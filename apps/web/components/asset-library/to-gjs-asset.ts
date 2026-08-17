@@ -7,6 +7,19 @@ export type GjsAssetInput = {
   mimeType?: string;
   /** Kept so a selected asset can be traced back to its Payload row. */
   assetId?: number;
+  /**
+   * An animation's still frame. Only ever set on `type: "animation"`, and read
+   * by the Lottie block's picker command so choosing a file also brings its
+   * poster — the element that makes the block safe when the player does not
+   * load. Nothing else looks at it.
+   */
+  posterSrc?: string;
+};
+
+const posterUrl = (media: Media): string | undefined => {
+  const poster = media.posterAsset;
+  if (!poster || typeof poster === "number") return undefined;
+  return poster.url ?? undefined;
 };
 
 /**
@@ -22,16 +35,30 @@ export type GjsAssetInput = {
 export const toGjsAsset = (media: Media): GjsAssetInput => ({
   src: media.url ?? "",
   name: media.alt || media.filename || undefined,
-  // Audio or image, with no third case — which is correct only because
-  // `media.upload.mimeTypes` is `['image/*','audio/*']`. **A video row would be
-  // typed `image` here**, and would then show up in the CSS background-image
-  // picker. Left as-is deliberately: no such row can exist today, so a fix would
-  // be untestable code guarding an impossible state. If video upload is ever
-  // added (see `docs/ROADMAP.md` — "Self-hosted video"), this line and the
-  // thumbnail fallback in `asset-grid.tsx` are the two places that must change
-  // first. Embedded video does not go through here at all; it is a `video`
-  // component with a provider URL, never a `media` row.
-  type: media.mimeType?.startsWith("audio/") ? "audio" : "image",
+  /**
+   * Three cases now, and the `image` default is still a default rather than a
+   * deduction — it is correct only because `media.upload.mimeTypes` admits
+   * nothing else. **A video row would be typed `image` here** and would then
+   * show up in the CSS background-image picker. Left as-is deliberately: no such
+   * row can exist today. If video upload is ever added (see `docs/ROADMAP.md` —
+   * "Self-hosted video"), this line and the thumbnail fallback in
+   * `asset-grid.tsx` are the two places that must change first.
+   *
+   * `animation` was the third case this comment used to anticipate. It keys off
+   * `kind` rather than `mimeType` because `application/json` says nothing about
+   * what the JSON is, whereas `kind: 'animation'` is set server-side by
+   * `deriveAnimationKind` from the mime type the parser pinned.
+   *
+   * Embedded video does not go through here at all; it is a `video` component
+   * with a provider URL, never a `media` row.
+   */
+  type:
+    media.kind === "animation"
+      ? "animation"
+      : media.mimeType?.startsWith("audio/")
+        ? "audio"
+        : "image",
   mimeType: media.mimeType ?? undefined,
   assetId: media.id,
+  posterSrc: media.kind === "animation" ? posterUrl(media) : undefined,
 });

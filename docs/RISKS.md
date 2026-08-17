@@ -446,6 +446,39 @@ the only reason `/security` and `/privacy-policy` are allowed to mention it. If 
 removed, those claims must come out in the same change — `media.int.spec.ts` → *"strips camera
 metadata from an uploaded image"* is what fails.
 
+### Payload trusts the client's `Content-Type` for anything that is not an image {#client-declared-mime}
+
+`generateFileData` sets `fileData.mimeType = file.mimetype` verbatim for a non-image, and
+`checkFileRestrictions` falls back to the *extension* whenever `file-type` returns nothing — which it
+always does for a text format, since text has no magic bytes. So for any text-shaped mime type on the
+allowlist, the stored and served `Content-Type` is whatever the uploader claimed. The static route is
+deliberately session-free, so the file comes back from **our own origin**, where the `payload-token`
+cookie lives, and there is no CSP anywhere in the repo to fall back on.
+
+This is closed for the one text type `media` accepts: `normalizeLottieUpload` stores only the
+re-serialised output of its own parser, under a mime type it pins itself, and refuses anything not
+shaped like a Lottie. **The rule for the next one is the same** — do not add a text-based mime type to
+`Media.upload.mimeTypes` without a `beforeOperation` hook that parses it and pins the type. Adding it
+"just for a config file" or "just for SVG fonts" reopens this. Pinned by
+`lottie.int.spec.ts` → *"refuses HTML wearing a .json extension"*.
+
+Images are not exposed the same way, but for an incidental reason rather than a designed one:
+`resizeOptions` forces every image through sharp, which throws on bytes that are not an image. That is
+a side effect of a control that exists to strip EXIF, not a mime check.
+
+### Field-level access runs *after* `beforeOperation`, so a hook cannot gate on it {#field-access-ordering}
+
+A `beforeOperation` hook sees the **raw request body**. Any field-level `access.create` — including
+`Media.scope`'s `isAdminField` — has not run yet, so `args.data.scope === 'platform'` in such a hook
+proves nothing about who is asking: a normal user can send it, pass the check, and have the field
+stripped a moment later, leaving a row that the hook believed was admin-authorised.
+
+That is exactly how the first version of the Lottie upload gate shipped, and it is a shape that will
+recur — the pattern "only an admin can set this field, so requiring the field is an admin check" reads
+as sound and is not. **A `beforeOperation` hook that needs a role must check the role itself.**
+Pinned by `lottie.int.spec.ts` → *"refuses an animation from a non-admin, whatever scope they claim"*,
+which asserts the absence of the leaked row rather than only the rejection.
+
 ### An embedded video is a third-party request we do not control {#embedded-video-third-party}
 
 Video is delivered by embed, so when a guest opens an invitation carrying one, their browser talks to

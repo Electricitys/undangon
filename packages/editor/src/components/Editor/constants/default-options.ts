@@ -6,6 +6,7 @@ import { PRESETS } from "../../../animation/vocabulary";
 import { EMPTY_STATE_CSS } from "../../../plugins/EmptyState/empty-state-css";
 import { SCROLL_SNAP_CANVAS_CSS } from "../../../plugins/ScrollSnap/scroll-snap-css";
 import { LOADER_CANVAS_CSS } from "../../../plugins/LoadingScreen/loader-canvas-css";
+import { buildLottieCss } from "../../../lottie/lottie-css";
 import { DEFAULT_UNDANGON_STYLE_MANAGER_CONFIG } from "./default-undangon-style-manager-config";
 
 /**
@@ -28,11 +29,28 @@ const CANVAS_ANIMATION_CSS = buildAnimationCss(
   PRESETS.map((preset) => preset.id),
 );
 
+/**
+ * The Lottie block's stylesheet for the editor canvas.
+ *
+ * **The same sheet the published page gets**, not a canvas variant — unlike
+ * animation, whose canvas copy carries the whole preset vocabulary, and unlike
+ * scroll snap and the loading screen, whose canvas copies deliberately dismantle
+ * the published behaviour so the thing can be designed. There is nothing here to
+ * dismantle: the rules are the block's layout, and a second copy would be a
+ * second thing to drift.
+ *
+ * Without it the block collapses to the height of its poster — a ~17 px sliver
+ * with no `position: relative`, effectively unselectable — because the rule that
+ * reserves its box lives in this sheet and a published page gets it from
+ * `collectLottieAssets`. A designer would drop the block and find nothing there.
+ */
+const CANVAS_LOTTIE_CSS = buildLottieCss();
+
 export const DEFAULT_EDITOR_OPTIONS: EditorConfig = {
-  // All four sheets ride here for the same reason, and all four are absent
+  // All five sheets ride here for the same reason, and all five are absent
   // from `HEADLESS_RENDER_OPTIONS` — which is what keeps any of them off a
   // published page.
-  canvasCss: `${CANVAS_ANIMATION_CSS}\n${EMPTY_STATE_CSS}\n${SCROLL_SNAP_CANVAS_CSS}\n${LOADER_CANVAS_CSS}`,
+  canvasCss: `${CANVAS_ANIMATION_CSS}\n${EMPTY_STATE_CSS}\n${SCROLL_SNAP_CANVAS_CSS}\n${LOADER_CANVAS_CSS}\n${CANVAS_LOTTIE_CSS}`,
   storageManager: false,
   selectorManager: { componentFirst: true },
   assetManager: {

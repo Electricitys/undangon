@@ -172,7 +172,13 @@ export default function TraitPropertyField({
 
   return (
     <div {...rest} className={cn("mb-3 px-1 w-full")}>
-      {type !== "checkbox" && (
+      {/*
+        `button` joins `checkbox` in carrying its own label: the control below is
+        rendered with `trait.getLabel()` as its text, so the row above would
+        repeat it verbatim — "Choose Animation" over a button reading "Choose
+        animation". A button states its own action.
+      */}
+      {type !== "checkbox" && type !== "button" && (
         <div className={cn("flex mb-2 items-center gap-1")}>
           <Label className="grow capitalize">{trait.getLabel()}</Label>
           {showBindButton && (

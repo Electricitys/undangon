@@ -882,3 +882,46 @@ never ran still dismisses.
 One cost is stated rather than hidden: a guest with JavaScript disabled looks at the splash for
 fifteen seconds. Asserted in a real browser with `javaScriptEnabled: false`, along with the thing
 that makes it acceptable — the content underneath was never hidden, only covered.
+
+---
+
+## 2026-08-17 · Illustrated motion, and a still that carries the page when the player will not
+
+[ADR 0015](./decisions/0015-animation-is-attributes-and-one-stylesheet.md) gave the product motion
+from a closed taxonomy — ten entrances, seven loops, four exits. What no arrangement of CSS
+keyframes gives it is an *illustration*: a flying dove, an envelope that opens. That needs a
+designed artwork with its own timeline, which means Lottie, which means the first third-party
+runtime library this product has ever shipped to a guest.
+
+**The poster is the feature, and the animation is the enhancement.** A published page is one
+`dangerouslySetInnerHTML`, and a Lottie needs 46 KB of player fetched over the network — so this is
+the one block whose artwork genuinely depends on JavaScript. It honours 0015's rule the way ADR
+0018 taught: by inverting which side the script sits on. The still is ordinary markup, the runtime
+only ever replaces it, and the single rule in the stylesheet that hides it is gated on a state
+nothing but the runtime writes. A unit test asserts that every `opacity: 0` in the sheet carries
+that gate; a browser with `javaScriptEnabled: false` asserts the outcome.
+
+**`lottie_light`, because the full build evaluates the file.** A Lottie document can carry After
+Effects expressions — strings the complete player runs as JavaScript, on our own origin, out of a
+file somebody uploaded. The parser strips them at upload; the light build cannot execute them
+regardless. Two locks, and the second does not depend on the first being perfect.
+
+**Two access bugs, both found by writing the test rather than by reading the code.** Gating the
+upload on `scope === 'platform'` looked sufficient — only an admin can set that field — but field
+access runs *after* `beforeOperation`, so a member's `scope: 'platform'` passed the check, was
+stripped a moment later, and their animation landed as an ordinary team asset. And Payload sets
+`mimeType` from the **client's** `Content-Type` for any non-image while `file-type` cannot sniff
+text formats, so `x.json` declared as `text/html` would have been stored and served as HTML from
+the origin holding the session cookie. Both are closed by the same hook: it stores only the
+re-serialised output of its own parser, under a mime type it pins, and it checks the role itself.
+
+**The browser caught two more the unit suite could not.** `Component.find("[data-attr]")` does not
+resolve a bare attribute selector against the model tree — it returns an empty array in silence, so
+the poster never received its `src` even though the markup, the prop and the sync were all correct.
+And the block's stylesheet ships only to published pages, so on the canvas it collapsed to a 17-pixel
+sliver a designer could not select; it now rides `canvasCss` as the fifth sheet, the same
+arrangement animation, the empty state, scroll snap and the loading screen already use.
+
+**Curated, for now.** Only an administrator may add an animation, and only to the platform library
+— the smallest untrusted-input surface for a format the parser has not yet met real files of.
+Opening it up is deleting one condition.

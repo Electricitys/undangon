@@ -4,7 +4,9 @@
   "type": "module",
   "private": true,
   "scripts": {
+    "predev": "node scripts/vendor-lottie.mjs",
     "dev": "next dev --port 3000",
+    "prebuild": "node scripts/vendor-lottie.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
@@ -42,6 +44,7 @@
     "handlebars": "^4.7.9",
     "html2canvas-pro": "^1.6.7",
     "lodash": "^4.18.1",
+    "lottie-web": "^5.13.0",
     "lucide-react": "^1.17.0",
     "nanoevents": "^9.1.0",
     "next": "^16.2.7",

@@ -64,6 +64,9 @@ AI-assistant guidance is in [`../CLAUDE.md`](../CLAUDE.md). This index routes th
 - [features/animation.md](./features/animation.md) — entrance, loop and exit motion: the preset
   vocabulary, the cover gate, and the one rule the whole design turns on — nothing is hidden by
   static CSS, so a page whose script never runs still renders complete.
+- [features/lottie.md](./features/lottie.md) — the Animation block: a curated Lottie, a player with
+  no expression evaluator, and the still poster that is the whole rendering when the player never
+  arrives.
 - [features/ai-template-seeding.md](./features/ai-template-seeding.md) — **a plan, not an
   implementation.** Operator-supplied brief → typed design brief → deterministic composer.
 - [features/editor-specification.md](./features/editor-specification.md) — **a plan, not an

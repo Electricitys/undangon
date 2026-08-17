@@ -15,6 +15,8 @@ import {
 } from "@/components/pages/public/request-origin";
 import { collectAnimationAssets } from "@repo/editor/animation";
 import { collectLoaderAssets } from "@repo/editor/loader";
+import { collectLottieAssets } from "@repo/editor/lottie";
+import { LOTTIE_PLAYER_SRC } from "@/components/pages/public/lottie-player";
 import { UNDANGON_RUNTIME_PLUGINS } from "@/components/pages/editor/runtime-plugins";
 import { compileTailwindFor } from "@/components/pages/public/tailwind-runtime";
 import { Watermark } from "@/components/pages/public/watermark";
@@ -112,6 +114,22 @@ export async function renderPublicProject({
    */
   const loader = collectLoaderAssets(html);
 
+  /**
+   * Lottie, derived the same way and `null` for every page without one — which
+   * matters more here than for the other two, because the runtime is also the
+   * only thing that ever requests the 46 KB player. A page with no animation
+   * carries no script, no stylesheet and no player fetch.
+   *
+   * Its script goes **after** the loader's: the loader disarms its own CSS
+   * failsafe as its first act, and nothing should be scheduled ahead of that.
+   *
+   * Its CSS goes **last**, after animation's and the loader's, for one specific
+   * reason: the rule that fades a Lottie's poster out is gated on a state only
+   * this runtime writes, and it must not be reachable by an entrance preset a
+   * designer happened to put on the same block.
+   */
+  const lottie = collectLottieAssets(html, { playerSrc: LOTTIE_PLAYER_SRC });
+
   return (
     <>
       <div
@@ -122,7 +140,8 @@ export async function renderPublicProject({
           __html:
             `${animation?.script ?? ""}` +
             `${loader?.script ?? ""}` +
-            `<style>${utilities}${css}${animation?.css ?? ""}${loader?.css ?? ""}</style>` +
+            `${lottie?.script ?? ""}` +
+            `<style>${utilities}${css}${animation?.css ?? ""}${loader?.css ?? ""}${lottie?.css ?? ""}</style>` +
             html,
         }}
       />

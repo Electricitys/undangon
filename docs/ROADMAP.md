@@ -196,6 +196,26 @@ Teach `EDITOR_SPEC` (`packages/editor/src/spec/`) the `data-anim-*` vocabulary, 
 can emit motion at all — today it cannot, and a generated template lands completely still. This is
 independent of both items above and much cheaper than either.
 
+### Lottie, phase 2
+
+The block ships curated and playback-only ([ADR 0019](./decisions/0019-lottie-is-a-curated-asset-and-a-light-player.md),
+deep dive [`features/lottie.md`](./features/lottie.md)). Three follow-ons, cheapest first:
+
+1. **Open upload to customers and designers.** Literally one condition in `normalizeLottieUpload`.
+   Worth doing once the parser has met real-world exports rather than fixtures, and worth pairing
+   with a per-plan cap — an animation counts against storage like any other asset, but a page full
+   of them is a main-thread cost the storage meter does not see.
+2. **A poster frame scrubber** in the asset edit dialog. Today the still is the midpoint frame,
+   which is a defensible default and occasionally the wrong one.
+3. **The animation editor** — a *separate* surface from the invitation editor, running the full
+   `lottie-web` build as an ordinary npm import into a panel bundle. It must never put that build
+   on the invitation runtime path: the whole reason the vendored player is the light build is that
+   it cannot evaluate expressions out of an uploaded file.
+
+Genuinely refused for now: recolouring a Lottie from the design's palette (it means rewriting colour
+arrays inside the document, and belongs with item 3), and scroll-scrubbed playback (deferred for CSS
+animation above for the same reasons, and it needs one ADR covering both).
+
 ### Premium vs. free platform assets
 
 Tier the asset library so paid plans unlock premium packs. **After** subscriptions and quota — a

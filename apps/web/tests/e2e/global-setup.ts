@@ -120,6 +120,13 @@ export type E2EFixtures = {
     invitationId: number;
     slug: string;
   };
+  /** A published invitation carrying a **Lottie** block with a poster. */
+  lottie: {
+    invitationId: number;
+    slug: string;
+    /** The normalised animation JSON's URL, so a spec can assert what was fetched. */
+    assetUrl: string;
+  };
   /** The worked example from `EDITOR_SPEC`, published. */
   specExample: {
     invitationId: number;
@@ -606,6 +613,127 @@ const projectWithAnimation = () =>
  * dismisses takes the content down with it. `min:0` so the spec waits on state
  * rather than on a clock.
  */
+/**
+ * A minimal but genuinely valid Lottie: one ellipse that pulses.
+ *
+ * Real, not a stub — `parseLottieUpload` refuses anything that does not carry a
+ * canvas, a frame rate, an out point and a layer list, which is the whole point
+ * of that gate. `lottie_light` also has to be able to render it, or the spec
+ * would be asserting against a player that quietly gave up.
+ */
+const lottieDocument = () => ({
+  v: "5.7.4",
+  fr: 30,
+  ip: 0,
+  op: 60,
+  w: 400,
+  h: 400,
+  nm: "Pulse",
+  ddd: 0,
+  assets: [],
+  layers: [
+    {
+      ddd: 0,
+      ind: 1,
+      ty: 4,
+      nm: "circle",
+      sr: 1,
+      ao: 0,
+      ip: 0,
+      op: 60,
+      st: 0,
+      bm: 0,
+      ks: {
+        o: { a: 0, k: 100 },
+        r: { a: 0, k: 0 },
+        p: { a: 0, k: [200, 200, 0] },
+        a: { a: 0, k: [0, 0, 0] },
+        s: {
+          a: 1,
+          k: [
+            { t: 0, s: [40, 40, 100], i: { x: [0.4], y: [1] }, o: { x: [0.6], y: [0] } },
+            { t: 30, s: [110, 110, 100], i: { x: [0.4], y: [1] }, o: { x: [0.6], y: [0] } },
+            { t: 60, s: [40, 40, 100] },
+          ],
+        },
+      },
+      shapes: [
+        {
+          ty: "gr",
+          nm: "g",
+          it: [
+            { ty: "el", p: { a: 0, k: [0, 0] }, s: { a: 0, k: [200, 200] }, nm: "e" },
+            { ty: "fl", c: { a: 0, k: [0.85, 0.36, 0.45, 1] }, o: { a: 0, k: 100 }, nm: "f" },
+            {
+              ty: "tr",
+              p: { a: 0, k: [0, 0] },
+              a: { a: 0, k: [0, 0] },
+              s: { a: 0, k: [100, 100] },
+              r: { a: 0, k: 0 },
+              o: { a: 0, k: 100 },
+            },
+          ],
+        },
+      ],
+    },
+  ],
+});
+
+/**
+ * Uploads an animation to the platform library, as an admin.
+ *
+ * Admin because that is the whole access rule for now: `normalizeLottieUpload`
+ * refuses an animation from anyone else, and refuses one that is not
+ * platform-scope. A fixture seeded any other way would not be testing the path
+ * a real curator takes.
+ */
+const seedLottieAsset = async (admin: APIRequestContext) => {
+  const body = JSON.stringify(lottieDocument());
+  const created = await json(
+    await admin.post("/api/media", {
+      multipart: {
+        file: {
+          name: `e2e-pulse-${stamp()}.json`,
+          mimeType: "application/json",
+          buffer: Buffer.from(body, "utf8"),
+        },
+        _payload: JSON.stringify({ alt: "E2E pulse", scope: "platform" }),
+      },
+    }),
+  );
+  const doc = created.doc ?? created;
+  return { id: doc.id as number, url: doc.url as string };
+};
+
+/**
+ * An animation with a poster, on its own invitation.
+ *
+ * The poster is the point of the fixture. A Lottie needs a third-party player
+ * fetched over the network, so it is the one block whose artwork genuinely
+ * depends on JavaScript — and ADR 0015's rule is that a page whose script never
+ * runs must still render complete. A `data:` poster keeps the fixture
+ * self-contained: what is being asserted is that a still survives with
+ * JavaScript off, not which bytes it holds.
+ */
+const POSTER_DATA_URI =
+  "data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==";
+
+const projectWithLottie = (src: string) =>
+  projectWith([
+    {
+      type: "srg-comp-lottie-1",
+      src,
+      poster: POSTER_DATA_URI,
+      // `load`, so the spec waits on state rather than on a scroll position.
+      trigger: "load",
+    },
+    {
+      tagName: "p",
+      attributes: { class: "p-6" },
+      components: [{ type: "textnode", content: "Below The Animation" }],
+    },
+  ]);
+
 const projectWithLoader = () =>
   projectWith([
     { type: "srg-comp-loader-1", min: 0, fade: 100 },
@@ -754,6 +882,14 @@ async function globalSetup() {
     projectWithLoader(),
   );
 
+  // --- Lottie: a curated animation with the still that covers for it ---------
+  const lottieAsset = await seedLottieAsset(admin);
+  const lottieInvitation = await seedInvitation(
+    paid.ctx,
+    `E2E Lottie ${stamp()}`,
+    projectWithLottie(lottieAsset.url),
+  );
+
   // --- Animation: one element on load, one below the fold --------------------
   const animationInvitation = await seedInvitation(
     paid.ctx,
@@ -828,6 +964,11 @@ async function globalSetup() {
     loader: {
       invitationId: loaderInvitation.id,
       slug: loaderInvitation.slug,
+    },
+    lottie: {
+      invitationId: lottieInvitation.id,
+      slug: lottieInvitation.slug,
+      assetUrl: lottieAsset.url,
     },
     specExample: {
       invitationId: specExampleInvitation.id,

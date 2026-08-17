@@ -23,7 +23,9 @@ import {
   UPLOAD_MAX_EDGE,
   type CompressImageResult,
 } from "@/components/utils/compress-image";
-import type { AssetTab, MediaKind } from "./types";
+import type { MediaThumbnail } from "@/components/providers/payload-types";
+import { captureLottiePoster } from "./capture-lottie-poster";
+import { isAnimationFile, type AssetTab, type MediaKind } from "./types";
 
 export type UseAssetLibraryOptions = {
   tab: AssetTab;
@@ -36,7 +38,7 @@ export type UseAssetLibraryOptions = {
   pageSize?: number;
 };
 
-export type UploadStage = "compressing" | "uploading";
+export type UploadStage = "compressing" | "uploading" | "poster";
 
 export type UploadOptions = {
   /** Progress signalling for the dropzone. Compression is silent when omitted. */
@@ -90,6 +92,9 @@ export const useAssetLibrary = ({
   const isLibrary = tab === "library";
 
   const { mutateAsync: createAsset } = useCreate<Media>({ resource: "media" });
+  const { mutateAsync: createThumbnail } = useCreate<MediaThumbnail>({
+    resource: "media-thumbnails",
+  });
   const { mutateAsync: updateAsset } = useUpdate<Media>();
   const { mutateAsync: deleteAsset } = useDelete<Media>();
 
@@ -163,6 +168,26 @@ export const useAssetLibrary = ({
       ? { scope: "platform", kind: uploadKind ?? "photo" }
       : { team: teamId };
 
+    /**
+     * An animation is not an image and takes a different path through here.
+     *
+     * It skips compression (there is no bitmap to re-encode — `compressibleType`
+     * would bail anyway, but saying so is clearer than relying on it), and it
+     * gains a step: a still frame captured *after* the upload, from the
+     * normalised JSON the API stored. Uploads are platform-library only for now,
+     * which the API enforces in `normalizeLottieUpload`; the friendlier message
+     * is here so an admin on the wrong tab is told why rather than getting a 403.
+     */
+    if (isAnimationFile(file)) {
+      if (!isLibrary) {
+        throw new Error(
+          `${file.name} is an animation. Animations are curated: add them from the ` +
+            `Library tab so every invitation can use them.`,
+        );
+      }
+      return uploadAnimation(file, opts);
+    }
+
     // Derived from the *original* name, before any rename to `.webp`. `alt` is a
     // human label, it is `required` server-side, and it is what the search box
     // filters on — so it must read `IMG_4821`, not `IMG_4821.webp`.
@@ -201,6 +226,55 @@ export const useAssetLibrary = ({
     });
     invalidateAll();
     return data;
+  };
+
+  /**
+   * Uploads a `.lottie` / `.json` animation, then gives it a still.
+   *
+   * The poster is a `media-thumbnails` row, not a `media` one — the same
+   * distinction `templates.thumbnailAsset` draws. It is derived, it must not
+   * appear in the library an admin is curating, and it does not count against a
+   * storage quota.
+   *
+   * A failed capture is **not** a failed upload. The animation is already stored
+   * and usable; what it loses is the still that would have covered a blocked
+   * player, and an admin can re-upload to try again. Throwing here would discard
+   * a good asset over a canvas that would not paint.
+   */
+  const uploadAnimation = async (file: File, opts?: UploadOptions): Promise<Media> => {
+    const label = fileLabel(file.name);
+
+    opts?.onStage?.("uploading");
+    const { data: asset } = await createAsset({
+      values: {
+        _file: file,
+        alt: label,
+        scope: "platform",
+        // `deriveAnimationKind` sets this server-side from the pinned mime type
+        // as well; sending it keeps the optimistic cache honest in the meantime.
+        kind: "animation",
+      },
+    });
+
+    if (asset?.url) {
+      opts?.onStage?.("poster");
+      const poster = await captureLottiePoster(asset.url, label);
+      if (poster) {
+        try {
+          const { data: thumb } = await createThumbnail({
+            values: { _file: poster.file, alt: `${label} poster` },
+          });
+          if (thumb?.id) {
+            await updateAsset({ resource: "media", id: asset.id, values: { posterAsset: thumb.id } });
+          }
+        } catch {
+          // See the note above — a still is worth less than the asset itself.
+        }
+      }
+    }
+
+    invalidateAll();
+    return asset;
   };
 
   const update = async (

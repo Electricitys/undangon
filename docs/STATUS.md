@@ -3,10 +3,10 @@
 > The live built-vs-planned picture. One home for this matrix — the brief links here rather
 > than repeating it. For what the planned rows involve, see [`ROADMAP.md`](./ROADMAP.md).
 
-**Stage:** Working MVP · **Branch of record:** `overhaul` · **Last reconciled:** 2026-08-16
+**Stage:** Working MVP · **Branch of record:** `overhaul` · **Last reconciled:** 2026-08-17
 
-**Tests, last run:** 387 API integration (28 specs, vitest) · 563 editor unit (36 specs) ·
-78 Playwright journeys (`apps/web`). Re-run before trusting: `pnpm --filter api test:int` ·
+**Tests, last run:** 400 API integration (29 specs, vitest) · 586 editor unit (37 specs) ·
+83 Playwright journeys (`apps/web`). Re-run before trusting: `pnpm --filter api test:int` ·
 `pnpm --filter @repo/editor exec vitest run` · `pnpm --filter web test:e2e` (run the last one
 alone — it shares one Postgres with the integration suite).
 
@@ -42,8 +42,9 @@ shipped default ([ADR 0010](./decisions/0010-sample-content-is-the-default.md)).
 | Preview & cover images | "Save as block" snapshots the selected section into `thumbnailAsset` at save time (client-side `html2canvas`, same path templates and invitations already used). A chosen `coverAsset` can be uploaded for blocks, packs, templates and invitations, and **outranks** the machine snapshot everywhere — one rule, in `marketplace/projection.ts` server-side and `utils/preview-image.ts` in the panel. An invitation's cover doubles as its `og:image` |
 | Animation (entrance / loop / exit) | Ten entrance presets, seven ambient loops, four exits, three triggers (on load · on scroll into view · when the cover opens), stagger for repeats. Stored as `data-anim-*` attributes; one hand-authored stylesheet and one ~10 KB runtime, both derived from the rendered markup so a page that animates nothing ships unchanged. `prefers-reduced-motion` honoured; a page whose script never runs renders complete ([ADR 0015](./decisions/0015-animation-is-attributes-and-one-stylesheet.md)) |
 | Loading screen | A splash that covers the invitation until `window` load **and** `document.fonts.ready`, clamped by a minimum and a timeout. The overlay is markup and the reveal is a CSS animation, so a page whose script never runs still becomes readable; it carries `.srg-dialog` + `data-open`, so the animation cover gate holds entrances behind it and releases them as it lifts, with no change to that runtime ([ADR 0018](./decisions/0018-the-loading-screen-is-markup-and-the-reveal-is-css.md)) |
+| Lottie animation block | An **Animation** block in the Blocks panel's *Basic* category, playing a curated Lottie. An admin uploads a `.lottie` or `.json` to the platform library; the API unpacks the archive, refuses anything not shaped like a Lottie, strips After Effects expressions and pins the stored mime type. Anyone can then place one and set loop, speed, direction, start trigger and fit. A still poster captured at upload ships in the markup and is what a guest sees if the player is blocked or slow; `prefers-reduced-motion` skips the 46 KB download entirely. The player is `lottie_light` (**no expression evaluator**), self-hosted, fetched once per page and only by pages that use one ([ADR 0019](./decisions/0019-lottie-is-a-curated-asset-and-a-light-player.md)) |
 | Editor specification | `EDITOR_SPEC` — enumerations interpolated from live registries, worked example tested twice |
-| Automated tests | 387 API integration (28 specs) · 563 editor unit (36 specs) · 78 Playwright (17 specs) |
+| Automated tests | 400 API integration (29 specs) · 586 editor unit (37 specs) · 83 Playwright (18 specs) |
 
 ## Partial
 

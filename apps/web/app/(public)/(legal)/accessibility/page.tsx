@@ -144,6 +144,8 @@ export default function AccessibilityPage() {
                   <strong>Motion.</strong> Animations added to an invitation
                   respect the <code>prefers-reduced-motion</code> setting: with
                   it on, nothing animates and every element is shown at once.
+                  That includes illustrated animations, which are replaced by a
+                  still frame — the animation player is not even downloaded.
                   Individual CSS transitions a designer writes by hand are not
                   yet covered.
                 </li>

@@ -296,3 +296,75 @@ export const audioFile = (name = `clip-${uid()}.wav`): UploadFile => {
   data.writeUInt32LE(0, 40) // data length
   return toFile(data, 'audio/wav', name)
 }
+
+/**
+ * A minimal but structurally valid Lottie document.
+ *
+ * The shape check in `Media/lottie.ts` is a security gate, not a formality —
+ * `application/json` is an accepted mime type on a collection whose files are
+ * served to anonymous callers — so a fixture has to satisfy it honestly: canvas
+ * size, frame rate, out point and a layer list.
+ */
+export const lottieDocument = (extra: Record<string, unknown> = {}) => ({
+  v: '5.7.4',
+  fr: 30,
+  ip: 0,
+  op: 60,
+  w: 400,
+  h: 300,
+  nm: 'Test',
+  assets: [],
+  layers: [{ ty: 4, nm: 'shape', ks: {}, ip: 0, op: 60, st: 0 }],
+  ...extra,
+})
+
+export const lottieJsonFile = (
+  name = `anim-${uid()}.json`,
+  document: Record<string, unknown> = lottieDocument(),
+): UploadFile =>
+  toFile(Buffer.from(JSON.stringify(document), 'utf8'), 'application/json', name)
+
+/**
+ * A dotLottie archive: `manifest.json` naming one animation, the animation
+ * itself, and one packed image the parser is expected to inline.
+ */
+export const dotLottieFile = async (
+  name = `anim-${uid()}.lottie`,
+  document: Record<string, unknown> = lottieDocument({
+    assets: [{ id: 'image_0', w: 4, h: 4, u: 'images/', p: 'img_0.png', e: 0 }],
+  }),
+): Promise<UploadFile> => {
+  const { zipSync, strToU8 } = await import('fflate')
+  const image = await sharp({
+    create: { width: 4, height: 4, channels: 3, background: { r: 1, g: 2, b: 3 } },
+  })
+    .png()
+    .toBuffer()
+
+  const zipped = zipSync({
+    'manifest.json': strToU8(
+      JSON.stringify({ version: '1.0', animations: [{ id: 'animation_1' }] }),
+    ),
+    'animations/animation_1.json': strToU8(JSON.stringify(document)),
+    'images/img_0.png': new Uint8Array(image),
+  })
+
+  // The mime type a browser actually reports for a `.lottie` varies by OS; the
+  // parser keys off the ZIP magic bytes, never this.
+  return toFile(Buffer.from(zipped), 'application/zip', name)
+}
+
+/**
+ * HTML wearing a `.json` extension and declaring itself `text/html`.
+ *
+ * The attack `normalizeLottieUpload` exists to refuse: `file-type` cannot sniff
+ * text formats, so Payload falls back to the extension and would then store the
+ * file under the *client's* declared mime type — serving HTML from the app's own
+ * origin, where the `payload-token` cookie lives, with no CSP behind it.
+ */
+export const htmlAsJsonFile = (name = `evil-${uid()}.json`): UploadFile =>
+  toFile(
+    Buffer.from('<html><script>alert(document.cookie)</script></html>', 'utf8'),
+    'text/html',
+    name,
+  )

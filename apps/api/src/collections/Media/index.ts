@@ -1,7 +1,14 @@
 import type { CollectionConfig } from 'payload'
 import { TagsField } from '@/fields/tags-field'
 import { canCreateMedia, canManageMedia, canReadMedia, isAdminField } from './access'
-import { attachMediaTeam, deriveAudioKind, randomizeUploadFilename } from './hooks'
+import {
+  attachMediaTeam,
+  deriveAnimationKind,
+  deriveAudioKind,
+  normalizeLottieUpload,
+  randomizeUploadFilename,
+} from './hooks'
+import { LOTTIE_MIME } from './lottie'
 import { MEDIA_KINDS, MEDIA_SCOPES } from './kinds'
 import { enforceStorageQuota } from '@/utils/quota-hooks'
 import { OwnerField } from '@/fields/owner-field'
@@ -36,7 +43,20 @@ export const Media: CollectionConfig = {
       },
     ],
     adminThumbnail: 'thumbnail',
-    mimeTypes: ['image/*', 'audio/*'],
+    /**
+     * `application/json` is here for Lottie animations, and it is safe only
+     * because `normalizeLottieUpload` gets there first: that hook runs in
+     * `beforeOperation`, ahead of `generateFileData` and therefore ahead of
+     * Payload's own `checkFileRestrictions`, and it replaces the request's file
+     * with the re-serialised output of its own parser under a mime type it pins.
+     * Nothing reaches storage through this entry that is not a validated Lottie.
+     *
+     * Archives are deliberately absent. A `.lottie` is a ZIP, but it has been
+     * unpacked into JSON by the time this list is consulted — declaring
+     * `application/zip` would have opened zip upload to every caller as a side
+     * effect of supporting one animation format.
+     */
+    mimeTypes: ['image/*', 'audio/*', LOTTIE_MIME],
     /**
      * **This exists to strip camera metadata, not to resize.**
      *
@@ -76,9 +96,11 @@ export const Media: CollectionConfig = {
     delete: canManageMedia,
   },
   hooks: {
-    beforeOperation: [randomizeUploadFilename],
+    // `normalizeLottieUpload` first: it rewrites the filename's extension, and
+    // the randomiser must see the final one.
+    beforeOperation: [normalizeLottieUpload, randomizeUploadFilename],
     // Quota last: `attachMediaTeam` decides which team (if any) is billed.
-    beforeChange: [attachMediaTeam, deriveAudioKind, enforceStorageQuota],
+    beforeChange: [attachMediaTeam, deriveAudioKind, deriveAnimationKind, enforceStorageQuota],
   },
   fields: [
     {
@@ -116,6 +138,24 @@ export const Media: CollectionConfig = {
       options: [...MEDIA_KINDS],
       defaultValue: 'photo',
       index: true,
+    },
+    {
+      /**
+       * A still frame of an `animation` row, and the only picture it has — a
+       * Lottie is JSON, so Payload generates no `sizes` for it and the library
+       * tile would otherwise render `<img src="….json">`.
+       *
+       * It is a `media-thumbnails` row rather than a `media` one for the same
+       * reason `templates.thumbnailAsset` is: a machine-generated image must not
+       * appear in the library the admin is curating.
+       *
+       * It is also what a published page shows while the player is loading, and
+       * what it keeps showing if the player never loads at all — see
+       * `packages/editor/src/lottie/`. Null on every other kind.
+       */
+      name: 'posterAsset',
+      type: 'upload',
+      relationTo: 'media-thumbnails',
     },
     TagsField(),
   ],

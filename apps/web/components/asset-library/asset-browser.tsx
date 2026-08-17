@@ -38,6 +38,16 @@ export type AssetBrowserProps = {
   draggable?: boolean;
   onDragStart?: (asset: Media, event: React.DragEvent) => void;
   onDragEnd?: () => void;
+  /**
+   * Restricts the browser to one `media.kind`, for a picker that can only
+   * accept that kind — today the Lottie block asking for an animation.
+   *
+   * It also pins the tab to *Library*, which is not an extra opinion: `kind` is
+   * only a filter on the platform collection (`useAssetLibrary`'s `filters`),
+   * and animations are platform-scope only, so any other tab would show a list
+   * that is empty for a reason the user cannot see.
+   */
+  lockKind?: MediaKind | null;
   showUpload?: boolean;
   showSearch?: boolean;
   className?: string;
@@ -64,6 +74,7 @@ export const AssetBrowser = ({
   draggable,
   onDragStart,
   onDragEnd,
+  lockKind,
   showUpload = true,
   showSearch = true,
   className,
@@ -83,21 +94,26 @@ export const AssetBrowser = ({
   const [editing, setEditing] = useState<Media | null>(null);
 
   const tabs = useMemo<AssetTab[]>(
-    () => (isSharedSpace ? ["uploads", "team", "library"] : ["uploads", "library"]),
-    [isSharedSpace],
+    () =>
+      lockKind
+        ? ["library"]
+        : isSharedSpace
+          ? ["uploads", "team", "library"]
+          : ["uploads", "library"],
+    [isSharedSpace, lockKind],
   );
 
   // Switching back to a personal space while the Team tab is open would leave a
   // selected tab that no longer has a trigger.
-  const activeTab = tabs.includes(tab) ? tab : "uploads";
+  const activeTab = tabs.includes(tab) ? tab : tabs[0]!;
   const isLibrary = activeTab === "library";
 
   const { assets, pagination, upload, update, remove, canManage, isAdmin } =
     useAssetLibrary({
       tab: activeTab,
-      kind,
+      kind: lockKind ?? kind,
       search,
-      uploadKind: publishKind,
+      uploadKind: lockKind ?? publishKind,
     });
 
   const handleDelete = async (asset: Media) => {
@@ -136,7 +152,9 @@ export const AssetBrowser = ({
               />
             </div>
           )}
-          {isLibrary && (
+          {/* A locked picker already answers "which kind", so the filter would
+              only ever let a user choose a set the caller cannot accept. */}
+          {isLibrary && !lockKind && (
             <Select
               value={kind ?? ALL_KINDS}
               onValueChange={(value) =>
@@ -165,7 +183,7 @@ export const AssetBrowser = ({
           {/* Curating the platform library is an admin-only write, so say so
               plainly and make the kind an explicit choice rather than inheriting
               it from whatever filter happens to be selected. */}
-          {isLibrary && isAdmin && (
+          {isLibrary && isAdmin && !lockKind && (
             <div className="flex items-center gap-2">
               <Badge variant="secondary">Admin</Badge>
               <Label htmlFor="publish-kind" className="text-xs text-muted-foreground">
