@@ -58,6 +58,15 @@ const isDesigner = (roles: string[]) => checkRBAC(roles, DESIGNER_ROLES);
  * `/catalog` instead of template authoring, and designers get their own
  * "Designer Studio" group. Designers are also customers, so they keep
  * Invitations.
+ *
+ * `Teams` is the one deliberate exception to the rule above, and it is not
+ * security theatre: `/teams` renders only the caller's own spaces (it reads
+ * `useSpace()` → `/teams/mine`), so there is nothing there to gate. It sits under
+ * Administration because the switcher and the user menu now cover the same ground
+ * for everyone else — hiding it is decluttering, not a privilege boundary, so the
+ * route keeps no `requireRole`. A guard on the segment would also lock team owners
+ * out of `/teams/edit/[id]`, which is nested under it and is where the user menu's
+ * "Team settings" goes.
  */
 const navGroups: Group[] = [
   {
@@ -81,12 +90,6 @@ const navGroups: Group[] = [
         title: "Assets",
         url: "/media",
         icon: ImageIcon,
-        can: () => true,
-      },
-      {
-        title: "Teams",
-        url: "/teams",
-        icon: UsersRoundIcon,
         can: () => true,
       },
     ],
@@ -136,6 +139,12 @@ const navGroups: Group[] = [
   {
     label: "Administration",
     items: [
+      {
+        title: "Teams",
+        url: "/teams",
+        icon: UsersRoundIcon,
+        can: (roles) => checkRBAC(roles, ADMIN_ROLES),
+      },
       {
         title: "Users",
         url: "/users",

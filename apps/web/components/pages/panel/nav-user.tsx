@@ -6,6 +6,8 @@ import {
   CreditCard,
   EllipsisVerticalIcon,
   LogOut,
+  User,
+  UsersRound,
 } from "lucide-react";
 
 import {
@@ -30,6 +32,7 @@ import {
 } from "@repo/ui/components/ui/sidebar";
 import { useLogout } from "@refinedev/core";
 import Link from "next/link";
+import { useSpace } from "@/components/providers/space-provider";
 
 export function NavUser({
   user,
@@ -42,6 +45,9 @@ export function NavUser({
 }) {
   const { mutate: handleLogout } = useLogout();
   const { isMobile } = useSidebar();
+  // The settings entry below is per-space, so it needs the active one. This menu
+  // is the only door to it now that the sidebar no longer lists Teams.
+  const { activeTeam } = useSpace();
 
   return (
     <SidebarMenu>
@@ -99,6 +105,10 @@ export function NavUser({
              *
              * The other two were dead the same way. They now have destinations:
              * the routes existed all along.
+             *
+             * The space settings entry is the same story once more: it shipped
+             * pointing at `/team/edit/5` — singular segment, hardcoded id — a
+             * route that has never existed. It is built from the active space now.
              */}
             <DropdownMenuGroup>
               <DropdownMenuItem asChild>
@@ -113,6 +123,14 @@ export function NavUser({
                   Billing
                 </Link>
               </DropdownMenuItem>
+              {activeTeam && (
+                <DropdownMenuItem asChild>
+                  <Link href={`/teams/edit/${activeTeam.id}`}>
+                    {activeTeam.isPersonal ? <User /> : <UsersRound />}
+                    {activeTeam.isPersonal ? "Space settings" : "Team settings"}
+                  </Link>
+                </DropdownMenuItem>
+              )}
               {/*
                * A second door to the same page. The bell in `PanelHeader` is the
                * primary one, because that is where the unread count can actually

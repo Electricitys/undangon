@@ -20,16 +20,25 @@ import {
 import { Team } from "@/components/providers/payload-types";
 import { useSpace } from "@/components/providers/space-provider";
 import { CreateTeamDialog } from "@/components/pages/panel/create-team-dialog";
+import type { EntitlementsResponse } from "@/components/pages/panel/billing/types";
+import { useCustom } from "@refinedev/core";
 
 /**
  * The stored name, for every kind of space.
  *
  * This used to substitute the literal "Personal" for a personal team, which made
  * the name column useless — and meant naming personal spaces after their owner
- * (`ensurePersonalTeam`) would not have shown up anywhere. The category still
- * reads clearly from the subtitle and the icon.
+ * (`ensurePersonalTeam`) would not have shown up anywhere. The category now reads
+ * from the icon alone (`User` vs `Users`), because the subtitle carries the plan.
  */
 const teamLabel = (team: Team) => team.name;
+
+/**
+ * The kind of space — shown only until the plan lands. The plan is the more
+ * useful answer ("what am I allowed?"), but it takes a request, and showing
+ * nothing until it arrives makes the header jump. Guessing "Free" instead would
+ * state a plan we have not confirmed.
+ */
 const teamSubtitle = (team: Team) => {
   return team.isPersonal ? "Personal space" : "Team";
 };
@@ -39,6 +48,19 @@ export function TeamSwitcher() {
   const { teams, activeTeam, activeTeamId, setActiveSpace, refetchTeams } =
     useSpace();
   const [createOpen, setCreateOpen] = React.useState(false);
+
+  // The plan lives on `subscriptions`, not on the team, so `/teams/mine` cannot
+  // carry it — this is the same endpoint the billing page reads, and Refine keys
+  // `useCustom` by url, so the two share one cache entry and one refetch.
+  //
+  // Called above the early return below to keep hook order stable; `enabled`
+  // covers the pre-load window where there is no active space yet.
+  const { result: entitlementsResult } = useCustom<EntitlementsResponse>({
+    url: `/teams/${activeTeamId}/entitlements`,
+    method: "get",
+    queryOptions: { enabled: Boolean(activeTeamId) },
+  });
+  const planName = entitlementsResult?.data?.entitlements?.planName;
 
   if (!activeTeam) {
     return null;
@@ -64,7 +86,7 @@ export function TeamSwitcher() {
                     {teamLabel(activeTeam)}
                   </span>
                   <span className="truncate text-xs">
-                    {teamSubtitle(activeTeam)}
+                    {planName ? `${planName} plan` : teamSubtitle(activeTeam)}
                   </span>
                 </div>
                 <ChevronsUpDown className="ml-auto" />
