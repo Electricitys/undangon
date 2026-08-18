@@ -52,8 +52,9 @@ AI-assistant guidance is in [`../CLAUDE.md`](../CLAUDE.md). This index routes th
   invariants that break a published page, and why the prose is hand-written while every enumeration
   is interpolated from the live registries.
 - [features/block-locking.md](./features/block-locking.md) — why a block behaves like one thing:
-  internals fixed in place but still selectable and editable, one Layers row per block, and the
-  two GrapesJS flags that look like they do this and don't.
+  internals fixed in place but still selectable and editable, one Layers row per block *until you
+  drill into it*, why the drill writes nothing to the model, and the two GrapesJS flags that look
+  like they do this and don't.
 - [features/digital-gift.md](./features/digital-gift.md) — *kado digital*: bank and e-wallet
   accounts with copy-to-clipboard plus a QRIS image, and why authored N needs no repeater even
   though customer-data N still does.

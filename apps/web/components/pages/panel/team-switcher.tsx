@@ -30,8 +30,9 @@ import { CreateTeamDialog } from "@/components/pages/panel/create-team-dialog";
  * reads clearly from the subtitle and the icon.
  */
 const teamLabel = (team: Team) => team.name;
-const teamSubtitle = (team: Team) =>
-  team.isPersonal ? "Personal space" : "Team";
+const teamSubtitle = (team: Team) => {
+  return team.isPersonal ? "Personal space" : "Team";
+};
 
 export function TeamSwitcher() {
   const { isMobile } = useSidebar();

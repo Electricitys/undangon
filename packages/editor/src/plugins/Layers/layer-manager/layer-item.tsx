@@ -3,7 +3,15 @@ import { useEditor } from "@grapesjs/react";
 import type { Component } from "grapesjs";
 import { MouseEvent, useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@repo/ui/lib/utils";
-import { groupChildren } from "../../../blocks/lock";
+import {
+  groupChildren,
+  isGroupBoundary,
+  isSubtreeLocked,
+  setSubtreeLocked,
+} from "../../../blocks/lock";
+import { setDrilled, setRevealed, toggleDrilled } from "../drill";
+import { useDrillState } from "./use-drill-state";
+import { useBlockLock } from "./use-block-lock";
 import {
   Item,
   ItemContent,
@@ -12,10 +20,13 @@ import {
 } from "@repo/ui/components/ui/item";
 import {
   ChevronDownIcon,
+  ComponentIcon,
   EyeIcon,
   EyeOffIcon,
   ImageIcon,
   Link2Icon,
+  LockIcon,
+  LockOpenIcon,
   SquareIcon,
   SquarePlayIcon,
   TypeIcon,
@@ -31,6 +42,8 @@ export declare interface LayerItemProps extends React.HTMLProps<HTMLDivElement> 
   level: number;
   draggingCmp?: Component;
   dragParent?: Component;
+  /** True for every row rendered beneath a revealed block. Purely cosmetic. */
+  insideBlock?: boolean;
 }
 
 const itemStyle = { maxWidth: `100%` };
@@ -54,6 +67,10 @@ export default function LayerItem({
     name,
   } = layerData;
 
+  const isBlock = isGroupBoundary(component);
+  const { revealed, drilled } = useDrillState(editor, component);
+  const locked = useBlockLock(editor, component, isBlock);
+
   /**
    * A block shows as **one row**, not as the forty nodes it is made of.
    *
@@ -69,9 +86,25 @@ export default function LayerItem({
    * inside them out of the tree too. This is a pure read; nothing is written, so
    * it cannot reach the undo stack or the saved project.
    */
-  const components = useMemo(
+  const summaryChildren = useMemo(
     () => groupChildren(component, layerComponents),
     [component, layerComponents],
+  );
+
+  /**
+   * …and the second tier: a **revealed** block shows what it is actually made of.
+   *
+   * The summary is right for finding a section and useless for understanding one.
+   * The Cover block has no nested blocks at all, so its summary is empty and its
+   * row was a permanent leaf — eleven named components with no way in. Revealing
+   * swaps in GrapesJS's own child list, and the recursion then needs no special
+   * case: those children are not boundaries, so `groupChildren` passes *their*
+   * children through, and a nested block below still reads as one summary row
+   * until it is revealed in its own right.
+   */
+  const components = useMemo(
+    () => (isBlock && revealed ? layerComponents : summaryChildren),
+    [isBlock, revealed, layerComponents, summaryChildren],
   );
 
   const componentsIds = components.map((cmp) => cmp.getId());
@@ -80,6 +113,8 @@ export default function LayerItem({
   const level = props.level + 1;
   const isHovered = hovered || dragParent === component;
   const componentType = component.getType() || "default";
+  /** Cosmetic only — the tint that says "you are looking inside a block". */
+  const childrenInsideBlock = isBlock || !!props.insideBlock;
 
   useEffect(() => {
     if (level === 0) setLayerData(Layers.getLayerData(component));
@@ -100,6 +135,17 @@ export default function LayerItem({
     };
   }, [editor, Layers, component]);
 
+  /**
+   * Follow the canvas. Selecting a node three blocks deep is worth nothing if its
+   * row is nine hundred pixels below the fold. `nearest` rather than `center`
+   * because there are two nested scroll containers here — the panel's `ScrollArea`
+   * viewport and this tree's own `overflow-y-auto` — and `nearest` is the only
+   * option that leaves an already-visible row where it is.
+   */
+  useEffect(() => {
+    if (selected) layerRef.current?.scrollIntoView({ block: "nearest" });
+  }, [selected]);
+
   const cmpToRender = useMemo(() => {
     return components.map((cmp) => (
       <LayerItem
@@ -108,9 +154,10 @@ export default function LayerItem({
         level={level}
         draggingCmp={draggingCmp}
         dragParent={dragParent}
+        insideBlock={childrenInsideBlock}
       />
     ));
-  }, [cmpHash, draggingCmp, dragParent]);
+  }, [cmpHash, level, childrenInsideBlock, draggingCmp, dragParent]);
 
   const toggleOpen = () => {
     Layers.setLayerData(component, { open: !open });
@@ -128,9 +175,57 @@ export default function LayerItem({
     Layers.setLayerData(component, { hovered: value });
   };
 
-  const hasChild = components.length === 0;
+  const hasChildren = components.length > 0;
+  /**
+   * A block with no nested blocks still has internals worth opening, so its
+   * chevron is live even though its summary is empty. Everything else can only be
+   * opened when it has rows to show.
+   */
+  const canExpand = hasChildren || (isBlock && layerComponents.length > 0);
+
+  const expand = () => {
+    if (!visible || !canExpand) return;
+    // Nothing to show but the internals — reveal and open in the one click.
+    if (isBlock && !revealed && !summaryChildren.length) {
+      setRevealed(editor, component, true);
+    }
+    toggleOpen();
+  };
+
+  /**
+   * Drill in: reveal the internals *and* let them be re-ordered from the panel.
+   *
+   * Double-click is the whole gate. A customer clicking about on the canvas
+   * reveals blocks (see `revealAncestors`) but never drills into one, so the lock
+   * that stops them dragging a line out of a block survives their entire session.
+   * GrapesJS's auto-open skips selections that came `fromLayers`, so the row will
+   * not open itself and this has to.
+   */
+  const drill = () => {
+    if (!isBlock || !layerComponents.length) return;
+    if (toggleDrilled(editor, component)) {
+      Layers.setLayerData(component, { open: true });
+    }
+  };
+
+  /**
+   * The padlock: the same escape hatch as the canvas toolbar's
+   * `core:toggle-block-lock`, on the row where you just discovered you needed it.
+   *
+   * Clicking it while merely drilled **promotes** the drill to a real unlock. The
+   * two are not the same thing and must not be confused: a drill is a view lens
+   * that ends when you leave the block, while an unlock is an authoring decision
+   * that persists, is undoable, and travels with a block sold on the marketplace.
+   * Promoting drops the drill bit so the row can only be in one of the two states.
+   */
+  const toggleLock = () => {
+    setSubtreeLocked(component, !isSubtreeLocked(component));
+    if (drilled) setDrilled(editor, component, false);
+  };
 
   const Icon = () => {
+    // A block is not a div, and until now it drew the same square as one.
+    if (isBlock) return <ComponentIcon size={14} />;
     switch (componentType) {
       case "video":
       case "audio":
@@ -155,13 +250,21 @@ export default function LayerItem({
         data-visible={visible}
         data-dragging={isDragging}
         data-hover={isHovered}
+        data-inside-block={!!props.insideBlock}
+        data-drilled={drilled}
         className={
           "p-0 w-full flex gap-2 text-red cursor-pointer data-[active=true]:bg-accent opacity-50 data-[visible=true]:opacity-100 data-[hover=true]:bg-primary-foreground data-[hover=true]:border-accent-foreground hover:border-accent-foreground rounded-none"
         }
       >
         <ItemMedia
-          className="pl-2"
-          onClick={() => !visible || (!hasChild && toggleOpen())}
+          /**
+           * The "you are inside a block" band. On the gutter rather than the row,
+           * because a row background would compete with the selection highlight
+           * and Tailwind's emitted order — not this class list — would decide it.
+           */
+          data-inside-block={!!props.insideBlock}
+          className="pl-2 data-[inside-block=true]:bg-muted/60 data-[inside-block=true]:border-l-2 data-[inside-block=true]:border-l-primary/30"
+          onClick={expand}
           style={{ marginLeft: `${level * 10}px` }}
         >
           <ChevronDownIcon
@@ -169,13 +272,14 @@ export default function LayerItem({
             className={cn(
               "transition-all -rotate-90",
               open && "rotate-0",
-              hasChild && "opacity-0",
+              !canExpand && "opacity-0",
             )}
           />
           <Icon />
         </ItemMedia>
         <ItemContent
           onClick={select}
+          onDoubleClick={drill}
           onMouseEnter={() => hover(true)}
           onMouseLeave={() => hover(false)}
           className={cn("max-w-full border-b")}
@@ -186,6 +290,39 @@ export default function LayerItem({
             <ItemTitle className="truncate grow" style={itemStyle}>
               {name}
             </ItemTitle>
+            {isBlock && (
+              <div
+                data-hover={selected || hovered}
+                className={cn(
+                  "data-[hover=true]:opacity-100 cursor-pointer",
+                  // An unlocked block is worth seeing without hovering; a locked
+                  // one is the default and would just be forty identical padlocks.
+                  locked ? "opacity-0" : "opacity-100",
+                )}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  toggleLock();
+                }}
+                title={
+                  locked
+                    ? drilled
+                      ? "Drilled in — structure unlocks while you are inside. Click to unlock for good"
+                      : "Structure locked. Click to unlock"
+                    : "Structure unlocked. Click to lock"
+                }
+              >
+                {locked ? (
+                  drilled ? (
+                    // Drilled: open, but muted, because it closes again by itself.
+                    <LockOpenIcon size={14} className="opacity-50" />
+                  ) : (
+                    <LockIcon size={14} />
+                  )
+                ) : (
+                  <LockOpenIcon size={14} />
+                )}
+              </div>
+            )}
             <div
               data-hover={selected || hovered}
               className={cn(

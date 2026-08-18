@@ -37,8 +37,9 @@ predicate it would hang off.
 | The predicate — "is this a block?" | `srgGroup: true`, in each block's type defaults |
 | The lock, at authoring time | `lockDefinitions()` wrapping each block's `components` |
 | The lock, at runtime | `setSubtreeLocked()` / `isSubtreeLocked()` |
-| One layer row | `groupChildren()`, read by `layer-item.tsx` |
-| The key | `core:toggle-block-lock`, a toolbar button |
+| One layer row, by default | `groupChildren()`, read by `layer-item.tsx` |
+| Seeing inside one | `plugins/Layers/drill.ts`, a per-editor `WeakMap` |
+| The key | `core:toggle-block-lock`, a toolbar button **and** a padlock on the layer row |
 
 Three properties are set, and the three left alone matter as much:
 
@@ -75,6 +76,83 @@ card keeps its own mobility, and its own internals are locked by its own type
 definition. Lose that rule and locking the gift block silently freezes the account
 cards inside it.
 
+## Drilling into a block
+
+One row per block is right for *finding* a section and useless for *understanding* one. It is also
+not a choice a block with no nested blocks gets to make: the cover block has no nested boundaries at
+all, so `groupChildren` returned `[]` and its row was a permanent leaf — eleven named components
+(Container, Audio, Backdrop, Background → image, overlay, Content, Event, Addressed to → Guest name,
+Actions, Close Button) with no way in and no way to see the layering.
+
+So a row now has two tiers, and a block has three lock states.
+
+| Tier | Children shown | Reached by |
+|---|---|---|
+| **Summary** (default) | the nearest nested boundaries — `groupChildren` | the chevron |
+| **Revealed** | GrapesJS's own child list, `layerable` filtering intact | drill-in, or canvas selection |
+
+Recursion needs no special case: a revealed block's internals are not boundaries, so `groupChildren`
+passes *their* children straight through, and a nested block below still reads as one summary row
+until it is revealed in its own right. A block whose summary is empty reveals on the chevron itself —
+there is nothing else that click could show.
+
+| Lock state | `draggable` on internals | Ends when |
+|---|---|---|
+| **Locked** (default) | `false`, persisted | — |
+| **Drilled** | *unchanged* — the **panel** permits the move | the selection leaves the block |
+| **Unlocked** | `true`, persisted, undoable | the padlock is clicked again |
+
+| Event | Transition |
+|---|---|
+| Double-click a block's layer row | reveal + `Locked → Drilled` |
+| Double-click again | un-reveal + `Drilled → Locked` |
+| Selection moves outside the block | `Drilled → Locked`; the row stays revealed |
+| Padlock on the row, while Drilled | `→ Unlocked` — the promotion, and the only route to canvas dragging |
+| Canvas selection reveals a block | reveal **only**, never Drilled |
+| `editor.on("load")` | all of it dropped |
+
+Two rules carry the whole design.
+
+**Only the double-click drills.** `revealAncestors` runs on every `component:selected`, which is a
+customer's ordinary click — so reveal has to be harmless. If selection also drilled, the lock that
+stops somebody dragging a line out of the cover block would be gone the first time they clicked a
+line of text in it. Reveal answers "where am I"; drill answers "let me rearrange this", and only one
+of those may be reachable by accident.
+
+**Drilled grants movement, not deletion.** A drill is transient and a deletion is not, so "drill in,
+press Delete, leave" must not be able to destroy a child permanently. `removable` and `copyable` stay
+behind the padlock.
+
+Reveal also settled a standing oddity: `LayerManager.componentChanged` already set `open: true` up
+the whole parent chain on canvas selection, so the block row was being marked open while rendering no
+children — the panel quietly disagreeing with the canvas about what was selected.
+
+### Why the drill writes nothing to the model
+
+A session-only unlock was rejected once already (see *Why the unlock persists* below) and the
+reasoning has not changed: `{ avoidStore: true }` keeps a change out of the undo stack and stops it
+*triggering* a save, but serialization writes whatever is in the model whenever a save does happen.
+Making a transient `draggable: true` deterministic would mean sealing **six** surfaces — `getData` in
+`provider.tsx`, the second `getData` behind `core:save` / `core:publish` / `core:preview` /
+`core:exit-project`, and `serializeBlock`, which walks components directly and is how a block reaches
+the marketplace. Miss one and a customer buys a block with its lock already off.
+
+So the drill is a **read**. `drill.ts` holds two `Set<string>` of component ids in a
+`WeakMap<Editor, …>`, and the drag gate lives in `layer-manager/index.tsx`: when `Components.canMove`
+refuses with `CanMoveReason.SourceReject` — the source's own `draggable` said no while the target was
+willing — and both ends resolve to the same drilled boundary, the panel permits the move.
+`Component.move()` is a plain remove + append and does not re-check `draggable`, so nothing else is
+needed.
+
+Three things fall out of that, all wanted. "The drill ends when you leave the block" is structurally
+true rather than a handler that has to fire. A look-inside gesture leaves no undo entries. And the
+saved project is **byte-identical** whether or not blocks are drilled — which is the assertion to
+reach for if this ever needs re-verifying.
+
+The narrowing is that the **canvas** sorter is untouched: dragging internals there still needs the
+real unlock. That is what the padlock on the row is for, and it is one click from where you already
+are.
+
 ## The traps
 
 1. **`locked` is the wrong flag, and it reads like the right one.** GrapesJS
@@ -92,7 +170,12 @@ cards inside it.
    is written into `invitations.data` on every save. That is correct and wanted —
    see below — but it means anything else set on a component during a transient UI
    mode would persist too. Do not express a mode by mutating component flags.
-4. **`lockDefinitions` must not mutate.** A block plugin's definitions are
+4. **A view mode must not be expressed as model state** — the specific case of trap 3. `avoidDefaults:
+   true` means anything set on a component during a transient UI mode is a non-default and gets
+   serialized. The drill state therefore lives in a `WeakMap` keyed on the editor and the drag gate
+   reads it; if a future mode needs to relax a model flag instead, it owes the six-surface seal
+   described above, and `serializeBlock` is the one that will be forgotten.
+5. **`lockDefinitions` must not mutate.** A block plugin's definitions are
    module-level literals shared by every instance, and in the gift block's case by
    two call sites (`giftAccountChildren` feeds both the type's `defaults` and the
    `account()` seed helper). It returns a new tree, and the lock is applied inside
@@ -127,9 +210,16 @@ a button that does nothing is worse than no button.
   `isGroupBoundary`, `lockDefinitions`, `groupChildren`, `closestGroupBoundary`,
   `isSubtreeLocked`, `setSubtreeLocked`
 - **Applied in:** `apps/web/components/pages/editor/plugins/{cover,rsvp,wishes,gift}-block.tsx`
-- **Layer collapse:** `packages/editor/src/plugins/Layers/layer-manager/layer-item.tsx`
-- **The key:** `packages/editor/src/plugins/General/grapesjs-plugin.tsx`
-- **Tests:** `packages/editor/src/blocks/lock.test.ts`
+- **Layer collapse + the two tiers:** `packages/editor/src/plugins/Layers/layer-manager/layer-item.tsx`
+- **Drill state:** `packages/editor/src/plugins/Layers/drill.ts` (pure) ·
+  `layer-manager/use-drill-state.ts` · `layer-manager/use-block-lock.ts`
+- **Drill wiring:** `packages/editor/src/plugins/Layers/grapesjs-plugin.ts` (reveal on selection,
+  end drills on leaving, reset on `load`)
+- **The drag gate:** `packages/editor/src/plugins/Layers/layer-manager/index.tsx`
+- **The key:** `packages/editor/src/plugins/General/grapesjs-plugin.tsx` (canvas toolbar) and the
+  padlock in `layer-item.tsx` (layer row)
+- **Tests:** `packages/editor/src/blocks/lock.test.ts` ·
+  `packages/editor/src/plugins/Layers/drill.test.ts` (includes the `CanMoveReason` contract pin)
 
 **Not touched:** the built-in grid/header/text/image blocks in
 `packages/editor/src/plugins/Blocks/grapesjs-plugin.tsx`. Those are generic
@@ -154,7 +244,11 @@ ground from the outside.
   siblings in a `div` changes the rendering. `display: contents` makes the wrapper
   layout-neutral and is the likely answer, with a visible flip to `display: block`
   the moment anyone styles the group.
-- **Isolation mode.** See above.
-- **A lock indicator in the Layers panel.** `LayerData.locked` is already computed
-  by GrapesJS and ignored by `layer-item.tsx`; a lock column is a few lines if the
-  state ever needs to be visible without selecting the block.
+- **Isolation mode.** Still not built, and the reasons stand: no mode, no stack, no breadcrumb, no
+  dimming layer, and `Layers.setRoot()` remains unused. Drilling into a block is a **per-row lens**,
+  not a mode — two blocks can be revealed at once, nothing outside them is dimmed or locked, and
+  there is nothing to exit.
+- ~~A lock indicator in the Layers panel.~~ Built — the padlock on a block's row, with three states
+  so a transient drill is never mistaken for a persisted unlock.
+- **Expanding a whole subtree at once** (Alt-click a chevron, the Figma convention). Cheap to add;
+  nobody has asked.

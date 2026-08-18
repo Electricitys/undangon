@@ -18,7 +18,7 @@ An ADR is distinct from the other docs:
 
 ## Convention
 
-- **Numbered, four digits, never reused.** `0016-...` is next.
+- **Numbered, four digits, never reused.** `0021-...` is next.
 - **Immutable once merged.** A decision that changes gets a *new* ADR that supersedes the old one
   (note it in both). You do not rewrite history; you append to it.
 - **One decision per file.** Use [`0000-template.md`](./0000-template.md).
@@ -46,3 +46,7 @@ An ADR is distinct from the other docs:
 | [0014](./0014-a-repeat-template-item-is-never-unlockable.md) | A repeat's template item is never unlockable, and a plain repeat rides on a reserved source | Accepted |
 | [0015](./0015-animation-is-attributes-and-one-stylesheet.md) | Animation is component attributes plus one hand-authored stylesheet | Accepted |
 | [0016](./0016-per-item-sales-closed-until-payouts.md) | Per-item sales are closed until payouts exist | Accepted |
+| [0017](./0017-a-snap-deck-is-a-self-contained-scroll-port.md) | A snap deck is a self-contained scroll port | Accepted |
+| [0018](./0018-the-loading-screen-is-markup-and-the-reveal-is-css.md) | The loading screen is markup and the reveal is CSS | Accepted |
+| [0019](./0019-lottie-is-a-curated-asset-and-a-light-player.md) | Lottie is a curated asset and a light player | Accepted |
+| [0020](./0020-a-drill-in-is-a-view-lens-not-an-unlock.md) | A drill-in is a view lens, not an unlock | Accepted |

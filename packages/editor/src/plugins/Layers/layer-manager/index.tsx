@@ -5,6 +5,8 @@ import { useRef, useState } from "react";
 import LayerItem from "./layer-item";
 import { cn } from "@repo/ui/lib/utils";
 import { LayersIcon } from "lucide-react";
+import { isCollectionItem } from "../../../blocks/collection-item";
+import { drilledAncestor } from "../drill";
 
 type DragRect = {
   y: number;
@@ -28,6 +30,64 @@ const getDragTarget = (ev: React.PointerEvent) => {
 };
 
 type CanMoveResult = ReturnType<Editor["Components"]["canMove"]>;
+
+/**
+ * `CanMoveReason.SourceReject` — the source's own `draggable` said no, while the
+ * target was perfectly willing to accept it.
+ *
+ * Written as a literal because grapesjs declares that enum but does not export it.
+ * Pinned by a test that asks `Components.canMove` for the reason a
+ * `draggable: false` source is refused, so a core renumbering fails loudly here
+ * instead of silently locking or silently unlocking every block in the editor.
+ */
+const REASON_SOURCE_REJECT = 1;
+
+/**
+ * The drill-in escape hatch, and the whole of it.
+ *
+ * A block's internals are `draggable: false` so a customer retyping a line cannot
+ * drag it out of the block. A designer who has explicitly drilled into that block
+ * wants the opposite — to re-order what is inside it — and this is where the two
+ * are reconciled: while the block is drilled, a move whose *only* objection was
+ * the source's `draggable` is allowed, provided both ends sit inside that same
+ * block.
+ *
+ * It is a **read**. Nothing here writes `draggable` back to true, and that is the
+ * point: `avoidDefaults: true` means a flag flipped for the duration of a mode
+ * gets serialized into `invitations.data` by the next save — and, through
+ * `serializeBlock`, into blocks sold on the marketplace. See
+ * `docs/features/block-locking.md`, which rejected exactly that. Because nothing
+ * is written, "the drill ends when you leave the block" needs no cleanup to be
+ * true, and the canvas sorter is untouched: dragging internals *there* still
+ * needs the real, persisted unlock behind the padlock.
+ *
+ * Two guarantees fall out for free. The target's own `droppable` is still
+ * honoured, because only the source half of the verdict is softened. And a node
+ * can never leave its block, because the target has to resolve to the same
+ * drilled boundary as the source.
+ */
+const permitInsideDrilledBlock = (
+  editor: Editor,
+  verdict: CanMoveResult,
+  source?: Component | null,
+  target?: Component | null,
+): CanMoveResult => {
+  if (verdict.result || verdict.reason !== REASON_SOURCE_REJECT) return verdict;
+  if (!source || !target) return verdict;
+
+  /**
+   * A repeat's template item is `draggable: false` for an unrelated reason: a
+   * collection holds exactly one, and losing it kills the block permanently and
+   * unrecoverably (ADR 0014). That one is never softened, by anything.
+   */
+  if (isCollectionItem(source)) return verdict;
+
+  const block = drilledAncestor(editor, source);
+  if (!block || block === source) return verdict;
+  if (drilledAncestor(editor, target) !== block) return verdict;
+
+  return { ...verdict, result: true };
+};
 
 interface CanMove extends Partial<Omit<CanMoveResult, "source">> {
   canMoveInside?: CanMoveResult;
@@ -66,8 +126,18 @@ export default function LayerManager({
     const cmpIndex = cmp.index() + (isBefore ? 0 : 1);
     if (!dragging) setDragging(cmp);
     setCmpPointerOver(cmp);
-    const canMove = Components.canMove(cmpTarget!, cmpSource, cmpIndex);
-    const canMoveInside = Components.canMove(cmp, cmpSource);
+    const canMove = permitInsideDrilledBlock(
+      editor,
+      Components.canMove(cmpTarget!, cmpSource, cmpIndex),
+      cmpSource,
+      cmpTarget,
+    );
+    const canMoveInside = permitInsideDrilledBlock(
+      editor,
+      Components.canMove(cmp, cmpSource),
+      cmpSource,
+      cmp,
+    );
     const canMoveRes: CanMove = {
       ...canMove,
       canMoveInside,

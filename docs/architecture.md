@@ -60,7 +60,11 @@ nested blocks, which keeps the gift block's rekening cards addable and reorderab
 (`core:toggle-block-lock`) unlocks structure for a designer, and that unlock **persists** — it is
 what carries a lock through the marketplace to whoever buys the block. Two flags that look right
 and are not: `locked` is `pointer-events: none` (kills text editing) and `layerable: false`
-removes a node's whole subtree (kills the nested cards).
+removes a node's whole subtree (kills the nested cards). A block's row is **two-tier**: the chevron
+shows nested blocks, a double-click reveals the real internals, and that drill is pure view state in
+a `WeakMap` (`plugins/Layers/drill.ts`) — re-ordering inside a drilled block works because the
+panel's drag code softens a `CanMoveReason.SourceReject`, not because anything writes `draggable`
+([ADR 0020](./decisions/0020-a-drill-in-is-a-view-lens-not-an-unlock.md)).
 → [`features/block-locking.md`](./features/block-locking.md)
 
 Plugin sets are **per resource**, chosen through `ResourceEditorConfig` in `resource-editor.tsx`

@@ -925,3 +925,43 @@ arrangement animation, the empty state, scroll snap and the loading screen alrea
 **Curated, for now.** Only an administrator may add an animation, and only to the platform library
 — the smallest untrusted-input surface for a format the parser has not yet met real files of.
 Opening it up is deleting one condition.
+
+## 2026-08-18 · A block you can look inside, without handing over the keys
+
+Block locking made a block behave like one thing, and `groupChildren` made it *read* like one thing —
+one Layers row instead of forty. What nobody checked is what happens to a block with no nested blocks
+inside it. `groupChildren` returns `[]`, the chevron renders at `opacity-0`, and the row is a
+permanent leaf. The cover block is eleven named components — Container, Audio, Backdrop, Background →
+image, overlay, Content, Event, Addressed to → Guest name, Actions, Close Button — with no way in and
+no way to see the layering at all.
+
+**Two tiers, not one.** The chevron still opens a block to its nested-block summary, so the gift block
+goes on reading as *Kado Digital → Rekening, Rekening* rather than the fifteen wrapper divs between
+them. A double-click reveals the real child list. The recursion needed no special case: a revealed
+block's internals are not boundaries, so `groupChildren` passes their children straight through, and a
+nested block below stays one summary row until it is revealed in its own right.
+
+**The unlock is the interesting half, and the answer was to not do it.** Drilling in should let you
+re-order what is inside the block, and the obvious implementation — flip `draggable` back to true for
+the duration — is the shape [`block-locking.md`](./features/block-locking.md) had already rejected
+once: `avoidStore` keeps a change out of the undo stack but serialization writes whatever is in the
+model, so making it deterministic means sealing six surfaces, one of which is `serializeBlock` — the
+path a block takes to the marketplace. So the drill writes **nothing**. Two id sets in a `WeakMap`,
+and the panel's own drag code softens exactly one verdict: a `CanMoveReason.SourceReject` whose source
+and target resolve to the same drilled block. `Component.move()` never re-checks `draggable`, so that
+is the entire mechanism, and the saved project came back byte-identical with three blocks drilled
+([ADR 0020](./decisions/0020-a-drill-in-is-a-view-lens-not-an-unlock.md)).
+
+**Reveal follows the canvas; drill never does.** `revealAncestors` runs on every `component:selected`,
+which is a customer's ordinary click — so clicking a line of text inside the cover block now expands
+the tree to it, and the lock is still holding. Had selection also drilled, the accident the lock exists
+to prevent would have been one click away. That same handler closed a quiet inconsistency:
+`LayerManager.componentChanged` was already setting `open: true` up the whole parent chain, so the
+block row was being marked open while rendering no children — the panel disagreeing with the canvas
+about what was selected.
+
+The escape hatch that *does* write is now on the row too: a padlock with three states, so a transient
+drill is never mistaken for a persisted unlock, and clicking it while drilled promotes one to the
+other. Canvas dragging still needs that promotion — the narrowing this buys, stated plainly.
+→ [ADR 0020](./decisions/0020-a-drill-in-is-a-view-lens-not-an-unlock.md) ·
+[`features/block-locking.md`](./features/block-locking.md)
