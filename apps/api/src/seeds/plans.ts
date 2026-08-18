@@ -48,10 +48,25 @@ type SeedPlan = Pick<
  * all work that way. Gating it behind a shared space would mean buying colleagues
  * you do not have in order to sell.
  *
- * **Annual, not monthly, on the business side.** There is no payment gateway;
- * every term is a bank transfer an operator confirms by hand, and nothing
- * auto-renews. Monthly would mean twelve confirmations per customer per year, and
- * a missed one silently drops a paying team to the free tier through lazy expiry.
+ * **Both terms are sold on the business side, and yearly is the cheaper one.**
+ * Each business tier exists twice — a `yearly` row and a `monthly` sibling with
+ * the same `name` and the same `features`, differing only in term and price. The
+ * monthly rows are the lower entry price; nothing about the billing rails changed
+ * to make them possible.
+ *
+ * That last point is the whole reason for the ~17% gap. There is no payment
+ * gateway and no scheduler, so **a monthly term does not auto-renew**: it is
+ * twelve bank transfers by the customer and twelve confirmations by an operator
+ * every year, and a missed one silently drops a paying team to the free tier
+ * through lazy expiry. Yearly is priced at ten months (Rp 1.490.000 against
+ * Rp 1.788.000 annualised; Rp 3.990.000 against Rp 4.788.000) because it is one
+ * transfer instead of twelve — the discount buys away an operational risk rather
+ * than merely rewarding commitment, and yearly stays the recommended term.
+ * → `docs/decisions/0021-monthly-terms-on-manual-billing.md`
+ *
+ * The two rows are paired by `name`, not by a column: `/pricing` finds a yearly
+ * plan's monthly sibling by matching names within an audience group to compute
+ * the advertised saving. A rename only costs the saving label, never a price.
  */
 const seedPlans = (): SeedPlan[] => [
   {
@@ -303,6 +318,108 @@ const seedPlans = (): SeedPlan[] => [
     isPublic: true,
     isDefault: false,
     sortOrder: 5,
+    badge: null,
+  },
+  /*
+   * The monthly siblings.
+   *
+   * Same `name`, same `features`, same audience as their yearly rows — only the
+   * term and the price differ, which is what lets `/pricing` pair them and quote
+   * a saving. Listed last so `sortOrder` matches the order of this array; the
+   * pricing page renders a custom tier after every real one, so Enterprise still
+   * closes the monthly column despite sorting ahead of these two.
+   *
+   * Read the note at the top of this file before changing a price here: the gap
+   * between these and the yearly rows is paying for eleven transfers nobody has
+   * to chase.
+   */
+  {
+    name: 'Profesional',
+    slug: 'profesional-monthly',
+    tagline: 'Buat banyak, bagikan ke mana-mana.',
+    description:
+      'Profesional on a monthly term. Same limits as the yearly plan, confirmed one month at a time.',
+    kind: 'individual',
+    audience: 'designer',
+    interval: 'monthly',
+    // Rp 149.000 per month. Twelve of these is Rp 1.788.000 against the yearly
+    // Rp 1.490.000 — see the term note at the top of this file.
+    priceCents: 14_900_000,
+    currency: 'IDR',
+    seatPriceCents: null, // one seat by definition; a second person means Agency
+    features: {
+      maxInvitations: null,
+      maxTemplates: null,
+      maxBlocks: null,
+      storageMb: 10240,
+      seats: 1,
+      removeWatermark: true,
+      maxGuests: null,
+      guestCheckin: true,
+      marketplaceAccess: true,
+      canSellTemplates: true,
+    },
+    marketingFeatures: [
+      { label: 'Undangan & template tanpa batas' },
+      // "Daftarkan", not "Jual" — same reason as the yearly row: per-item sales
+      // are closed until payouts exist, so the plan may only promise the listing.
+      { label: 'Daftarkan template & blok di marketplace' },
+      { label: 'Tamu tanpa batas, dengan link & RSVP personal' },
+      { label: 'Check-in QR di lokasi acara' },
+      { label: '10 GB penyimpanan aset' },
+      { label: 'Tanpa badge Undangon' },
+    ],
+    isActive: true,
+    isPublic: true,
+    isDefault: false,
+    sortOrder: 6,
+    // The badge belongs to the tier, not the term, so both Profesional rows carry
+    // it — otherwise the monthly column would render with nothing highlighted.
+    badge: 'Most Popular',
+  },
+  {
+    name: 'Agency',
+    slug: 'agency-monthly',
+    tagline: 'Satu ruang kerja, satu tagihan.',
+    description:
+      'Agency on a monthly term. Five seats and one bill, confirmed one month at a time.',
+    kind: 'team',
+    audience: 'team',
+    interval: 'monthly',
+    // Rp 399.000 per month against the yearly Rp 3.990.000.
+    priceCents: 39_900_000,
+    currency: 'IDR',
+    // Rp 59.000 per extra member per month, the monthly form of the yearly
+    // Rp 590.000. **Required, not optional:** an empty seat price is what makes a
+    // tier single-seat — `buy-seats-dialog` hides the control and the `seat_addon`
+    // branch of `POST /orders/request` refuses — so leaving it null would ship a
+    // five-seat team plan that can never grow.
+    seatPriceCents: 5_900_000,
+    features: {
+      maxInvitations: null,
+      maxTemplates: null,
+      maxBlocks: null,
+      storageMb: 51200,
+      seats: 5,
+      removeWatermark: true,
+      maxGuests: null,
+      guestCheckin: true,
+      marketplaceAccess: true,
+      canSellTemplates: true,
+    },
+    marketingFeatures: [
+      { label: '5 anggota dalam satu ruang kerja' },
+      { label: 'Tambah anggota kapan saja' },
+      { label: 'Undangan & template tanpa batas' },
+      // "Daftarkan", not "Jual" — see the yearly row.
+      { label: 'Daftarkan template & blok di marketplace' },
+      { label: 'Check-in QR di lokasi acara' },
+      { label: '50 GB penyimpanan aset' },
+    ],
+    isActive: true,
+    isPublic: true,
+    isDefault: false,
+    sortOrder: 7,
     badge: null,
   },
 ]

@@ -965,3 +965,42 @@ drill is never mistaken for a persisted unlock, and clicking it while drilled pr
 other. Canvas dragging still needs that promotion — the narrowing this buys, stated plainly.
 → [ADR 0020](./decisions/0020-a-drill-in-is-a-view-lens-not-an-unlock.md) ·
 [`features/block-locking.md`](./features/block-locking.md)
+
+## 2026-08-18 · A price list with two terms, and a tab strip that showed nothing
+
+`/pricing` had just been refactored from two stacked audience sections into a tab switch, and the
+refactor shipped a page that rendered no prices. `<Tabs>` was given neither `value` nor
+`defaultValue`, so Radix selected nothing; `TabsContent` renders only the active panel; the page was
+a heading, a left-aligned strip and empty space until a visitor happened to click. The triggers were
+mapped from the unfiltered `GROUPS` while the panels came from the non-empty `grouped`, so an
+audience with no plans would have handed out a tab with nothing behind it.
+
+**The real question was underneath it.** The business side was annual-only — Rp 1.490.000 as the
+*entry* price for a designer tier — and the seed argued for that in a comment: no gateway, no
+scheduler, so monthly means twelve transfers and twelve manual confirmations a year and a missed one
+lapses a paying team through lazy expiry. Sound reasoning about the rails, and it was answering a
+question nobody asked. Monthly went on sale as **a second plan row per tier** — same `name`, same
+`features`, `interval` and price the only difference — which needed no column, no migration and no
+new code path: `PLAN_INTERVALS` already had `monthly`, `INTERVAL_MONTHS` already bought one month,
+`toPublicPlan` already published the field. Yearly is priced at ten months, and that ~17% is the
+operational risk priced rather than a loyalty discount
+([ADR 0021](./decisions/0021-monthly-terms-on-manual-billing.md)).
+
+**Nothing renews, so the card has to say so.** "per month" beside a price is read everywhere else as
+a card being charged on a schedule. Here it is a one-month term somebody re-transfers by hand, so
+each subscription card carries the term note that says it lapses rather than renews — the same rule
+that keeps the free tier's bullet off the word "RSVP".
+
+**Two switches, no client state.** The term switch is a second *uncontrolled* `Tabs` nested in the
+audience panel, not a `useState`. `@radix-ui/react-tabs` ships its own `"use client"`, so a strip
+with a `defaultValue` and no handlers renders straight out of a server component; holding the chosen
+term in React would have dragged the whole price list into the bundle to move one label. The savings
+figure is derived from the pair rather than typed in — a hardcoded "save 17%" is a claim that
+outlives the next re-price — and the pair is found by `name`, so a rename costs the label and never a
+price. Enterprise is priced by conversation, belongs to no term, and is appended to both columns:
+without that it would vanish on switching to Monthly, which reads as "not available monthly" about
+the one tier whose terms are whatever was agreed.
+
+The knock-on was two rows now reading "Profesional" in the upgrade flow and two reading "Agency" in
+the create-team dialog, told apart only by a suffix on the far side of the row — on a paid decision.
+Both now badge the term beside the name.

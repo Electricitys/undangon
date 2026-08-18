@@ -9,7 +9,7 @@
 > The public [legal pages](../../apps/web/app/(public)/(legal)/) are what customers
 > are *promised*; nothing here may contradict them.
 >
-> **Last verified against the code:** 16 August 2026.
+> **Last verified against the code:** 18 August 2026.
 >
 > **Per-item sales (`exclusive`) are currently closed.** The model exists, the rails
 > exist, and every entitlement check still honours a row that carries it — but both
@@ -226,6 +226,18 @@ superset, not the only door to the marketplace.
 enforced nowhere. Profesional is the case that keeps them apart: pitched at
 designers, sold beside the team tiers, and still an individual plan.
 
+**Each business tier is two rows, one per term.** Profesional and Agency are sold
+`monthly` *and* `yearly`, as sibling rows carrying the same `name` and the same
+`features` and differing only in `interval` and price — `profesional` /
+`profesional-monthly`, `agency` / `agency-monthly`. Yearly is priced at ten months
+(Rp 1.490.000 against Rp 1.788.000 annualised; Rp 3.990.000 against Rp 4.788.000),
+which is the manual-billing risk in §7 priced rather than a loyalty discount. The
+pair is joined by `name` and nothing else: `/pricing` matches names inside an
+audience group to quote the saving, so a rename costs the label and never a price.
+A team tier sold monthly carries a monthly `seatPriceCents` (Rp 59.000) for the
+same reason the yearly one carries Rp 590.000 — an empty seat price is what makes a
+tier single-seat. → [ADR 0021](../decisions/0021-monthly-terms-on-manual-billing.md)
+
 ### 4c. Buying seats
 1. `/teams/edit/[id]` → **Add seats** (owner only, shared teams only, and only
    when the current plan has a `seatPriceCents`).
@@ -378,6 +390,13 @@ two seams. Integrating one means calling the second from a webhook instead of an
 admin button.
 
 **Nothing recurs.** A term lapses; it never auto-renews. Consequently:
+> **A monthly term is twelve of these a year.** Both business tiers are now sold
+> monthly as well as yearly (§4a), and a monthly row provisions exactly one month —
+> so a monthly customer must transfer twelve times and an operator must confirm
+> twelve times, with nothing reminding either of them and lazy expiry dropping the
+> team to the free tier on the first miss. This is why yearly is priced at ten
+> months and why `/pricing` states on the card that a monthly plan does not renew
+> on its own. → [ADR 0021](../decisions/0021-monthly-terms-on-manual-billing.md)
 > **Purchased seats are not re-charged each period.** They live on the
 > subscription row and survive renewal and plan changes. A team that buys five
 > seats keeps them for as long as the subscription exists, paying only the plan

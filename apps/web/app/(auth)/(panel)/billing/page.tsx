@@ -51,9 +51,10 @@ import {
 } from "@/components/constants";
 import { UsageMeter } from "@/components/pages/panel/billing/usage-meter";
 import { PendingOrderNotice } from "@/components/pages/panel/billing/pending-order-notice";
-import type {
-  EntitlementsResponse,
-  OrderSummary,
+import {
+  isFreeTier,
+  type EntitlementsResponse,
+  type OrderSummary,
 } from "@/components/pages/panel/billing/types";
 
 dayjs.extend(relativeTime);
@@ -187,11 +188,16 @@ export default function BillingPage() {
                 </CardDescription>
               </div>
 
-              {entitlements?.source === "subscription" ? (
-                <Badge>Paid plan</Badge>
-              ) : (
-                <Badge variant="secondary">Free plan</Badge>
-              )}
+              {/* No badge until the answer is known — the title beside it shows a
+                  skeleton for the same reason. The old inline test defaulted an
+                  unloaded space to "Free plan", which flashed a wrong plan at
+                  every paying customer. */}
+              {entitlements &&
+                (isFreeTier(entitlements) ? (
+                  <Badge variant="secondary">Free plan</Badge>
+                ) : (
+                  <Badge>Paid plan</Badge>
+                ))}
             </div>
           </CardHeader>
 

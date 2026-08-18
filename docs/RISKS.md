@@ -377,6 +377,12 @@ necessarily looking at, which is a scheduler problem rather than a channel one. 
 `revalidate = 120`, so a free-plan watermark can linger up to two minutes after an upgrade. A
 scheduler fixes both.
 
+**Monthly terms multiply this by twelve.** Since the business tiers went on sale monthly as well as
+yearly ([ADR 0021](./decisions/0021-monthly-terms-on-manual-billing.md)), a monthly customer has
+twelve unwarned lapse opportunities a year instead of one, and each surfaces as somebody noticing a
+feature is gone rather than as an alert. The ~17% yearly discount prices that risk; it does not
+remove it. This is now the strongest argument for the scheduler.
+
 ### Purchased seats are never re-charged {#seats-recharge}
 
 They live on the subscription row and survive renewal and plan changes, so a team pays once and

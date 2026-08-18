@@ -253,7 +253,7 @@ export default function LayerItem({
         data-inside-block={!!props.insideBlock}
         data-drilled={drilled}
         className={
-          "p-0 w-full flex gap-2 text-red cursor-pointer data-[active=true]:bg-accent opacity-50 data-[visible=true]:opacity-100 data-[hover=true]:bg-primary-foreground data-[hover=true]:border-accent-foreground hover:border-accent-foreground rounded-none"
+          "p-0 w-full flex gap-2 text-red cursor-pointer data-[active=true]:bg-accent opacity-50 data-[visible=true]:opacity-100 data-[hover=true]:bg-primary-foreground data-[hover=true]:border-accent-foreground hover:border-accent-foreground rounded-none items-stretch"
         }
       >
         <ItemMedia

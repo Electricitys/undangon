@@ -115,3 +115,19 @@ export const orderConflictFrom = (err: unknown): OrderConflict | null => {
   }
   return null;
 };
+
+/**
+ * Is this space on the free tier?
+ *
+ * `source` is the honest test, not the plan slug: a space is on a paid plan only
+ * when a live subscription resolved it. `default` means the tier flagged
+ * `isDefault` applied, and `fallback` means not even that existed — both are
+ * "free" from the customer's side, and slug-matching `"free"` would miss the
+ * second and break the moment an operator renames the default tier.
+ *
+ * One home for the rule, because two surfaces state it: the badge on `/billing`
+ * and the upgrade entry in the sidebar user menu.
+ */
+export const isFreeTier = (
+  entitlements: Pick<Entitlements, "source"> | null | undefined,
+): boolean => entitlements != null && entitlements.source !== "subscription";

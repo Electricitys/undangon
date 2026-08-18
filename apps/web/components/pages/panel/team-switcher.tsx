@@ -20,8 +20,7 @@ import {
 import { Team } from "@/components/providers/payload-types";
 import { useSpace } from "@/components/providers/space-provider";
 import { CreateTeamDialog } from "@/components/pages/panel/create-team-dialog";
-import type { EntitlementsResponse } from "@/components/pages/panel/billing/types";
-import { useCustom } from "@refinedev/core";
+import { useEntitlements } from "@/components/pages/panel/billing/use-entitlements";
 
 /**
  * The stored name, for every kind of space.
@@ -50,17 +49,10 @@ export function TeamSwitcher() {
   const [createOpen, setCreateOpen] = React.useState(false);
 
   // The plan lives on `subscriptions`, not on the team, so `/teams/mine` cannot
-  // carry it — this is the same endpoint the billing page reads, and Refine keys
-  // `useCustom` by url, so the two share one cache entry and one refetch.
-  //
-  // Called above the early return below to keep hook order stable; `enabled`
-  // covers the pre-load window where there is no active space yet.
-  const { result: entitlementsResult } = useCustom<EntitlementsResponse>({
-    url: `/teams/${activeTeamId}/entitlements`,
-    method: "get",
-    queryOptions: { enabled: Boolean(activeTeamId) },
-  });
-  const planName = entitlementsResult?.data?.entitlements?.planName;
+  // carry it. Called above the early return below to keep hook order stable — the
+  // hook handles the pre-load window where there is no active space yet.
+  const { entitlements } = useEntitlements(activeTeamId);
+  const planName = entitlements?.planName;
 
   if (!activeTeam) {
     return null;

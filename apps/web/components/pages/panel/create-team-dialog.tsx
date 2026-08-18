@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from "@repo/ui/components/ui/dialog";
 import { Input } from "@repo/ui/components/ui/input";
+import { Badge } from "@repo/ui/components/ui/badge";
 import { Button } from "@repo/ui/components/ui/button";
 import { Field, FieldLabel } from "@repo/ui/components/ui/field";
 import { Skeleton } from "@repo/ui/components/ui/skeleton";
@@ -243,7 +244,17 @@ export function CreateTeamDialog({
                           }`}
                         >
                           <div className="flex flex-wrap items-baseline justify-between gap-2">
-                            <span className="font-medium">{plan.name}</span>
+                            {/*
+                             * Name *and* term: Agency is sold monthly and
+                             * yearly under one name, so the term has to sit
+                             * with the name rather than only beside the price.
+                             */}
+                            <span className="flex items-center gap-2 font-medium">
+                              {plan.name}
+                              <Badge variant="outline" className="font-normal">
+                                {planIntervalLabel(plan.interval)}
+                              </Badge>
+                            </span>
                             <span className="font-semibold">
                               {formatPrice(
                                 plan.priceCents,

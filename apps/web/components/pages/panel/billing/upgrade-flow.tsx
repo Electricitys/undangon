@@ -372,6 +372,16 @@ export function UpgradeFlow() {
                         <div className="flex flex-wrap items-baseline justify-between gap-2">
                           <span className="flex items-center gap-2 font-medium">
                             {plan.name}
+                            {/*
+                             * The term, beside the name rather than only beside
+                             * the price. A tier is sold on two terms under one
+                             * name, so without this the list shows two rows
+                             * reading "Profesional" told apart by a suffix on
+                             * the far side of the row — on a paid decision.
+                             */}
+                            <Badge variant="outline" className="font-normal">
+                              {planIntervalLabel(plan.interval)}
+                            </Badge>
                             {plan.badge && (
                               <Badge variant="secondary">{plan.badge}</Badge>
                             )}
