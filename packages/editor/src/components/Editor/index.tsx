@@ -9,6 +9,7 @@ import {
   PluginBox,
   PluginDataSources,
   PluginLayers,
+  PluginLayout,
   PluginCanvasViewport,
   PluginEmptyState,
   PluginGeneral,
@@ -23,6 +24,9 @@ export const DEFAULT_EDITOR_PLUGINS = [
   PluginBox,
   PluginLayers,
   PluginDataSources,
+  // Below the structural panels: the layout mode is a property of the whole
+  // document, and a designer reaches for it once rather than while building.
+  PluginLayout,
   PluginCanvasViewport,
   PluginGeneral,
   PluginAnimation,

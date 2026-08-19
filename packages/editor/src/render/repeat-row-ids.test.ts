@@ -148,7 +148,11 @@ describe("repeat rows publish unique ids", () => {
           {
             selectors: [`#${ITEM_ID}`],
             style: { padding: "8px" },
-            mediaText: "(max-width: 599px)",
+            // Mobile-first, matching the tablet breakpoint in
+            // `constants/default-options.ts`. Deliberately *not*
+            // `(max-width: 599px)`: `normalizeLegacyMedia` promotes that one to
+            // base on the way in, so it would never reach `@media` at all.
+            mediaText: "(min-width: 768px)",
             atRuleType: "media",
           },
         ],

@@ -36,7 +36,8 @@ import { PANEL_CLASS, PORT_CLASS } from "./classes";
  *
  * Panels carry their own real height (`min-h-dvh`, `min-h-[Npx]`) rather than
  * `h-full`, and `100dvh` inside the canvas iframe resolves to the **device**
- * height, because every device in `deviceManager` declares an explicit `height`.
+ * height, because every device in `deviceManager` declares an explicit `height`
+ * — the fixed viewports in pixels, `responsive` as `100%` of the canvas column.
  * The dismantled canvas is therefore a pixel-accurate vertical stack of
  * device-height panels rather than an approximation of one.
  */

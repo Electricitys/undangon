@@ -1,6 +1,6 @@
 import { Plugin } from "@repo/editor";
 import { DEFAULT_EDITOR_PLUGINS } from "@repo/editor/components/Editor/index";
-import { contentFieldsPlugin } from "@repo/editor/plugins";
+import { contentFieldsPlugin, PluginLayout } from "@repo/editor/plugins";
 import { loadContentFieldPresets } from "@/components/pages/editor/content-field-presets";
 import { FieldFontPicker } from "@/components/pages/editor/fields/field-font-picker";
 import { PluginAssetManager } from "@/components/pages/editor/plugins/asset-manager";
@@ -65,15 +65,18 @@ export const UNDANGON_INVITATION_EDITOR_PLUGINS: Plugin[] =
 /**
  * The dedicated block editor.
  *
- * Two omissions, both deliberate. **No block library**: a block does not nest a
+ * Three omissions, all deliberate. **No block library**: a block does not nest a
  * marketplace block, and letting one designer's work be dropped inside another's
  * would make provenance — and therefore the royalty split — unanswerable. **No
  * content fields**: those are a template-level contract between a designer and
  * the customer filling it in, and a block binds to whatever fields its host
- * already has rather than contributing its own.
+ * already has rather than contributing its own. **No layout mode**: it is stored
+ * on the wrapper, and `serializeBlock` saves the wrapper's *first child* — so the
+ * panel would appear to work, save nothing, and leave a designer believing their
+ * block carried a frame into every document it landed in.
  */
 export const UNDANGON_BLOCK_EDITOR_PLUGINS: Plugin[] = [
-  ...DEFAULT_EDITOR_PLUGINS,
+  ...DEFAULT_EDITOR_PLUGINS.filter((plugin) => plugin !== PluginLayout),
   ...UNDANGON_RUNTIME_PLUGINS,
   PluginAssetManager,
 ];

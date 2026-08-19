@@ -16,6 +16,7 @@ import {
 import { collectAnimationAssets } from "@repo/editor/animation";
 import { collectDialogNoScript, collectLoaderAssets } from "@repo/editor/loader";
 import { collectLottieAssets } from "@repo/editor/lottie";
+import { collectLayoutAssets } from "@repo/editor/layout";
 import { LOTTIE_PLAYER_SRC } from "@/components/pages/public/lottie-player";
 import { UNDANGON_RUNTIME_PLUGINS } from "@/components/pages/editor/runtime-plugins";
 import { compileTailwindFor } from "@/components/pages/public/tailwind-runtime";
@@ -139,6 +140,28 @@ export async function renderPublicProject({
    */
   const dialogNoScript = collectDialogNoScript(html);
 
+  /**
+   * The mobile frame, and `null` for every responsive design — which is every
+   * design that existed before the mode did, so those pages ship byte-identical
+   * output.
+   *
+   * The **backdrop element goes first**, before the markup it sits behind. It is
+   * `position: fixed` with `z-index: 0` against a column at `z-index: 1`, so
+   * paint order does not depend on it — but a decorative element that arrives
+   * after the content is one a screen reader has to walk past on the way out,
+   * and `aria-hidden` is cheaper to trust when the thing is out of the way.
+   *
+   * The **CSS goes after `css`** and before animation's, and both halves of that
+   * matter. After the project's own rules, because the column's `width` and
+   * `overflow` have to beat whatever the wrapper was styled with — a designer
+   * who set a width on the wrapper did so for the unframed page. Before
+   * animation, the loader and Lottie, because those three write `animation` and
+   * custom properties and their ordering against each other is argued above;
+   * nothing here touches either, so inserting it ahead of them leaves that whole
+   * argument intact.
+   */
+  const layout = collectLayoutAssets(html);
+
   return (
     <>
       <div
@@ -150,8 +173,9 @@ export async function renderPublicProject({
             `${animation?.script ?? ""}` +
             `${loader?.script ?? ""}` +
             `${lottie?.script ?? ""}` +
-            `<style>${utilities}${css}${animation?.css ?? ""}${loader?.css ?? ""}${lottie?.css ?? ""}</style>` +
+            `<style>${utilities}${css}${layout?.css ?? ""}${animation?.css ?? ""}${loader?.css ?? ""}${lottie?.css ?? ""}</style>` +
             `${dialogNoScript ?? ""}` +
+            `${layout?.backdrop ?? ""}` +
             html,
         }}
       />

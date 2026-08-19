@@ -1176,3 +1176,66 @@ care to measure: the first attempt appended a component and wrapped it in the sa
 GrapesJS correctly undid both and it read as content loss. Wrapping something that was already
 in the saved document, one Ctrl+Z restores the tree exactly and empties the undo stack — the
 whole wrap is one cycle.
+
+## 2026-08-19 · Viewports, a resizable canvas, and a design that can stay a phone
+
+Three things, and the order matters because the first one made the other two possible.
+
+**Every Style Manager edit had been written into a media query nobody has.** GrapesJS writes each
+rule into `em.getCurrentMedia()` — `(<mediaCondition>: <the selected device's widthMedia>)` — the
+stock condition is `max-width`, and the default device was `mobile-small` at `widthMedia: 599px`.
+So every rule any designer had ever written was `@media (max-width: 599px)`: correct on the
+375px canvas, silently absent for anyone on a laptop. Nothing was broken about the round-trip;
+`styles[]`, block serialize/deserialize and `getCss` all carried it faithfully to a page where it
+did not apply. The breakpoints are now mobile-first — `mediaCondition: "min-width"`, the phone
+carrying no `widthMedia` at all, so the phone design is the unconditional base and tablet and
+laptop are overrides on top. `normalizeLegacyMedia` promotes the one legacy query to base on
+editor load, on the public render path and on block insert, which repairs already-published
+documents without a migration.
+
+**The viewport switcher had never been built.** The device list had been configured since the
+editor was written, `CanvasViewport` had been listening for `device:select` the whole time, and
+`EditorProps.viewports` existed as an override hook that nothing passed — but no UI ever called
+`setDevice`, so the canvas was pinned to a phone and there was no laptop viewport at all. There
+is now a segmented control in the top bar, and a fourth **Responsive** viewport whose frame is
+fluid: because the canvas is a real iframe, dragging its width fires real media queries and
+re-runs the Tailwind browser JIT inside the frame, so `md:` classes and the new `min-width` rules
+both respond live.
+
+**A design can now decide to stay a phone.** Mobile-frame mode holds the invitation in a centred
+column with a decorative backdrop filling the rest of a wide window — the shape most invitation
+vendors ship, and the thing that lets a designer author only the mobile design and still have a
+defensible desktop page. The whole stylesheet sits behind `min-width: 768px`, so a framed page on
+a phone is byte-identical to a responsive one.
+
+*Worth remembering, four things:*
+
+- **The mode lives on the wrapper, and `invitation-from-template.ts` is why.** Starting an
+  invitation copies `template.data` and nothing else — not `meta`, not any other column. A layout
+  mode kept beside the project rather than inside it would be lost at the only moment that
+  matters. On the wrapper it copies for free, needs no API schema change, and arrives on the
+  published page by itself: `ComponentWrapper.toHTML` emits the wrapper as the outer element.
+- **`contain: paint` is the whole trick.** The cover block and the loading screen are both
+  `position: fixed; inset: 0`. Without a containing block, a framed page on a laptop is a 430px
+  column of invitation with a cover spread across the entire screen behind it — exactly the broken
+  look the mode exists to prevent. One declaration makes the column the containing block *and*
+  clips to its rounded box. Measured in a browser: the cover comes out 415px wide at x=425 in a
+  1280px viewport, not 1280.
+- **The canvas does not get the wrapper's attributes for free.** On a published page they ride
+  along; in the editor the wrapper renders into the frame `<body>` without reflecting them, so
+  `data-srg-layout` never appeared there and every rule keyed on it matched nothing. The canvas
+  showed no frame at all until the plugin stamped it by hand.
+- **`margin-inline: auto` is structure, not decoration.** Put in `@layer utilities` behind
+  `:where()` per ADR 0022, the column rendered hard against the left edge — the Tailwind browser
+  build emits its preflight *unlayered*, so `body { margin: 0 }` outranked a layered rule however
+  the layers were ordered. `width` survived the same rule only because preflight does not set one.
+  ADR 0022's instinct is right; the line between "a designer might override this" and "losing this
+  unframes the thing" is where the judgement lives.
+
+Two smaller ones, both from wrapping a `ToggleGroupItem` in a `TooltipTrigger asChild`: the two
+primitives collapse onto one `<button>`, and the tooltip's `data-state="closed"` lands last — so
+`data-[state=on]` never paints and the switcher changed the canvas without ever showing which
+viewport you were on. The roving-focus tab stop is lost in the same collapse, leaving every item
+at `tabIndex: -1` and the group unreachable by keyboard. Styling from `aria-checked` and setting
+one tab stop by hand fixes both, and has the side benefit that the visual state and the announced
+state are provably the same attribute.

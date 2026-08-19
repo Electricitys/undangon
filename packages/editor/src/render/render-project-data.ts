@@ -5,6 +5,7 @@ import { withContentValues } from "../content-fields";
 import { withGuestValues, type GuestValues } from "../guest-fields";
 import { withRepeatCounts } from "../data-sources/repeat-counts";
 import { HEADLESS_RENDER_OPTIONS } from "../components/Editor/constants/default-options";
+import { normalizeLegacyMedia } from "./normalize-legacy-media";
 import { mirrorRulesForRenamedIds, withUniqueIds } from "./repeat-row-ids";
 
 export type RenderEnv = "preview" | "production";
@@ -46,9 +47,16 @@ export function renderProjectData(
     // `withRepeatCounts` outermost, and unconditional: it is a constant the plain
     // Repeat block iterates, and it has to be *in* `projectData` — the `dataSources`
     // init option alone is reset by the load, which resolves every repeat to one row.
+    // `normalizeLegacyMedia` innermost: it repairs rules saved into the old
+    // `(max-width: 599px)` default, and a document that was published and never
+    // reopened has no other chance to be repaired. That is what makes this a
+    // render-time fix rather than a database migration.
     projectData: withRepeatCounts(
       withGuestValues(
-        withContentValues(projectData, opts.contentValues),
+        withContentValues(
+          normalizeLegacyMedia(projectData as { styles?: unknown }) as ProjectData,
+          opts.contentValues,
+        ),
         opts.guest,
       ),
     ),

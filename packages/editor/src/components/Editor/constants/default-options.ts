@@ -6,8 +6,13 @@ import { PRESETS } from "../../../animation/vocabulary";
 import { EMPTY_STATE_CSS } from "../../../plugins/EmptyState/empty-state-css";
 import { SCROLL_SNAP_CANVAS_CSS } from "../../../plugins/ScrollSnap/scroll-snap-css";
 import { LOADER_CANVAS_CSS } from "../../../plugins/LoadingScreen/loader-canvas-css";
+// The module directly rather than `layout`, for the reason given above the
+// EmptyState import: that barrel is fine, but keeping the pattern consistent
+// makes it obvious which of these are on the headless path and which are not.
+import { FRAME_CANVAS_CSS } from "../../../layout/frame-canvas-css";
 import { buildLottieCss } from "../../../lottie/lottie-css";
 import { DEFAULT_UNDANGON_STYLE_MANAGER_CONFIG } from "./default-undangon-style-manager-config";
+import { DEFAULT_DEVICE_ID, EDITOR_DEVICES } from "./devices";
 
 /**
  * The animation stylesheet for the editor canvas.
@@ -47,10 +52,10 @@ const CANVAS_ANIMATION_CSS = buildAnimationCss(
 const CANVAS_LOTTIE_CSS = buildLottieCss();
 
 export const DEFAULT_EDITOR_OPTIONS: EditorConfig = {
-  // All five sheets ride here for the same reason, and all five are absent
+  // All six sheets ride here for the same reason, and all six are absent
   // from `HEADLESS_RENDER_OPTIONS` — which is what keeps any of them off a
   // published page.
-  canvasCss: `${CANVAS_ANIMATION_CSS}\n${EMPTY_STATE_CSS}\n${SCROLL_SNAP_CANVAS_CSS}\n${LOADER_CANVAS_CSS}\n${CANVAS_LOTTIE_CSS}`,
+  canvasCss: `${CANVAS_ANIMATION_CSS}\n${EMPTY_STATE_CSS}\n${SCROLL_SNAP_CANVAS_CSS}\n${LOADER_CANVAS_CSS}\n${CANVAS_LOTTIE_CSS}\n${FRAME_CANVAS_CSS}`,
   storageManager: false,
   selectorManager: { componentFirst: true },
   assetManager: {
@@ -80,34 +85,11 @@ export const DEFAULT_EDITOR_OPTIONS: EditorConfig = {
       "https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"
     ],
   },
+  // See `constants/devices.ts` — the mobile-first rationale lives with the list.
+  mediaCondition: "min-width",
   deviceManager: {
-    default: "mobile-small",
-    devices: [
-      {
-        name: "Tablet",
-        id: "tablet",
-        width: "1024px", // iPad landscape width
-        height: "1366px", // iPad Pro height
-        widthMedia: "768px", // activates from tablet size
-        priority: 3,
-      },
-      {
-        name: "Mobile Medium",
-        id: "mobile-medium",
-        width: "750px", // iPhone 15/14/13/12 Pro width
-        height: "1334px", // iPhone 8/SE2 height (approx mid-size)
-        widthMedia: "600px",
-        priority: 2,
-      },
-      {
-        name: "Mobile Small",
-        id: "mobile-small",
-        width: "375px", // iPhone SE or small Android
-        height: "667px", // Common small-screen height
-        widthMedia: "599px",
-        priority: 1,
-      },
-    ],
+    default: DEFAULT_DEVICE_ID,
+    devices: EDITOR_DEVICES,
   },
   telemetry: false,
   avoidDefaults: true,
@@ -125,6 +107,12 @@ export const DEFAULT_EDITOR_OPTIONS: EditorConfig = {
  */
 export const HEADLESS_RENDER_OPTIONS: EditorConfig = {
   storageManager: false,
+  // Nothing here *reads* it — `getCss` emits each rule's stored `mediaText`
+  // verbatim, and `sortMediaObject` decides mobile-first ordering by inspecting
+  // the query strings rather than the config. It is here so that a runtime
+  // plugin which writes a style without an explicit `mediaText` agrees with the
+  // editor about which end of the cascade it landed on.
+  mediaCondition: 'min-width',
   selectorManager: { componentFirst: true },
   parser: {
     optionsHtml: {

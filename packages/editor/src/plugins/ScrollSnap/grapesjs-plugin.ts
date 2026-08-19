@@ -60,7 +60,7 @@ import {
  *
  * - **A horizontal deck cannot be scrolled by a vertical mouse wheel** without JS,
  *   and JS is the thing being avoided. Accepted: `deviceManager.default` is
- *   `mobile-small` and the artefact is opened on a phone, where a swipe is the
+ *   `mobile` and the artefact is opened on a phone, where a swipe is the
  *   gesture.
  * - **A `view`-triggered animation inside a `fixed` carousel may never play.** The
  *   animation runtime's `IntersectionObserver` correctly honours the nested scroll

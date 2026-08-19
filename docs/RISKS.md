@@ -148,6 +148,28 @@ document already saved while something was hidden still carries the rule. Detect
 `jsonb_path_exists` over `invitations.data -> 'styles'` for `@.style.display == "none"`; the local
 dev database has no affected rows, and production has not been checked.
 
+### Legacy `(max-width: 599px)` rules are repaired at render, not in the database {#legacy-media-repair}
+
+Until the viewports went mobile-first, GrapesJS wrote every Style Manager edit into
+`@media (max-width: 599px)` — the only device reachable, since no switcher existed — so those
+rules apply to nobody on a screen 600px or wider. `render/normalize-legacy-media.ts` promotes them
+to base in three places: on editor load, on the public render path, and on block insert. **The
+stored JSON is not touched.** A document that is reopened and saved is repaired for good; one that
+is published and never reopened is repaired on every render, forever.
+
+Two consequences worth stating. A read of `invitations.data -> 'styles'` will keep finding the old
+query indefinitely, so any future audit or migration must not treat its presence as "unrepaired".
+And the repair is deliberately narrow — only that exact string — so a rule in one of the other two
+old device queries (`(max-width: 600px)`, `(max-width: 768px)`) is left alone. Those were
+unreachable from the UI, so such a rule is hand-written or imported rather than a casualty of the
+default; rewriting it would be the kind of silent change the function exists to undo. If one turns
+up in production it will sort *descending* alongside the new `min-width` rules, because
+`CssGenerator.sortMediaObject` only orders mobile-first when every query in the sheet is
+`min-width`.
+
+Detection is a read-only `jsonb_path_exists` over `invitations.data -> 'styles'` for
+`@.mediaText == "(max-width: 599px)"`. Production has not been checked.
+
 ### A `view` animation at the very bottom of a page never arrives {#anim-view-at-document-bottom}
 
 Same failure as the entry above — `pending` means **invisible**, not merely unanimated — reached by a

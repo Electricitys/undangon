@@ -1,4 +1,5 @@
 export { PluginBlocks } from "./Blocks";
+export { PluginLayout } from "./Layout";
 export { PluginLayers } from "./Layers";
 export { PluginDataSources } from "./DataSources";
 export { PluginBox, WRAP_IN_BOX_COMMAND, canWrapInBox, boxDefinition } from "./Box";

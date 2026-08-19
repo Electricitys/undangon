@@ -1,8 +1,13 @@
+import { normalizeLegacyMedia } from "../../../render/normalize-legacy-media";
 import { ProjectData } from "../provider";
 
 /**
  * Ensures the collection fields GrapesJS expects are always present as arrays,
  * while preserving everything else on the incoming project data.
+ *
+ * Also promotes the legacy `(max-width: 599px)` rules to base — see
+ * `render/normalize-legacy-media.ts` — so that reopening a document is enough to
+ * persist the repair on its next save.
  *
  * Also migrates the two bound-image shapes that no longer load correctly. This
  * runs on `props.data` **before** `grapesjs.init`, which is the only place the
@@ -118,5 +123,5 @@ export const normalizeProjectData = (
   // editor holds in a `useMemo`, matching `withoutCollectionArtifacts`' contract.
   const cloned = JSON.parse(JSON.stringify(next)) as ProjectData;
   repairPages(cloned as unknown as Node);
-  return cloned;
+  return normalizeLegacyMedia(cloned);
 };

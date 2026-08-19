@@ -1,4 +1,5 @@
 import type { Component, Editor } from "grapesjs";
+import { normalizeLegacyMediaRules } from "../render/normalize-legacy-media";
 import type { FontFamily, StyleRule } from "./types";
 import { fontKey } from "./types";
 import { assertValidFragment } from "./validate";
@@ -39,6 +40,12 @@ export type InsertOptions = {
  * work the next time they dragged the block in).
  */
 const mergeStyles = (editor: Editor, styles: StyleRule[]): void => {
+  // A block saved before the breakpoints went mobile-first carries its rules in
+  // `(max-width: 599px)`. `mediaText` is part of `ruleKey`, so an unrepaired
+  // fragment would not collide with the repaired host rule — it would merge
+  // alongside it as a second, dead copy. See `render/normalize-legacy-media.ts`.
+  styles = normalizeLegacyMediaRules(styles) as StyleRule[];
+
   const existing = new Set(
     editor.Css.getRules().map((rule) =>
       ruleKey({

@@ -3,9 +3,9 @@
 > The live built-vs-planned picture. One home for this matrix — the brief links here rather
 > than repeating it. For what the planned rows involve, see [`ROADMAP.md`](./ROADMAP.md).
 
-**Stage:** Working MVP · **Branch of record:** `overhaul` · **Last reconciled:** 2026-08-17
+**Stage:** Working MVP · **Branch of record:** `overhaul` · **Last reconciled:** 2026-08-19
 
-**Tests, last run:** 400 API integration (29 specs, vitest) · 586 editor unit (37 specs) ·
+**Tests, last run:** 400 API integration (29 specs, vitest) · 678 editor unit (44 specs) ·
 83 Playwright journeys (`apps/web`). Re-run before trusting: `pnpm --filter api test:int` ·
 `pnpm --filter @repo/editor exec vitest run` · `pnpm --filter web test:e2e` (run the last one
 alone — it shares one Postgres with the integration suite).
@@ -21,6 +21,7 @@ shipped default ([ADR 0010](./decisions/0010-sample-content-is-the-default.md)).
 |---|---|
 | Visual invitation editor | GrapesJS + plugin system, unified `UserEditor` / `ResourceEditor`. Blocks panel groups by four declared categories — Layout · Basic · Invitation sections · Content. Layout carries **Box** (a plain `<div>`, plus a toolbar button that wraps the selected component in one — the only block that ships zero classes), **Columns** (N independent cells), **Repeat** (one template, N synced copies) and **Scroll snap** (a self-contained scroll port whose panels snap — a full-screen deck, or an in-page carousel, depending on one trait). Scroll snap ships **no runtime JS**: it is Tailwind classes only, so it works with scripts disabled ([ADR 0017](./decisions/0017-a-snap-deck-is-a-self-contained-scroll-port.md)) |
 | Invitation section blocks | **Cover, RSVP, Wishes, Gift, Countdown, Agenda, Gallery, Location, Share** — nine, covering every role markup cannot express. Presentational roles (hero, story, quote, footer, divider, profiles) ship as **seeded marketplace fragments** rather than plugin code ([ADR 0012](./decisions/0012-runtime-sections-compose-with-repeats.md)) |
+| Canvas viewports + layout mode | Four viewports in the top bar — **Mobile · Tablet · Laptop · Responsive** — the last one fluid with a drag handle that snaps to the fixed widths; because the canvas is a real iframe, dragging it fires real media queries and re-runs the Tailwind browser JIT, so `md:` classes respond live. Breakpoints are **mobile-first**: the phone design is the unconditional base, tablet (768px) and laptop (1024px) are `min-width` overrides, and rules saved under the old `(max-width: 599px)` default are promoted to base on load and at render. A **Layout** panel switches the document between *Responsive* and *Mobile frame* — a centred phone-width column with a colour/image backdrop, inert below 768px, stored as attributes on the GrapesJS wrapper so it survives template → invitation copy ([ADR 0023](./decisions/0023-a-design-declares-how-wide-it-wants-to-be.md)) |
 | Layers panel | Custom React tree over GrapesJS's `LayerManager` model. A block reads as **one row**; its chevron opens to nested blocks only, and a **double-click drills in** to the real internals. Drilling also permits re-ordering *inside* that block from the panel — held as view state in a `WeakMap`, so the saved project is byte-identical drilled or not, and it ends when the selection leaves the block. Canvas selection expands the tree to what you clicked but never unlocks anything. A three-state padlock on the row is the persisted unlock ([ADR 0020](./decisions/0020-a-drill-in-is-a-view-lens-not-an-unlock.md)) |
 | Templates (create + public/private) | visibility field, `category` enum, designer authoring |
 | Content fields (designer form → customer form) | reserved `content` data source, two-mode authoring panel (**Fields** declares, **Sample** fills in live), bind-to-field UI, render-time merge; a sample value *is* the shipped default, so a template starts a customer complete rather than blank |
@@ -46,7 +47,7 @@ shipped default ([ADR 0010](./decisions/0010-sample-content-is-the-default.md)).
 | Loading screen | A splash that covers the invitation until `window` load **and** `document.fonts.ready`, clamped by a minimum and a timeout. The overlay is markup and the reveal is a CSS animation, so a page whose script never runs still becomes readable; it carries `.srg-dialog` + `data-open`, so the animation cover gate holds entrances behind it and releases them as it lifts, with no change to that runtime ([ADR 0018](./decisions/0018-the-loading-screen-is-markup-and-the-reveal-is-css.md)) |
 | Lottie animation block | An **Animation** block in the Blocks panel's *Basic* category, playing a curated Lottie. An admin uploads a `.lottie` or `.json` to the platform library; the API unpacks the archive, refuses anything not shaped like a Lottie, strips After Effects expressions and pins the stored mime type. Anyone can then place one and set loop, speed, direction, start trigger and fit. A still poster captured at upload ships in the markup and is what a guest sees if the player is blocked or slow; `prefers-reduced-motion` skips the 46 KB download entirely. The player is `lottie_light` (**no expression evaluator**), self-hosted, fetched once per page and only by pages that use one ([ADR 0019](./decisions/0019-lottie-is-a-curated-asset-and-a-light-player.md)) |
 | Editor specification | `EDITOR_SPEC` — enumerations interpolated from live registries, worked example tested twice |
-| Automated tests | 400 API integration (29 specs) · 586 editor unit (37 specs) · 83 Playwright (18 specs) |
+| Automated tests | 400 API integration (29 specs) · 678 editor unit (44 specs) · 83 Playwright (18 specs) |
 
 ## Partial
 
