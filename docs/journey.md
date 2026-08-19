@@ -1128,3 +1128,51 @@ is what tracks "the designer has taken over": not react-hook-form's `dirtyFields
 also marks — so the autofill's own writes would have switched it off after the first keystroke — but a
 ref set only from the name input's own `onChange`. Clearing the box hands control back, which is the
 natural way to ask for the derivation again.
+
+## A plain div, and the button that only worked once
+
+The Layout category had three blocks and all three were opinionated — Columns reconciles cells
+against a trait, Repeat renders one item N times, Scroll snap is a self-contained scroll port.
+None of them was the thing a designer reaches for most: a container to group a few elements so
+they can be positioned, styled or animated as a unit. So: a Box, and deliberately nothing else.
+It carries **no classes at all**, because every class it could carry is an authoring
+convenience paid for on every published page — the mistake the Columns cell's `h-20` already
+made and had removed. The editor-side problem that height solved was already solved properly:
+`PluginEmptyState` reserves the height from `canvasCss`, which is absent from the headless
+render options, so an empty box is a clickable dashed target while you design and `<div></div>`
+when you ship.
+
+The block alone was not the feature. What a designer actually wants is *wrap what is already
+there*, and with a bare block that means dropping an empty div and dragging each element into
+it — a gesture GrapesJS makes hard at the best of times. Hence a **Wrap** button on the
+selected component's toolbar, which re-parents rather than clones: `append` removes the model
+from its old collection first, so the component id survives, and with it every style rule the
+designer keyed on it. Cloning through `toJSON()` would have orphaned all of them silently —
+identical markup, no styling.
+
+**Clicking that button twice is what found the real bug.** GrapesJS marks a command active
+*after* `run` returns — `Commands.active[id] = result` — and `isActive` is a `hasOwnProperty`
+check, so the key lands whatever was returned. The next `runCommand` hits
+`if (!this.isActive(id) || …)` and is swallowed without a word: the button stays on the
+toolbar, the click is delivered, nothing happens. Calling `Commands.stop(id)` from inside `run`
+— the obvious fix, and the one already in the codebase — cannot work, because `callRun` re-adds
+the key on the very next line. The supported answer is `noStop: true`, which skips the
+bookkeeping for what is honestly a one-shot action rather than a mode. **Save as block** and the
+block **lock/unlock** padlock had been carrying that bug in production: each fired once per
+editor session and then went quiet, which for the padlock meant a designer could unlock a block
+and never lock it again.
+
+A second, smaller version of the same lesson came out of the guard. `canWrapInBox` refuses
+anything whose `draggable` restricts where it may live — a Columns cell declares
+`.srg-layout-row`, and `LOCK_PROPS` sets `draggable: false` across a locked block's internals,
+so one check enforces both the tree rules and the lock while still allowing a whole locked block
+to be wrapped, which restructures nothing inside it. But an add-only `component:selected`
+handler left the button in place after a lock, inert — the exact "a button that does nothing is
+worse than no button" rule the guard exists to honour. The handler now takes the button off
+again when the answer changes.
+
+Undo was the assertion worth making in a real browser rather than reasoning about, and it needed
+care to measure: the first attempt appended a component and wrapped it in the same tick, so
+GrapesJS correctly undid both and it read as content loss. Wrapping something that was already
+in the saved document, one Ctrl+Z restores the tree exactly and empties the undo stack — the
+whole wrap is one cycle.

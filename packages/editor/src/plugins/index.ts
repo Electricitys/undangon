@@ -1,6 +1,7 @@
 export { PluginBlocks } from "./Blocks";
 export { PluginLayers } from "./Layers";
 export { PluginDataSources } from "./DataSources";
+export { PluginBox, WRAP_IN_BOX_COMMAND, canWrapInBox, boxDefinition } from "./Box";
 export { PluginContentFields, contentFieldsPlugin } from "./ContentFields";
 export type { ContentFieldsPluginOptions } from "./ContentFields";
 export { PluginCanvasViewport } from "./CanvasViewport";

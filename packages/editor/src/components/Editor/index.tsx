@@ -6,6 +6,7 @@ import { EditorProps, EditorProvider } from "./provider";
 import {
   PluginAnimation,
   PluginBlocks,
+  PluginBox,
   PluginDataSources,
   PluginLayers,
   PluginCanvasViewport,
@@ -16,6 +17,10 @@ import {
 
 export const DEFAULT_EDITOR_PLUGINS = [
   PluginBlocks,
+  // Before the runtime plugins that carry Columns/Repeat/ScrollSnap, because block
+  // order within a category is registration order — so the least opinionated layout
+  // block sits first in the Layout list.
+  PluginBox,
   PluginLayers,
   PluginDataSources,
   PluginCanvasViewport,

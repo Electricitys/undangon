@@ -34,13 +34,27 @@ export const GjsGeneralPlugin: Plugin = (editor) => {
   // Note: `core:preview` is owned by the editor provider (wires `onPreview`);
   // do not re-register it here or it will silently shadow that handler.
 
+  /**
+   * ⚠️ **`noStop` on both commands, and no `stop()` — or each button fires once
+   * per editor session and then goes quiet.**
+   *
+   * GrapesJS treats a command as stateful unless told otherwise. `callRun` sets
+   * `Commands.active[id] = result` **after** `run` returns and `isActive` is a
+   * `hasOwnProperty` check, so the key lands whatever was returned; the next
+   * `runCommand` hits `if (!this.isActive(id) || …)` and is swallowed in silence.
+   * The button stays on the toolbar and the click is delivered — nothing happens.
+   *
+   * `Commands.stop(id)` from inside `run` was what these two used to do, and it
+   * cannot work: `callStop` deletes the key and `callRun` re-adds it on the very
+   * next line. `noStop: true` skips the bookkeeping, which is the honest
+   * description of both — a one-shot action, not a mode.
+   */
   editor.Commands.add(SAVE_AS_BLOCK_COMMAND, {
+    noStop: true,
     run(em, _sender, options?: { component?: Component }) {
       const component = options?.component ?? em.getSelected();
       if (component) em.trigger(BLOCK_SAVE_REQUEST_EVENT, { component });
-      em.Commands.stop(SAVE_AS_BLOCK_COMMAND);
     },
-    stop() {},
   });
 
   /**
@@ -55,13 +69,14 @@ export const GjsGeneralPlugin: Plugin = (editor) => {
    * could not move.
    */
   editor.Commands.add(TOGGLE_BLOCK_LOCK_COMMAND, {
+    // See the note above: without this the padlock unlocks a block once and then
+    // refuses to lock it again, which is the worse half of the two.
+    noStop: true,
     run(em, _sender, options?: { component?: Component }) {
       const selected = options?.component ?? em.getSelected();
       const block = selected ? closestGroupBoundary(selected) : null;
       if (block) setSubtreeLocked(block, !isSubtreeLocked(block));
-      em.Commands.stop(TOGGLE_BLOCK_LOCK_COMMAND);
     },
-    stop() {},
   });
 
   /**
