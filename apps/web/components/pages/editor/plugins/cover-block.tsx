@@ -1,10 +1,15 @@
-import type { Plugin } from "grapesjs";
+import type { Component, Plugin } from "grapesjs";
 import type { Plugin as EditorPlugin } from "@repo/editor/types/plugin";
 import {
   BLOCK_CATEGORY_SECTIONS,
   lockDefinitions,
   SRG_GROUP_PROP,
 } from "@repo/editor/blocks";
+// Not string literals: `.srg-dialog` + `data-open` is the contract the animation
+// and Lottie runtimes gate on and the loading screen shares, and
+// `lottie/vocabulary.ts` says outright not to add a third copy of them. This file
+// was the third copy.
+import { DIALOG_CLASS, DIALOG_OPEN_ATTR } from "@repo/editor/loader";
 
 /**
  * A text node bound to a data source, in definition form.
@@ -46,13 +51,24 @@ const text = (
  *    page**, but only once somebody actually placed it, because nothing parses a
  *    type that is never instantiated. It is component definitions now, like the
  *    RSVP block.
- * 2. **`forceOpen` did nothing.** The script defaulted `env` to `"production"`
- *    when no `[data-env]` element was present — which is exactly the editor,
- *    since that attribute is stamped only by `renderPublicProject`. So
- *    `allowForceOpen` was always false on the canvas and a designer could never
- *    open the cover to style what sits underneath it. Missing `[data-env]` now
- *    means `"editor"`, and the trait is relabelled to say what it is for.
- * 3. **It was not addressed to anyone.** The cover is where "Kepada Yth. …"
+ * 2. **The canvas ran the production runtime, and `forceOpen` never worked.**
+ *    The script had no `env === "editor"` branch — alone among the interactive
+ *    blocks — so with `initialValue` defaulting to true the cover pinned itself
+ *    `fixed inset-0 z-50` over the whole frame, re-asserted that on every
+ *    `rerender`, and bound `click`/`keydown` on the canvas document. Designers
+ *    reached for the Layers eye toggle, which writes a **persisted, publishing**
+ *    `display: none`. The escape hatch existed and was unreachable: `env`
+ *    defaulted to `"production"` when no `[data-env]` was present, which is
+ *    exactly the canvas, so `allowForceOpen` was always false. Both are fixed,
+ *    and the two surfaces are now separate — `forceOpen` owns the canvas,
+ *    `initialValue` owns the published page.
+ * 3. **The published cover faded in over the invitation.** `data-open` shipped
+ *    `"false"` and the script flipped it on load, but GrapesJS emits component
+ *    scripts as one `<script>` *after* all the markup — so the guest saw the page
+ *    first. `__srgSyncOpen` puts the state in the markup instead, and a
+ *    `<noscript>` reveal in `render-public-project.tsx` keeps a shipped-open cover
+ *    from trapping a guest whose JavaScript never runs.
+ * 4. **It was not addressed to anyone.** The cover is where "Kepada Yth. …"
  *    belongs, and the guest data source now exists — so the greeting ships bound
  *    to `guest.values.greeting` out of the box. On the canvas that resolves to
  *    the sample guest; on a plain link with no `?to=` it resolves to empty rather
@@ -68,10 +84,20 @@ export const GjsPluginCoverBlock: Plugin = (editor) => {
         name: "Cover",
         [SRG_GROUP_PROP]: true,
         script,
+        /**
+         * 🚫 Never empty this array and never delete it. GrapesJS branches on it
+         * three ways: with the key absent, `getScriptString` takes the deprecated
+         * path, strips the `function (props) {` wrapper and leaves `props` a free
+         * identifier — a `ReferenceError` that, because `getHtml` emits **one**
+         * `<script>` for the whole document, also takes RSVP, countdown, gallery,
+         * share and gift down on any page holding a cover. An empty array is
+         * truthy, so the export path still calls `script.bind(el)({})`,
+         * `props.initialValue` is `undefined`, and the published cover never opens.
+         */
         "script-props": ["forceOpen", "initialValue"],
         attributes: {
           class: [
-            "srg-dialog",
+            DIALOG_CLASS,
             "fixed",
             "inset-0",
             "z-50",
@@ -85,7 +111,18 @@ export const GjsPluginCoverBlock: Plugin = (editor) => {
             "duration-300",
             "ease-out",
           ],
-          "data-open": "false", // ⬅️ controlled by initialValue
+          /**
+           * `true` in the saved markup, matching the `initialValue` default, and
+           * kept in step with it by `__srgSyncOpen` below.
+           *
+           * It shipped as `"false"` and the script flipped it on load, which was a
+           * flash of the whole invitation followed by the cover fading in over it:
+           * GrapesJS emits component scripts as one `<script>` **after** all the
+           * markup, so the browser painted `data-open="false"` — i.e. `opacity-0`,
+           * i.e. the page — before anything ran. Exactly the defect the loading
+           * screen is routed around the component-script channel to avoid.
+           */
+          [DIALOG_OPEN_ATTR]: "true",
         },
         components: lockDefinitions([
           {
@@ -211,23 +248,61 @@ export const GjsPluginCoverBlock: Plugin = (editor) => {
         ]),
         traits: [
           "name",
+          /**
+           * The editor's own switch, and the **only** thing that decides whether
+           * the cover covers the canvas.
+           *
+           * Still named `forceOpen` rather than something clearer, for the reason
+           * `docs/features/rsvp-guests.md` gives: the prop is already stored on
+           * every cover in every saved document, and renaming it would silently
+           * reset all of them to the default. The label carries the meaning.
+           *
+           * Default `false`, which is the actual fix. `initialValue` used to drive
+           * the canvas too, and it defaults to `true` — so a freshly dropped cover
+           * pinned itself over the whole frame and re-asserted that on every
+           * re-render. The two surfaces are now completely separate: this one owns
+           * the canvas, `initialValue` owns the published page, and neither can
+           * reach the other.
+           */
           {
             type: "checkbox",
             name: "forceOpen",
-            // Renamed from "Force Open", which read like a runtime behaviour and
-            // was one of the reasons nobody noticed it never worked.
-            label: "Preview: hold open in editor",
+            label: "Preview: show cover on canvas",
             changeProp: true,
             default: false,
           },
           {
             type: "checkbox",
             name: "initialValue",
-            label: "Initial Open",
+            // Says which surface it governs. It read as an editor control before,
+            // and the editor is now the one place it has no effect at all.
+            label: "Show cover on load (published)",
             changeProp: true,
             default: true,
           },
         ],
+      },
+
+      init(this: CoverModel) {
+        this.on("change:initialValue", this.__srgSyncOpen);
+        // Re-derive on construction, so a document saved before this existed and a
+        // one-line `{ type: "srg-comp-cover-1", initialValue: false }` from a
+        // generator or a test fixture both converge here.
+        this.__srgSyncOpen();
+      },
+
+      /**
+       * Mirrors the trait into `data-open`, so the **markup** carries the initial
+       * state and no script has to flip it after the page has painted.
+       *
+       * Safe from the `data-variable` hazard that makes `removeAttributes` risky
+       * elsewhere: the guest binding lives on a descendant `<p>`, not on this root,
+       * so there is no sibling resolver on this node to destroy.
+       */
+      __srgSyncOpen(this: CoverModel) {
+        const open = this.get("initialValue") === false ? "false" : "true";
+        if (this.getAttributes()[DIALOG_OPEN_ATTR] === open) return;
+        this.addAttributes({ [DIALOG_OPEN_ATTR]: open });
       },
     },
   });
@@ -273,6 +348,10 @@ export const PluginCoverBlock: EditorPlugin = {
   environments: ["editor", "preview", "production"],
 };
 
+type CoverModel = Component & {
+  __srgSyncOpen(): void;
+};
+
 const script = function (
   this: HTMLElement,
   props: {
@@ -284,25 +363,70 @@ const script = function (
   const doc = dialog.ownerDocument;
 
   /**
+   * ✅ The single state setter.
+   *
+   * The attribute and class names are literals rather than `DIALOG_OPEN_ATTR`
+   * on purpose: GrapesJS **stringifies** this function into the published page,
+   * so nothing in module scope is reachable from inside it.
+   */
+  const setOpen = (open: boolean): void => {
+    dialog.classList.toggle("is-open", open);
+    dialog.setAttribute("data-open", open ? "true" : "false");
+  };
+
+  /**
    * No `[data-env]` in the document means **the editor canvas** — that attribute
    * is stamped by `renderPublicProject`, which only runs for preview and
    * production.
    *
-   * This defaulted to `"production"`, which made `allowForceOpen` below always
-   * false on the canvas: the "hold open" trait was unreachable, so a designer
-   * could never open the cover to style the panel underneath it. Same defect, and
-   * same fix, as the RSVP block.
+   * This defaulted to `"production"`, which is what made `forceOpen` unreachable
+   * on the canvas — a designer could never open the cover to work on it. Same
+   * defect, and same fix, as the RSVP block.
    */
   const wrapper = doc.querySelector("[data-env]");
   const env = wrapper ? wrapper.getAttribute("data-env") || "production" : "editor";
 
-  const isProduction = env === "production";
-  const isPreview = env === "preview";
-
-  // 🚫 An editor-only affordance: holding the cover open must never leak into a
-  // rendered page, where the guest's own click is the only thing that opens it.
-  const allowForceOpen = !isProduction && !isPreview;
-  const forceOpen = Boolean(props.forceOpen) && allowForceOpen;
+  /**
+   * 🎨 The editor canvas: paint whichever state the designer asked for, and bind
+   * **nothing**.
+   *
+   * The absence of this branch was the whole bug. Without it the canvas ran the
+   * production runtime: `setOpen(initialValue)` — default `true` — pinned a
+   * `fixed inset-0 z-50` panel over the entire frame and re-asserted it on every
+   * script re-run, because GrapesJS fires `rerender` on any `script-props` change.
+   * A designer could not reach anything underneath and resorted to the Layers eye
+   * toggle, which writes a *persisted, publishing* `display: none`. Every sibling
+   * block (Gallery, Countdown, RSVP, Wishes, Gift) already had this branch; the
+   * cover was the one that did not.
+   *
+   * `forceOpen` was meant to be exactly this switch and never worked: the `env`
+   * sniff above defaulted a missing `[data-env]` to `"production"`, which is
+   * precisely the canvas, so `allowForceOpen` was always false and the checkbox
+   * did nothing. Both halves are fixed now — the default is `"editor"`, and the
+   * trait is read here rather than being ANDed against an env test, so it is
+   * editor-only *by construction* rather than by a boolean somebody can get wrong.
+   *
+   * Two consequences worth knowing:
+   *
+   * - **Closed on the canvas means invisible, not absent.** The cover keeps
+   *   `fixed inset-0`, and `data-[open=false]:opacity-0` +
+   *   `data-[open=false]:pointer-events-none` are what let a designer work on the
+   *   sections underneath. It stays reachable through the Layers panel, which is
+   *   also where you go to switch it back on — a selection outline composites at
+   *   the element's own opacity, so selecting a closed cover shows nothing on the
+   *   canvas.
+   * - **Open on the canvas gates entrance animations**, and correctly so:
+   *   `animation/runtime.ts` holds every entrance behind
+   *   `.srg-dialog[data-open="true"]`, and `anim:preview` runs that real runtime
+   *   on the canvas. So `anim:preview` with the cover shown reproduces what a
+   *   guest sees before they open it. Uncheck this to preview the page behind it.
+   *   Left driven by `initialValue` — which defaults to `true` — this silently
+   *   stamped every animated element on the page invisible instead.
+   */
+  if (env === "editor") {
+    setOpen(Boolean(props.forceOpen));
+    return;
+  }
 
   const initialOpen = Boolean(props.initialValue);
 
@@ -324,12 +448,6 @@ const script = function (
       doc.removeEventListener("keydown", internals.__srgDialog.keydown);
   }
 
-  // ✅ Single state setter
-  const setOpen = (open: boolean): void => {
-    dialog.classList.toggle("is-open", open);
-    dialog.setAttribute("data-open", open ? "true" : "false");
-  };
-
   const playAudio = () => {
     const audio =
       (dialog.querySelector(".media-player") as HTMLVideoElement) || null;
@@ -339,17 +457,17 @@ const script = function (
     audio.play();
   };
 
-  // 🟢 Initial state (runs every render, safe)
-  if (forceOpen) {
-    setOpen(true);
-  } else {
-    setOpen(initialOpen);
-  }
+  /**
+   * 🟢 Initial state — now a no-op in the common case, and deliberately kept.
+   *
+   * The markup already carries the right `data-open` (`__srgSyncOpen` writes it),
+   * which is what removed the flash. This re-asserts it for the one case the
+   * markup cannot cover: a document saved before that sync existed.
+   */
+  setOpen(initialOpen);
 
   // 🖱️ Click handler
   const onClick = (e: MouseEvent): void => {
-    if (forceOpen) return;
-
     const target = e.target as HTMLElement | null;
     if (!target || !dialog.contains(target)) return;
 
@@ -372,8 +490,6 @@ const script = function (
 
   // ⌨️ ESC handler
   const onKeydown = (e: KeyboardEvent): void => {
-    if (forceOpen) return;
-
     if (e.key === "Escape") {
       setOpen(false);
     }

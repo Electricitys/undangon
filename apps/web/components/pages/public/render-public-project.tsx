@@ -14,7 +14,7 @@ import {
   requestOrigin,
 } from "@/components/pages/public/request-origin";
 import { collectAnimationAssets } from "@repo/editor/animation";
-import { collectLoaderAssets } from "@repo/editor/loader";
+import { collectDialogNoScript, collectLoaderAssets } from "@repo/editor/loader";
 import { collectLottieAssets } from "@repo/editor/lottie";
 import { LOTTIE_PLAYER_SRC } from "@/components/pages/public/lottie-player";
 import { UNDANGON_RUNTIME_PLUGINS } from "@/components/pages/editor/runtime-plugins";
@@ -130,6 +130,15 @@ export async function renderPublicProject({
    */
   const lottie = collectLottieAssets(html, { playerSrc: LOTTIE_PLAYER_SRC });
 
+  /**
+   * The cover's no-JS escape hatch, and `null` for every page without a cover.
+   *
+   * Unlike the three above this is a `<noscript>`, not a script or a sheet, so it
+   * carries no ordering constraint against them — it is only ever read on a page
+   * where none of them ran.
+   */
+  const dialogNoScript = collectDialogNoScript(html);
+
   return (
     <>
       <div
@@ -142,6 +151,7 @@ export async function renderPublicProject({
             `${loader?.script ?? ""}` +
             `${lottie?.script ?? ""}` +
             `<style>${utilities}${css}${animation?.css ?? ""}${loader?.css ?? ""}${lottie?.css ?? ""}</style>` +
+            `${dialogNoScript ?? ""}` +
             html,
         }}
       />

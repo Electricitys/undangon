@@ -125,7 +125,28 @@ The sharper edge is shared with the cover block and is not new: an overlay that 
 animation runtime's 3-second failsafe only covers `start()` never running, not a gate that never
 opens. The loader defends against its own version of this with a ceiling timer scheduled before
 the document is parsed that re-queries at fire time, so a page whose setup never ran still
-dismisses. The cover block has no equivalent.
+dismisses. The cover block still has no ceiling timer, but it now has the two things that made the
+gap reachable: it ships `data-open` in the markup rather than flipping it from a trailing script,
+and a `<noscript>` reveal covers the case where its script never runs at all.
+
+### The Layers eye toggle publishes `display: none` {#layers-visibility-publishes}
+
+`LayerManager.setVisible` is not a view state. It writes `component.setStyle({ display: 'none' })`
+with `mediaText: ''`, which under `selectorManager.componentFirst` lands as an unlayered
+`#<id> { display: none }` with no media query — a real CssComposer rule, in `projectData.styles`,
+emitted by `getCss({ keepUnusedStyles: true })` on the published page. **Anything hidden with the
+eye and then saved is hidden on the live invitation, on every device.** It also sets a
+`__prev-display` prop, which serializes too under `avoidDefaults: true`.
+
+This is the opposite of what the Layers panel's other view states do — drill-in and reveal keep
+their state in an editor-keyed `WeakMap` precisely so it cannot serialize
+([ADR 0020](./decisions/0020-a-drill-in-is-a-view-lens-not-an-unlock.md)) — and the eye reads like
+one of them.
+
+It surfaced as the workaround for the unusable cover block, which is fixed; the toggle itself is not. Two things remain open: nothing warns a designer that the eye persists, and any
+document already saved while something was hidden still carries the rule. Detection is a read-only
+`jsonb_path_exists` over `invitations.data -> 'styles'` for `@.style.display == "none"`; the local
+dev database has no affected rows, and production has not been checked.
 
 ### A `view` animation at the very bottom of a page never arrives {#anim-view-at-document-bottom}
 

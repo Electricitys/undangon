@@ -38,6 +38,42 @@ test.describe("Cover block", () => {
     expect(await res.text()).toContain("Bapak Budi Santoso");
   });
 
+  /**
+   * The no-flash contract. The cover's initial state has to be in the **markup**,
+   * because GrapesJS emits component scripts as one `<script>` after all of it —
+   * so a cover that ships `data-open="false"` and is flipped by that script shows
+   * the guest the entire invitation first, then fades the cover in over it.
+   */
+  test("ships already open, so the invitation is never seen first", async ({
+    request,
+  }) => {
+    const html = await (await request.get(`/i/${cover.slug}`)).text();
+
+    /**
+     * Scoped to the cover's own tag, not the whole document. A page-wide
+     * `not.toContain('data-open="false"')` can never pass: the compiled utility
+     * for `data-[open=false]:opacity-0` emits a selector containing that exact
+     * string, so the assertion would fail on the stylesheet rather than the state.
+     */
+    const coverTag = html.match(/<div[^>]*\bsrg-dialog\b[^>]*>/)?.[0];
+
+    expect(coverTag, "no cover root in the published markup").toBeTruthy();
+    expect(coverTag).toContain('data-open="true"');
+    expect(coverTag).not.toContain('data-open="false"');
+  });
+
+  /**
+   * The other half of shipping it open: with JavaScript blocked the button that
+   * opens the cover is dead, so without this the guest is behind a full-screen
+   * panel with no way in. ADR 0018 treats that as non-negotiable.
+   */
+  test("stays readable with JavaScript blocked", async ({ request }) => {
+    const html = await (await request.get(`/i/${cover.slug}`)).text();
+
+    expect(html).toContain("<noscript>");
+    expect(html).toContain("srg-dialog:not([data-srg-loader])");
+  });
+
   test("renders empty, never a literal token, with no personal link", async ({
     request,
   }) => {

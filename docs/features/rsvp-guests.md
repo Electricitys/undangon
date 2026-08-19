@@ -182,7 +182,9 @@ absence means the editor canvas. Both scripts defaulted the missing value to
   default was still wrong: the canvas is not a rendered page.)
 - **Cover:** `allowForceOpen = !isProduction && !isPreview` was always false, so
   the "hold open" trait did nothing and a designer could never open the cover to
-  style what sits underneath it.
+  style what sits underneath it. Fixed twice over: the default is `"editor"`, and
+  the trait is now read *inside* the editor branch rather than ANDed against an env
+  test — editor-only by construction, not by a boolean somebody can get wrong.
 
 Missing `[data-env]` now means `"editor"` in both.
 
@@ -193,8 +195,15 @@ can style. The RSVP block takes a `previewState` trait — *form / already answe
 just submitted / no personal link (public form) / no personal link (answering off)*
 — and paints exactly one of them on the canvas, offline, with no listeners and no
 writes. The cover's
-`forceOpen` is the same idea, relabelled *"Preview: hold open in editor"* rather
+`forceOpen` is the same idea, relabelled *"Preview: show cover on canvas"* rather
 than renamed, because the prop is already stored on existing components.
+
+The cover also shows why this has to be a *separate* trait rather than a preview of
+the production one. Its `initialValue` used to drive both surfaces, and it defaults
+to open — so a freshly dropped cover pinned itself over the whole frame and could
+not be dismissed, because every `script-props` change re-ran the script and
+re-asserted it. **A production default is not an authoring default**, and a block
+whose runtime state hides the page needs the two decided independently.
 
 Both are **editor-only by construction**: the branch that reads them returns
 before any of the runtime code, so no property on a block can change what a guest

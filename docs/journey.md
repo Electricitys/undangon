@@ -1058,3 +1058,44 @@ scrim took `droppable: false` — true independently of any affordance, visible 
 unlike `data-srg-empty-ok` it is a component prop, so it never reaches published HTML. Already-saved
 invitations keep the stale `empty` class either way, which is the real argument for fixing the
 stylesheet rather than the definitions: [ADR 0022](./decisions/0022-an-editor-affordance-loses-the-cascade.md).
+
+
+## The cover block became editable, by making its own escape hatch work
+
+Setting a cover to open on load made it impossible to edit anything else. It was the one interactive
+block whose `script` had **no `env === "editor"` branch**, so the canvas ran the production runtime:
+`setOpen(initialValue)` — and `initialValue` defaults to `true` — pinned a `fixed inset-0 z-50` panel
+over the whole frame, re-asserted it on every `rerender`, and bound `click`/`keydown` on the canvas
+document. The workaround in use was the Layers eye toggle, and **that is worse than the bug**:
+`LayerManager.setVisible` writes a persisted `display: none` CssComposer rule at `mediaText: ''`, so a
+document saved while its cover was hidden publishes a cover hidden on every device.
+
+The escape hatch already existed and was unreachable. `forceOpen` was built for exactly this and did
+nothing, because the `env` sniff defaulted a missing `[data-env]` to `"production"` — which is
+precisely the canvas — so `allowForceOpen` was always false. The fix is therefore smaller than it
+looks: default the sniff to `"editor"`, and **split the two surfaces so neither can reach the other**.
+`forceOpen` owns the canvas and is read only inside the editor branch, making it editor-only by
+construction rather than by a boolean somebody can get wrong; `initialValue` owns the published page
+and no longer touches the canvas at all. Closed on the canvas means invisible, not absent — the cover
+keeps `fixed inset-0`, and its `data-[open=false]` variants are what let a designer work underneath
+it, measured: a click where the next section sits lands on that section, not on the cover.
+
+A first attempt went further and was thrown away. It unpinned the cover into the document flow with a
+canvas stylesheet, the way the loading screen's sheet does, and deleted `forceOpen` as redundant —
+which reads well and is wrong for this block. A loading screen has no state worth toggling; a cover
+does, because a designer needs to see it *as an overlay* to lay it out against the page it covers.
+It also meant a canvas sheet outranking the block's own Tailwind utilities, which
+[ADR 0022](./decisions/0022-an-editor-affordance-loses-the-cascade.md) forbids, and the ADR drafted to
+carve out an exception was withdrawn with it. The trait was the right answer, and it was already there.
+
+Two more bugs fell out of the same file. The canvas cover sat at `data-open="true"`, and `anim:preview`
+runs the *real* animation runtime, whose gate is `.srg-dialog[data-open="true"]` — so a cover silently
+stamped every animated element on the page `pending`, i.e. invisible, waiting for a flip only a guest's
+click could produce. Now that the gate follows a deliberate toggle rather than `initialValue`, showing
+the cover reproduces what a guest sees before they open it, and unchecking it previews the page behind.
+And the published cover shipped `data-open="false"` with the script flipping it on load — but GrapesJS
+emits component scripts as one `<script>` *after* all the markup, so the guest saw the whole invitation
+and then watched the cover fade in over it. The state moved into the markup, which meant the cover now
+arrives open, which meant it needed the escape hatch the old accidental behaviour had given for free: a
+`<noscript>` reveal, so a guest whose JavaScript never runs is not stranded behind a panel whose only
+button is dead.

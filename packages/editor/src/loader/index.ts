@@ -33,3 +33,4 @@ export {
 export { buildLoaderCss } from "./loader-css";
 export { loaderScript, loaderRuntimeConfig, srgLoaderRuntime } from "./runtime";
 export { collectLoaderAssets, type LoaderAssets } from "./collect";
+export { collectDialogNoScript } from "./dialog-noscript";

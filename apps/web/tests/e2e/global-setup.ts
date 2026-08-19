@@ -265,16 +265,22 @@ const projectWithRsvp = () => projectWith([{ type: "srg-comp-rsvp-1" }]);
  *
  * Kept apart from the RSVP fixture on purpose: a cover is `fixed inset-0 z-50`,
  * and putting one over the RSVP form would make every click in that spec depend
- * on the cover's own open/closed state. `initialValue: false` starts it closed so
- * the page is inspectable, which is also the state a designer sees first.
+ * on the cover's own open/closed state.
+ *
+ * **Shipped open**, i.e. on the `initialValue` default. It was pinned to
+ * `initialValue: false` "so the page is inspectable", but the spec that reads it
+ * is `request.get`-only — no browser, nothing to obscure — so all that bought was
+ * a fixture in the one state that carries no risk. Open is what real invitations
+ * ship in, and it is the state whose markup has to already say `data-open="true"`:
+ * shipping `"false"` and letting the trailing component script flip it is a flash
+ * of the whole invitation followed by the cover fading in over it.
  *
  * This fixture exists for one reason — the cover block's markup used to be an
  * HTML string, and GrapesJS parses those through `DOMParser`, which does not
  * exist in Node. That made a placed cover a guaranteed 500 on the published page
  * and nothing caught it, because no test had ever put one on a page.
  */
-const projectWithCover = () =>
-  projectWith([{ type: "srg-comp-cover-1", initialValue: false }]);
+const projectWithCover = () => projectWith([{ type: "srg-comp-cover-1" }]);
 
 /**
  * The wishes wall on its own invitation.
