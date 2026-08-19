@@ -250,6 +250,56 @@ export const contentFieldPath = (name: string): string =>
 export const isValidContentFieldName = (name: string): boolean =>
   CONTENT_FIELD_NAME_RE.test(name) && !RESERVED_CONTENT_FIELD_NAMES.includes(name);
 
+/**
+ * A field name derived from its human label — `"Bride Name"` → `brideName`.
+ *
+ * The name is a strict identifier and the label is free text, so a designer has
+ * been translating between the two in their head on every single field. This is
+ * that translation, run as they type in the Add-field dialog.
+ *
+ * Guaranteed to satisfy {@link isValidContentFieldName}, which is the whole
+ * point: an autofill that can produce an invalid name is worse than no autofill,
+ * because the error surfaces on a field the designer never touched. Diacritics
+ * are folded rather than dropped (`"Perayaan"`/`"Perayaán"` must not diverge),
+ * a leading digit is prefixed, an empty result and the reserved names fall back
+ * to `field`.
+ *
+ * Hand-rolled rather than reaching for `slugify` (a declared dependency of this
+ * package): this module is imported by the API and by server components, and is
+ * deliberately kept import-free.
+ *
+ * `taken` suffixes `2`, `3`… on collision, so autofilling a second "Photo"
+ * offers `photo2` instead of a name the dialog would reject on submit.
+ */
+export const contentFieldNameFromLabel = (
+  label: string,
+  taken: readonly string[] = [],
+): string => {
+  const words = (label ?? "")
+    .normalize("NFD")
+    // Combining marks, i.e. what `NFD` just split the accents into.
+    .replace(/[\u0300-\u036f]/g, "")
+    .split(/[^A-Za-z0-9]+/)
+    .filter(Boolean);
+
+  let base = words
+    .map((word, index) =>
+      index === 0
+        ? word.charAt(0).toLowerCase() + word.slice(1)
+        : word.charAt(0).toUpperCase() + word.slice(1),
+    )
+    .join("");
+
+  // `1stPhoto` is not an identifier; `field1stPhoto` is.
+  if (/^[0-9]/.test(base)) base = `field${base}`;
+  if (!isValidContentFieldName(base)) base = "field";
+
+  if (!taken.includes(base)) return base;
+  let n = 2;
+  while (taken.includes(`${base}${n}`)) n += 1;
+  return `${base}${n}`;
+};
+
 const findContentSourceIndex = (pd: ProjectDataLike): number =>
   findSourceIndex(pd, CONTENT_DS_ID);
 
@@ -633,3 +683,35 @@ export function withoutContentValues<T>(projectData: T): T {
 
   return { ...pd, dataSources: sources } as T;
 }
+
+/**
+ * The reserved `content` data source, built from a field list.
+ *
+ * The one builder for "a project that starts out knowing its content fields",
+ * shared by the AI assembler (`spec/assemble.ts`) and the Templates create hook
+ * that seeds a category's default fields. It used to live privately in the
+ * assembler, where it hand-rolled the schema mapping and **omitted `fields`** —
+ * so a repeater built this way silently lost its columns, and a column name is
+ * what every per-row resolver in an agenda or a gallery is keyed on. Going
+ * through {@link contentFieldToSchemaEntry} is what stops that returning.
+ *
+ * The record is seeded alongside the schema, not left for the first save: it is
+ * what renders before anyone has filled anything in, and without it a fresh
+ * template shows blanks where the design expects words.
+ */
+export const contentDataSource = (
+  fields: ContentFieldDef[],
+): {
+  id: string;
+  records: Record<string, unknown>[];
+  schema: Record<string, Record<string, unknown>>;
+} => {
+  const schema: Record<string, Record<string, unknown>> = {};
+  for (const field of fields) schema[field.name] = contentFieldToSchemaEntry(field);
+
+  return {
+    id: CONTENT_DS_ID,
+    records: [{ ...defaultsFor(fields), id: CONTENT_RECORD_ID }],
+    schema,
+  };
+};

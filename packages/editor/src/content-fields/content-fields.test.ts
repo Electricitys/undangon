@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   CONTENT_DS_ID,
   CONTENT_RECORD_ID,
+  contentDataSource,
   contentFieldDefaults,
+  contentFieldNameFromLabel,
   contentFieldPath,
   contentFieldToSchemaEntry,
   coerceContentDefault,
@@ -641,5 +643,85 @@ describe("contentFieldToSchemaEntry", () => {
     });
 
     expect(entry).not.toHaveProperty("default");
+  });
+});
+
+describe("contentFieldNameFromLabel", () => {
+  it("camel-cases the label the way a designer would have typed it", () => {
+    expect(contentFieldNameFromLabel("Bride Name")).toBe("brideName");
+    expect(contentFieldNameFromLabel("Bride's full name")).toBe("brideSFullName");
+    expect(contentFieldNameFromLabel("Google Maps link")).toBe("googleMapsLink");
+  });
+
+  it("folds diacritics rather than dropping the letters", () => {
+    // Dropping them would turn "Perayaán" into `perayan`, which is a different
+    // field from the `perayaan` the designer meant.
+    expect(contentFieldNameFromLabel("Perayaán")).toBe("perayaan");
+  });
+
+  it("never returns something the name rule would reject", () => {
+    // A leading digit, punctuation only, an empty label and the reserved names
+    // are the four ways this could produce an unbindable field.
+    for (const label of ["1st photo", "!!!", "", "id", "__p", "  "]) {
+      expect(isValidContentFieldName(contentFieldNameFromLabel(label))).toBe(true);
+    }
+    expect(contentFieldNameFromLabel("1st photo")).toBe("field1stPhoto");
+    expect(contentFieldNameFromLabel("id")).toBe("field");
+  });
+
+  it("suffixes on collision, so the autofill cannot propose a rejected name", () => {
+    expect(contentFieldNameFromLabel("Photo", ["photo"])).toBe("photo2");
+    expect(contentFieldNameFromLabel("Photo", ["photo", "photo2"])).toBe("photo3");
+  });
+});
+
+describe("contentDataSource", () => {
+  it("emits schema and a seeded record, keyed by the reserved ids", () => {
+    const source = contentDataSource([
+      { name: "brideName", type: "string", control: "text", label: "Bride", default: "Ayu" },
+      { name: "note", type: "string", control: "text", label: "Note" },
+    ]);
+
+    expect(source.id).toBe(CONTENT_DS_ID);
+    expect(source.records).toEqual([{ brideName: "Ayu", id: CONTENT_RECORD_ID }]);
+    expect(source.schema.brideName).toMatchObject({
+      type: "string",
+      control: "text",
+      label: "Bride",
+      default: "Ayu",
+    });
+  });
+
+  it("carries a repeater's columns through, and never seeds zero rows", () => {
+    // Both halves are regressions with teeth: a hand-rolled mapping used to omit
+    // `fields`, which orphans every per-row resolver, and an empty collection
+    // bakes `#<id>{display:none}` into the saved stylesheet.
+    const source = contentDataSource([
+      {
+        name: "gallery",
+        type: "json",
+        control: "repeater",
+        label: "Gallery",
+        fields: [
+          { name: "photo", type: "string", control: "image", label: "Photo" },
+        ],
+      },
+    ]);
+
+    expect(source.schema.gallery!.fields).toEqual([
+      { name: "photo", type: "string", control: "image", label: "Photo" },
+    ]);
+    expect(source.records[0]!.gallery).toEqual([{ photo: "" }]);
+  });
+
+  it("round-trips through readContentFields", () => {
+    const fields = [
+      { name: "brideName", type: "string" as const, control: "text" as const, label: "Bride" },
+    ];
+    const source = contentDataSource(fields);
+
+    expect(readContentFields({ pages: [], dataSources: [source] })).toEqual([
+      { name: "brideName", type: "string", control: "text", label: "Bride" },
+    ]);
   });
 });

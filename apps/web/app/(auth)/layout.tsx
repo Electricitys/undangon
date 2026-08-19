@@ -115,6 +115,14 @@ export default function RootLayout({
                 list: "/teams",
                 edit: "/teams/edit/:id",
               },
+              {
+                // The default content fields a template of a given category
+                // starts with. No route of its own, for exactly the reason
+                // `plans` has none: structural, rarely-touched platform data
+                // that operators edit in Payload admin.
+                name: "content-field-presets",
+                meta: { label: "Content field presets" },
+              },
               // Billing. `plans` has no route of its own: the price list is
               // structural and rare, so operators edit it in Payload admin
               // rather than through a CRUD page nobody would maintain. It is

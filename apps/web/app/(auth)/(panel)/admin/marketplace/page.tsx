@@ -39,6 +39,7 @@ import type {
 import {
   blockRoleLabel,
   formatPrice,
+  PAYLOAD_ADMIN_URL,
   templateCategoryLabel,
 } from "@/components/constants";
 import { relationLabelOrDash } from "@/components/pages/panel/relation-label";
@@ -175,6 +176,22 @@ export default function AdminMarketplacePage() {
           </Button>
         ))}
         <div className="grow" />
+        {/* The default content fields each category's new templates start with.
+            Edited in Payload admin for the same reason plan CRUD is: structural,
+            rarely-touched platform data that would rot as a bespoke form.
+            Rendered only when the admin origin is configured — `SERVER_URL` is the
+            proxied `/api` path, so guessing would ship a dead link. */}
+        {PAYLOAD_ADMIN_URL && (
+          <Button size="sm" variant="ghost" asChild>
+            <Link
+              href={`${PAYLOAD_ADMIN_URL.replace(/\/$/, "")}/admin/collections/content-field-presets`}
+              target="_blank"
+              rel="noopener"
+            >
+              Content field presets <ExternalLinkIcon className="size-3.5" />
+            </Link>
+          </Button>
+        )}
         <Button size="sm" variant="ghost" asChild>
           <Link href="/marketplace" target="_blank">
             View the shop <ExternalLinkIcon className="size-3.5" />

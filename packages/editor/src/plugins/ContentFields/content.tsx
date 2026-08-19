@@ -1,6 +1,6 @@
 "use client";
 
-import { FC, useState } from "react";
+import { FC, useCallback, useEffect, useState } from "react";
 import { WithEditor } from "@grapesjs/react";
 import { ScrollArea } from "@repo/ui/components/ui/scroll-area";
 import { Button } from "@repo/ui/components/ui/button";
@@ -16,6 +16,8 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@repo/ui/components/ui/dropdown-menu";
 import {
@@ -32,17 +34,26 @@ import {
   MoreHorizontalIcon,
   PencilIcon,
   PlusIcon,
+  SparklesIcon,
   TrashIcon,
 } from "lucide-react";
 import { ContentFieldDef, contentFieldPath } from "../../content-fields";
+import {
+  presetFieldsFrom,
+  type ContentFieldPresetDoc,
+} from "../../content-fields/presets";
 import { ContentFieldsProvider, useContentFields } from "./provider";
 import { ContentFieldDialog } from "./field-dialog";
 import { SampleContentPanel } from "./sample-content";
+import type { ContentFieldsPluginOptions } from "./index";
 
-export const ContentFieldsPluginContent = () => (
+export const ContentFieldsPluginContent: FC<ContentFieldsPluginOptions> = ({
+  category,
+  loadPresets,
+}) => (
   <WithEditor>
     <ContentFieldsProvider>
-      <ContentFieldsPanel />
+      <ContentFieldsPanel category={category} loadPresets={loadPresets} />
     </ContentFieldsProvider>
   </WithEditor>
 );
@@ -54,11 +65,47 @@ export const ContentFieldsPluginContent = () => (
  */
 type Mode = "fields" | "sample";
 
-const ContentFieldsPanel: FC = () => {
-  const { fields, names, upsert, remove, move } = useContentFields();
+const ContentFieldsPanel: FC<ContentFieldsPluginOptions> = ({
+  category,
+  loadPresets,
+}) => {
+  const { fields, names, upsert, addMany, remove, move } = useContentFields();
   const [editing, setEditing] = useState<ContentFieldDef | undefined>();
   const [isOpen, setIsOpen] = useState(false);
   const [mode, setMode] = useState<Mode>("fields");
+  const [presets, setPresets] = useState<ContentFieldPresetDoc[] | null>(null);
+
+  /**
+   * Fetched once and cached, never re-fetched on the panel re-rendering: presets
+   * are platform data an admin changes rarely, and the panel re-renders on every
+   * `data` event the editor emits.
+   */
+  useEffect(() => {
+    if (!loadPresets) return;
+    let live = true;
+    // A preset list that fails to load is not worth surfacing — the panel still
+    // authors fields perfectly well without it, and an error toast over a
+    // convenience would be noise. It stays `[]` and the menu stays hidden.
+    loadPresets()
+      .then((docs) => live && setPresets(docs))
+      .catch(() => live && setPresets([]));
+    return () => {
+      live = false;
+    };
+  }, [loadPresets]);
+
+  /** This template's own category first — it is the one they almost always want. */
+  const ordered = [...(presets ?? [])].sort((a, b) =>
+    a.category === category ? -1 : b.category === category ? 1 : 0,
+  );
+  const own = ordered.find((preset) => preset.category === category);
+
+  const applyPreset = useCallback(
+    (preset: ContentFieldPresetDoc) => {
+      addMany(presetFieldsFrom(preset));
+    },
+    [addMany],
+  );
 
   const openCreate = () => {
     setEditing(undefined);
@@ -76,14 +123,49 @@ const ContentFieldsPanel: FC = () => {
         <ClipboardListIcon className="size-4 mr-1" />
         Content Fields
         {mode === "fields" && (
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            onClick={openCreate}
-            title="Add content field"
-          >
-            <PlusIcon />
-          </Button>
+          <>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={openCreate}
+              title="Add content field"
+            >
+              <PlusIcon />
+            </Button>
+            {ordered.length > 0 && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    title="Add the default fields for an event type"
+                  >
+                    <SparklesIcon />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start">
+                  <DropdownMenuLabel className="text-xs font-normal">
+                    Adds any field you have not already got. Nothing is
+                    overwritten.
+                  </DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  {ordered.map((preset) => (
+                    <DropdownMenuItem
+                      key={preset.category}
+                      onClick={() => applyPreset(preset)}
+                    >
+                      <span>{preset.label || preset.category}</span>
+                      {preset.category === category && (
+                        <span className="text-muted-foreground ml-auto pl-2 text-xs">
+                          this template
+                        </span>
+                      )}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </>
         )}
       </h2>
 
@@ -118,10 +200,23 @@ const ContentFieldsPanel: FC = () => {
                 element&apos;s Settings tab.
               </EmptyDescription>
             </EmptyHeader>
-            <Button size="sm" onClick={openCreate}>
-              <PlusIcon />
-              Add field
-            </Button>
+            {own ? (
+              <div className="flex flex-col items-center gap-2">
+                <Button size="sm" onClick={() => applyPreset(own)}>
+                  <SparklesIcon />
+                  Start with the {own.label || own.category} fields
+                </Button>
+                <Button size="sm" variant="ghost" onClick={openCreate}>
+                  <PlusIcon />
+                  Add field
+                </Button>
+              </div>
+            ) : (
+              <Button size="sm" onClick={openCreate}>
+                <PlusIcon />
+                Add field
+              </Button>
+            )}
           </Empty>
         ) : (
           fields.map((field, index) => (

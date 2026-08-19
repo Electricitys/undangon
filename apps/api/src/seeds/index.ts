@@ -4,6 +4,7 @@ import { seedUserTest } from './user-test'
 import { seedPlansCollection } from './plans'
 import { seedKeys } from './keys'
 import { seedBlocks } from './blocks'
+import { seedContentFieldPresets } from './content-field-presets'
 
 export async function seed(payload: Payload) {
   payload.logger.info('---- Seeding Database ----')
@@ -21,6 +22,9 @@ export async function seed(payload: Payload) {
   // `sys-admin`'s personal team, and they are what make the editor's Library panel
   // non-empty on a fresh install.
   await seedBlocks(payload)
+  // Unowned platform data with no dependency on users or teams, so the position
+  // here is free. Kept last simply because it is the newest.
+  await seedContentFieldPresets(payload)
 
   payload.logger.info('---- Seeding Complete ----')
 }

@@ -13,6 +13,7 @@
     "./render/*": "./src/render/*.ts",
     "./blocks": "./src/blocks/index.ts",
     "./content-fields": "./src/content-fields/index.ts",
+    "./content-fields/*": "./src/content-fields/*.ts",
     "./guest-fields": "./src/guest-fields/index.ts",
     "./guest-message": "./src/guest-message/index.ts",
     "./spec": "./src/spec/index.ts",
@@ -31,6 +32,8 @@
       "./src/plugins/*/index.ts",
       "./src/plugins/*.ts"
     ],
+    "./plugins/Agenda/agenda-field": "./src/plugins/Agenda/agenda-field.ts",
+    "./plugins/Countdown/event-date-field": "./src/plugins/Countdown/event-date-field.ts",
     "./types/*": "./src/types/*.ts"
   },
   "scripts": {

@@ -78,7 +78,12 @@ export const UserEditor: FC<EditorWrapperProps> = ({
       ],
     } as ProjectData;
 
-    data.pages = templateData?.pages || data.pages;
+    // `?.length`, not a plain `||`: an empty array is truthy, and a template
+    // seeded server-side with its category's content fields arrives as
+    // `{ dataSources: [...], pages: [] }` — `pages` is only there because
+    // `TemplateDataSchema` requires the key. Without the length check that
+    // template would open with **no pages at all** instead of the starter page.
+    data.pages = templateData?.pages?.length ? templateData.pages : data.pages;
 
     // `assets` stays empty on purpose. The asset panel reads from Payload
     // directly (`components/asset-library`), and anything the user picks is

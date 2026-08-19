@@ -1,6 +1,6 @@
 "use client";
 
-import { FC, useEffect } from "react";
+import { FC, useEffect, useRef } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { ChevronDown, ChevronUp, Plus, X } from "lucide-react";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -24,10 +24,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@repo/ui/components/ui/select";
+import { Textarea } from "@repo/ui/components/ui/textarea";
 import {
   coerceContentDefault,
   CONTENT_FIELD_CONTROLS,
   contentFieldControl,
+  contentFieldNameFromLabel,
   ContentFieldDef,
   ContentSubFieldDef,
   isValidContentFieldName,
@@ -141,6 +143,8 @@ export const ContentFieldDialog: FC<{
   // field X" never shows stale values from the previous open.
   useEffect(() => {
     if (!open) return;
+    nameTouched.current = false;
+    columnNameTouched.current = {};
     form.reset(
       field
         ? {
@@ -175,6 +179,59 @@ export const ContentFieldDialog: FC<{
   const columns = useFieldArray({ control: form.control, name: "fields" });
   /** Column names present when the dialog opened — those are the immutable ones. */
   const existingColumnNames = field?.fields?.map((sub) => sub.name) ?? [];
+
+  /**
+   * Whether the designer has taken the name over from the autofill.
+   *
+   * A **ref**, not react-hook-form's `dirtyFields`: `setValue` marks a field dirty
+   * too, so the autofill's own writes would immediately switch itself off. Only a
+   * keystroke in the name box counts, and clearing the box hands control back —
+   * which is the natural way to say "go on then, derive it".
+   */
+  const nameTouched = useRef(false);
+  // Keyed by `useFieldArray`'s row id, not by index: removing a column shifts
+  // every index after it, which would hand one column's "leave my name alone"
+  // flag to its neighbour.
+  const columnNameTouched = useRef<Record<string, boolean>>({});
+
+  const labelReg = form.register("label");
+  const nameReg = form.register("name");
+
+  /**
+   * Label → field name, as the designer types.
+   *
+   * Only while *creating*: the name is the immutable identity of a field (the
+   * input is `readOnly` when editing), because renaming would orphan every
+   * `content.values.<name>` binding already placed on the canvas.
+   *
+   * Deduped against `takenNames` so the autofill can never propose a name the
+   * submit handler is about to reject.
+   */
+  const fillNameFromLabel = (label: string) => {
+    if (isEdit || nameTouched.current) return;
+    form.setValue("name", contentFieldNameFromLabel(label, takenNames), {
+      shouldValidate: form.formState.isSubmitted,
+    });
+  };
+
+  const fillColumnNameFromLabel = (
+    index: number,
+    rowId: string,
+    label: string,
+  ) => {
+    if (columnNameTouched.current[rowId]) return;
+    // A saved column's name is immutable for the same reason a field's is.
+    if (existingColumnNames.includes(form.getValues(`fields.${index}.name`))) return;
+    const siblings = form
+      .getValues("fields")
+      .map((sub, i) => (i === index ? "" : sub.name))
+      .filter(Boolean);
+    form.setValue(
+      `fields.${index}.name`,
+      contentFieldNameFromLabel(label, siblings),
+      { shouldValidate: form.formState.isSubmitted },
+    );
+  };
 
   const handleSubmit = (values: FormValues) => {
     // Renaming would orphan every `content.values.<name>` binding already placed
@@ -255,7 +312,11 @@ export const ContentFieldDialog: FC<{
               <Input
                 id="cf-label"
                 placeholder="Bride's name"
-                {...form.register("label")}
+                {...labelReg}
+                onChange={(event) => {
+                  labelReg.onChange(event);
+                  fillNameFromLabel(event.target.value);
+                }}
               />
               <FieldDescription>
                 {form.formState.errors.label?.message ??
@@ -268,15 +329,23 @@ export const ContentFieldDialog: FC<{
               <Input
                 id="cf-name"
                 placeholder="brideName"
+                className="font-mono"
                 readOnly={isEdit}
                 disabled={isEdit}
-                {...form.register("name")}
+                {...nameReg}
+                onChange={(event) => {
+                  nameReg.onChange(event);
+                  // Emptying it is how you ask for the autofill back.
+                  nameTouched.current = event.target.value.length > 0;
+                }}
               />
               <FieldDescription>
                 {form.formState.errors.name?.message ??
                   (isEdit
                     ? "Fixed after creation — renaming would break elements already bound to it."
-                    : `Used in bindings as content.values.${form.watch("name") || "…"}`)}
+                    : `Filled in from the label. Used in bindings as content.values.${
+                        form.watch("name") || "…"
+                      }`)}
               </FieldDescription>
             </Field>
 
@@ -322,7 +391,14 @@ export const ContentFieldDialog: FC<{
                             <Input
                               className="flex-1"
                               placeholder="Label, e.g. Caption"
-                              {...form.register(`fields.${index}.label`)}
+                              {...form.register(`fields.${index}.label`, {
+                                onChange: (event) =>
+                                  fillColumnNameFromLabel(
+                                    index,
+                                    row.id,
+                                    event.target.value,
+                                  ),
+                              })}
                             />
                             <Button
                               type="button"
@@ -360,7 +436,12 @@ export const ContentFieldDialog: FC<{
                               placeholder="caption"
                               readOnly={locked}
                               disabled={locked}
-                              {...form.register(`fields.${index}.name`)}
+                              {...form.register(`fields.${index}.name`, {
+                                onChange: (event) => {
+                                  columnNameTouched.current[row.id] =
+                                    event.target.value.length > 0;
+                                },
+                              })}
                             />
                             <Select
                               value={form.watch(`fields.${index}.control`)}
@@ -445,10 +526,9 @@ export const ContentFieldDialog: FC<{
             {control === "select" && (
               <Field>
                 <FieldLabel htmlFor="cf-options">Choices</FieldLabel>
-                <textarea
+                <Textarea
                   id="cf-options"
                   rows={4}
-                  className="border-input bg-transparent rounded-md border px-3 py-2 text-sm shadow-xs"
                   placeholder={"Morning\nAfternoon\nEvening"}
                   {...form.register("options")}
                 />

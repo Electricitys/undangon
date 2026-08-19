@@ -73,6 +73,7 @@ export interface Config {
     blocks: Block;
     'block-packs': BlockPack;
     tags: Tag;
+    'content-field-presets': ContentFieldPreset;
     guests: Guest;
     wishes: Wish;
     media: Media;
@@ -104,6 +105,7 @@ export interface Config {
     blocks: BlocksSelect<false> | BlocksSelect<true>;
     'block-packs': BlockPacksSelect<false> | BlockPacksSelect<true>;
     tags: TagsSelect<false> | TagsSelect<true>;
+    'content-field-presets': ContentFieldPresetsSelect<false> | ContentFieldPresetsSelect<true>;
     guests: GuestsSelect<false> | GuestsSelect<true>;
     wishes: WishesSelect<false> | WishesSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
@@ -867,6 +869,103 @@ export interface Tag {
   createdAt: string;
 }
 /**
+ * The default content fields a new template starts with, per category. Edits here apply to templates created from now on — an existing template holds its own copy.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "content-field-presets".
+ */
+export interface ContentFieldPreset {
+  id: number;
+  category: 'wedding' | 'engagement' | 'birthday' | 'baby' | 'graduation' | 'thanksgiving' | 'corporate' | 'other';
+  /**
+   * Shown in the editor’s "Add preset fields" menu.
+   */
+  label: string;
+  description?: string | null;
+  /**
+   * Inactive presets are not offered in the editor and are not applied to new templates.
+   */
+  isActive?: boolean | null;
+  /**
+   * Row order is the order the customer’s form renders in.
+   */
+  fields?:
+    | {
+        /**
+         * Bound as content.values.<name>. Letters, numbers, underscores.
+         */
+        name: string;
+        /**
+         * What the customer sees above the input.
+         */
+        label: string;
+        control:
+          | 'text'
+          | 'textarea'
+          | 'image'
+          | 'color'
+          | 'url'
+          | 'select'
+          | 'number'
+          | 'boolean'
+          | 'date'
+          | 'datetime'
+          | 'repeater';
+        /**
+         * Optional section heading, e.g. "Couple".
+         */
+        group?: string | null;
+        required?: boolean | null;
+        placeholder?: string | null;
+        helpText?: string | null;
+        /**
+         * Sample content. Shown on the canvas while designing, and what a customer’s invitation starts with.
+         */
+        defaultValue?: string | null;
+        options?:
+          | {
+              value: string;
+              id?: string | null;
+            }[]
+          | null;
+        /**
+         * One row of the list. Bound per row as {collectionId, path: <name>}.
+         */
+        columns?:
+          | {
+              name: string;
+              label: string;
+              control:
+                'text' | 'textarea' | 'image' | 'color' | 'url' | 'select' | 'number' | 'boolean' | 'date' | 'datetime';
+              required?: boolean | null;
+              id?: string | null;
+            }[]
+          | null;
+        /**
+         * Singular noun for the add button and row headings, e.g. "Photo".
+         */
+        itemLabel?: string | null;
+        minItems?: number | null;
+        maxItems?: number | null;
+        /**
+         * Sample rows, e.g. [{"photo":"","caption":"Foto 1"}, …]. Use two or more.
+         */
+        defaultRows?:
+          | {
+              [k: string]: unknown;
+            }
+          | unknown[]
+          | string
+          | number
+          | boolean
+          | null;
+        id?: string | null;
+      }[]
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * People invited to a specific invitation, and how they answered.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1149,6 +1248,10 @@ export interface PayloadLockedDocument {
         value: number | Tag;
       } | null)
     | ({
+        relationTo: 'content-field-presets';
+        value: number | ContentFieldPreset;
+      } | null)
+    | ({
         relationTo: 'guests';
         value: number | Guest;
       } | null)
@@ -1394,6 +1497,50 @@ export interface BlockPacksSelect<T extends boolean = true> {
 export interface TagsSelect<T extends boolean = true> {
   name?: T;
   slug?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "content-field-presets_select".
+ */
+export interface ContentFieldPresetsSelect<T extends boolean = true> {
+  category?: T;
+  label?: T;
+  description?: T;
+  isActive?: T;
+  fields?:
+    | T
+    | {
+        name?: T;
+        label?: T;
+        control?: T;
+        group?: T;
+        required?: T;
+        placeholder?: T;
+        helpText?: T;
+        defaultValue?: T;
+        options?:
+          | T
+          | {
+              value?: T;
+              id?: T;
+            };
+        columns?:
+          | T
+          | {
+              name?: T;
+              label?: T;
+              control?: T;
+              required?: T;
+              id?: T;
+            };
+        itemLabel?: T;
+        minItems?: T;
+        maxItems?: T;
+        defaultRows?: T;
+        id?: T;
+      };
   updatedAt?: T;
   createdAt?: T;
 }

@@ -19,6 +19,7 @@ import { TeamJoinRequests } from './collections/TeamJoinRequests'
 import { Notifications } from './collections/Notifications'
 import { Tags } from './collections/Tags'
 import { Templates } from './collections/Templates'
+import { ContentFieldPresets } from './collections/ContentFieldPresets'
 import { Invitations } from './collections/Invitations'
 import { Guests } from './collections/Guests'
 import { Wishes } from './collections/Wishes'
@@ -116,6 +117,10 @@ export default buildConfig({
     BlockPacks,
     // A global vocabulary shared across every team, so admin-only to write.
     Tags,
+    // The default content fields a template of a given category starts with.
+    // Seeded once, then admin-owned — the one place to change what every future
+    // wedding (or birthday, or corporate) template ships declaring.
+    ContentFieldPresets,
 
     // ---- Guest data --------------------------------------------------------
     // Guests belong to an invitation, and are the first personal data here that

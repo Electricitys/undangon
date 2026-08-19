@@ -1,10 +1,10 @@
 import type { ComponentDefinition } from "../blocks/types";
 import type { ContentFieldDef } from "../content-fields";
-import {
-  CONTENT_DS_ID,
-  CONTENT_RECORD_ID,
-  contentFieldToSchemaEntry,
-} from "../content-fields";
+// `contentDataSource` rather than a local builder: the Templates create hook seeds a
+// category's default fields through the same function, and two copies of the schema
+// mapping is exactly how a repeater declared by one route loses its columns for the
+// other.
+import { contentDataSource } from "../content-fields";
 // The specific modules, never the plugin barrels: these are pure field declarations and
 // must not drag a GrapesJS plugin into a path the API imports for validation.
 import { AGENDA_FIELD } from "../plugins/Agenda/agenda-field";
@@ -77,30 +77,6 @@ const paletteRule = (palette: Palette) => ({
     "--on-accent": palette.onAccent,
   },
 });
-
-/**
- * The reserved `content` source: definitions on `schema`, placeholders on the
- * single `values` record.
- *
- * Both halves are required. The schema is what the customer's form is built from;
- * the record is what renders before they have filled anything in, and without it
- * a fresh template shows blanks where the design expects words.
- */
-const contentSource = (fields: ContentFieldDef[]) => {
-  const schema: Record<string, Record<string, unknown>> = {};
-  const values: Record<string, unknown> = { id: CONTENT_RECORD_ID };
-
-  for (const field of fields) {
-    // `contentFieldToSchemaEntry`, not a local copy. This function used to hand-roll the
-    // same mapping and **omitted `fields`**, so a repeater declared through the assembler
-    // silently lost its columns — and a column name is what every per-row resolver in an
-    // agenda or a gallery is keyed on.
-    schema[field.name] = contentFieldToSchemaEntry(field);
-    if (field.default !== undefined) values[field.name] = field.default;
-  }
-
-  return { id: CONTENT_DS_ID, records: [values], schema };
-};
 
 /**
  * Build the project.
@@ -185,7 +161,7 @@ export const assembleTemplate = (input: AssembleInput): AssembledProject => ({
   styles: [paletteRule(input.palette)],
   symbols: [],
   dataSources: [
-    contentSource(withReservedFields(input.contentFields, input.sections)),
+    contentDataSource(withReservedFields(input.contentFields, input.sections)),
   ],
   pages: [
     {

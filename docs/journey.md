@@ -1099,3 +1099,32 @@ and then watched the cover fade in over it. The state moved into the markup, whi
 arrives open, which meant it needed the escape hatch the old accidental behaviour had given for free: a
 `<noscript>` reveal, so a guest whose JavaScript never runs is not stranded behind a panel whose only
 button is dead.
+
+## Category presets: what a template starts with, owned by an admin
+
+A designer creating a wedding template opened the Content Fields panel to an empty list and had to
+invent the vocabulary by hand — which mattered more than it looked, because the seeded starter blocks
+bind to `content.values.brideName` and friends, and a binding to an undeclared field resolves to empty
+**with no error anywhere**. One designer's `bride_name` was a cover block that published blank and said
+nothing about it.
+
+So each event category now carries a default field set. The obvious shape — a hardcoded catalog in the
+editor package — was rejected in favour of a `content-field-presets` collection: the hardcoded list
+seeds it once and is never re-applied, so what ships is a starting point an admin owns rather than a
+constant only a deploy can change. Rows are modelled as real Payload fields rather than one JSON blob,
+so `isValidContentFieldName` runs in the admin form; the single exception is a repeater's sample rows,
+which are N rows whose columns are defined by a sibling array and which the schema genuinely cannot
+express. A `beforeChange` hook seeds a new template's project from the row for its category, guarded to
+create-only and to an empty `data` so it can never clobber a generated project, and the panel gained an
+"Add preset fields" action that skips every name already present — the `ensureAgendaField` rule, that a
+designer who relabelled a field keeps their label.
+
+One line nearly undid all of it. The hook writes `pages: []`, because `TemplateDataSchema` requires the
+key, and the editor did `templateData?.pages || data.pages` — an empty array is truthy, so every seeded
+template would have opened with no pages at all instead of the starter page.
+
+The same change made the field dialog derive the name from the label as you type. The interesting part
+is what tracks "the designer has taken over": not react-hook-form's `dirtyFields`, which `setValue`
+also marks — so the autofill's own writes would have switched it off after the first keystroke — but a
+ref set only from the name input's own `onChange`. Clearing the box hands control back, which is the
+natural way to ask for the derivation again.

@@ -88,6 +88,17 @@ button the API now refuses.
         AND type IN ('template_purchase','block_purchase','block_pack_purchase');
       ```
 
+- [ ] **Retune the content-field presets, if the shipped vocabulary is not yours.**
+      `20260819_073940_add_content_field_presets` creates the table; the seed fills one row per
+      event category on first boot and, like `ensureSeedPlan`, **never updates an existing row**.
+      They are the fields every new template of that category is created declaring, so they are
+      the thing to edit — in `/admin/collections/content-field-presets`, reachable from a link on
+      `/admin/marketplace` — rather than a constant to redeploy. Two rules the admin form does not
+      enforce: a field `name` that no longer matches what the seeded starter blocks bind to
+      (`brideName`, `groomName`, `eventDate`, `brideParents`, `groomParents`, `quoteText`,
+      `quoteSource`) makes those blocks render blank with no error, and a repeater's
+      `defaultRows` needs **two or more** rows.
+
 - [ ] **Fix the plan copy on a live database.** `ensureSeedPlan` never modifies an existing row, so
       the reworded *"Daftarkan template & blok di marketplace"* label and the Profesional
       tagline/description reach fresh installs only. On an existing deployment, edit them in

@@ -1,6 +1,7 @@
 import { Plugin } from "@repo/editor";
 import { DEFAULT_EDITOR_PLUGINS } from "@repo/editor/components/Editor/index";
-import { PluginContentFields } from "@repo/editor/plugins";
+import { contentFieldsPlugin } from "@repo/editor/plugins";
+import { loadContentFieldPresets } from "@/components/pages/editor/content-field-presets";
 import { FieldFontPicker } from "@/components/pages/editor/fields/field-font-picker";
 import { PluginAssetManager } from "@/components/pages/editor/plugins/asset-manager";
 import { PluginBlockLibrary } from "@/components/pages/editor/plugins/block-library";
@@ -47,9 +48,15 @@ export const UNDANGON_STANDALONE_EDITOR_PLUGINS: Plugin[] = [
  * propagate anywhere, and deleting a field would orphan bindings the designer
  * placed).
  */
-export const UNDANGON_TEMPLATE_EDITOR_PLUGINS: Plugin[] = [
+/**
+ * A function of the template's category, because the Content Fields panel offers
+ * that category's admin-managed default fields — see
+ * `collections/ContentFieldPresets`. `loadContentFieldPresets` is module-level, so
+ * the only thing that varies here is the category string.
+ */
+export const templateEditorPlugins = (category?: string | null): Plugin[] => [
   ...UNDANGON_EDITOR_PLUGINS,
-  PluginContentFields,
+  contentFieldsPlugin({ category, loadPresets: loadContentFieldPresets }),
 ];
 
 export const UNDANGON_INVITATION_EDITOR_PLUGINS: Plugin[] =

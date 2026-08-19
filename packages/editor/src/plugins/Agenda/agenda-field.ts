@@ -51,15 +51,15 @@ export const AGENDA_FIELD: ContentFieldDef = {
   name: AGENDA_FIELD_NAME,
   type: "json",
   control: "repeater",
-  label: "Rangkaian acara",
-  itemLabel: "Acara",
+  label: "Schedule",
+  itemLabel: "Event",
   minItems: 1,
   fields: [
-    { name: "title", type: "string", control: "text", label: "Nama acara" },
-    { name: "startAt", type: "date", control: "datetime", label: "Mulai" },
-    { name: "endAt", type: "date", control: "datetime", label: "Selesai" },
-    { name: "place", type: "string", control: "text", label: "Lokasi" },
-    { name: "note", type: "string", control: "textarea", label: "Catatan" },
+    { name: "title", type: "string", control: "text", label: "Event name" },
+    { name: "startAt", type: "date", control: "datetime", label: "Starts" },
+    { name: "endAt", type: "date", control: "datetime", label: "Ends" },
+    { name: "place", type: "string", control: "text", label: "Place" },
+    { name: "note", type: "string", control: "textarea", label: "Note" },
   ],
   /**
    * **Two rows, not one and never zero.**

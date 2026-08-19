@@ -311,6 +311,76 @@ The Arrange dialog must **carry a repeater's `default` through** — `upsert` re
 entry, so emitting nothing there would destroy the sample rows the moment someone re-labelled the
 field. If Sample mode ever writes a second key, that trap re-arms.
 
+## Category presets — the defaults a template starts with
+
+A designer used to open the Content Fields panel to an empty list and invent the whole
+vocabulary by hand. That is not merely tedious. The starter blocks in
+`apps/api/src/seeds/blocks.ts` bind to `content.values.brideName`, `groomName`, `eventDate`,
+`brideParents`, `groomParents`, `quoteText` and `quoteSource` — and a binding to an undeclared
+field resolves to **empty with no error anywhere**, so a designer who spells it `bride_name`
+drops a seeded cover block and watches it publish blank.
+
+So each event category carries a default field set:
+
+```
+apps/api/src/seeds/content-field-presets.ts   hardcoded catalog ──seeds once──┐
+                                              (never re-applied)              ▼
+                            collection `content-field-presets`  ← admin edits in /admin
+                                             │
+                     ┌───────────────────────┴────────────────────┐
+                     ▼                                            ▼
+    Templates beforeChange (create only)              Content Fields panel
+    seeds data.dataSources[content]                   "Add preset fields ▾"
+    from the row for that category                    (skips names already present)
+```
+
+**The collection is the source of truth; the hardcoded list is only how it gets its first
+row.** `seedContentFieldPresets` is idempotent on `category` and never updates an existing
+document, so an admin's retuning survives every restart — the same contract `ensureSeedPlan`
+states for the price list. Admins edit them in Payload admin
+(`/admin/collections/content-field-presets`), reachable from a link on `/admin/marketplace`;
+there is deliberately no bespoke CRUD page, for the reason `plans` has none.
+
+Three rules worth keeping:
+
+- **Seeding a template is create-only, and only when `data` is empty.** The AI generator
+  creates templates with a full project already assembled; the hook must never clobber it.
+  It writes `pages: []` because `TemplateDataSchema` requires the key — and
+  `apps/web/.../editor.tsx` therefore tests `templateData?.pages?.length`, not truthiness,
+  or a seeded template would open with no pages instead of the starter page.
+- **The panel action never overwrites.** `addMany` skips every name already in the schema and
+  appends the rest, restamping `order` across the whole list. A designer who relabelled
+  `brideName` keeps their label; re-applying a preset can only ever fill gaps.
+- **A repeater preset needs two or more sample rows.** Zero bakes `#<id>{display:none}` into
+  the saved stylesheet; exactly one hits `rebuildChildrenFromCollection`'s early return. The
+  integration spec asserts it for every preset, as it asserts that the wedding preset stays a
+  superset of what the starter blocks bind to.
+
+The two mappers between the stored row and `ContentFieldDef` live in
+`packages/editor/src/content-fields/presets.ts` — pure, so the API and the editor panel share
+one reading of the same document. `ContentFieldPresetDoc` is a structural type rather than the
+generated one (this package cannot import `payload-types`), so drift shows up as a compile
+error at each app's call site.
+
+Labels are English, matching the editor chrome; sample values are Indonesian, because a
+`default` is invitation copy a guest reads rather than UI. An admin can change either.
+
+## Label → field name
+
+The field `name` is a strict identifier and the label is free text, so the Add-field dialog
+derives one from the other as the designer types (`contentFieldNameFromLabel`): "Bride Name"
+becomes `brideName`, and the hint under the input shows the resulting
+`content.values.brideName` live. It folds diacritics, prefixes a leading digit, and suffixes
+on collision, so it can never propose a name the submit handler is about to reject.
+
+It stops the moment the designer types in the name box — tracked in a **ref**, not
+react-hook-form's `dirtyFields`, because `setValue` marks a field dirty too and the autofill
+would switch itself off. Clearing the name box hands control back. Repeater columns work the
+same way, keyed by `useFieldArray`'s row id rather than index so removing a column does not
+hand one column's flag to its neighbour.
+
+Only while *creating*: the name is immutable afterwards (see **Identity is immutable**).
+
 ## Extending it
 
 Adding a field kind:

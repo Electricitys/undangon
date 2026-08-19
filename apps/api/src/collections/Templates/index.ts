@@ -16,6 +16,7 @@ import { TemplateListingHandler } from './endpoints/template-listing'
 import { TemplatesMarketplaceHandler } from './endpoints/templates-marketplace'
 import { TemplateMarketplaceDetailHandler } from './endpoints/template-marketplace-detail'
 import { OwnerField } from '@/fields/owner-field'
+import { seedTemplateContentFields } from './seed-content-fields'
 
 export const Templates: CollectionConfig = {
   slug: 'templates',
@@ -35,7 +36,9 @@ export const Templates: CollectionConfig = {
   },
   hooks: {
     // Quota after team resolution — see the note in `utils/quota-hooks.ts`.
-    beforeChange: [attachTeamBeforeChange, enforceTemplateQuota],
+    // The preset seed runs last: no point assembling a project for a create the
+    // quota is about to refuse.
+    beforeChange: [attachTeamBeforeChange, enforceTemplateQuota, seedTemplateContentFields],
   },
   fields: [
     {

@@ -22,6 +22,7 @@ import * as migration_20260812_124844_user_notification_prefs from './20260812_1
 import * as migration_20260814_073831_wishes_message_nullable from './20260814_073831_wishes_message_nullable';
 import * as migration_20260816_065331_invitation_cover_asset from './20260816_065331_invitation_cover_asset';
 import * as migration_20260817_005234_media_lottie_animation from './20260817_005234_media_lottie_animation';
+import * as migration_20260819_073940_add_content_field_presets from './20260819_073940_add_content_field_presets';
 
 export const migrations = [
   {
@@ -142,6 +143,11 @@ export const migrations = [
   {
     up: migration_20260817_005234_media_lottie_animation.up,
     down: migration_20260817_005234_media_lottie_animation.down,
-    name: '20260817_005234_media_lottie_animation'
+    name: '20260817_005234_media_lottie_animation',
+  },
+  {
+    up: migration_20260819_073940_add_content_field_presets.up,
+    down: migration_20260819_073940_add_content_field_presets.down,
+    name: '20260819_073940_add_content_field_presets'
   },
 ];

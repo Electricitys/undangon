@@ -17,6 +17,6 @@ export const EVENT_DATE_FIELD: ContentFieldDef = {
   name: "eventDate",
   type: "date",
   control: "datetime",
-  label: "Tanggal & waktu acara",
-  helpText: "Dipakai untuk hitungan mundur menuju hari acara.",
+  label: "Event date & time",
+  helpText: "Used for the countdown to the day itself.",
 };

@@ -1,6 +1,6 @@
 "use client";
 
-import { FC, useCallback } from "react";
+import { FC, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useCustomMutation } from "@refinedev/core";
 import { toast } from "sonner";
@@ -21,7 +21,7 @@ import { EditorSaveResult, UserEditor } from "@/components/pages/editor/editor";
 import {
   UNDANGON_BLOCK_EDITOR_PLUGINS,
   UNDANGON_INVITATION_EDITOR_PLUGINS,
-  UNDANGON_TEMPLATE_EDITOR_PLUGINS,
+  templateEditorPlugins,
 } from "@/components/pages/editor/editor-config";
 import { BlockHostContext } from "@/components/pages/editor/plugins/block-library/context";
 import type { BlockHost } from "@/components/pages/editor/plugins/block-library/types";
@@ -40,6 +40,8 @@ export type EditorRecord = {
   contentValues?: unknown;
   /** Blocks only: the stored fragment. */
   content?: unknown;
+  /** Templates only: which category's default content fields the panel offers. */
+  category?: string | null;
 };
 
 type ResourceEditorConfig = {
@@ -63,8 +65,15 @@ type ResourceEditorConfig = {
   exitPath: (id: string | number) => string;
   /** Human label used in toasts, e.g. "invitation". */
   label: string;
-  /** Plugin set for this resource — the designer/customer split in the editor. */
-  plugins: Plugin[];
+  /**
+   * Plugin set for this resource — the designer/customer split in the editor.
+   *
+   * A function of the record rather than a constant because the template editor's
+   * Content Fields panel needs the template's category, to offer that category's
+   * admin-managed default fields. Memoised at the call site so the array identity
+   * only changes when the category does.
+   */
+  plugins: (record: EditorRecord) => Plugin[];
   /**
    * Whether the customer's content answers are merged **into** the canvas — i.e.
    * whether this resource has a `contentValues` column at all.
@@ -114,7 +123,7 @@ const CONFIGS: Record<EditorResource, ResourceEditorConfig> = {
     previewPath: (slug) => `/i/${slug}/preview`,
     exitPath: (id) => `/invitations/edit/${id}`,
     label: "invitation",
-    plugins: UNDANGON_INVITATION_EDITOR_PLUGINS,
+    plugins: () => UNDANGON_INVITATION_EDITOR_PLUGINS,
     mergesContentValues: true,
     host: (record) => ({ type: "invitation", id: record.id }),
   },
@@ -128,7 +137,7 @@ const CONFIGS: Record<EditorResource, ResourceEditorConfig> = {
     previewPath: (slug) => `/t/${slug}/preview`,
     exitPath: (id) => `/templates/edit/${id}`,
     label: "template",
-    plugins: UNDANGON_TEMPLATE_EDITOR_PLUGINS,
+    plugins: (record) => templateEditorPlugins(record.category),
     host: (record) => ({ type: "template", id: record.id }),
   },
   blocks: {
@@ -139,7 +148,7 @@ const CONFIGS: Record<EditorResource, ResourceEditorConfig> = {
     // No `previewPath`: see the note on the config type.
     exitPath: (id) => `/blocks/edit/${id}`,
     label: "block",
-    plugins: UNDANGON_BLOCK_EDITOR_PLUGINS,
+    plugins: () => UNDANGON_BLOCK_EDITOR_PLUGINS,
     toProjectData: blockProjectData,
     payloadKey: "content",
     fromEditor: (result, record) => {
@@ -262,6 +271,16 @@ export const ResourceEditor: FC<ResourceEditorProps> = ({
     [config, record.id, mutateAsync],
   );
 
+  /**
+   * Stable across the editor's lifetime unless the category changes. The array is
+   * handed to GrapesJS, so a fresh identity on every render would churn the
+   * plugin set on a surface where that is expensive.
+   */
+  const plugins = useMemo(
+    () => config.plugins(record),
+    [config, record],
+  );
+
   const editor = (
     <UserEditor
       title={record.title}
@@ -273,7 +292,7 @@ export const ResourceEditor: FC<ResourceEditorProps> = ({
           ...(config.initialState && { state: config.initialState(record) }),
         } as ProjectData
       }
-      plugins={config.plugins}
+      plugins={plugins}
       contentValues={
         config.mergesContentValues
           ? (record.contentValues as Record<string, unknown> | null)
