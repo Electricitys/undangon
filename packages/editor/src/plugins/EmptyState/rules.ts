@@ -36,9 +36,16 @@ export const COLLAPSED_HEIGHT_PX = 24;
  * Tags that are empty by definition. `:empty` cannot tell these apart from a
  * container nobody has filled in yet, which is the single biggest reason the old
  * `[data-gjs-type]:empty` rule misfired.
+ *
+ * Wider than the HTML spec's own void-element list on purpose: `textarea`,
+ * `select`, `audio`, `video` and `canvas` all *can* hold markup, but none of them
+ * can hold a **component**, so an affordance inviting a drop is a lie. The
+ * wishes block's `<textarea>` is why `textarea` is here — it was getting the
+ * hairline, and the hairline's `border-radius` was flattening its `rounded-lg`.
  */
 const VOID_TAGS = new Set([
   "area",
+  "audio",
   "br",
   "canvas",
   "col",
@@ -48,8 +55,10 @@ const VOID_TAGS = new Set([
   "img",
   "input",
   "object",
+  "select",
   "source",
   "svg",
+  "textarea",
   "track",
   "video",
   "wbr",

@@ -306,6 +306,44 @@ parties in "only three ways", which was already false before this and is now cor
 
 **If `mapMode` is ever defaulted to `always`, those pages must change in the same commit.**
 
+### The empty-block affordance measures before Tailwind has compiled {#empty-state-measures-early}
+
+`COLLAPSED_ATTR` carries `min-height: 56px` and is set only for an element that measures shorter
+than 24px. The measurement is honest; its **timing** is not. The flush is one `queueMicrotask`
+(`EmptyState/grapesjs-plugin.ts`), while the Tailwind browser build is promise-chained behind an
+`await`ed compiler creation — so the flush always wins that race, and any empty element whose height
+comes from a not-yet-generated utility (`h-8`, a spacer, a hand-set `h-[12px]`) measures **0px** and
+is stamped 56px tall. Nothing re-measures afterwards.
+
+Layering cannot undo this one. [ADR 0022](./decisions/0022-an-editor-affordance-loses-the-cascade.md)
+puts the declaration below `min-h-*`, but `min-height` beats `height` in used-value maths regardless
+of cascade, so a designer's `h-8` still loses. Two related details in the same file: the plugin
+listens on `canvas:frame:load`, which `FrameView` fires *before* `renderBody` injects the stylesheet
+(`canvas:frame:load:body` is the correct hook), and on first load the wrapper view does not exist
+yet, so that handler is a no-op and the real stamping happens from `component:mount` during
+`renderBody` — earlier still.
+
+The fix is to re-measure once the frame's stylesheets settle, which is a `MutationObserver` on the
+frame `<head>` rather than a longer timeout: Tailwind rewrites its `<style>`'s `textContent` on every
+incremental rebuild, so there is no single moment to wait for. **Symptom to recognise:** a short
+empty spacer that is 56px on the canvas and correct on the published page.
+
+### An editor affordance bakes into canvas-derived thumbnails {#affordance-in-thumbnails}
+
+Both thumbnail paths screenshot the **live canvas DOM**, not the model, so anything `canvasCss`
+paints is in the render. `editor.tsx`'s `buildResult` feeds the `gjs-frame` body to `htmlToBase64`
+with no `onclone` at all, so a saved `previewImage` carries `min-height: 56px` on every empty box
+(the label itself stays at `opacity: 0`, so it does not show — the inflated height does).
+`save-block-dialog.tsx`'s `snapshotOf` does pass an `onclone`, but it strips only `gjs-selected` and
+`gjs-hovered` — and since the component is selected by construction at that moment, the
+`.gjs-selected::after` rule means a block whose root is empty can be snapshotted **with the "Drop
+into …" label and drop glyph at full opacity**.
+
+This is cosmetic and self-correcting on the next save, which is why it is here rather than fixed:
+the repair is to strip `data-srg-empty*` in both clones. It is the same class of leak the plugin's
+model-write ban exists to prevent — the DOM is simply a second way out that the publish-safety tests
+(`empty-state.test.ts`) do not cover, because they assert on `getHtml()` and `getProjectData()`.
+
 ## Guests & wishes
 
 ### The wishes rate limiter is load-bearing, not a backstop {#wishes-rate-limit}

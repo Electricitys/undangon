@@ -11,4 +11,9 @@
  *
  * Anything genuinely document-level — a font face, a reset the canvas needs and
  * the published page does not — still belongs here.
+ *
+ * Whichever file it lands in, an affordance that styles a *designer's* element
+ * must lose the cascade to them: `canvasCss` is injected unlayered, which beats
+ * `@layer utilities` regardless of specificity. See ADR 0022 and the layer block
+ * at the top of `empty-state-css.ts`.
  */

@@ -89,11 +89,17 @@ const childDefinitions = (): ComponentDefinition[] => [
      * With no `src` attribute at all a browser renders nothing — which is the
      * correct "no poster" appearance, and why `__srgSyncPoster` removes the
      * attribute rather than blanking it.
+     *
+     * That is also why it opts out of the empty-media placeholder: the
+     * `img:not([src])` rule would give a poster-less block a 64px dashed grey
+     * box, clipped under the block's own `overflow: hidden`. Layering the
+     * affordance sheet cannot fix this one, because `[data-srg-lottie-poster]`
+     * sets `width`/`height` and so nothing competes with its `min-width`.
      */
     tagName: "img",
     name: "Poster",
     selectable: false,
-    attributes: { [LOTTIE_POSTER_ATTR]: "", alt: "" },
+    attributes: { [LOTTIE_POSTER_ATTR]: "", alt: "", [EMPTY_OK_ATTR]: "" },
   },
   {
     tagName: "div",

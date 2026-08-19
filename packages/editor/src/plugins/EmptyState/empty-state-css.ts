@@ -2,6 +2,7 @@ import {
   COLLAPSED_ATTR,
   DRAGGING_ATTR,
   EMPTY_ATTR,
+  EMPTY_OK_ATTR,
   EMPTY_TEXT_ATTR,
 } from "./rules";
 
@@ -19,13 +20,18 @@ import {
  * `canvasCss` is also absent from `HEADLESS_RENDER_OPTIONS`, which is what
  * guarantees none of this can reach a published page.
  *
- * ## Four rules that keep the canvas honest
+ * ## Five rules that keep the canvas honest
  *
  * 1. **`outline`, never `border`.** A border changes the box size, so the canvas
  *    would stop matching the published page by two pixels everywhere.
- * 2. **The label is absolutely positioned**, so it contributes no layout at all.
- *    The host only gets `position: relative` — safe, because the host is empty by
- *    definition and so has no descendants whose containing block could move.
+ * 2. **The label is absolutely positioned**, so it contributes no layout at all —
+ *    but that means the host needs to be a containing block, and `position:
+ *    relative` is the only way to give it one. That declaration is **not** safe by
+ *    construction, which is what rule 5 exists to handle. An earlier version of
+ *    this docblock argued it was ("the host is empty, so it has no descendants
+ *    whose containing block could move") and that reasoning was wrong: `position`
+ *    also decides how the element is placed by *its own parent*. Forcing
+ *    `relative` onto a `position: absolute` scrim drops it into normal flow.
  * 3. **The host's `display` is never touched.** Overriding it would change how the
  *    element participates in *its own* parent — a grid item turning into a block,
  *    an inline element becoming block-level.
@@ -36,6 +42,38 @@ import {
  *    needs the hairline and does *not* need `min-height`. Splitting the two gives
  *    each element exactly what it lacks — and since `outline` takes no space, the
  *    hairline costs no layout fidelity against the published page.
+ * 5. **An affordance never outranks the designer.** See below — this is the one
+ *    that the cover block's scrim was broken by, and it is load-bearing for every
+ *    sheet on `canvasCss`. ADR 0022.
+ *
+ * ## Why half of this sheet is inside `@layer utilities`
+ *
+ * GrapesJS concatenates `canvasCss` into a single **unlayered** `<style>` in the
+ * frame body, while Tailwind's browser build emits every utility inside
+ * `@layer utilities`. Unlayered declarations beat layered ones *regardless of
+ * specificity*, so `[data-srg-empty] { position: relative }` silently outranked
+ * `.absolute` — and no selector tuning inside an unlayered sheet can lose that
+ * fight, because losing the cascade is not a specificity question.
+ *
+ * So every declaration that can collide with a designer's own moves into
+ * `utilities`, wrapped in `:where()` to strip it to zero specificity. A real
+ * utility (`.absolute`, at `(0,1,0)`) then wins on specificity, unlayered Style
+ * Manager CSS wins over both, and where nothing competes the rule still applies —
+ * which is the whole affordance, unchanged, for every element that has not been
+ * positioned or sized by hand.
+ *
+ * Reusing Tailwind's own layer name is deliberate and load-bearing. A layer's
+ * position is fixed when it is **first declared**, and this sheet races Tailwind's:
+ * a bespoke `@layer srg-affordance, theme, …` would be *appended last* — the
+ * highest priority of all — whenever Tailwind's sheet happened to register first,
+ * reintroducing exactly this bug. Restating Tailwind's four names in Tailwind's
+ * own order makes the outcome identical whichever sheet the browser sees first.
+ *
+ * It also self-heals against Tailwind's asynchronous compile: before `.absolute`
+ * has been generated there is nothing to lose to, so the element collapses for a
+ * frame and snaps back when the utility lands. A `getComputedStyle` gate in the
+ * plugin would instead read `static` during that window and stamp a permanently
+ * wrong answer.
  *
  * GrapesJS's own dashed-outline mode (`.gjs-dashed *[data-gjs-highlightable]`,
  * behind the Outline button in `TopBar/action-bar.tsx`) is left alone — it answers
@@ -51,18 +89,62 @@ const ACCENT = "#3b97e3"; // GrapesJS's own selection blue.
 const DROP_ICON =
   "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='%23787c94' stroke-width='1.5' stroke-linecap='round' stroke-dasharray='3 3'%3E%3Crect x='2.75' y='2.75' width='14.5' height='14.5' rx='2'/%3E%3C/svg%3E\")";
 
+/**
+ * A media placeholder is the element's own background, because an `<img>` is a
+ * replaced element and cannot carry a pseudo-element. `EMPTY_OK_ATTR` opts out:
+ * the Lottie poster is deliberately a bare `<img>` with no `src` at all, so that
+ * a block with no poster renders nothing rather than a broken-image glyph.
+ */
+const SRCLESS_IMG = `img:not([src]):not([${EMPTY_OK_ATTR}]), img[src=""]:not([${EMPTY_OK_ATTR}])`;
+
 export const EMPTY_STATE_CSS = `
+/*
+ * Tailwind's own layer order, restated. Not a new layer name — see the docblock.
+ */
+@layer theme, base, components, utilities;
+
+/*
+ * Everything that can collide with a designer's own declaration, at zero
+ * specificity in the lowest layer that competes. The designer always wins.
+ */
+@layer utilities {
+  :where([${EMPTY_ATTR}]) {
+    /* Only so the label below has a containing block. Rule 2. */
+    position: relative;
+    border-radius: 2px;
+  }
+
+  :where([${COLLAPSED_ATTR}]) {
+    min-height: 56px;
+  }
+
+  :where(${SRCLESS_IMG}) {
+    min-width: 64px;
+    min-height: 64px;
+    background: ${DROP_ICON} center / 24px no-repeat, rgba(120, 124, 148, 0.06);
+  }
+}
+
+/*
+ * Paint-only, and editor-owned on purpose. This stays unlayered — the same
+ * territory as GrapesJS's own \`.gjs-selected { outline: … !important }\` — so an
+ * \`outline-none\` utility cannot hide the affordance entirely. It costs no layout,
+ * so it cannot cost fidelity against the published page either.
+ */
 [${EMPTY_ATTR}] {
-  position: relative;
   outline: 1px dashed ${LINE};
   outline-offset: -1px;
-  border-radius: 2px;
 }
 
-[${COLLAPSED_ATTR}] {
-  min-height: 56px;
+${SRCLESS_IMG} {
+  outline: 1px dashed ${LINE};
+  outline-offset: -1px;
 }
 
+/*
+ * The label and the glyph. Unlayered, because a pseudo-element of ours is not
+ * something a designer's stylesheet can reach, so there is nothing to lose to.
+ */
 [${EMPTY_ATTR}]::after {
   content: attr(${EMPTY_ATTR});
   position: absolute;
@@ -136,18 +218,5 @@ body[${DRAGGING_ATTR}] [${EMPTY_ATTR}]::after {
   content: attr(${EMPTY_TEXT_ATTR});
   opacity: 0.38;
   pointer-events: none;
-}
-
-/*
- * Media with nothing to show. An <img> is a replaced element, so it cannot carry a
- * pseudo-element — the placeholder has to be the element's own background.
- */
-img:not([src]),
-img[src=""] {
-  min-width: 64px;
-  min-height: 64px;
-  outline: 1px dashed ${LINE};
-  outline-offset: -1px;
-  background: ${DROP_ICON} center / 24px no-repeat, rgba(120, 124, 148, 0.06);
 }
 `;

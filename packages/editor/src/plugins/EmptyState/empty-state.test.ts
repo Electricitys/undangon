@@ -77,9 +77,36 @@ describe("empty-state rules", () => {
       }
     });
 
+    it("leaves form controls alone, even though they can hold markup", () => {
+      // Wider than the spec's void list on purpose: these can hold *markup* but
+      // not a *component*, so a drop hint is a lie. The wishes block's
+      // `<textarea rows="3" class="… rounded-lg">` is the real case — it was
+      // getting a hairline whose `border-radius` flattened its own corners.
+      for (const tagName of ["textarea", "select", "audio", "canvas"]) {
+        const control = append(editor, { tagName });
+        expect(emptyDropTargetLabel(control), tagName).toBeNull();
+        expect(emptyTextLabel(control), tagName).toBeNull();
+      }
+    });
+
     it("leaves a component that refuses children alone", () => {
       const leaf = append(editor, { tagName: "div", droppable: false });
       expect(emptyDropTargetLabel(leaf)).toBeNull();
+    });
+
+    it("leaves a decorative scrim alone", () => {
+      // The cover block's "Background overlay": a childless `absolute inset-0`
+      // div that exists only to darken the art behind it. `droppable: false` is
+      // what keeps it quiet, and it is the shape that made the affordance
+      // visible as a bug rather than a nuisance — the sheet used to force
+      // `position: relative` onto it and drop it into normal flow.
+      const scrim = append(editor, {
+        tagName: "div",
+        name: "Background overlay",
+        droppable: false,
+        attributes: { class: "absolute inset-0 bg-black/70 pointer-events-none" },
+      });
+      expect(emptyDropTargetLabel(scrim)).toBeNull();
     });
 
     it("leaves bare text nodes alone", () => {
@@ -149,6 +176,93 @@ describe("empty-state rules", () => {
       // dashed box stacked on top of its inline placeholder.
       const text = append(editor, { type: "text", tagName: "p", content: "" });
       expect(emptyDropTargetLabel(text)).toBeNull();
+    });
+  });
+
+  /**
+   * ADR 0022. `canvasCss` is concatenated into one **unlayered** `<style>` in the
+   * canvas iframe, and unlayered declarations beat layered ones regardless of
+   * specificity — so an affordance rule silently outranked every Tailwind utility.
+   * That is how `position: relative` came to break the cover block's scrim.
+   *
+   * These are string assertions rather than DOM assertions because the cascade is
+   * not observable in node. They are still the right guard: what regressed was the
+   * *text of the stylesheet*, and each of the three declarations below is one that
+   * a designer must be able to beat.
+   */
+  describe("the affordance never outranks the designer", () => {
+    /** The declaration blocks inside `@layer utilities { … }`, as one string. */
+    const layered = (): string => {
+      const start = EMPTY_STATE_CSS.indexOf("@layer utilities {");
+      expect(start, "@layer utilities block").toBeGreaterThan(-1);
+      let depth = 0;
+      for (let i = EMPTY_STATE_CSS.indexOf("{", start); i < EMPTY_STATE_CSS.length; i += 1) {
+        if (EMPTY_STATE_CSS[i] === "{") depth += 1;
+        if (EMPTY_STATE_CSS[i] === "}") {
+          depth -= 1;
+          if (depth === 0) return EMPTY_STATE_CSS.slice(start, i + 1);
+        }
+      }
+      throw new Error("unterminated @layer utilities block");
+    };
+
+    it("restates Tailwind's layer order without inventing a layer", () => {
+      // Load-bearing. A layer's position is fixed when it is *first* declared and
+      // this sheet races Tailwind's, so a bespoke name would be appended last —
+      // the highest priority of all — whenever Tailwind registered first.
+      expect(EMPTY_STATE_CSS).toContain("@layer theme, base, components, utilities;");
+
+      const names = [...EMPTY_STATE_CSS.matchAll(/@layer ([^;{]+)[;{]/g)]
+        .flatMap((match) => match[1]!.split(","))
+        .map((name) => name.trim());
+      expect(new Set(names)).toEqual(
+        new Set(["theme", "base", "components", "utilities"]),
+      );
+    });
+
+    it("puts every layout-affecting host declaration in the layer", () => {
+      // `position` is the one that broke the cover scrim; `min-height` overrode
+      // `min-h-*`; `border-radius` flattened `rounded-*`. None may sit outside.
+      const block = layered();
+      const unlayered = EMPTY_STATE_CSS.replace(block, "");
+
+      for (const declaration of [
+        "position: relative",
+        "min-height: 56px",
+        "min-width: 64px",
+        "border-radius",
+      ]) {
+        expect(block, declaration).toContain(declaration);
+        expect(unlayered, declaration).not.toContain(declaration);
+      }
+    });
+
+    it("strips those declarations to zero specificity", () => {
+      // A utility sits at (0,1,0). Same layer, so specificity decides — and only
+      // `:where()` can put an attribute selector below a class.
+      for (const line of layered().split("\n")) {
+        if (!line.includes("{") || line.includes("@layer")) continue;
+        expect(line.trim(), line).toMatch(/^:where\(/);
+      }
+    });
+
+    it("keeps the paint-only rules unlayered so they cannot be hidden", () => {
+      // `outline` costs no layout, and an `outline-none` utility must not be able
+      // to switch the affordance off. Same territory as GrapesJS's own
+      // `.gjs-selected { outline: … !important }`.
+      expect(layered()).not.toContain("outline");
+      expect(EMPTY_STATE_CSS).toContain(`[${EMPTY_ATTR}] {\n  outline:`);
+    });
+
+    it("lets a designer opt an empty image out of the media placeholder", () => {
+      // The Lottie poster is deliberately a bare `<img>` with no `src`, and
+      // layering cannot save it: `[data-srg-lottie-poster]` sets width/height, so
+      // nothing competes with `min-width`. The escape hatch has to be in the
+      // selector itself.
+      for (const rule of EMPTY_STATE_CSS.split("}")) {
+        if (!rule.includes("img:not([src])") && !rule.includes('img[src=""]')) continue;
+        expect(rule, rule.trim()).toContain(`:not([${EMPTY_OK_ATTR}])`);
+      }
     });
   });
 

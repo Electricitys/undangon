@@ -1004,3 +1004,57 @@ the one tier whose terms are whatever was agreed.
 The knock-on was two rows now reading "Profesional" in the upgrade flow and two reading "Agency" in
 the create-team dialog, told apart only by a suffix on the far side of the row — on a paid decision.
 Both now badge the term beside the name.
+
+## 2026-08-18 · The affordance that outranked the designer
+
+The cover block's scrim broke, and the way it broke was more interesting than the break. "Background
+overlay" is a childless `div` with `absolute inset-0 bg-black/70` — it exists only to darken the
+cover art behind the greeting. Childless, so the empty-block affordance claimed it; claimed, so
+it was given `position: relative` to host the "Drop into …" label; positioned, so it left its
+containing block, `inset-0` re-resolved against itself, and a 70%-black box dropped into normal flow
+underneath the artwork.
+
+The stylesheet had argued that declaration was safe *by construction* — "the host is empty by
+definition and so has no descendants whose containing block could move." True, and beside the point:
+`position` also decides how an element is placed **by its own parent**. That comment is now the
+cautionary half of the docblock rather than its justification.
+
+The mechanism underneath was not specificity, which is why nothing about the selector could have
+fixed it. GrapesJS concatenates `canvasCss` into a single **unlayered** `<style>`; Tailwind's browser
+build emits every utility inside `@layer utilities`; and an unlayered declaration beats a layered one
+*regardless of specificity*. `[data-srg-empty]` was never competing with `.absolute` — it was
+skipping the competition. The same origin had been quietly overriding `rounded-*` with the hairline's
+`border-radius: 2px` and `min-h-*` with the collapsed helper's `min-height: 56px`; one root cause,
+three symptoms, only one of them reported.
+
+Figma, Framer and Wix don't have this problem because they never touch the element: editor chrome is
+composited in a separate overlay layer from measured rects. Elementor doesn't either, from the other
+direction — it injects a real placeholder *child*, so the container stops being empty and no property
+on it needs overriding. Rebuilding on GrapesJS's own overlay layer (`.gjs-cv-tools`) was the faithful
+port and too much machinery for this bug; reading `getComputedStyle().position` in the plugin's
+existing measure pass was the cheap one, and it loses to Tailwind's asynchronous compile — the flush
+is one `queueMicrotask` and always wins that race, so it would read `static` for an element whose
+`.absolute` had not been generated yet and stamp a permanently wrong answer.
+
+So the invariant went into the cascade instead: **an editor affordance loses to the designer, by
+construction.** Colliding declarations moved into `@layer utilities` behind `:where()`, which puts
+them below unlayered Style Manager CSS and at zero specificity against any real utility. Reusing
+Tailwind's own layer names is the load-bearing part — a bespoke `@layer srg-affordance` is appended
+*last*, the highest priority of all, whenever Tailwind's sheet happens to register first, which would
+have reintroduced the same bug intermittently and untraceably. Paint-only rules stayed unlayered:
+`outline` costs no layout, and an `outline-none` utility should not be able to switch the affordance
+off entirely.
+
+It also self-heals now. Before `.absolute` has been compiled there is nothing to lose to, so the
+scrim collapses for a frame and snaps back when the utility lands — the failure mode the JS gate
+would have made permanent.
+
+The sweep for other instances found two more and no false positives: the wishes block's `<textarea>`,
+which can hold markup but never a *component*, so `VOID_TAGS` grew to cover form controls; and the
+Lottie poster, deliberately a bare `<img>` with no `src` so a poster-less block renders nothing, which
+layering alone could not save because `[data-srg-lottie-poster]` sets `width`/`height` and so nothing
+competed with the placeholder's `min-width`. That one took the opt-out in the selector itself. The
+scrim took `droppable: false` — true independently of any affordance, visible in the Layers panel, and
+unlike `data-srg-empty-ok` it is a component prop, so it never reaches published HTML. Already-saved
+invitations keep the stale `empty` class either way, which is the real argument for fixing the
+stylesheet rather than the definitions: [ADR 0022](./decisions/0022-an-editor-affordance-loses-the-cascade.md).

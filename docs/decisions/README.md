@@ -51,3 +51,4 @@ An ADR is distinct from the other docs:
 | [0019](./0019-lottie-is-a-curated-asset-and-a-light-player.md) | Lottie is a curated asset and a light player | Accepted |
 | [0020](./0020-a-drill-in-is-a-view-lens-not-an-unlock.md) | A drill-in is a view lens, not an unlock | Accepted |
 | [0021](./0021-monthly-terms-on-manual-billing.md) | A monthly term is a second plan row, and it does not renew | Accepted |
+| [0022](./0022-an-editor-affordance-loses-the-cascade.md) | An editor affordance loses the cascade on purpose | Accepted |

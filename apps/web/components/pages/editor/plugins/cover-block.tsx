@@ -105,7 +105,7 @@ export const GjsPluginCoverBlock: Plugin = (editor) => {
               {
                 tagName: "div",
                 name: "Backdrop",
-                attributes: { class: "empty absolute inset-0 p-4" },
+                attributes: { class: "absolute inset-0 p-4" },
                 components: [
                   {
                     tagName: "div",
@@ -127,9 +127,20 @@ export const GjsPluginCoverBlock: Plugin = (editor) => {
                   {
                     tagName: "div",
                     name: "Background overlay",
+                    /**
+                     * A decorative scrim, not a container — so it must never
+                     * accept children, and saying so is also what keeps the
+                     * empty-block affordance off it (`EmptyState/rules.ts`
+                     * treats an explicit `false` as "not a drop target").
+                     *
+                     * It stays `selectable`: restyling this overlay's colour and
+                     * opacity is the normal reason to reach for it. The `empty`
+                     * class it used to carry opted out of a rule deleted in
+                     * `22756fc` and had been inert ever since.
+                     */
+                    droppable: false,
                     attributes: {
-                      class:
-                        "absolute inset-0 bg-black/70 pointer-events-none empty",
+                      class: "absolute inset-0 bg-black/70 pointer-events-none",
                     },
                   },
                 ],
