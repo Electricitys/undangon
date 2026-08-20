@@ -179,7 +179,7 @@ describe('publish endpoints', () => {
     })
 
     it('is registered at the path the web app calls', () => {
-      const endpoint = Invitations.endpoints?.find((e) => e.path === '/publish/:id')
+      const endpoint = (Invitations.endpoints || []).find((e) => e.path === '/publish/:id')
       expect(endpoint?.method).toEqual('patch')
       expect(endpoint?.handler).toBe(InvitationPublishHandler)
     })
@@ -259,7 +259,7 @@ describe('publish endpoints', () => {
     })
 
     it('is registered at the path the web app calls', () => {
-      const endpoint = Templates.endpoints?.find((e) => e.path === '/publish/:id')
+      const endpoint = (Templates.endpoints || []).find((e) => e.path === '/publish/:id')
       expect(endpoint?.method).toEqual('patch')
       expect(endpoint?.handler).toBe(TemplatePublishHandler)
     })

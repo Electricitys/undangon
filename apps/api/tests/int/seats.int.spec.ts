@@ -616,8 +616,8 @@ describe('Team seats', () => {
       name: `Bulk ${uid()}`,
       owner: a.id,
       members: [
-        { member: a.id, role: ['owner'] },
-        { member: b.id, role: ['member'] },
+        { member: a.id, role: ['owner' as const] },
+        { member: b.id, role: ['member' as const] },
       ],
     }
 
