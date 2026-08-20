@@ -49,3 +49,5 @@ test-results/
 playwright-report/
 blob-report/
 .playwright/
+# Snapshots written by the `playwright-cli` scratch tool, wherever it is run from.
+.playwright-cli/

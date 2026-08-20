@@ -12,6 +12,8 @@ import {
 import { setDrilled, setRevealed, toggleDrilled } from "../drill";
 import { useDrillState } from "./use-drill-state";
 import { useBlockLock } from "./use-block-lock";
+import { LAYER_NAME_MAX, renameLayer } from "./rename";
+import { LayerContextMenu } from "./layer-menu";
 import {
   Item,
   ItemContent,
@@ -27,6 +29,7 @@ import {
   Link2Icon,
   LockIcon,
   LockOpenIcon,
+  PencilIcon,
   SquareIcon,
   SquarePlayIcon,
   TypeIcon,
@@ -36,6 +39,7 @@ import {
   Collapsible,
   CollapsibleContent,
 } from "@repo/ui/components/ui/collapsible";
+import { Input } from "@repo/ui/components/ui/input";
 
 export declare interface LayerItemProps extends React.HTMLProps<HTMLDivElement> {
   component: Component;
@@ -58,6 +62,14 @@ export default function LayerItem({
   const { Layers } = editor;
   const layerRef = useRef<HTMLDivElement>(null);
   const [layerData, setLayerData] = useState(Layers.getLayerData(component));
+  const [renaming, setRenaming] = useState(false);
+  /**
+   * Escape has to beat the blur that follows it. Blur is the commit — that is
+   * what makes clicking away elsewhere in the panel save rather than silently
+   * discard — so cancelling means marking the pending blur as void, not racing
+   * to restore the input's value before it fires.
+   */
+  const renameCancelled = useRef(false);
   const {
     open,
     selected,
@@ -193,6 +205,33 @@ export default function LayerItem({
   };
 
   /**
+   * Rename — the one thing the Layers panel could not do, and the reason a tree
+   * of forty rows reading "Div, Div, Div" was so hard to navigate.
+   *
+   * The box opens **prefilled with the name shown on the row**, derived or not;
+   * {@link renameLayer} is what makes that safe (typing the derived name back is
+   * a reset, not an override). Commit on Enter or on blur, cancel on Escape.
+   */
+  const startRename = () => {
+    renameCancelled.current = false;
+    setRenaming(true);
+  };
+
+  const commitRename = (value: string) => {
+    setRenaming(false);
+    if (renameCancelled.current) {
+      renameCancelled.current = false;
+      return;
+    }
+    if (renameLayer(component, value)) {
+      // `layer:component` fires for `custom-name` and the subscription above
+      // would catch it; re-read anyway so the row never depends on GrapesJS
+      // re-emitting for an `unset` in order to show the cleared name.
+      setLayerData(Layers.getLayerData(component));
+    }
+  };
+
+  /**
    * Drill in: reveal the internals *and* let them be re-ordered from the panel.
    *
    * Double-click is the whole gate. A customer clicking about on the canvas
@@ -206,6 +245,41 @@ export default function LayerItem({
     if (toggleDrilled(editor, component)) {
       Layers.setLayerData(component, { open: true });
     }
+  };
+
+  /**
+   * Double-click means *the obvious thing for this row*, and the two rows differ.
+   *
+   * On a block it drills, and that is not negotiable: ADR 0020 makes the drill
+   * "a gesture nobody performs by accident" the whole reason a customer's session
+   * cannot unlock a block, and moving it to a click or a single keystroke would
+   * give that away. On everything else — the divs and headings a designer
+   * actually needs to tell apart — nothing was bound to it, and renaming is what
+   * a double-click means in every layers panel anyone has used.
+   *
+   * A block is renamed from the context menu or with F2 instead, which is why
+   * both exist.
+   */
+  const doubleClick = () => {
+    if (isBlock && layerComponents.length) return drill();
+    startRename();
+  };
+
+  /**
+   * F2 anywhere, Enter on the row you just clicked.
+   *
+   * The row is focusable (`tabIndex`) for this, which also makes the tree
+   * keyboard-reachable for the first time. Scoped to the row rather than
+   * registered as a GrapesJS keymap on purpose: a global Enter would fire while
+   * the designer is typing in the Style manager, and a global F2 would fire with
+   * the canvas focused and rename whatever the panel happened to be showing.
+   */
+  const keyDown = (event: React.KeyboardEvent) => {
+    if (renaming) return;
+    if (event.key !== "F2" && event.key !== "Enter") return;
+    event.preventDefault();
+    event.stopPropagation();
+    startRename();
   };
 
   /**
@@ -245,97 +319,163 @@ export default function LayerItem({
 
   return (
     <Collapsible open={open}>
-      <Item
-        data-active={selected}
-        data-visible={visible}
-        data-dragging={isDragging}
-        data-hover={isHovered}
-        data-inside-block={!!props.insideBlock}
-        data-drilled={drilled}
-        className={
-          "p-0 w-full flex gap-2 text-red cursor-pointer data-[active=true]:bg-accent opacity-50 data-[visible=true]:opacity-100 data-[hover=true]:bg-primary-foreground data-[hover=true]:border-accent-foreground hover:border-accent-foreground rounded-none items-stretch"
-        }
+      <LayerContextMenu
+        editor={editor}
+        component={component}
+        visible={visible}
+        drilled={drilled}
+        locked={locked}
+        onRename={startRename}
+        onToggleVisibility={toggleVisibility}
+        onDrilled={() => Layers.setLayerData(component, { open: true })}
       >
-        <ItemMedia
-          /**
-           * The "you are inside a block" band. On the gutter rather than the row,
-           * because a row background would compete with the selection highlight
-           * and Tailwind's emitted order — not this class list — would decide it.
-           */
+        <Item
+          data-active={selected}
+          data-visible={visible}
+          data-dragging={isDragging}
+          data-hover={isHovered}
           data-inside-block={!!props.insideBlock}
-          className="pl-2 data-[inside-block=true]:bg-muted/60 data-[inside-block=true]:border-l-2 data-[inside-block=true]:border-l-primary/30"
-          onClick={expand}
-          style={{ marginLeft: `${level * 10}px` }}
+          data-drilled={drilled}
+          className={
+            "p-0 w-full flex gap-2 text-red cursor-pointer data-[active=true]:bg-accent opacity-50 data-[visible=true]:opacity-100 data-[hover=true]:bg-primary-foreground data-[hover=true]:border-accent-foreground hover:border-accent-foreground rounded-none items-stretch"
+          }
         >
-          <ChevronDownIcon
-            size={14}
+          <ItemMedia
+            /**
+             * The "you are inside a block" band. On the gutter rather than the row,
+             * because a row background would compete with the selection highlight
+             * and Tailwind's emitted order — not this class list — would decide it.
+             */
+            data-inside-block={!!props.insideBlock}
+            className="pl-2 data-[inside-block=true]:bg-muted/60 data-[inside-block=true]:border-l-2 data-[inside-block=true]:border-l-primary/30"
+            onClick={expand}
+            style={{ marginLeft: `${level * 10}px` }}
+          >
+            <ChevronDownIcon
+              size={14}
+              className={cn(
+                "transition-all -rotate-90",
+                open && "rotate-0",
+                !canExpand && "opacity-0",
+              )}
+            />
+            <Icon />
+          </ItemMedia>
+          <ItemContent
+            onClick={select}
+            onDoubleClick={doubleClick}
+            onKeyDown={keyDown}
+            onMouseEnter={() => hover(true)}
+            onMouseLeave={() => hover(false)}
             className={cn(
-              "transition-all -rotate-90",
-              open && "rotate-0",
-              !canExpand && "opacity-0",
-            )}
-          />
-          <Icon />
-        </ItemMedia>
-        <ItemContent
-          onClick={select}
-          onDoubleClick={drill}
-          onMouseEnter={() => hover(true)}
-          onMouseLeave={() => hover(false)}
-          className={cn("max-w-full border-b")}
-          data-layer-item
-          ref={layerRef}
-        >
-          <div className={"flex p-1 pr-2 gap-1 items-center"}>
-            <ItemTitle className="truncate grow" style={itemStyle}>
-              {name}
-            </ItemTitle>
-            {isBlock && (
+            "max-w-full border-b outline-none",
+            // Visible on keyboard focus only: the row is focusable so F2/Enter
+            // have somewhere to land, and a ring on every click would read as a
+            // second selection state next to `data-active`.
+            "focus-visible:ring-ring/50 focus-visible:ring-2 focus-visible:ring-inset",
+          )}
+            data-layer-item
+            // Focusable so F2/Enter have somewhere to land — see `keyDown`.
+            tabIndex={0}
+            ref={layerRef}
+          >
+            <div className={"flex p-1 pr-2 gap-1 items-center"}>
+              {renaming ? (
+                <Input
+                  autoFocus
+                  defaultValue={name}
+                  maxLength={LAYER_NAME_MAX}
+                  className="h-6 grow px-1 py-0 text-xs select-text"
+                  onFocus={(event) => event.currentTarget.select()}
+                  onBlur={(event) => commitRename(event.currentTarget.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") event.currentTarget.blur();
+                    if (event.key === "Escape") {
+                      renameCancelled.current = true;
+                      event.currentTarget.blur();
+                    }
+                    // Keep Backspace, arrows and the rest away from the canvas'
+                    // keymaps — `core:component-delete` is bound to Backspace.
+                    event.stopPropagation();
+                  }}
+                  /**
+                   * The tree drags on raw pointer events from the container, and
+                   * a swipe to select text in here is indistinguishable from the
+                   * start of a re-order. Stopping them at the input is what keeps
+                   * editing a name from moving the component.
+                   */
+                  onPointerDown={(event) => event.stopPropagation()}
+                  onPointerMove={(event) => event.stopPropagation()}
+                  onPointerUp={(event) => event.stopPropagation()}
+                  onClick={(event) => event.stopPropagation()}
+                  onDoubleClick={(event) => event.stopPropagation()}
+                />
+              ) : (
+                <ItemTitle className="truncate grow" style={itemStyle}>
+                  {name}
+                </ItemTitle>
+              )}
+              {!renaming && (
+                <div
+                  data-hover={selected || hovered}
+                  className="opacity-0 data-[hover=true]:opacity-100 cursor-pointer"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    startRename();
+                  }}
+                  title="Rename layer"
+                >
+                  <PencilIcon size={14} />
+                </div>
+              )}
+              {isBlock && !renaming && (
+                <div
+                  data-hover={selected || hovered}
+                  className={cn(
+                    "data-[hover=true]:opacity-100 cursor-pointer",
+                    // An unlocked block is worth seeing without hovering; a locked
+                    // one is the default and would just be forty identical padlocks.
+                    locked ? "opacity-0" : "opacity-100",
+                  )}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    toggleLock();
+                  }}
+                  title={
+                    locked
+                      ? drilled
+                        ? "Drilled in — structure unlocks while you are inside. Click to unlock for good"
+                        : "Structure locked. Click to unlock"
+                      : "Structure unlocked. Click to lock"
+                  }
+                >
+                  {locked ? (
+                    drilled ? (
+                      // Drilled: open, but muted, because it closes again by itself.
+                      <LockOpenIcon size={14} className="opacity-50" />
+                    ) : (
+                      <LockIcon size={14} />
+                    )
+                  ) : (
+                    <LockOpenIcon size={14} />
+                  )}
+                </div>
+              )}
               <div
                 data-hover={selected || hovered}
                 className={cn(
                   "data-[hover=true]:opacity-100 cursor-pointer",
-                  // An unlocked block is worth seeing without hovering; a locked
-                  // one is the default and would just be forty identical padlocks.
-                  locked ? "opacity-0" : "opacity-100",
+                  visible ? "opacity-0" : "opacity-100",
+                  renaming && "hidden",
                 )}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  toggleLock();
-                }}
-                title={
-                  locked
-                    ? drilled
-                      ? "Drilled in — structure unlocks while you are inside. Click to unlock for good"
-                      : "Structure locked. Click to unlock"
-                    : "Structure unlocked. Click to lock"
-                }
+                onClick={toggleVisibility}
               >
-                {locked ? (
-                  drilled ? (
-                    // Drilled: open, but muted, because it closes again by itself.
-                    <LockOpenIcon size={14} className="opacity-50" />
-                  ) : (
-                    <LockIcon size={14} />
-                  )
-                ) : (
-                  <LockOpenIcon size={14} />
-                )}
+                {visible ? <EyeIcon size={14} /> : <EyeOffIcon size={14} />}
               </div>
-            )}
-            <div
-              data-hover={selected || hovered}
-              className={cn(
-                "data-[hover=true]:opacity-100 cursor-pointer",
-                visible ? "opacity-0" : "opacity-100",
-              )}
-              onClick={toggleVisibility}
-            >
-              {visible ? <EyeIcon size={14} /> : <EyeOffIcon size={14} />}
             </div>
-          </div>
-        </ItemContent>
-      </Item>
+          </ItemContent>
+        </Item>
+      </LayerContextMenu>
       <CollapsibleContent>
         {!!(open && components.length) && (
           <div className={cn("max-w-full", !open && "hidden")}>

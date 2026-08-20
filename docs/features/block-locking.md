@@ -218,6 +218,19 @@ a button that does nothing is worse than no button.
 - **The drag gate:** `packages/editor/src/plugins/Layers/layer-manager/index.tsx`
 - **The key:** `packages/editor/src/plugins/General/grapesjs-plugin.tsx` (canvas toolbar) and the
   padlock in `layer-item.tsx` (layer row)
+- **Renaming a row:** `layer-manager/rename.ts` (+ `rename.test.ts`). Unrelated to locking except
+  in one respect worth knowing before editing a row: the tree sorts on **raw pointer events from
+  its container**, so anything interactive inside a row must stop `pointerdown`/`move`/`up` at
+  itself or a swipe inside it re-orders the component. The rename input stops `keydown` too —
+  Backspace is bound to `core:component-delete`
+- **The row's context menu:** `layer-manager/layer-menu.tsx`, gated by `layer-actions.ts`
+  (+ `layer-actions.test.ts`). Two of its items are this feature's, and both defer to the code
+  above rather than reimplementing it: *Look inside* is `toggleDrilled`, and *Unlock structure*
+  resolves upward through `closestGroupBoundary` and promotes a drill exactly as the padlock does.
+  The rest of the menu is hidden or shown by `removable`/`copyable`/`draggable` — i.e. by
+  `LOCK_PROPS` — which is why a locked block's internals offer no *Duplicate*, no *Delete* and no
+  *Wrap in box*, while the block itself offers all three. **Double-click stays the drill on a
+  block**; it renames on every other row
 - **Tests:** `packages/editor/src/blocks/lock.test.ts` ·
   `packages/editor/src/plugins/Layers/drill.test.ts` (includes the `CanMoveReason` contract pin)
 

@@ -4,8 +4,7 @@ import { FC, useCallback, useEffect, useState } from "react";
 import { WithEditor } from "@grapesjs/react";
 import { ScrollArea } from "@repo/ui/components/ui/scroll-area";
 import { Button } from "@repo/ui/components/ui/button";
-import { Item, ItemActions, ItemContent } from "@repo/ui/components/ui/item";
-import { Separator } from "@repo/ui/components/ui/separator";
+import { Toggle } from "@repo/ui/components/ui/toggle";
 import {
   Empty,
   EmptyDescription,
@@ -26,25 +25,23 @@ import {
   TabsTrigger,
 } from "@repo/ui/components/ui/tabs";
 import {
-  ChevronDownIcon,
-  ChevronUpIcon,
   ClipboardListIcon,
   FlaskConicalIcon,
+  FolderTreeIcon,
   ListIcon,
-  MoreHorizontalIcon,
-  PencilIcon,
   PlusIcon,
   SparklesIcon,
-  TrashIcon,
 } from "lucide-react";
-import { ContentFieldDef, contentFieldPath } from "../../content-fields";
+import { ContentFieldDef } from "../../content-fields";
 import {
   presetFieldsFrom,
   type ContentFieldPresetDoc,
 } from "../../content-fields/presets";
 import { ContentFieldsProvider, useContentFields } from "./provider";
 import { ContentFieldDialog } from "./field-dialog";
+import { ContentFieldList } from "./field-list";
 import { SampleContentPanel } from "./sample-content";
+import { useLocalStorage } from "../../hooks/use-local-storage";
 import type { ContentFieldsPluginOptions } from "./index";
 
 export const ContentFieldsPluginContent: FC<ContentFieldsPluginOptions> = ({
@@ -69,11 +66,22 @@ const ContentFieldsPanel: FC<ContentFieldsPluginOptions> = ({
   category,
   loadPresets,
 }) => {
-  const { fields, names, upsert, addMany, remove, move } = useContentFields();
+  const { fields, names, upsert, addMany, remove, reorder } = useContentFields();
   const [editing, setEditing] = useState<ContentFieldDef | undefined>();
   const [isOpen, setIsOpen] = useState(false);
   const [mode, setMode] = useState<Mode>("fields");
   const [presets, setPresets] = useState<ContentFieldPresetDoc[] | null>(null);
+  /**
+   * Grouped or flat, in `localStorage` for the same reason the canvas width is
+   * (see `components/Editor/components/Canvas`): it is how *this* designer wants
+   * to look at the list, not a fact about the template. Saved into project data
+   * it would show up as a diff on every open and two designers would overwrite
+   * each other's view.
+   */
+  const [grouped, setGrouped] = useLocalStorage(
+    "undangon.editor.contentFields.grouped",
+    false,
+  );
 
   /**
    * Fetched once and cached, never re-fetched on the panel re-rendering: presets
@@ -165,6 +173,21 @@ const ContentFieldsPanel: FC<ContentFieldsPluginOptions> = ({
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
+            {/* A view control, not an authoring action — hence the far side. */}
+            <Toggle
+              size="sm"
+              className="ml-auto"
+              pressed={grouped}
+              onPressedChange={setGrouped}
+              aria-label="Group by section"
+              title={
+                grouped
+                  ? "Grouped by section — drag between headings to move a field"
+                  : "Group by section"
+              }
+            >
+              <FolderTreeIcon />
+            </Toggle>
           </>
         )}
       </h2>
@@ -219,74 +242,13 @@ const ContentFieldsPanel: FC<ContentFieldsPluginOptions> = ({
             )}
           </Empty>
         ) : (
-          fields.map((field, index) => (
-            <div key={field.name}>
-              <Item className="p-1 gap-2">
-                <ItemContent className="min-w-0">
-                  <div className="flex items-baseline gap-1 min-w-0">
-                    <span className="truncate text-sm">{field.label}</span>
-                    {field.required && (
-                      <span className="text-destructive text-xs" title="Required">
-                        *
-                      </span>
-                    )}
-                  </div>
-                  <div className="font-mono text-muted-foreground text-xs truncate">
-                    {contentFieldPath(field.name)}
-                  </div>
-                  <div className="text-muted-foreground text-xs">
-                    {field.control}
-                    {field.control === "repeater" &&
-                      ` · ${field.fields?.length ?? 0} ${
-                        field.fields?.length === 1 ? "column" : "columns"
-                      }`}
-                    {field.group ? ` · ${field.group}` : ""}
-                  </div>
-                </ItemContent>
-                <ItemActions>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    disabled={index === 0}
-                    onClick={() => move(field.name, -1)}
-                    title="Move up"
-                  >
-                    <ChevronUpIcon />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    disabled={index === fields.length - 1}
-                    onClick={() => move(field.name, 1)}
-                    title="Move down"
-                  >
-                    <ChevronDownIcon />
-                  </Button>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="icon-sm">
-                        <MoreHorizontalIcon className="size-5" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent>
-                      <DropdownMenuItem onClick={() => openEdit(field)}>
-                        <PencilIcon />
-                        <span>Edit</span>
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        variant="destructive"
-                        onClick={() => remove(field.name)}
-                      >
-                        <TrashIcon />
-                        <span>Delete</span>
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </ItemActions>
-              </Item>
-              <Separator />
-            </div>
-          ))
+          <ContentFieldList
+            fields={fields}
+            grouped={grouped}
+            onEdit={openEdit}
+            onRemove={remove}
+            onReorder={reorder}
+          />
         )}
       </ScrollArea>
 

@@ -235,6 +235,41 @@ tracked in [`../RISKS.md`](../RISKS.md#field-renaming), not done here.
 it and it can never leak into a headless render. Per-resource plugin sets are chosen in
 `resource-editor.tsx`'s `CONFIGS`.
 
+### Arranging the list
+
+Order is content, not decoration: it is the order of the customer's form. So the list **drags**, and
+it has two views of the same fields, toggled from the panel header (`field-list.tsx`):
+
+| View | A drag does | The row menu's arrows |
+|---|---|---|
+| **Flat** (default) | moves the field anywhere, and never touches its section | one place through the whole list |
+| **Grouped by section** | moves it — *and* re-homes it, if it lands under a different heading | one place **within its own section** |
+
+Grouped is the list the customer actually meets, through the same `groupContentFields` the customer's
+form and the Sample tab use, so the three cannot disagree. Grouped-or-flat is a `localStorage`
+preference, not project data: it is how one designer wants to look at the list, and saved it would be
+a diff on every open and a thing two designers could overwrite for each other.
+
+Three things here are load-bearing rather than stylistic:
+
+- **The write primitive is the whole list** — `reorder(placements)`, where a placement is
+  `{ name, group? }`. A cross-section drag changes order *and* section, and two commits would put a
+  half-moved field on the undo stack and re-run `syncRepeatBlocks` twice. `order` is restamped across
+  every field rather than object keys being shuffled, because key order is not a contract that
+  survives a JSON round-trip through Postgres.
+- **`group` is tri-state in `placeField`** — absent keeps the field where it lives, `null` clears it,
+  a string re-homes it. Collapsing `null` into "not given" is exactly what would make a drag into the
+  ungrouped bucket a silent no-op.
+- **The row's four actions are declared once and rendered twice** — as the `⋯` dropdown and as a
+  right-click menu (`field-menu.tsx`). Radix's dropdown and context primitives are different
+  component trees, so shared JSX is not an option and a second hand-written list would be the usual
+  drift: the copy that gets a new item, and the copy that quietly does not.
+- **The arrows are confined to a section when grouped.** One step up out of the top of a section would
+  put the field among another section's rows *without joining it*; the view would re-group it straight
+  back and the click would read as broken. At a section edge the arrow is disabled instead — dragging
+  is how you change sections. They exist at all because HTML5 drag and drop reaches neither the
+  keyboard nor a one-place nudge.
+
 **Designer, *Sample* tab** — fills those fields in with dummy content, live. See below; it is not a
 preview toy, because what is typed there is the field's shipped `default`.
 
@@ -485,6 +520,9 @@ pnpm --filter @repo/editor test    # the pure module: read/merge/strip, legacy i
 pnpm --filter api test:int         # public endpoint whitelist, invitation update endpoint
 ```
 
+For the panel itself, `/testing-editor?fixture=template` loads a seeded schema with no session,
+record or database behind it — see [`architecture.md`](../architecture.md)'s Key files.
+
 The pure modules carry the weight, because `packages/editor` has no jsdom — the React layer is kept
 thin enough to read and the rules underneath it are tested directly:
 
@@ -496,3 +534,4 @@ thin enough to read and the rules underneath it are tested directly:
 | `plugins/ContentFields/sample-values.test.ts` | what counts as empty, `default` merged without dropping sibling keys, the clearing loop the mirror design fell into, rows always a new array |
 | `plugins/ContentFields/sample-flow.test.ts` | designer types → canvas paints → default persists typed → customer's `contentValues` arrives complete |
 | `plugins/ContentFields/repeat-blocks.test.ts` | block registration, and that a sample value does not churn the Blocks panel |
+| `plugins/ContentFields/reorder.test.ts` | drop-index maths against the pre-drag list, the tri-state `group`, and an arrow returning `null` at a section edge — which is also its disabled state |

@@ -22,6 +22,7 @@ import {
   repeaterRowDefaults,
 } from "../../content-fields";
 import { syncRepeatBlocks } from "./repeat-blocks";
+import type { FieldPlacement } from "./reorder";
 import { withSchemaDefault } from "./sample-values";
 import { updateDataRecord } from "../../data-sources/update-record";
 
@@ -41,7 +42,16 @@ type ContentFieldsContextValue = {
    */
   addMany: (fields: ContentFieldDef[]) => string[];
   remove: (name: string) => void;
-  move: (name: string, direction: -1 | 1) => void;
+  /**
+   * The whole list, in its new order — the only write that changes arrangement.
+   *
+   * Takes the list rather than a "move this one" instruction because a drag can
+   * re-order *and* re-home in a single gesture, and because the panel already
+   * knows the order it is showing: grouped, the displayed sequence is not the
+   * stored one, and a primitive that only knew "up" or "down" could not say what
+   * the designer just did. See {@link FieldPlacement}.
+   */
+  reorder: (placements: FieldPlacement[]) => void;
   /** The reserved `values` record, created if absent. Sample mode writes here. */
   contentRecord: () => DataRecord | null;
   /**
@@ -169,26 +179,29 @@ export const ContentFieldsProvider: FC<PropsWithChildren> = ({ children }) => {
    * Reordering rewrites every field's `order` rather than shuffling object keys,
    * because key order is not a contract we should rely on across a JSON
    * round-trip through Postgres.
+   *
+   * `group` is written from the placement in the same pass, so a drag that
+   * carries a field under another heading lands as one commit — one undo step,
+   * and one `syncRepeatBlocks` run. It is written **only when non-empty**, the
+   * same convention `contentFieldToSchemaEntry` follows, so re-homing a field to
+   * "no section" deletes the key rather than storing `""`.
+   *
+   * A name that is not in the schema is skipped, not created: the panel is
+   * rendering what it last read, and a field deleted from another surface in
+   * between must stay deleted.
    */
-  const move = useCallback(
-    (name: string, direction: -1 | 1) => {
-      const ordered = [...fields];
-      const from = ordered.findIndex((f) => f.name === name);
-      const to = from + direction;
-      if (from < 0 || to < 0 || to >= ordered.length) return;
-
-      [ordered[from], ordered[to]] = [ordered[to]!, ordered[from]!];
-
+  const reorder = useCallback(
+    (placements: FieldPlacement[]) => {
       const schema = rawSchema();
-      ordered.forEach((field, index) => {
-        const entry = schema[field.name];
-        if (entry && typeof entry === "object") {
-          schema[field.name] = { ...(entry as object), order: index };
-        }
+      placements.forEach(({ name, group }, index) => {
+        const entry = schema[name];
+        if (!entry || typeof entry !== "object") return;
+        const { group: _previous, ...rest } = entry as Record<string, unknown>;
+        schema[name] = { ...rest, ...(group && { group }), order: index };
       });
       commit(schema);
     },
-    [commit, fields, rawSchema],
+    [commit, rawSchema],
   );
 
   /** The single reserved record, created on demand. */
@@ -283,11 +296,11 @@ export const ContentFieldsProvider: FC<PropsWithChildren> = ({ children }) => {
       upsert,
       addMany,
       remove,
-      move,
+      reorder,
       contentRecord,
       setSampleValue,
     }),
-    [fields, upsert, addMany, remove, move, contentRecord, setSampleValue],
+    [fields, upsert, addMany, remove, reorder, contentRecord, setSampleValue],
   );
 
   return (

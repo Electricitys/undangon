@@ -1445,3 +1445,105 @@ is deferred; but one option in it is already closed off. Centring must not use
 with `animation-fill-mode: both`, so an animated centred element would sit half its own width off
 centre forever. `left: 0; right: 0; margin-inline: auto` does the same job and collides with
 nothing.
+
+## 2026-08-20 · Naming what you built, and sorting what you asked for
+
+Two panels had the same shape of gap: they showed you a list you could not arrange in the way you
+actually think about it.
+
+**The Layers tree could not be renamed.** GrapesJS' `getName()` walks `custom-name` → `name` → tag →
+type, and only the *first* of those is authorable — `Layers.setName` writes it, and nothing in the
+panel ever called that. So a hand-built cover read *Div, Div, Div, Image, Div*, and the only way to
+tell two of them apart was to click each one and watch the canvas. Now the row carries a pencil, and
+the box opens **prefilled with the name already shown**, derived or not.
+
+That prefill is why `renameLayer` is a function rather than a call site. Typing the derived name back
+is treated as a **reset**, not an override — otherwise opening the box on "Cover" and pressing Enter
+would freeze the string "Cover" into the document, and it would go on saying "Cover" after the
+component's type changed underneath it. Clearing the box is the same reset, and it `unset`s rather
+than writing `""`, because `custom-name` is not one of `Component`'s defaults: `avoidDefaults` cannot
+strip an empty one, so it would ride into `invitations.data` and — through `serializeBlock` — into
+every block sold on the marketplace, one dead key per node anyone ever opened the box on.
+
+One thing does not work, and is written down rather than implied away: **Cmd+Z does not take a name
+back**. GrapesJS' undo restores a component by `set`-ing its previous attributes and never unsets, so
+an attribute that did not exist before the change cannot be removed again. The inverse gesture is the
+box itself — clearing it reaches the same end state — and that is what the docstring says.
+
+The other half was keeping the rename out of the drag machinery. The tree sorts on raw pointer events
+from its container, and a swipe to select text in an input is indistinguishable from the start of a
+re-order; the input stops `pointerdown`/`move`/`up` at itself, and `keydown` too, since Backspace is
+bound to `core:component-delete`. Escape marks the pending blur void rather than racing to restore
+the input's value, because blur *is* the commit — that is what makes clicking away elsewhere in the
+panel save instead of silently discarding.
+
+**Content Fields could only be re-ordered one click at a time.** Field order is the order of the
+customer's form, so arranging it is real authoring work, and it was two arrow buttons per row. It now
+drags — and has a second view, because the list a designer arranges and the list a customer *meets*
+were not the same list: grouped by `field.group`, through the same `groupContentFields` the customer's
+form and the Sample tab already share.
+
+Grouping made the drag worth more than a re-order. A drag between two headings **re-homes** the field,
+so sorting the form and sorting it into sections became one gesture — which is why the provider's
+write primitive is the whole list (`reorder(placements)`) rather than "move this one up": order and
+`group` land in a single commit, one undo step, one `syncRepeatBlocks` run. `group` is tri-state in
+`placeField` for a reason a two-state version cannot express — *absent* keeps the field where it
+lives, `null` clears it — and squashing them would make a drag into the ungrouped bucket a silent
+no-op.
+
+The arrows stayed, in the row menu, because HTML5 drag and drop reaches neither the keyboard nor a
+one-place nudge. Grouped, they are confined to the field's own section: one step up out of the top of
+a section would drop a field among another section's rows *without joining it*, the view would
+re-group it straight back, and the click would read as broken. At a section edge the arrow is simply
+disabled, which is honest — the drag is how you change sections. Grouped-or-flat is a `localStorage`
+preference, for the reason the canvas width is: it is how one designer wants to look at the list, not
+a fact about the template.
+
+## 2026-08-20 · A right-click that offers only what will work
+
+The rename box shipped with one way in — a pencil that appears on hover — and that is the wrong
+number for a gesture this common. Double-click is what every layers panel in the world binds it to,
+Enter is what a keyboard reaches for, and a right-click is where anyone looks for *everything else*.
+So: three ways in, and a context menu holding the actions that were previously scattered across a
+canvas toolbar, two hover icons and a double-click.
+
+**Double-click had to be split, and the split is the interesting part.** On a block it drills, and
+that is not up for negotiation: [ADR 0020](./decisions/0020-a-drill-in-is-a-view-lens-not-an-unlock.md)
+makes the drill "a gesture nobody performs by accident" the entire reason a customer's session cannot
+unlock a block, so moving it to a single click — or letting rename steal it — would give that away.
+On everything else, the divs and headings a designer actually needs to tell apart, nothing was bound
+to it. A block is renamed with F2 or from the menu instead, which is the second reason both exist.
+F2 and Enter are bound **on the row**, not as GrapesJS keymaps: a global Enter fires while someone is
+typing in the Style manager, and a global F2 fires with the canvas focused and renames whatever the
+panel happens to be showing. Making the row focusable for that also made the tree keyboard-reachable
+for the first time.
+
+**The menu's whole design is which items it does not show.** `layerActions` reads the same
+`removable` / `copyable` / `draggable` flags GrapesJS' own toolbar consults and `LOCK_PROPS` writes,
+so a repeat's template item is never offered *Delete* — the one deletion that is unrecoverable
+([ADR 0014](./decisions/0014-a-repeat-template-item-is-never-unlockable.md)) — a locked block's
+internals get no *Duplicate* and no *Wrap in box*, and the page wrapper gets none of the four. The
+alternative is an item that logs a warning and does nothing, which the toolbar rule already rejected:
+*a button that does nothing is worse than no button*. Reading the flags rather than re-deriving them
+is what makes a block bought locked from the marketplace answer correctly without this file knowing
+the marketplace exists. Two things follow the toolbar exactly: *Unlock structure* resolves **upward**,
+so right-clicking the heading you have just found you cannot move offers the key to the block holding
+it; and opening the menu **selects the row**, because `tlb-clone` is `core:copy` + `core:paste` and
+both read the selection — a menu that skipped that would duplicate whatever was selected before.
+
+**Radix taught us two small things.** The items live in their own component inside
+`ContextMenuContent`, which Radix mounts only while the menu is open — so `layerActions` is asked at
+open time rather than answering from whenever the row last rendered, and `Components.canMove` is not
+run forty times to draw a panel nobody has right-clicked. And a trigger cannot sit on the row itself:
+`Item` spreads incoming props *after* its own `data-slot="item"`, so `asChild` on it silently renames
+the slot to `context-menu-trigger` and takes the row out of range of any `[data-slot=item]` selector
+written later. Nothing styles that slot today, which is exactly why it would have been found the hard
+way. A `display: contents` wrapper takes the trigger instead, and in the Content Fields list the
+draggable wrapper already there does the same job.
+
+Content Fields got the same right-click, and its four actions are now **declared once and rendered
+twice** — as the row's `⋯` menu and as its context menu. Radix's dropdown and context primitives are
+different component trees, so shared JSX is not available and two hand-written copies is the drift
+this repo keeps warning about: the one that gets a new item, and the one that quietly does not. A
+plain array of `{ label, icon, disabled, run }` is rendered by both, and `stepField` returning `null`
+is still both "there is nowhere to go" and the arrow's disabled state.
