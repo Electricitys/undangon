@@ -26,6 +26,8 @@ type Node = {
   type?: string;
   provider?: string;
   src?: unknown;
+  muted?: unknown;
+  autoplay?: unknown;
   attributes?: Record<string, unknown>;
 };
 
@@ -192,5 +194,123 @@ describe("normalizeVideoSrc", () => {
     expect(repaired).toContain("<video");
     expect(repaired).toContain(CLIP);
     expect(repaired).not.toContain("youtube");
+  });
+});
+
+/**
+ * The second repair: `autoplay` with no `muted`.
+ *
+ * Reported against a real template — a full-bleed background video with Autoplay
+ * ticked that never played. `MEDIA_MODE_PRESET.video` would have set `muted`, but
+ * it runs only when a designer *switches* the "Plays as" mode and `video` is the
+ * default, so anyone who accepted the default and ticked Autoplay by hand saved
+ * exactly this shape.
+ */
+describe("normalizeVideoSrc — autoplay implies muted", () => {
+  it("mutes a self-hosted video that autoplays", () => {
+    const node = repair({ type: "video", src: CLIP, autoplay: true });
+
+    expect(node).toMatchObject({ autoplay: true, muted: true });
+  });
+
+  /**
+   * `false` and absent mean the same thing: `avoidDefaults: true` strips a prop
+   * equal to its default on save, and core's default for `muted` is `false`.
+   */
+  it("mutes one that stored muted: false explicitly", () => {
+    expect(repair({ type: "video", src: CLIP, autoplay: true, muted: false }))
+      .toMatchObject({ muted: true });
+  });
+
+  /** An embed reads `muted` too — `getYoutubeSrc` turns it into `&mute=1`. */
+  it("mutes an embed that autoplays", () => {
+    expect(repair({ type: "video", provider: "ytnc", videoId: "abc", autoplay: true }))
+      .toMatchObject({ muted: true });
+  });
+
+  it("leaves a video that does not autoplay alone", () => {
+    const data = project({ type: "video", src: CLIP, controls: true });
+    expect(normalizeVideoSrc(data)).toBe(data);
+  });
+
+  it("leaves an already-muted autoplaying video alone", () => {
+    const data = project({ type: "video", src: CLIP, autoplay: true, muted: true });
+    expect(normalizeVideoSrc(data)).toBe(data);
+  });
+
+  /**
+   * The two repairs are independent — this node needs the second and not the
+   * first, which is the case that would have been missed had `needsRepair` kept
+   * testing only for `attributes.src`. Without agreement between the scan and the
+   * mutation, `normalizeVideoSrc` returns its input untouched and the repair
+   * silently never runs.
+   */
+  it("runs even when there is no stale src attribute to repair", () => {
+    const data = project({ type: "video", src: CLIP, autoplay: true });
+    expect(normalizeVideoSrc(data)).not.toBe(data);
+  });
+
+  it("applies both repairs to one node", () => {
+    const node = repair({
+      type: "video",
+      provider: "so",
+      src: CLIP,
+      autoplay: true,
+      attributes: { src: YTNC },
+    });
+
+    expect(node.src).toBe(CLIP);
+    expect(node.attributes).not.toHaveProperty("src");
+    expect(node.muted).toBe(true);
+  });
+
+  it("is idempotent", () => {
+    const once = normalizeVideoSrc(project({ type: "video", src: CLIP, autoplay: true }));
+    expect(normalizeVideoSrc(once)).toBe(once);
+  });
+
+  /**
+   * The reported bug, end to end: the node exactly as it is stored in
+   * `templates.data` for `romeo-and-juliet-09_ie`, rendered before and after.
+   *
+   * The `before` half is the point — `autoplay` alone is what shipped, and it is
+   * inert. A test that only asserted the repaired output would pass just as well
+   * if the repair did nothing and the browser were at fault.
+   */
+  it("makes the reported template's background video playable", () => {
+    const stored = {
+      type: "video",
+      rel: 0,
+      modestbranding: 1,
+      src: "/api/media/file/hansen-kezia-720-_XMog0Uz8QSF.mp4",
+      loop: true,
+      autoplay: true,
+      controls: false,
+      sources: [],
+      classes: ["w-full", "h-full", "object-cover"],
+      attributes: { id: "iitih", allowfullscreen: "allowfullscreen" },
+    };
+
+    const render = (data: object): string => {
+      const editor: Editor = grapesjs.init({
+        headless: true,
+        ...HEADLESS_RENDER_OPTIONS,
+        projectData: data,
+        plugins: [GjsPluginVideoEmbed],
+      } as never);
+      return editor.getHtml({ asDocument: false, tag: "div", keepInlineStyle: true });
+    };
+
+    // Unrepaired: `autoplay` with nothing to make it legal.
+    const before = render(project(stored));
+    expect(before).toContain("autoplay");
+    expect(before).not.toMatch(/\smuted/);
+
+    const after = render(normalizeVideoSrc(project(stored)));
+    expect(after).toContain("autoplay");
+    expect(after).toMatch(/\smuted/);
+    expect(after).toContain("playsinline");
+    // Meaningless on a `<video>`, and core seeds it on every one.
+    expect(after).not.toContain("allowfullscreen");
   });
 });

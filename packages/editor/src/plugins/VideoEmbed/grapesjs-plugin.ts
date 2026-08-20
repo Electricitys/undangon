@@ -35,6 +35,25 @@ const EMBED_URL_BUILDER = {
 
 type EmbedProvider = keyof typeof EMBED_URL_BUILDER;
 
+/**
+ * The permissions an embed frame is handed, and no more.
+ *
+ * `getYoutubeSrc`/`getVimeoSrc` write `&autoplay=1&mute=1` into the URL and that
+ * part has always worked — but Chrome's default allowlist for the `autoplay`
+ * permission is `self`, so a **cross-origin** frame cannot autoplay unless the
+ * page delegates it here. No `Permissions-Policy` header exists anywhere in the
+ * app either, so without this the URL parameter is simply inert and a designer
+ * who ticks Autoplay on a YouTube video gets a still frame.
+ *
+ * `fullscreen` mirrors the `allowfullscreen` core already seeds; the modern
+ * attribute supersedes it and both are harmless together.
+ *
+ * **Deliberately minimal.** This is a capability handed to a third party that
+ * `RISKS.md#owner-placed-embeds` already flags for talking to Google directly —
+ * `encrypted-media`, `camera`, `microphone` and the rest have no business here.
+ */
+const EMBED_ALLOW = "autoplay; fullscreen";
+
 /** A `video` model, plus the URL builders GrapesJS puts on its prototype. */
 type VideoComponent = Component & Partial<Record<
   (typeof EMBED_URL_BUILDER)[EmbedProvider],
@@ -118,6 +137,7 @@ const SELF_HOSTED = "so";
 type MediaModel = Component & {
   __srgSyncMediaVisibility(): void;
   __srgApplyMediaPreset(): void;
+  __srgMuteForAutoplay(): void;
 };
 
 /**
@@ -153,6 +173,8 @@ export const GjsPluginVideoEmbed: GjsPlugin = (editor) => {
   const videoType = editor.Components.getType("video");
   const baseGetSourceTraits = videoType?.model?.prototype
     ?.getSourceTraits as undefined | (() => unknown[]);
+  const baseGetAttrToHTML = videoType?.model?.prototype
+    ?.getAttrToHTML as undefined | (() => Record<string, unknown>);
 
   /**
    * `ComponentView`'s own methods, reached through the `default` type — that type's
@@ -232,6 +254,7 @@ export const GjsPluginVideoEmbed: GjsPlugin = (editor) => {
 
       init(this: MediaModel) {
         this.on(`change:${MEDIA_MODE_PROP}`, this.__srgApplyMediaPreset);
+        this.on("change:autoplay", this.__srgMuteForAutoplay);
         // Visibility only — see `media-vocabulary.ts` for why the playback
         // traits are deliberately not re-derived here.
         this.__srgSyncMediaVisibility();
@@ -263,6 +286,72 @@ export const GjsPluginVideoEmbed: GjsPlugin = (editor) => {
         this.__srgSyncMediaVisibility();
         if (this.get("provider") !== SELF_HOSTED) return;
         this.set(MEDIA_MODE_PRESET[toMediaMode(this.get(MEDIA_MODE_PROP))]);
+      },
+
+      /**
+       * The two attributes a self-hosted video needs and core never writes.
+       *
+       * - **`playsinline`.** Without it iOS Safari refuses *inline* playback and
+       *   takes over the screen instead, so a background loop simply does not
+       *   run on an iPhone even when it is muted. It is not a trait: there is no
+       *   invitation that wants the fullscreen takeover, and a designer has no
+       *   way to know the attribute exists. A boolean `true` is what core's
+       *   `__attrToString` turns into the bare attribute name.
+       * - **`allowfullscreen` removed.** Core seeds it on every `ComponentVideo`
+       *   for the benefit of an embed `<iframe>`; on a `<video>` element it does
+       *   nothing at all, and it has been shipping on every self-hosted node.
+       *   Dropped for `so` only — it is load-bearing on the other three
+       *   providers, whose branch is left exactly as core wrote it.
+       */
+      getAttrToHTML(this: Component) {
+        const attr = (baseGetAttrToHTML?.call(this) ?? {}) as Record<
+          string,
+          unknown
+        >;
+        if (this.get("provider") !== SELF_HOSTED) return attr;
+
+        delete attr.allowfullscreen;
+        attr.playsinline = true;
+        return attr;
+      },
+
+      /**
+       * `autoplay` and `muted` are one setting, not two.
+       *
+       * Every browser refuses to autoplay audible media without a user gesture,
+       * so `<video autoplay>` on its own does nothing at all — which is exactly
+       * what a designer reported: Autoplay ticked, and a silent still frame on
+       * the published page.
+       *
+       * `MEDIA_MODE_PRESET.video` already says `muted: true`, and the trait even
+       * labels that mode *"Video (muted loop)"*. But the preset only runs when a
+       * designer **switches** the mode (`media-vocabulary.ts` argues, correctly,
+       * against re-deriving it on load), and `video` is the *default* mode — so
+       * anyone who accepted the default and ticked Autoplay by hand never went
+       * through it. The panel claimed a muted loop while the model was unmuted,
+       * and the browser sided with the model.
+       *
+       * Set on the **model** rather than derived in `getAttrToHTML` so the panel,
+       * the canvas and the published page give one answer. Deriving it at
+       * serialization would leave the Muted checkbox showing off while the page
+       * shipped muted, which is the split ADR 0026 exists to forbid.
+       *
+       * **Every provider, not just `so`.** The coupling is the browser's, so it
+       * holds wherever the video comes from — only its spelling changes.
+       * `getYoutubeSrc` writes `&mute=1` and `getVimeoSrc` `&muted=1`, and both
+       * read the same `muted` prop, so an embed with `autoplay: true` and
+       * `muted: false` published `?&autoplay=1` with no mute parameter and
+       * YouTube refused it exactly as a `<video>` would. `resolveEmbedSrc`
+       * already listens to `component:update:muted`, so the URL re-resolves from
+       * this write with nothing further to wire.
+       *
+       * **One direction only.** Turning autoplay off leaves `muted` alone: the
+       * choice is the designer's again the moment the impossible combination is
+       * gone, and forcing it back would undo an edit they can see.
+       */
+      __srgMuteForAutoplay(this: MediaModel) {
+        if (!this.get("autoplay") || this.get("muted")) return;
+        this.set("muted" as never, true as never);
       },
     },
 
@@ -476,6 +565,19 @@ export const GjsPluginVideoEmbed: GjsPlugin = (editor) => {
     const provider = component.get("provider") as string | undefined;
     const builderName = EMBED_URL_BUILDER[provider as EmbedProvider];
     if (!builderName) return;
+
+    // Here rather than in the block definition, so it also reaches a video whose
+    // provider was switched to an embed after it was created — the same reason
+    // the URL itself is resolved here.
+    //
+    // Read fresh: `removeAttributes` above replaces the whole attributes object,
+    // so `attrs` is a stale reference by now.
+    const current = component.get("attributes") as
+      | Record<string, unknown>
+      | undefined;
+    if (current?.allow !== EMBED_ALLOW) {
+      component.addAttributes({ allow: EMBED_ALLOW });
+    }
 
     const builder = (component as VideoComponent)[builderName];
     if (typeof builder !== "function") return;

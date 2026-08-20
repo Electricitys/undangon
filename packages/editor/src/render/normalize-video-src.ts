@@ -43,6 +43,19 @@
  *   database migration unnecessary.
  *
  * Idempotent by construction: once the attribute is gone there is nothing to match.
+ *
+ * ## Two repairs, one module
+ *
+ * The file is named for the first one and now carries a second: **`autoplay`
+ * without `muted`**. They are different bugs, but they are the same *kind* of
+ * bug and they share everything that makes this module what it is — one walk over
+ * the component trees, the two call sites, and above all the constraint that they
+ * must run before `grapesjs.init`. Splitting them would mean a second walk over
+ * the same three trees to no end.
+ *
+ * The name is left alone deliberately: [ADR 0026](../../../../docs/decisions/0026-the-canvas-element-is-the-published-element.md)
+ * names this file, and an ADR is immutable — a rename would leave the record
+ * pointing at nothing.
  */
 
 /**
@@ -88,53 +101,106 @@ const isEmbedUrl = (value: unknown): boolean =>
  *    is hand-authored or generated JSON (`video` is on the renderable allowlist),
  *    so promote it.
  */
-export const repairVideoNode = (node: Node): boolean => {
-  if (node.type !== "video") return false;
+/**
+ * `provider` is absent whenever it equals core's default, which **is** `so` — so
+ * absent means self-hosted, not "unknown".
+ */
+const isSelfHosted = (node: Node): boolean =>
+  (typeof node.provider === "string" ? node.provider : SELF_HOSTED) ===
+  SELF_HOSTED;
 
-  const attributes = isRecord(node.attributes) ? node.attributes : undefined;
-  if (!attributes || !("src" in attributes)) return false;
+/** Repair 1 applies: a source is sitting on the attribute. */
+const hasStaleSrcAttribute = (node: Node): boolean =>
+  isRecord(node.attributes) && "src" in node.attributes;
 
+/**
+ * Repair 2 applies: `autoplay` with no `muted`, which no browser will play.
+ *
+ * `!node.muted` covers both an explicit `false` and an absent key, and they do
+ * mean the same thing here — `avoidDefaults: true` strips a prop equal to its
+ * default on save, and core's default for `muted` is `false`.
+ *
+ * Not gated on the provider. A `<video>` needs the `muted` attribute and an
+ * embed needs `&mute=1` in its URL, but both are derived from this one prop —
+ * and for an embed the URL is rebuilt from the props at load, so setting it here
+ * is enough to fix a stored YouTube video too.
+ */
+const needsMuteForAutoplay = (node: Node): boolean =>
+  !!node.autoplay && !node.muted;
+
+/** Repair 1, in place. Only ever called when {@link hasStaleSrcAttribute}. */
+const repairSrc = (node: Node): void => {
+  const attributes = node.attributes as Node;
   const attrSrc = attributes.src;
   const prop = node.src;
 
   // 1. A binding always wins.
   if (isRecord(prop)) {
     delete attributes.src;
-    return true;
+    return;
   }
 
-  // 2. An embed provider. `provider` is absent when it equals core's default,
-  // which is `so` — so absent means self-hosted, not "unknown".
-  const provider = typeof node.provider === "string" ? node.provider : SELF_HOSTED;
-  if (provider !== SELF_HOSTED) {
+  // 2. An embed provider.
+  if (!isSelfHosted(node)) {
     node.src = attrSrc;
     delete attributes.src;
-    return true;
+    return;
   }
 
   // 3. Self-hosted, and the prop holds the picked file.
   if (typeof prop === "string" && prop) {
     delete attributes.src;
-    return true;
+    return;
   }
 
   // 4. Self-hosted with an empty prop.
   if (isEmbedUrl(attrSrc)) {
     delete attributes.src;
     delete node.src;
-    return true;
+    return;
   }
 
   node.src = attrSrc;
   delete attributes.src;
-  return true;
 };
 
-/** The read-only half of {@link repairVideoNode}: does this node need work? */
+export const repairVideoNode = (node: Node): boolean => {
+  if (node.type !== "video") return false;
+
+  let changed = false;
+
+  if (hasStaleSrcAttribute(node)) {
+    repairSrc(node);
+    changed = true;
+  }
+
+  /**
+   * The second repair, and independent of the first — a node can need this one
+   * with a perfectly clean `src`, which is exactly the case that was reported.
+   *
+   * `MEDIA_MODE_PRESET.video` would have set `muted`, but it runs only when a
+   * designer *switches* the "Plays as" mode, and `video` is the default mode. So
+   * anyone who accepted the default and ticked Autoplay by hand saved
+   * `autoplay: true` with no `muted`, and every browser refuses to autoplay
+   * audible media. `__srgMuteForAutoplay` stops new documents reaching that
+   * state; this is for the ones already stored in it.
+   */
+  if (needsMuteForAutoplay(node)) {
+    node.muted = true;
+    changed = true;
+  }
+
+  return changed;
+};
+
+/**
+ * The read-only half of {@link repairVideoNode}, and it **must** stay in step
+ * with it: `normalizeVideoSrc` scans with this before it clones, so a rule this
+ * does not recognise is a rule that silently never runs.
+ */
 const needsRepair = (node: Node): boolean =>
   node.type === "video" &&
-  isRecord(node.attributes) &&
-  "src" in (node.attributes as Node);
+  (hasStaleSrcAttribute(node) || needsMuteForAutoplay(node));
 
 /** Depth-first over a component tree. `mutate: false` only reports. */
 const walk = (node: unknown, mutate: boolean): boolean => {

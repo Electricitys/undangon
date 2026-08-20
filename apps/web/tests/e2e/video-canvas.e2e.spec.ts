@@ -166,14 +166,15 @@ test.describe("The video block on the canvas", () => {
     });
     await page.getByRole("button", { name: "Properties" }).click();
 
-    // `video` → `iframe`: the tag changes, so the element is replaced.
-    await choose("Youtube");
-    await expect(canvas(page).locator('video[data-gjs-type="video"]')).toHaveCount(
-      0,
-      { timeout: 20_000 },
-    );
+    // `video` → `iframe`: the tag changes, so the element is replaced. Scoped to
+    // the *selected* node — the fixture carries more than one self-hosted video,
+    // and a global count would assert something about the others too.
     const selected = canvas(page).locator('[data-gjs-type="video"].gjs-selected');
-    await expect(selected).toHaveCount(1);
+    await choose("Youtube");
+    await expect(selected).toHaveCount(1, { timeout: 20_000 });
+    await expect(
+      canvas(page).locator('video[data-gjs-type="video"].gjs-selected'),
+    ).toHaveCount(0);
     // The replacement kept the designer's classes and the selection, and resolved
     // its own URL — none of which survive a naive `el.outerHTML` swap.
     await expect(selected).toHaveClass(/aspect-video/);
@@ -191,7 +192,52 @@ test.describe("The video block on the canvas", () => {
     await expect(
       canvas(page).locator('video[data-gjs-type="video"].gjs-selected'),
     ).toHaveCount(1, { timeout: 20_000 });
+    await expect(
+      canvas(page).locator('iframe[data-gjs-type="video"].gjs-selected'),
+    ).toHaveCount(0);
 
     expect(errors).toEqual([]);
+  });
+
+  /**
+   * The panel has to tell the truth about why a video plays.
+   *
+   * `MEDIA_MODE_PRESET.video` labels the default mode *"Video (muted loop)"* but
+   * only applies when a designer **switches** the mode, so accepting the default
+   * and ticking Autoplay by hand left `muted` off — the panel claimed a muted loop
+   * while the browser refused to play an unmuted one. `__srgMuteForAutoplay`
+   * couples the two props, and because it writes the *model* the checkbox moves
+   * where the designer can see it, rather than the page quietly shipping something
+   * the panel denies.
+   */
+  test("ticks Muted when the designer ticks Autoplay", async ({ page }) => {
+    await openEditor(page);
+
+    await canvas(page).locator('video[data-gjs-type="video"]').first().click({
+      force: true,
+    });
+    await page.getByRole("button", { name: "Properties" }).click();
+
+    // `switch`, not `checkbox` — `TraitPropertyField` renders a Radix Switch, so
+    // `check()`/`uncheck()` do not apply and `toBeChecked` reads `aria-checked`.
+    const properties = page.getByRole("region", { name: "Properties" });
+    const autoplay = properties.getByRole("switch", { name: "Autoplay" });
+    const muted = properties.getByRole("switch", { name: "Muted" });
+    await expect(autoplay).toBeVisible({ timeout: 20_000 });
+    await expect(muted).not.toBeChecked();
+
+    await autoplay.click();
+    await expect(muted).toBeChecked({ timeout: 10_000 });
+
+    // The canvas element follows the model, so it is genuinely playable now.
+    await expect(
+      canvas(page).locator('video[data-gjs-type="video"]').first(),
+    ).toHaveJSProperty("muted", true);
+
+    // One direction only: the choice is the designer's again once the impossible
+    // combination is gone.
+    await autoplay.click();
+    await expect(autoplay).not.toBeChecked();
+    await expect(muted).toBeChecked();
   });
 });

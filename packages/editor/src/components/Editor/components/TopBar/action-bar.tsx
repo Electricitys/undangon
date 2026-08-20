@@ -7,6 +7,7 @@ import {
 import {
   LucideIcon,
   MagnetIcon,
+  MoveIcon,
   PlayIcon,
   RedoIcon,
   RocketIcon,
@@ -20,6 +21,7 @@ import { useEditor as useEditorInstance } from "@grapesjs/react";
 import { useEditorCommandObserve } from "@repo/editor/hooks/use-editor-command-observe";
 import { ANIM_PREVIEW_COMMAND } from "@repo/editor/plugins/Animation";
 import { SNAP_PREVIEW_COMMAND } from "@repo/editor/plugins/ScrollSnap";
+import { FREE_POSITION_COMMAND } from "@repo/editor/plugins/FreePosition";
 import { useEditor } from "../../provider";
 
 export const ActionBar = () => {
@@ -35,7 +37,20 @@ export const ActionBar = () => {
     "core:save",
     ANIM_PREVIEW_COMMAND,
     SNAP_PREVIEW_COMMAND,
+    FREE_POSITION_COMMAND,
   ]);
+
+  /**
+   * Designer mode is not in every editor.
+   *
+   * `PluginFreePosition` is added per resource in `editor-config.tsx` — templates
+   * and blocks have it, invitations do not — so the command simply does not exist
+   * in a customer's editor. Asking `Commands.has` is what keeps this bar from
+   * needing to know anything about roles: the plugin set already decided, and a
+   * button whose command is missing would be inert, which `plugins/Box` argues is
+   * worse than no button.
+   */
+  const hasFreePosition = gjs.Commands.has(FREE_POSITION_COMMAND);
 
   return (
     <div className="flex px-2 gap-2 items-center">
@@ -81,6 +96,19 @@ export const ActionBar = () => {
         variant={cmdState[SNAP_PREVIEW_COMMAND].isActive ? "outline" : "ghost"}
         onClick={() => cmdState[SNAP_PREVIEW_COMMAND].toggle()}
       />
+      {/* Free dragging for elements the designer has positioned. Like Live snap
+          and unlike "Play animations", it survives a selection — selecting the
+          thing you are about to move is the point. */}
+      {hasFreePosition && (
+        <ActionBarButton
+          icon={MoveIcon}
+          label="Designer mode"
+          variant={
+            cmdState[FREE_POSITION_COMMAND].isActive ? "outline" : "ghost"
+          }
+          onClick={() => cmdState[FREE_POSITION_COMMAND].toggle()}
+        />
+      )}
       <ActionBarButton
         icon={PlayIcon}
         label="Preview"
@@ -139,7 +167,25 @@ export const ActionBarButton: FC<{
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <Button variant={variant} size={size} disabled={disabled} {...rest}>
+        {/*
+          `aria-label` always, not only when the label is hidden.
+
+          Most of these buttons are icon-only, so without it their accessible name
+          is empty — a screen reader announces seven unlabelled buttons, and the
+          tooltip is no help because it is not an accessible name. Setting it
+          unconditionally is also what makes the bar addressable from a test:
+          `getByRole("button", { name: "Designer mode" })` had nothing to match.
+
+          Harmless when the text *is* rendered: an explicit `aria-label` simply
+          wins over the same string as content.
+        */}
+        <Button
+          variant={variant}
+          size={size}
+          disabled={disabled}
+          aria-label={label}
+          {...rest}
+        >
           {!iconOnly && label}
           <Icon />
         </Button>

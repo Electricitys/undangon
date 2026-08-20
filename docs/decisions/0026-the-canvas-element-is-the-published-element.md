@@ -106,3 +106,23 @@ public render path, which is what makes a database migration unnecessary.
   found.
 - **`sources: []` remains dead.** Core declares it and references it nowhere, so self-hosted video is
   single-`src`; there are no `<source>` children to support.
+- **`autoplay` and `muted` are coupled, for the same reason as everything above.** A follow-up found
+  a template with Autoplay ticked that never played: the published tag was `<video … loop autoplay>`
+  with no `muted`, and no browser autoplays audible media. `MEDIA_MODE_PRESET.video` says
+  `muted: true` and the trait even labels that mode *"Video (muted loop)"* — but the preset runs only
+  when a designer **switches** the mode, and `video` is the *default* mode, so anyone who accepted the
+  default and ticked Autoplay by hand never passed through it. The panel and the model disagreed, and
+  the browser sided with the model. `__srgMuteForAutoplay` sets `muted` on the **model** rather than
+  deriving it in `getAttrToHTML`, precisely so the panel, the canvas and the published page keep giving
+  one answer; deriving it at serialization would have re-created this ADR's own bug one layer up. The
+  coupling holds for every provider, only spelled differently — an embed reads the same prop to decide
+  whether to write `&mute=1` into its URL. Verified empirically in a fresh browser context: `autoplay`
+  alone is refused with `readyState: 4`, `autoplay muted` plays.
+- **A self-hosted video also publishes `playsinline`, and no longer publishes `allowfullscreen`.**
+  Without `playsinline` iOS Safari refuses *inline* playback and takes over the screen, so a muted
+  background loop does not run on an iPhone — and invitations are read on phones. It is not a trait:
+  no invitation wants the fullscreen takeover, and a designer has no way to know the attribute exists.
+  `allowfullscreen` is the reverse — core seeds it on every `ComponentVideo` for an embed frame and it
+  means nothing on a `<video>`, where it had been shipping unnoticed. (The `playsinline` behaviour is
+  Apple's documented requirement; it is **not** covered by our suite, because Chromium device
+  emulation is not WebKit and WebKit is not installed here.)

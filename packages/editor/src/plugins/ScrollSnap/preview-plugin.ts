@@ -64,4 +64,17 @@ export const GjsPluginScrollSnapPreview: Plugin = (editor) => {
 
   editor.on("block:drag:start", stopForDrag);
   editor.on("sorter:drag:start", stopForDrag);
+  /**
+   * A free drag is a third kind of drag, and neither listener above sees it:
+   * `core:component-drag` emits `component:drag:start`, not `sorter:drag:start`.
+   *
+   * The drag's own coordinates are safe — designer mode reads computed offsets and
+   * same-frame rect deltas, both of which are scroll-independent. What is not safe
+   * is the **snapping**: `getGuidesStatic` builds its targets from
+   * `Canvas.getElementPos`, and a live port is a real nested scroller
+   * (`classes.ts`'s `overflow-y-auto`) that those canvas-level measurements do not
+   * account for. So the element would land where the cursor put it and snap to
+   * guides drawn somewhere else.
+   */
+  editor.on("component:drag:start", stopForDrag);
 };

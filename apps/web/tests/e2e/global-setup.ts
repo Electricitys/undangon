@@ -51,6 +51,16 @@ const ORIGIN = process.env.E2E_BASE_URL || "http://localhost:3000";
 
 const AUTH_DIR = path.join(here, ".auth");
 const STATE_FILE = path.join(AUTH_DIR, "user.json");
+/**
+ * A second signed-in state, for the designer.
+ *
+ * The suite runs as the `paid` fixture everywhere else, and that user is
+ * deliberately `roles: ["user"]` — a customer, which is what most journeys are
+ * about. `/templates` and `/blocks` are gated on `DESIGNER_ROLES`, so a spec that
+ * needs those opts in with `test.use({ storageState: DESIGNER_STATE_FILE })`
+ * rather than the whole suite being promoted to a role it does not need.
+ */
+const DESIGNER_STATE_FILE = path.join(AUTH_DIR, "designer.json");
 const FIXTURES_FILE = path.join(AUTH_DIR, "fixtures.json");
 
 const stamp = () => Math.random().toString(36).slice(2, 8);
@@ -137,6 +147,28 @@ export type E2EFixtures = {
     invitationId: number;
     slug: string;
   };
+  /**
+   * A **template**, owned by a user with the `designer` role.
+   *
+   * The only fixture that is not an invitation, and the only one whose owner is a
+   * designer — both because designer mode lives in the template and block editors
+   * and nowhere else (`editor-config.tsx`), and those routes are gated on
+   * `DESIGNER_ROLES`.
+   */
+  designerTemplate: {
+    username: string;
+    templateId: number;
+    slug: string;
+    /**
+     * An invitation on the **same** team, so the negative assertion is meaningful.
+     *
+     * Designer mode is gated by resource, not by role: `PluginFreePosition` is in
+     * the template and block plugin sets and not the invitation one. Asserting its
+     * absence for a user who lacks the role would prove nothing; asserting it for a
+     * designer who has it proves the gate is where we think it is.
+     */
+    invitationSlug: string;
+  };
 };
 
 const json = async (res: Awaited<ReturnType<APIRequestContext["post"]>>) => {
@@ -182,6 +214,7 @@ const login = async (username: string, password: string) => {
 const seedUser = async (
   admin: APIRequestContext,
   features: Record<string, unknown>,
+  roles: string[] = ["user"],
 ) => {
   const username = `e2e-${stamp()}`;
   const password = "changeme";
@@ -192,7 +225,7 @@ const seedUser = async (
         username,
         email: `${username}@example.com`,
         password,
-        roles: ["user"],
+        roles,
       },
     }),
   );
@@ -550,6 +583,25 @@ const projectFromAssembler = () =>
         },
         classes: ["w-full", "aspect-video"],
       },
+      /**
+       * A background video with **Autoplay ticked and no `muted`** — the shape a
+       * real template was found saved in, and the shape no browser will play.
+       *
+       * `MEDIA_MODE_PRESET.video` would have set `muted`, but it only runs when a
+       * designer *switches* the "Plays as" mode and `video` is the default, so
+       * accepting the default and ticking Autoplay by hand produces exactly this.
+       * Stored unrepaired on purpose: `normalizeVideoSrc` has to fix it at render,
+       * or the published page emits an `autoplay` that does nothing.
+       */
+      {
+        type: "video",
+        provider: "so",
+        src: "/media/e2e-loop.mp4",
+        autoplay: true,
+        loop: true,
+        controls: false,
+        classes: ["srg-e2e-autoplay", "w-full", "h-full", "object-cover"],
+      },
     ],
   });
 
@@ -778,6 +830,68 @@ const projectWithLoader = () =>
   ]);
 
 /** An invitation that is already live, so `/i/[slug]` renders it. */
+/**
+ * A Box holding one heading, both in normal flow.
+ *
+ * The starting point designer mode is meant to act on: a container that is *not*
+ * yet a positioning frame, and a child that is *not* yet out of flow. The spec
+ * asserts what the "Free position" action does to exactly this shape, so neither
+ * node may carry a `position` of its own — a `relative` here would mean the test
+ * passed because the fixture had already done the interesting half.
+ */
+const projectWithBoxedHeading = () =>
+  projectWith([
+    {
+      tagName: "div",
+      attributes: { id: "e2e-frame", class: "p-8" },
+      components: [
+        {
+          tagName: "h1",
+          type: "text",
+          attributes: { id: "e2e-heading" },
+          components: [{ type: "textnode", content: "Move me" }],
+        },
+      ],
+    },
+  ]);
+
+/**
+ * A template owned by a designer, which is the only editor designer mode is in.
+ *
+ * `POST /templates` then the editor's own save endpoint, for the reason
+ * `seedInvitation` gives: writing `data` around that endpoint would skip the zod
+ * schema every real save goes through.
+ */
+const seedTemplate = async (
+  ctx: APIRequestContext,
+  title: string,
+  project: unknown,
+) => {
+  const created = await json(
+    await ctx.post("/api/templates", { data: { title, category: "wedding" } }),
+  );
+  const template = created.doc ?? created;
+
+  // The template save schema requires the full project envelope — `title`,
+  // `state` and `fontFamilies` alongside the four keys `projectWith` builds. The
+  // invitation endpoint is looser, which is why `seedInvitation` gets away with
+  // less.
+  await json(
+    await ctx.patch(`/api/templates/update-template/${template.id}`, {
+      data: {
+        data: {
+          title,
+          state: "draft",
+          fontFamilies: [],
+          ...(project as Record<string, unknown>),
+        },
+      },
+    }),
+  );
+
+  return { id: template.id as number, slug: template.slug as string };
+};
+
 const seedInvitation = async (
   ctx: APIRequestContext,
   title: string,
@@ -943,6 +1057,21 @@ async function globalSetup() {
   const free = await seedUser(admin, { maxGuests: 0, guestCheckin: false });
   const freeInvitation = await seedInvitation(free.ctx, `E2E Free ${stamp()}`);
 
+  // --- The designer fixture: the only one that owns a template ---------------
+  // `designer` alongside `user`, because `/templates` and `/blocks` are gated on
+  // `DESIGNER_ROLES` and designer mode is registered only in those two editors.
+  const designer = await seedUser(admin, {}, ["user", "designer"]);
+  const designerTemplate = await seedTemplate(
+    designer.ctx,
+    `E2E Designer ${stamp()}`,
+    projectWithBoxedHeading(),
+  );
+  const designerInvitation = await seedInvitation(
+    designer.ctx,
+    `E2E Designer Invitation ${stamp()}`,
+    projectWithBoxedHeading(),
+  );
+
   const fixtures: E2EFixtures = {
     paid: {
       username: paid.username,
@@ -1002,6 +1131,12 @@ async function globalSetup() {
       invitationId: specExampleInvitation.id,
       slug: specExampleInvitation.slug,
     },
+    designerTemplate: {
+      username: designer.username,
+      templateId: designerTemplate.id,
+      slug: designerTemplate.slug,
+      invitationSlug: designerInvitation.slug,
+    },
     assembled: {
       invitationId: assembledInvitation.id,
       slug: assembledInvitation.slug,
@@ -1012,6 +1147,7 @@ async function globalSetup() {
   // The paid user is the default identity for every spec; the free spec logs in
   // as its own user explicitly, because that is the difference it is testing.
   await paid.ctx.storageState({ path: STATE_FILE });
+  await designer.ctx.storageState({ path: DESIGNER_STATE_FILE });
   await writeFile(FIXTURES_FILE, JSON.stringify(fixtures, null, 2));
 
   await admin.dispose();

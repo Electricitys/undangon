@@ -1,6 +1,10 @@
 import { Plugin } from "@repo/editor";
 import { DEFAULT_EDITOR_PLUGINS } from "@repo/editor/components/Editor/index";
-import { contentFieldsPlugin, PluginLayout } from "@repo/editor/plugins";
+import {
+  contentFieldsPlugin,
+  PluginFreePosition,
+  PluginLayout,
+} from "@repo/editor/plugins";
 import { loadContentFieldPresets } from "@/components/pages/editor/content-field-presets";
 import { FieldFontPicker } from "@/components/pages/editor/fields/field-font-picker";
 import { PluginAssetManager } from "@/components/pages/editor/plugins/asset-manager";
@@ -57,10 +61,30 @@ export const UNDANGON_STANDALONE_EDITOR_PLUGINS: Plugin[] = [
 export const templateEditorPlugins = (category?: string | null): Plugin[] => [
   ...UNDANGON_EDITOR_PLUGINS,
   contentFieldsPlugin({ category, loadPresets: loadContentFieldPresets }),
+  // Designer mode: free dragging for positioned elements. Designers position;
+  // customers fill in. See the note on the invitation set below.
+  PluginFreePosition,
 ];
 
-export const UNDANGON_INVITATION_EDITOR_PLUGINS: Plugin[] =
-  UNDANGON_EDITOR_PLUGINS;
+/**
+ * No designer mode, and this is the first behavioural reason this constant is a
+ * real set rather than an alias for {@link UNDANGON_EDITOR_PLUGINS}.
+ *
+ * Free positioning is the single easiest way to produce a design that looks right
+ * on the viewport you built it on and wrong on the one your guest is holding. A
+ * designer owns that trade and can see all four viewports; a customer opened their
+ * invitation to change a name and a date. They also could not use it on most of the
+ * page if they had it — a template's blocks ship locked, `LOCK_PROPS` sets
+ * `draggable: false` across their internals, and `tlb-move` refuses a component
+ * whose `draggable` is falsy.
+ *
+ * Gating by plugin set rather than by a role prop keeps the knowledge in one place:
+ * `action-bar.tsx` asks `Commands.has(FREE_POSITION_COMMAND)` and renders nothing
+ * when the command was never registered.
+ */
+export const UNDANGON_INVITATION_EDITOR_PLUGINS: Plugin[] = [
+  ...UNDANGON_EDITOR_PLUGINS,
+];
 
 /**
  * The dedicated block editor.
@@ -79,6 +103,9 @@ export const UNDANGON_BLOCK_EDITOR_PLUGINS: Plugin[] = [
   ...DEFAULT_EDITOR_PLUGINS.filter((plugin) => plugin !== PluginLayout),
   ...UNDANGON_RUNTIME_PLUGINS,
   PluginAssetManager,
+  // A block is exactly where free positioning pays off: a cover or a hero is a
+  // stack of a few elements whose arrangement *is* the design.
+  PluginFreePosition,
 ];
 
 export const UNDANGON_STYLE_MANAGER = {

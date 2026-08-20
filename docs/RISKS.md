@@ -349,6 +349,16 @@ parties in "only three ways", which was already false before this and is now cor
 
 **If `mapMode` is ever defaulted to `always`, those pages must change in the same commit.**
 
+Since ADR 0026's follow-up, an embed frame also carries `allow="autoplay; fullscreen"`
+(`plugins/VideoEmbed/grapesjs-plugin.ts`). That is a **capability delegated to that third party**,
+and it is why the value is written as a constant with a comment rather than assembled ad hoc: Chrome's
+default allowlist for `autoplay` is `self`, so without it a designer who ticks Autoplay on a YouTube
+video gets a still frame — but every name added to that string is another permission handed to
+Google. `encrypted-media`, `camera`, `microphone` and the rest have no business there. There is still
+**no `Permissions-Policy` header** anywhere in the app (`apps/web/next.config.js` has no `headers()`),
+so this attribute is the only place the question is answered; a header would be the better seam if
+one is ever added, and it would need to agree with this.
+
 ### The empty-block affordance measures before Tailwind has compiled {#empty-state-measures-early}
 
 `COLLAPSED_ATTR` carries `min-height: 56px` and is set only for an element that measures shorter
@@ -389,19 +399,69 @@ affordance: composite a transparent hit target above the frame from measured rec
 Framer do. It costs per-node rect tracking and scroll synchronisation, and it would serve both
 features.
 
+### A free drag on the fluid viewport would write the phone's position {#free-drag-fluid-viewport}
+
+The `responsive` device carries `widthMedia: ""` on purpose, so a rule written while it is selected
+lands at **base** — the same rule the phone reads — rather than minting a breakpoint nobody chose
+(`constants/devices.ts` argues this, and it is right for a colour or a font). For px geometry it is
+actively wrong: drag the resizer to 1100px, drag an element to what looks like the centre, and the
+saved rule is `left: 430px` at base, i.e. off-screen on a 390px phone. There is no repair path —
+`render/normalize-legacy-media.ts` only fixes the old `max-width` rules.
+
+Designer mode therefore **refuses the drag on that viewport**, with a label saying so
+([ADR 0027](./decisions/0027-free-drag-is-a-gesture-not-a-component-property.md)). The Style Manager
+does not, and should not: typing a colour there is the case the empty `widthMedia` exists for. So the
+inconsistency is deliberate and worth knowing about — the same viewport accepts one kind of edit and
+refuses another.
+
+### Position rules for deleted components accumulate forever {#orphan-position-rules}
+
+`clearStyles` is not set (GrapesJS defaults it to `false`) and `render/render-project-data.ts` emits
+with `keepUnusedStyles: true`, so deleting a styled component leaves its `#id` rule in
+`projectData.styles` and that rule still ships. Pre-existing for any Style Manager edit — but free
+positioning makes `left`/`top` rules routine, and `Component.getNewId` collision-checks new ids
+against the live component list and **never against the stylesheet**. For a project under a hundred
+components it mints `i` plus three base36 characters, so a fresh element can be born absolutely
+positioned at a dead one's coordinates.
+
+Nothing sweeps them. The fix, when it is worth it, is a save-time pass over `styles` dropping `#id`
+rules with no matching component — the shape `withoutCollectionArtifacts` already uses in
+`resource-editor.tsx`.
+
+### Unlocking a block does not restore its move handle until reload {#unlock-stale-toolbar}
+
+`Component.initToolbar` runs in the constructor behind `if (!model.get('toolbar'))` and builds the
+move button only when `draggable` is truthy. Nothing rebuilds a toolbar on `change:draggable` — only
+the Layer Manager listens for it — and `ComponentView.updateAttributes`, which is what would rewrite
+the element's `draggable="true"`, re-runs only on `change:attributes`. So after
+`setSubtreeLocked(block, false)` the model says draggable and both drag entry points stay dead for
+the rest of the session.
+
+Pre-existing, and it predates designer mode by every block that has ever been unlocked. It surfaces
+harder now, because designer mode's whole promise is that you can move things: a designer unlocks a
+block precisely in order to rearrange it, and gets nothing until they reload. The fix is a listener
+that `unset('toolbar')` on `change:draggable`; it is not in yet because rebuilding a toolbar mid-
+session interacts with the two plugins that append to it (`plugins/Box`, `plugins/General`) and
+deserves its own change.
+
 ### An editor affordance bakes into canvas-derived thumbnails {#affordance-in-thumbnails}
 
 Both thumbnail paths screenshot the **live canvas DOM**, not the model, so anything `canvasCss`
 paints is in the render. `editor.tsx`'s `buildResult` feeds the `gjs-frame` body to `htmlToBase64`
-with no `onclone` at all, so a saved `previewImage` carries `min-height: 56px` on every empty box
-(the label itself stays at `opacity: 0`, so it does not show — the inflated height does).
+with an `onclone` that strips **only designer mode's** attributes (see
+[ADR 0027](./decisions/0027-free-drag-is-a-gesture-not-a-component-property.md) — the mode's stamp
+sits on that very `<body>`, which is the clone root, precisely so it can be reached from there). The
+empty-state attributes are still not stripped, so a saved `previewImage` carries `min-height: 56px`
+on every empty box (the label itself stays at `opacity: 0`, so it does not show — the inflated
+height does).
 `save-block-dialog.tsx`'s `snapshotOf` does pass an `onclone`, but it strips only `gjs-selected` and
 `gjs-hovered` — and since the component is selected by construction at that moment, the
 `.gjs-selected::after` rule means a block whose root is empty can be snapshotted **with the "Drop
 into …" label and drop glyph at full opacity**.
 
 This is cosmetic and self-correcting on the next save, which is why it is here rather than fixed:
-the repair is to strip `data-srg-empty*` in both clones. It is the same class of leak the plugin's
+the repair is to strip `data-srg-empty*` in both clones, alongside the `data-srg-freepos`/
+`data-srg-drag*` strip that is already there in one of them. It is the same class of leak the plugin's
 model-write ban exists to prevent — the DOM is simply a second way out that the publish-safety tests
 (`empty-state.test.ts`) do not cover, because they assert on `getHtml()` and `getProjectData()`.
 

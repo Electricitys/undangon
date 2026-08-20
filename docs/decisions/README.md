@@ -18,7 +18,7 @@ An ADR is distinct from the other docs:
 
 ## Convention
 
-- **Numbered, four digits, never reused.** `0021-...` is next.
+- **Numbered, four digits, never reused.** `0028-...` is next.
 - **Immutable once merged.** A decision that changes gets a *new* ADR that supersedes the old one
   (note it in both). You do not rewrite history; you append to it.
 - **One decision per file.** Use [`0000-template.md`](./0000-template.md).
@@ -56,3 +56,4 @@ An ADR is distinct from the other docs:
 | [0024](./0024-the-loading-screen-gets-a-canvas-overlay-preview.md) | The loading screen gets a canvas overlay preview | Accepted |
 | [0025](./0025-self-hosted-video-is-allowed-at-a-hard-cap.md) | Self-hosted video is allowed, at a hard 10 MB cap | Accepted |
 | [0026](./0026-the-canvas-element-is-the-published-element.md) | The canvas element is the published element, and a source lives in one place | Accepted |
+| [0027](./0027-free-drag-is-a-gesture-not-a-component-property.md) | Free drag is a gesture, not a component property | Accepted |

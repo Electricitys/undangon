@@ -13,6 +13,12 @@ export const DEFAULT_UNDANGON_STYLE_MANAGER_CONFIG = {
         "right",
         "left",
         "bottom",
+        // Free positioning immediately creates stacking questions, and until
+        // designer mode there was no control for them at all. Keep new values
+        // below `OVERLAY_Z.lightbox` (40) — `overlay/layers.ts` owns the 40/50/60
+        // band for the lightbox, the cover and the splash, and an element that
+        // outranks them covers the thing that is meant to be covering the page.
+        "z-index",
       ],
     },
     {

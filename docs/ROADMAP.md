@@ -132,6 +132,46 @@ already the two seams: integrating a gateway means calling the second from a web
 admin button. Recurring billing would additionally need renewal notices and dunning — neither
 exists, because nothing currently renews.
 
+### Positioning anchors — the other half of designer mode
+
+Designer mode ships free dragging with **percentage offsets against a proportional frame**
+([ADR 0027](./decisions/0027-free-drag-is-a-gesture-not-a-component-property.md)). That is the cheap
+half of what Figma calls *constraints* and Wix Studio calls *docking*, and it covers the common case:
+a frame that scales, holding children that keep their relative places.
+
+What it does not cover is an element that should stay a fixed distance from the **right** or
+**bottom** edge, or stretch between two edges, or hold its size while its frame grows. That is the
+per-axis constraint, and the structure is a closed five-way choice per axis compiled to plain CSS —
+`left` + `width`, `right` + `width`, `left` + `right` (width auto), centred, or both as percentages.
+No layout engine, no solver.
+
+Three things make it a separate change rather than a follow-up commit:
+
+- **The vertical axis is the hard one.** A Figma frame has a fixed height; an invitation section's
+  height comes from its content. The `aspect-ratio` the *Free position* action writes is what makes a
+  vertical percentage meaningful today, and a `scale` constraint needs that height to be resolvable
+  by construction rather than by luck.
+- **Centring cannot use `transform`.** Every animation preset's keyframes end at `transform: none`
+  with `animation-fill-mode: both`, so an animated centred element would sit half its own width off
+  centre — forever, not just during the entrance. And `transform` is a designer-facing field in the
+  Extra sector, so the two would overwrite each other in the same `#id` rule. Use
+  `left: 0; right: 0; margin-inline: auto`. This is settled; it is written down so it is not
+  rediscovered.
+- **It stores something.** Today the feature has no vocabulary at all — a frame is
+  `position: relative` and a free element is `position: absolute`, both ordinary CSS. A constraint is
+  authorial intent that CSS cannot round-trip (`left: 40%` does not say whether the designer meant
+  "40% from the left" or "scale with the frame"), so it needs an attribute, which needs its own ADR
+  and the `decodeFrameOpts` "never throws, never returns a partial" discipline if anything on the
+  render path reads it. Recommendation: compile to CSS at drag end and keep the attribute as the
+  editor's memory only, so the published page stays pure CSS and nothing on the render path parses
+  it.
+
+Also waiting on this: multi-select drag (`tlb-move` moves `targets[targets.length - 1]` and ignores
+the rest, which is why a multiple selection is refused outright today), arrow-key nudging,
+align/distribute, and guide **lines** — GrapesJS computes the snap targets and shows the distance
+labels, but only draws the lines under an undocumented `debug` flag that leaks DOM into the global
+tools element.
+
 ### Animation, phase 2
 
 Two items, both deliberately deferred out of the shipped system and both prompt-ready. The

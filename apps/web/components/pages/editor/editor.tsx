@@ -7,6 +7,14 @@ import { SAMPLE_GUEST, withGuestValues } from "@repo/editor/guest-fields";
 import { withRepeatCounts } from "@repo/editor/data-sources/repeat-counts";
 import { ProjectData } from "@repo/editor/components/Editor/provider";
 import { htmlToBase64 } from "@/components/hooks/html-to-base64";
+// Deep-pathed rather than through `@repo/editor/plugins`: only the attribute
+// names are wanted here, and the barrel reaches client-only panels.
+import {
+  DRAG_ATTR,
+  DRAG_LABEL_ATTR,
+  FRAME_ATTR,
+  FREEPOS_ATTR,
+} from "@repo/editor/plugins/FreePosition";
 import { type Editor as GjsEditor } from "grapesjs";
 import {
   UNDANGON_EDITOR_PLUGINS,
@@ -144,6 +152,32 @@ export const UserEditor: FC<EditorWrapperProps> = ({
     const fileBase64 = await htmlToBase64(html, {
       mime: "image/webp",
       quality: 0.8,
+      /**
+       * Strip designer mode's canvas chrome before the shot.
+       *
+       * `docs/RISKS.md` (`#affordance-in-thumbnails`) records the general problem:
+       * both thumbnail paths screenshot the live canvas **DOM**, not the model, so
+       * anything a `canvasCss` sheet paints inside the frame lands in the saved
+       * WebP. Designer mode paints an outline on every free element and a hairline
+       * on its frame, all of it prefixed by `FREEPOS_ATTR` on this very `<body>` —
+       * which is the clone root, so removing that one attribute takes the whole
+       * sheet out in a single line. The per-element stamps go too, in case a future
+       * rule stops depending on the prefix.
+       *
+       * This is why the mode's stamp is on `<body>` rather than on `<html>` the way
+       * `SNAP_LIVE_ATTR` is: on `<html>` it would sit on an ancestor the clone does
+       * not carry, and the outline would vanish by accident rather than by design.
+       */
+      onclone: (_document, clone) => {
+        clone.removeAttribute(FREEPOS_ATTR);
+        clone
+          .querySelectorAll(`[${DRAG_ATTR}], [${DRAG_LABEL_ATTR}], [${FRAME_ATTR}]`)
+          .forEach((node) => {
+            node.removeAttribute(DRAG_ATTR);
+            node.removeAttribute(DRAG_LABEL_ATTR);
+            node.removeAttribute(FRAME_ATTR);
+          });
+      },
     });
 
     // GrapesJS accumulates an `assets` collection as the user picks images;

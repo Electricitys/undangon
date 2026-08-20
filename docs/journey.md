@@ -1340,3 +1340,108 @@ The `poster` trait is attribute-backed and had been landing on the wrapper, so i
 `updateAttributes` that should have been `renderAttributes` stripped `class` and silently deselected
 the component being edited — found by asserting the canvas DOM inside `iframe.gjs-frame`, which is
 the only place any of this is observable.
+
+## 2026-08-20 · Autoplay was one attribute short, in two different spellings
+
+A background video on a real template had **Autoplay ticked and never played**. The published tag was
+`<video … loop autoplay>` with no `muted`, and no browser autoplays audible media — so `autoplay`
+alone is not a weaker version of autoplay, it is nothing at all.
+
+**The trait panel was already telling the truth to nobody.** `MEDIA_MODE_PRESET.video` says
+`muted: true`, and the mode is literally labelled *"Video (muted loop)"*. But the preset is applied
+only when a designer **switches** the mode — deliberately, because re-deriving it on load would undo
+their own edits — and `video` is the *default* mode. So the one person the preset never reaches is the
+person who accepted the default and ticked Autoplay by hand. The panel claimed a muted loop while the
+model was unmuted, and the browser sided with the model. `muted` is set on the model now, not derived
+at serialization: deriving it would have shipped a muted page while the checkbox still read off, which
+is ADR 0026's own bug one layer up.
+
+**The same bug had a second spelling.** A test written to assert that embeds were *unaffected* failed
+instead, and it was right to: `getYoutubeSrc` reads the same `muted` prop to decide whether to write
+`&mute=1`, so an embed with autoplay saved `?&autoplay=1` and YouTube refused it exactly as a
+`<video>` would. The coupling is the browser's, so it belongs to all four providers.
+
+**And two attributes that were never written at all.** `playsinline`, without which iOS Safari refuses
+*inline* playback and takes over the screen — so a muted background loop does not run on an iPhone,
+which is the whole audience. And `allow="autoplay"` on an embed frame: Chrome's default allowlist for
+that permission is `self`, so `&autoplay=1` in a cross-origin iframe is inert unless the page delegates
+it, and there is no `Permissions-Policy` header anywhere in the app. The URL parameter had been
+written, saved and published correctly for months without ever being able to do anything.
+
+**Worth recording how this was checked**, because the first attempt said the opposite. Injecting the
+markup into an already-open page reported that the *unmuted* video played and the muted one did not —
+an artefact of a browser profile with media engagement built up on `localhost` plus a reused page. In
+a fresh context with the video present at parse time, the answer inverted and was unambiguous:
+`autoplay` alone is paused at `readyState: 4` — fully loaded, and refused — while `autoplay muted`
+plays. `playsinline` stays unverified here on purpose: Chromium's iPhone emulation is not WebKit, and
+saying otherwise would be claiming a test that does not exist.
+
+## 2026-08-20 · Free positioning, and the setter that looked view-only
+
+Designer mode: a top-bar toggle that lets a designer drag a positioned element anywhere, in the two
+editors designers actually use. The feature is small. Getting there meant declining GrapesJS's own
+API for it, twice.
+
+**`setDragMode` serialises, and nothing in the stack would have said so.** It is
+`set('dmode', value)`, and `dmode` is a Component default of `''` — so `getChangedProps`, which is
+what `avoidDefaults: true` runs, keeps it, because it deletes only props whose value *equals* the
+default. `toJSON` explicitly deletes `toolbar`, `traits`, `status`, `open` and `delegate`. Not
+`dmode`. It would have been saved into `projectData`, copied into every invitation started from the
+template, and carried into the marketplace by `serializeBlock`. Nothing rejects it: `templates.data`
+is `array<object>`, the block endpoint is `z.record(z.string(), z.any())`, and `validate-project.ts`
+only checks the seven top-level keys. The bug it would have shipped is a customer's invitation
+free-dragging components months later with no UI anywhere saying why — no error, no failing test,
+no reviewer catching it. **A setter with no `set` in its name and a boolean-looking value turned out
+to be a document write.**
+
+What replaced it is cheaper anyway. `CommandAbstract.callRun` fires `command:run:before:<id>` with
+*the same options object* it then passes to `run`, and `tlb-move` reads
+`opts.mode || target.get('dmode') || em.get('dmode')` — so setting `options.mode` in that hook
+grants free drag for exactly one gesture, writes nothing, and covers both entry points at once.
+Which mattered: there are two. The toolbar handle in `.gjs-cv-tools`, and a native `dragstart` on
+the element itself, because `ComponentView` stamps `draggable="true"` on everything it considers
+movable. An earlier design gated the toolbar button and would have left the second path in flow mode.
+
+**The gate could not use `getStyle()`, and that is the more interesting finding.** It returns the
+`#id` CssComposer rule for the selected device and nothing else — no classes, no cascade. Almost
+nothing in this codebase gets `position` that way: the cover root is `fixed inset-0`, its container,
+backdrop and overlay are `absolute inset-0`, the Location map and the Lottie stage and the splash
+are all positioned by a class or a sheet. A gate on the rule would have refused every element the
+feature exists for, and would have refused anything positioned at base the moment you switched to
+Tablet. So it reads `getComputedStyle`, which ADR 0022 rejected — for a *load-time* stamp racing
+Tailwind's async compile. On mousedown, long after that compile settles, it is a different question;
+the ADR now says so explicitly, because the two look identical from a distance.
+
+**Then the command had to be disarmed.** `CommandComponentDrag.onStart` writes
+`{ position: 'absolute', width: '<measured>px', height: '<measured>px' }` whenever it finds a
+non-absolute element. The project stylesheet is *unlayered* while Tailwind sits in
+`@layer utilities`, so a frozen `#id{width:320px}` outranks `w-xs`, `size-full` and every `md:`
+override — on the canvas *and* the published page, at every viewport, permanently. One drag of a
+`fixed` element was enough to do that. Its `getPosition` was a second trap: it parses the `#id`
+rule at the current media and yields `(0, 0)` when there is none, so the commonest gesture — free
+an element, drag it — teleported it to its containing block's corner. Both are replaced through
+`opts.dragger`, which `run` merges *over* its own config; `run` computes the snap guides itself
+beforehand, so overriding `onStart` costs no snapping. Removing those writes also made Escape
+work, since `Dragger.stop` only ever restored `left`/`top`.
+
+**The refusals took as long as the feature.** `fixed`, because the framed layout's `contain: paint`
+gives it one containing block above 768px and another below, so a single coordinate pair means two
+places — and because the only `fixed inset-0` elements here are the cover and the splash. The fluid
+viewport, because it carries `widthMedia: ""` on purpose, so a drag there writes the *phone's* base
+rule using coordinates measured at whatever width the resizer happened to sit at. Anything inside a
+repeat, because `repeat-row-ids.ts` mirrors every `#id` rule onto each row and one dragged position
+would stack all N rows on one spot. And the loading screen by name, because `loader-canvas-css.ts`
+asserts its position with `!important` while the published sheet does not — so a drag would appear
+to do nothing in the editor and quietly stop the splash being an overlay for guests. That last one
+generalises into a rule worth keeping: **wherever a canvas sheet asserts `position` with
+`!important`, the element is not draggable, because the editor cannot show you what you did.**
+
+Percentages rather than pixels, because the *Free position* action gives the parent an
+`aspect-ratio` when pulling the child out of flow would leave it with no height of its own. A
+proportional frame means a percentage means the same thing at every width — which is the cheap half
+of what Figma calls constraints and Wix Studio calls docking. The expensive half, per-axis anchors,
+is deferred; but one option in it is already closed off. Centring must not use
+`transform: translateX(-50%)`, because every animation preset's keyframes end at `transform: none`
+with `animation-fill-mode: both`, so an animated centred element would sit half its own width off
+centre forever. `left: 0; right: 0; margin-inline: auto` does the same job and collides with
+nothing.

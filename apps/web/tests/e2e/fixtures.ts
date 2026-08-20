@@ -19,6 +19,15 @@ export const fixtures = (): E2EFixtures =>
   ) as E2EFixtures;
 
 /**
+ * The designer's signed-in state, for the two editors gated on `DESIGNER_ROLES`.
+ *
+ * A spec opts in with `test.use({ storageState: DESIGNER_STATE })`. The suite's
+ * default state is the `paid` fixture, who is a customer — see the note beside
+ * `DESIGNER_STATE_FILE` in `global-setup.ts`.
+ */
+export const DESIGNER_STATE = path.join(here, ".auth", "designer.json");
+
+/**
  * A stable synthetic address per label, in the `203.0.113.0/24` documentation range
  * (RFC 5737) so it can never be mistaken for a real client.
  *

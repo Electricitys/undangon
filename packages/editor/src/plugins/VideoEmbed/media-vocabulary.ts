@@ -93,6 +93,15 @@ type MediaPreset = {
  * - `both` — a video the guest is meant to watch and hear, so controls on,
  *   muted off, and no autoplay: sound that starts by itself is the thing every
  *   guest closes the tab over.
+ *
+ * **This table is no longer the only place `muted` is decided.** Because the
+ * preset runs only on an explicit mode change and `video` is the *default* mode,
+ * a designer who accepted the default and ticked Autoplay by hand never passed
+ * through here — and got `autoplay` with no `muted`, which every browser
+ * refuses. `__srgMuteForAutoplay` in `grapesjs-plugin.ts` closes that gap by
+ * coupling the two props directly. It is not a second copy of the `video` row:
+ * that row is a *starting point* for four traits, and the coupling is the one
+ * invariant among them that a browser enforces.
  */
 export const MEDIA_MODE_PRESET: Record<MediaMode, MediaPreset> = {
   audio: { muted: false, loop: false, controls: false, autoplay: false },

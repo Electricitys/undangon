@@ -30,3 +30,8 @@ export {
   BLOCK_SAVE_REQUEST_EVENT,
   SAVE_AS_BLOCK_COMMAND,
 } from "./General";
+export {
+  PluginFreePosition,
+  FREE_POSITION_COMMAND,
+  FREE_POSITION_ELEMENT_COMMAND,
+} from "./FreePosition";

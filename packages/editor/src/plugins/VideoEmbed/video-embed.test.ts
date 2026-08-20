@@ -463,3 +463,119 @@ describe("the video canvas sheet", () => {
     expect(HEADLESS_RENDER_OPTIONS).not.toHaveProperty("canvasCss");
   });
 });
+
+/**
+ * Autoplay, which is two attributes and not one.
+ *
+ * A designer ticked Autoplay on a background video and got a silent still frame
+ * on the published page. `autoplay` was there; `muted` was not, and no browser
+ * will autoplay audible media. `playsinline` was missing too, which is the same
+ * failure again on iOS — and invitations are read on phones.
+ */
+describe("autoplay", () => {
+  const authored = (props: object): Editor => {
+    const editor = headless({ withPlugin: true });
+    editor.addComponents({ type: "video", ...props } as never);
+    return editor;
+  };
+
+  const video = (editor: Editor) => editor.getWrapper()!.components().at(0)!;
+
+  it("mutes a self-hosted video when autoplay is switched on", () => {
+    const editor = authored({ provider: "so", src: "/clip.mp4" });
+    const node = video(editor);
+    expect(node.get("muted")).toBeFalsy();
+
+    // The trait, as the designer ticks it.
+    node.set("autoplay" as never, true as never);
+
+    expect(node.get("muted")).toBe(true);
+    expect(html(editor)).toContain("autoplay");
+    expect(html(editor)).toContain("muted");
+  });
+
+  /**
+   * One direction only. The impossible combination is gone the moment autoplay
+   * is off, so the choice goes back to the designer — forcing `muted` back to
+   * `false` would undo an edit they can see in the panel.
+   */
+  it("leaves muted alone when autoplay is switched off again", () => {
+    const node = video(authored({ provider: "so", src: "/clip.mp4" }));
+    node.set("autoplay" as never, true as never);
+    node.set("autoplay" as never, false as never);
+
+    expect(node.get("muted")).toBe(true);
+  });
+
+  /**
+   * An embed needs the same coupling, spelled differently. `getYoutubeSrc` reads
+   * the `muted` **prop** to decide whether to write `&mute=1`, so without this
+   * the URL came out `?&autoplay=1` and YouTube refused it exactly as a
+   * `<video>` would.
+   */
+  it("mutes an embed too, through its URL", () => {
+    const editor = authored({ provider: "ytnc", videoId: "dQw4w9WgXcQ" });
+    const node = video(editor);
+    node.set("autoplay" as never, true as never);
+
+    expect(node.get("muted")).toBe(true);
+    expect(String(node.get("src"))).toContain("autoplay=1");
+    expect(String(node.get("src"))).toContain("mute=1");
+    // The prop drives the URL; it is not an attribute on a frame.
+    expect(node.get("attributes")).not.toHaveProperty("muted");
+  });
+
+  it("mutes a vimeo embed through its own parameter name", () => {
+    const node = video(authored({ provider: "vi", videoId: "76979871" }));
+    node.set("autoplay" as never, true as never);
+
+    expect(String(node.get("src"))).toContain("muted=1");
+  });
+
+  /**
+   * Without this, iOS Safari refuses *inline* playback and takes over the screen
+   * — so a muted background loop still does not run on an iPhone.
+   */
+  it("publishes playsinline on a self-hosted video", () => {
+    expect(html(authored({ provider: "so", src: "/clip.mp4" }))).toContain(
+      "playsinline",
+    );
+  });
+
+  /**
+   * Core seeds `allowfullscreen` on every `ComponentVideo` for the benefit of an
+   * embed iframe. On a `<video>` it does nothing, and it had been shipping on
+   * every self-hosted node.
+   */
+  it("drops the allowfullscreen core seeds on a video element", () => {
+    const rendered = html(authored({ provider: "so", src: "/clip.mp4" }));
+
+    expect(rendered).toContain("<video");
+    expect(rendered).not.toContain("allowfullscreen");
+  });
+
+  /**
+   * `&autoplay=1` in the URL is inert on its own: Chrome's default allowlist for
+   * the autoplay permission is `self`, so a cross-origin frame needs the page to
+   * delegate it. No `Permissions-Policy` header exists in the app either.
+   */
+  it.each(["yt", "ytnc", "vi"])("delegates autoplay to a %s iframe", (provider) => {
+    const rendered = html(authored({ provider, videoId: "dQw4w9WgXcQ" }));
+
+    expect(rendered).toContain("<iframe");
+    expect(rendered).toMatch(/allow="[^"]*autoplay/);
+    // The embed keeps the attribute that is meaningful on a frame.
+    expect(rendered).toContain("allowfullscreen");
+  });
+
+  /** A capability handed to a third party stays as small as it can be. */
+  it("delegates nothing beyond autoplay and fullscreen", () => {
+    const rendered = html(authored({ provider: "ytnc", videoId: "abc" }));
+    const allow = /allow="([^"]*)"/.exec(rendered)?.[1] ?? "";
+
+    expect(allow.split(";").map((p) => p.trim()).sort()).toEqual([
+      "autoplay",
+      "fullscreen",
+    ]);
+  });
+});

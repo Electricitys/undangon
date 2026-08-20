@@ -113,6 +113,44 @@ test.describe("An assembled template", () => {
   });
 
   /**
+   * The three attributes an autoplaying video needs together, on a node stored
+   * with only one of them.
+   *
+   * `autoplay` alone is inert — every browser refuses to autoplay audible media —
+   * and `playsinline` is what stops iOS Safari taking over the screen instead of
+   * playing in the page. Asserted on the published page rather than in isolation
+   * because the repair runs pre-`init` on this exact render path, and because a
+   * missing `muted` fails **silently**: the markup looks right and nothing plays.
+   */
+  test("publishes autoplay, muted and playsinline together", async ({
+    request,
+  }) => {
+    const html = await (await request.get(`/i/${assembled.slug}`)).text();
+
+    const tag = /<video[^>]*srg-e2e-autoplay[^>]*>/.exec(html)?.[0] ?? "";
+    expect(tag, "the autoplay fixture must publish a <video>").not.toBe("");
+    expect(tag).toContain("autoplay");
+    expect(tag).toContain("muted");
+    expect(tag).toContain("playsinline");
+    // Core seeds this on every video; it means nothing on a `<video>` element.
+    expect(tag).not.toContain("allowfullscreen");
+  });
+
+  /**
+   * `&autoplay=1` in an embed URL is inert on its own: Chrome's default allowlist
+   * for the autoplay permission is `self`, so a cross-origin frame only gets it if
+   * the page delegates it. There is no `Permissions-Policy` header in the app, so
+   * the attribute is the whole mechanism.
+   */
+  test("delegates autoplay to an embedded video's frame", async ({ request }) => {
+    const html = await (await request.get(`/i/${assembled.slug}`)).text();
+
+    const tag = /<iframe[^>]*youtube-nocookie[^>]*>/.exec(html)?.[0] ?? "";
+    expect(tag, "the embed fixture must publish an <iframe>").not.toBe("");
+    expect(tag).toMatch(/allow="[^"]*autoplay/);
+  });
+
+  /**
    * One component, one shape. Core renders a video into a wrapper `div` it invents
    * in the *view* layer, so the designer's classes sat on that wrapper on the
    * canvas and on the media element once published — which is what broke Tailwind

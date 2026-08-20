@@ -1,0 +1,667 @@
+import type { Component, Editor, Plugin } from "grapesjs";
+import { isCollection, isCollectionItem } from "../../blocks/collection-item";
+import { RESPONSIVE_DEVICE_ID } from "../../components/Editor/constants/devices";
+import { LOADER_ATTR } from "../../loader/vocabulary";
+import {
+  DRAG_ATTR,
+  DRAG_LABEL_ATTR,
+  FRAME_ATTR,
+  FREEPOS_ATTR,
+} from "./free-position-canvas-css";
+import {
+  canFreePosition,
+  dropStyleFor,
+  elementStyleFor,
+  frameStyleFor,
+  freeDragVerdict,
+  hasCompetingAnchor,
+  REFUSAL_LABEL,
+  type DragVerdict,
+} from "./free-position";
+
+/**
+ * Designer mode: free dragging for elements the designer has positioned.
+ *
+ * ## The mechanism, in one paragraph
+ *
+ * GrapesJS's `tlb-move` resolves `mode = opts.mode || target.get('dmode') ||
+ * em.get('dmode')` and, when the mode is `absolute`, routes to
+ * `core:component-drag` — free pixel dragging with snap guides — instead of the
+ * flow Sorter. `CommandAbstract.callRun` fires `command:run:before:<id>` with
+ * **the same options object** it is about to pass to `run`, so setting
+ * `options.mode = "absolute"` there grants free drag for exactly one gesture. That
+ * is the whole gate: no component property, no document write, no undo entry — and
+ * it covers **both** ways a drag can start, the `tlb-move` button in
+ * `.gjs-cv-tools` and the native `dragstart` that `ComponentView` binds on every
+ * element it stamps `draggable="true"`.
+ *
+ * ## Why not `setDragMode`, which is the API that looks right
+ *
+ * Because it persists. `Component.setDragMode` is `set('dmode', value)`, the
+ * Component default is `dmode: ''`, and `getChangedProps` — which is what
+ * `avoidDefaults: true` runs — deletes only props whose value *equals* the
+ * default. `'absolute' !== ''`, and unlike `toolbar`, `traits`, `status`, `open`
+ * and `delegate`, `dmode` is **not** in `toJSON`'s delete list.
+ *
+ * So it would be saved into `projectData`, copied into every invitation started
+ * from the template ([ADR 0002]), and carried into the marketplace by
+ * `serializeBlock`, which builds from `toJSON()`. Nothing would reject it: the data
+ * column is typed `array<object>` and the block endpoint is
+ * `z.record(z.string(), z.any())`. It would simply mean that months later a
+ * customer's invitation free-drags components with no UI anywhere saying why —
+ * silent, permanent, and exactly the failure [ADR 0020] and [ADR 0024]'s Pattern C
+ * exist to prevent. It would also cost one undo entry per component per toggle,
+ * since `dmode` is in neither `_undoexc` nor the `hasSkip` exclusions.
+ *
+ * ## Why the gate reads computed style
+ *
+ * `Component.getStyle()` returns the `#id` CssComposer rule for the currently
+ * selected device and nothing else — not classes, not the cascade. In this
+ * codebase that is almost never where `position` lives: the cover root is
+ * `fixed inset-0`, its container, backdrop and overlay are `absolute inset-0`, and
+ * the Location map, the Lottie stage and the loading screen are all positioned by a
+ * class or a sheet. A gate on `getStyle().position` would refuse every one of them,
+ * which is to say it would refuse everything the mode exists for. It would also
+ * refuse an element positioned at base while Tablet is selected, because there is
+ * no tablet rule to find.
+ *
+ * `getComputedStyle(el).position` sees all four sources. [ADR 0022] rejected
+ * "deciding in JavaScript" and that rejection stands — but it was about a stamp
+ * taken **at load**, racing Tailwind's promise-chained browser compile and losing
+ * (`docs/RISKS.md` `#empty-state-measures-early`). This read happens on mousedown,
+ * long after that compile has settled, and its answer is used once and thrown away
+ * rather than written to the model. Different question, different answer; the
+ * distinction is recorded here so nobody "fixes" it back.
+ */
+
+/** The mode. Stateful — `run`/`stop`, like `snap:preview`. */
+export const FREE_POSITION_COMMAND = "designer:free-position";
+
+/** Makes the selected component free, preparing its parent if it has to. */
+export const FREE_POSITION_ELEMENT_COMMAND = "designer:free-position-element";
+
+/** Inline SVG, because a GrapesJS toolbar item's `label` is an HTML string. */
+const FREE_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M12 2v20M2 12h20M5 5l2 2M19 5l-2 2M5 19l2-2M19 19l-2-2"/></svg>`;
+
+type ToolbarItem = {
+  command?: unknown;
+  label?: string;
+  attributes?: Record<string, unknown>;
+};
+
+/**
+ * Elements the canvas cannot tell the truth about, and so must never move.
+ *
+ * One entry, and it earns its place. `loader-canvas-css.ts` asserts
+ * `position: relative !important` on the loading screen (and `fixed !important`
+ * when pinned) so the splash can be *designed* rather than covering the canvas —
+ * while the published sheet, `loader/loader-css.ts`, is an ordinary
+ * `[data-srg-loader]` selector at (0,1,0).
+ *
+ * Drag it and both halves go wrong at once: on the canvas the `!important` rule
+ * outranks the new `#id` rule so **nothing appears to happen**, and on the
+ * published page that same `#id` rule at (1,0,0) beats the attribute selector, so
+ * the splash silently stops being a full-screen overlay and becomes a small
+ * absolutely positioned box at the dragged coordinates. A guest sees it; the
+ * designer never does.
+ *
+ * [ADR 0024] permits that mirror to use `!important` — "a zero-specificity mirror
+ * would lose to a stray `relative` and show the designer something the published
+ * page will not do". That argument is sound, and this is its cost: wherever a canvas
+ * sheet asserts `position` with `!important`, the element is not draggable, because
+ * the editor cannot show you what you did. A deny-list, not an inference — if a
+ * ninth sheet ever asserts `position`, it belongs here.
+ */
+const DENY_SELECTOR = `[${LOADER_ATTR}]`;
+
+export const GjsPluginFreePosition: Plugin = (editor: Editor) => {
+  const canvasDoc = (): Document | undefined => {
+    try {
+      return editor.Canvas.getDocument() ?? undefined;
+    } catch {
+      return undefined;
+    }
+  };
+
+  const canvasBody = (): HTMLElement | undefined => {
+    try {
+      return editor.Canvas.getBody() ?? undefined;
+    } catch {
+      return undefined;
+    }
+  };
+
+  const isOn = (): boolean => editor.Commands.isActive(FREE_POSITION_COMMAND);
+
+  /**
+   * The component's element, **only if it is an Element**.
+   *
+   * A `textnode` component's `getEl()` hands back a DOM `Text`, which is
+   * `isConnected` and passes an existence check but has no `getAttribute` — so it
+   * throws on first use rather than being skipped. Same guard as
+   * `plugins/EmptyState`.
+   */
+  const elementOf = (component: Component): HTMLElement | undefined => {
+    const el = (component as { getEl?: () => Node | undefined }).getEl?.();
+    return el?.nodeType === 1 ? (el as HTMLElement) : undefined;
+  };
+
+  const effectivePosition = (el: HTMLElement): string =>
+    el.ownerDocument?.defaultView?.getComputedStyle(el).position ?? "static";
+
+  const isFluidViewport = (): boolean =>
+    editor.Devices.getSelected()?.get("id") === RESPONSIVE_DEVICE_ID;
+
+  const inCollection = (component: Component): boolean => {
+    let node: Component | undefined = component;
+    while (node) {
+      if (isCollection(node) || isCollectionItem(node)) return true;
+      node = node.parent();
+    }
+    return false;
+  };
+
+  const isDenied = (el: HTMLElement): boolean =>
+    el.matches(DENY_SELECTOR) || !!el.closest(DENY_SELECTOR);
+
+  /**
+   * The live verdict for a component, or a refusal.
+   *
+   * Computed on demand and never cached. A cached answer would go stale on a class
+   * edit, a device switch, a lock toggle or a Tailwind recompile — and each of those
+   * is something a designer does mid-session and then wonders why the handle has
+   * stopped matching what they can see.
+   */
+  const verdictFor = (component: Component): DragVerdict => {
+    const el = elementOf(component);
+    if (!el) return { ok: false, reason: "no-parent" };
+    if (isDenied(el)) return { ok: false, reason: "locked" };
+
+    return freeDragVerdict({
+      position: effectivePosition(el),
+      isWrapper: component.get("type") === "wrapper",
+      hasParent: !!component.parent(),
+      draggable: component.get("draggable") === true,
+      isFluidViewport: isFluidViewport(),
+      inCollection: inCollection(component),
+      selectionCount: editor.getSelectedAll().length,
+    });
+  };
+
+  /**
+   * Whether this component is already anchored from the far edge on `axis`.
+   *
+   * Reads the two places a *specified* value can be found — its own `#id` rules
+   * across every media that applies, and its class string. Computed style is no use
+   * here: it resolves `left` and `right` to used pixels whichever one was written,
+   * so it cannot tell a right-anchored box from a left-anchored one.
+   *
+   * The media list mirrors `EditorModel.getCurrentMedia`'s formula rather than
+   * calling it, because we need *all* of them and it returns only the current one.
+   */
+  const competingAnchor = (component: Component, axis: "x" | "y"): boolean => {
+    const condition = editor.getConfig().mediaCondition ?? "min-width";
+    const medias = [
+      "",
+      ...editor.Devices.getDevices()
+        .map((device) => device.getWidthMedia())
+        .filter(Boolean)
+        .map((width) => `(${condition}: ${width})`),
+    ];
+
+    // `Css.getIdRule` rather than `component.getStyle({ mediaText })`: the latter
+    // reaches the same rule at runtime but is not typed for a `mediaText`, and a
+    // cast here would hide the day that stops being true.
+    const specified = medias.map(
+      (mediaText) =>
+        (editor.Css.getIdRule(component.getId(), { mediaText })?.getStyle() ??
+          {}) as Record<string, unknown>,
+    );
+
+    return hasCompetingAnchor(
+      axis,
+      specified,
+      elementOf(component)?.className ?? "",
+    );
+  };
+
+  // ---------------------------------------------------------------------------
+  // The gate
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Set between the two hooks below, and only between them.
+   *
+   * `tlb-move` calls `core:component-drag` **synchronously** inside its own `run`,
+   * so there is no window in which this can be read stale by anything else. It is a
+   * handshake rather than state: hook B has no other way to know whether the
+   * `core:component-drag` it is looking at came from a gesture we approved, and it
+   * must not touch one that did not — the block-drop path runs the same command.
+   */
+  let approved: Component | null = null;
+
+  /**
+   * Hook A — grant free drag for this gesture.
+   *
+   * A refusal deliberately falls through to the flow Sorter rather than cancelling.
+   * Re-parenting is still the right gesture for a static element, and taking it away
+   * whenever designer mode happened to be on would make this a mode *switch* rather
+   * than an addition.
+   */
+  editor.on(
+    "command:run:before:tlb-move",
+    ({ options }: { options: Record<string, unknown> }) => {
+      approved = null;
+      if (!isOn()) return;
+
+      // Resolved the way `tlb-move` resolves it, including the array form.
+      const raw = options.target;
+      const targets = (
+        Array.isArray(raw) ? raw : raw ? [raw] : editor.getSelectedAll()
+      ) as Component[];
+      const target = targets[targets.length - 1];
+      if (!target || !verdictFor(target).ok) return;
+
+      options.mode = "absolute";
+      approved = target;
+    },
+  );
+
+  /**
+   * Hook B — replace the parts of `core:component-drag` that write things.
+   *
+   * `CommandComponentDrag.run` builds its dragger config as
+   * `Object.assign({ onStart: this.onStart, getPosition: this.getPosition, … },
+   * opts.dragger)`, so anything passed in `dragger` **replaces** the built-in. It
+   * also computes `guidesTarget` and `guidesStatic` itself, before the dragger
+   * starts — so overriding `onStart` costs no snapping.
+   *
+   * Three overrides, each fixing a specific way the stock command damages a
+   * document:
+   *
+   * 1. **`onStart` writes nothing.** The original tests
+   *    `if (style.position !== 'absolute')` and, when true, writes
+   *    `{ position: 'absolute', width: '<measured>px', height: '<measured>px' }`.
+   *    Since the project stylesheet is *unlayered* on both surfaces while Tailwind
+   *    utilities sit in `@layer utilities` ([ADR 0022]), that frozen
+   *    `#id{width:320px}` outranks `w-xs`, `size-full` and every `md:` override —
+   *    on the canvas *and* on the published page, at every viewport, permanently.
+   *    One drag of a `fixed` element was enough. Removing it also makes Escape
+   *    genuinely cancel: `Dragger.stop` restores `left`/`top` only, so anything else
+   *    `onStart` had written would have survived the cancel.
+   *
+   * 2. **`getPosition` measures instead of parsing.** The original does
+   *    `parseFloat(target.getStyle().left ?? '0')` — the `#id` rule at the current
+   *    media. For an element positioned by a Tailwind class, or positioned at base
+   *    while Tablet is selected, that rule does not exist and the start point is
+   *    `(0, 0)`: the element teleports to its containing block's origin on the first
+   *    pixel of movement, which is the *commonest* gesture — free it, then drag it.
+   *    Computed `left`/`top` are used values against the real containing block,
+   *    whatever established it (a class, a rule, a `transform`, `contain: paint`),
+   *    which is also why this is immune to the frame-layout measurement problem
+   *    `Canvas.offset` has: that helper adds `documentElement.scrollTop`, and in
+   *    frame mode above 768px the canvas `<body>` is the scroller instead.
+   *
+   * 3. **`container` scopes pointer tracking to the frame.**
+   *    `Dragger.getContainerEl` falls back to `[document, frameDoc, opts.doc]` and
+   *    binds `mousemove dragover` on **all** of them. The outer document's `clientX`
+   *    is screen space, offset by the panel and unscaled by canvas zoom, so moving
+   *    the cursor onto the blocks sidebar mid-drag teleports the element by the
+   *    origin difference — and `mouseup` there commits it. Scoping the container
+   *    fixes the tracking; `mouseup` stays bound to every document, so releasing
+   *    outside the canvas still ends the drag.
+   */
+  editor.on(
+    "command:run:before:core:component-drag",
+    ({ options }: { options: Record<string, unknown> }) => {
+      const target = approved;
+      approved = null;
+      if (!target) return;
+
+      const el = elementOf(target);
+      if (!el) return;
+
+      const win = el.ownerDocument?.defaultView;
+      const frame = el.offsetParent as HTMLElement | null;
+
+      const dragger = (options.dragger ?? {}) as Record<string, unknown>;
+      dragger.container = canvasBody();
+      dragger.onStart = (event: unknown) => {
+        (options.onStart as ((data: unknown) => void) | undefined)?.({
+          target,
+          parent: target.parent(),
+          index: target.index(),
+          event,
+        });
+      };
+      dragger.getPosition = () => {
+        const computed = win?.getComputedStyle(el);
+        const left = parseFloat(computed?.left ?? "");
+        const top = parseFloat(computed?.top ?? "");
+        return {
+          x: Number.isFinite(left) ? left : el.offsetLeft,
+          y: Number.isFinite(top) ? top : el.offsetTop,
+        };
+      };
+      options.dragger = dragger;
+
+      /**
+       * The normalizer: percentages, and nothing but offsets.
+       *
+       * `setPosition` hard-codes px and would otherwise pass `position`, `width` and
+       * `height` straight through — see override 1. Converting to a percentage of the
+       * frame is what makes a position survive a viewport change: the frame scales,
+       * and the element holds its place inside it.
+       *
+       * `partial` is GrapesJS's own flag for a mid-drag write, and preserving it is
+       * what keeps a whole drag to **one** undo entry: `avoidStore` suppresses
+       * registration for every intermediate write, and the terminal one lands
+       * carrying the pre-drag state as its `before`.
+       */
+      options.addStyle = ({
+        component,
+        styles,
+        partial,
+      }: {
+        component: Component;
+        styles: Record<string, unknown>;
+        partial: boolean;
+      }) => {
+        const rect = frame?.getBoundingClientRect();
+        const left = parseFloat(String(styles.left ?? ""));
+        const top = parseFloat(String(styles.top ?? ""));
+        if (!Number.isFinite(left) || !Number.isFinite(top)) return;
+
+        component.addStyle(
+          dropStyleFor({
+            left,
+            top,
+            frameWidth: rect?.width ?? 0,
+            frameHeight: rect?.height ?? 0,
+            partial,
+            clearAnchorX: partial ? false : competingAnchor(component, "x"),
+            clearAnchorY: partial ? false : competingAnchor(component, "y"),
+          }),
+          { avoidStore: partial },
+        );
+      };
+    },
+  );
+
+  // ---------------------------------------------------------------------------
+  // Per-element chrome (Pattern C: the DOM, never the model)
+  // ---------------------------------------------------------------------------
+
+  const pending = new Set<Component>();
+  let flushQueued = false;
+
+  /**
+   * Stamp the verdict on the element itself.
+   *
+   * **Pattern C** ([ADR 0024]): `el.setAttribute`, never `addAttributes`. A model
+   * write would land in the saved project, in the published HTML, in the
+   * SelectorManager and in the undo stack — one history entry per selection change,
+   * for something that means nothing outside the editor.
+   *
+   * Deferred to a microtask because `ComponentView.updateAttributes` calls
+   * `__clearAttributes()` and strips *everything* off the element before writing the
+   * model's own attributes back. Stamping synchronously inside a handler that
+   * precedes that render loses the stamp. `plugins/EmptyState` is the reference for
+   * the whole dance.
+   */
+  const flush = (): void => {
+    flushQueued = false;
+    const batch = [...pending];
+    pending.clear();
+
+    const frames = new Set<HTMLElement>();
+
+    for (const component of batch) {
+      const el = elementOf(component);
+      if (!el?.isConnected) continue;
+
+      el.removeAttribute(DRAG_ATTR);
+      el.removeAttribute(DRAG_LABEL_ATTR);
+      el.removeAttribute(FRAME_ATTR);
+
+      if (!isOn()) continue;
+
+      const verdict = verdictFor(component);
+      if (verdict.ok) {
+        el.setAttribute(DRAG_ATTR, "free");
+        const frame = el.offsetParent;
+        if (frame?.nodeType === 1) frames.add(frame as HTMLElement);
+      } else {
+        el.setAttribute(DRAG_ATTR, verdict.reason);
+        el.setAttribute(DRAG_LABEL_ATTR, REFUSAL_LABEL[verdict.reason]);
+      }
+    }
+
+    // After the loop, so a frame that is itself in the batch cannot have its own
+    // hairline cleared by a later iteration.
+    frames.forEach((frame) => frame.setAttribute(FRAME_ATTR, ""));
+  };
+
+  const schedule = (component?: Component | null): void => {
+    if (!component) return;
+    pending.add(component);
+    if (flushQueued) return;
+    flushQueued = true;
+    queueMicrotask(flush);
+  };
+
+  const scheduleTree = (component: Component): void => {
+    schedule(component);
+    component.components().forEach(scheduleTree);
+  };
+
+  /**
+   * Re-stamp the whole tree.
+   *
+   * Needed after `canvas:frame:load` for the reason `plugins/EmptyState` and
+   * `plugins/ScrollSnap` both give: a device switch rebuilds the frame and nothing
+   * view-only survives it. The mode itself *does* survive — `Commands.active` is not
+   * in the frame — which is exactly why the DOM has to be brought back into line
+   * with it.
+   */
+  const refreshAll = (): void => {
+    const wrapper = editor.getWrapper();
+    if (wrapper) scheduleTree(wrapper);
+  };
+
+  const clearAll = (): void => {
+    canvasDoc()
+      ?.querySelectorAll(`[${DRAG_ATTR}], [${DRAG_LABEL_ATTR}], [${FRAME_ATTR}]`)
+      .forEach((el) => {
+        el.removeAttribute(DRAG_ATTR);
+        el.removeAttribute(DRAG_LABEL_ATTR);
+        el.removeAttribute(FRAME_ATTR);
+      });
+  };
+
+  editor.Commands.add(FREE_POSITION_COMMAND, {
+    run() {
+      canvasBody()?.setAttribute(FREEPOS_ATTR, "");
+      refreshAll();
+    },
+    stop() {
+      canvasBody()?.removeAttribute(FREEPOS_ATTR);
+      clearAll();
+    },
+  });
+
+  editor.on("canvas:frame:load", () => {
+    if (!isOn()) return;
+    canvasBody()?.setAttribute(FREEPOS_ATTR, "");
+    refreshAll();
+  });
+
+  editor.on("component:selected", schedule);
+  editor.on("component:deselected", schedule);
+  editor.on("component:mount", schedule);
+  // `component:styleUpdate`, **not** `component:update:style`. The latter is a
+  // real event name — `component:update:<prop>` fires for any prop change — but
+  // `avoidInlineStyle` is on, so a style edit never touches the component's
+  // `style` prop: it goes to the CssComposer. Listening there looks right, does
+  // nothing, and would leave the verdict stale the moment somebody edited
+  // `position` in the Style Manager.
+  editor.on("component:styleUpdate", schedule);
+  editor.on("device:select", refreshAll);
+  editor.on("component:drag:end", (data: { target?: Component }) =>
+    schedule(data?.target),
+  );
+
+  // ---------------------------------------------------------------------------
+  // The action
+  // ---------------------------------------------------------------------------
+
+  const canFreePositionNow = (component: Component): boolean => {
+    const el = elementOf(component);
+    if (!el || isDenied(el)) return false;
+
+    return canFreePosition({
+      position: effectivePosition(el),
+      isWrapper: component.get("type") === "wrapper",
+      hasParent: !!component.parent(),
+      draggable: component.get("draggable") === true,
+      isFluidViewport: isFluidViewport(),
+      inCollection: inCollection(component),
+    });
+  };
+
+  /**
+   * Make the selected component free, preparing its parent if it has to.
+   *
+   * ⚠️ **`noStop: true`, and no `stop()`.** GrapesJS treats a command as stateful
+   * unless told otherwise: `callRun` writes `Commands.active[id]` *after* `run`
+   * returns and `isActive` is a `hasOwnProperty` check, so the key lands whatever the
+   * run returned and the next `runCommand` is swallowed in silence. See the long note
+   * in `plugins/Box/grapesjs-plugin.ts` — every one-shot command in this repo needs
+   * it.
+   *
+   * ## Why this seeds coordinates rather than only flipping `position`
+   *
+   * Because `position: absolute` on its own is a trap. The element leaves flow with
+   * no `left`/`top` at the media being edited, so the first drag would have nothing
+   * to start from and GrapesJS would begin it from `(0, 0)`. Seeding the measured
+   * offset means the element does not move at the moment it is freed, which is the
+   * only behaviour that reads as non-destructive.
+   *
+   * ## Why it may write a height on the parent
+   *
+   * A frame whose children are *all* out of flow has no intrinsic height and
+   * collapses to nothing. Two canvas-only rules hide that in the editor — the
+   * `position: relative` and `min-height: 56px` in `EMPTY_STATE_CSS` — and both are
+   * absent from `HEADLESS_RENDER_OPTIONS`, so relying on either ships a design that
+   * looks right here and collapses on the published page. `aspect-ratio` rather than
+   * a pixel height is what keeps the frame proportional, and therefore what makes a
+   * percentage coordinate mean the same thing at every width.
+   *
+   * Both writes are ordinary designer declarations: visible in the Style Manager,
+   * undoable, published. [ADR 0022] governs what an *affordance* emits behind the
+   * designer's back; this is the designer saying "this box is the frame", through a
+   * button they pressed.
+   */
+  editor.Commands.add(FREE_POSITION_ELEMENT_COMMAND, {
+    noStop: true,
+    run(em, _sender, options?: { component?: Component }) {
+      const target = options?.component ?? em.getSelected();
+      if (!target) return;
+
+      const parent = target.parent();
+      const el = elementOf(target);
+      if (!parent || !el || !canFreePositionNow(target)) return;
+
+      const parentEl = elementOf(parent);
+      const win = el.ownerDocument?.defaultView;
+      if (!parentEl || !win) return;
+
+      const parentPosition = win.getComputedStyle(parentEl).position;
+      const needsPosition = parentPosition === "static" || parentPosition === "";
+
+      // Every sibling still in flow once this one leaves. If there are none, the
+      // frame has no height of its own left.
+      const inFlowSiblings = parent
+        .components()
+        .filter((sibling: Component) => {
+          if (sibling === target) return false;
+          const siblingEl = elementOf(sibling);
+          if (!siblingEl) return false;
+          const position = win.getComputedStyle(siblingEl).position;
+          return position !== "absolute" && position !== "fixed";
+        }).length;
+
+      // One rect pair, read before anything is written — measuring after the parent
+      // gains `position: relative` would measure the new layout, not the old one.
+      const rect = el.getBoundingClientRect();
+      const parentRect = parentEl.getBoundingClientRect();
+
+      const frameStyle = frameStyleFor({
+        needsPosition,
+        needsHeight: inFlowSiblings === 0,
+        width: parentRect.width,
+        height: parentRect.height,
+      });
+
+      const elementStyle = elementStyleFor({
+        left: rect.left - parentRect.left,
+        top: rect.top - parentRect.top,
+        width: rect.width,
+        frameWidth: parentRect.width,
+        frameHeight: parentRect.height,
+      });
+
+      // One undo entry for the whole gesture: `UndoManager.stop()` suspends
+      // tracking, and the trailing write with tracking back on carries the
+      // pre-gesture state as its `before`.
+      const um = editor.UndoManager;
+      um.stop();
+      if (Object.keys(frameStyle).length) parent.addStyle(frameStyle);
+      um.start();
+      target.addStyle(elementStyle);
+
+      em.select(target);
+      schedule(target);
+      schedule(parent);
+    },
+  });
+
+  /**
+   * Put the button on the selection — **or take it off**.
+   *
+   * On selection rather than on type registration, for the reason `plugins/Box`
+   * gives: the toolbar is per-instance and every type builds its own default, so
+   * appending here reaches components this package has never heard of, including
+   * every block bought from the marketplace.
+   *
+   * The removal half is not symmetry for its own sake. This answer changes
+   * constantly during a session — the mode is toggled, the device switched,
+   * `position` edited, a block locked — and an add-only handler would leave an inert
+   * button sitting there, which is the exact thing `plugins/Box` refuses to ship.
+   */
+  editor.on("component:selected", (component: Component) => {
+    const allowed = isOn() && canFreePositionNow(component);
+    const toolbar = (component.get("toolbar") ?? []) as ToolbarItem[];
+    const present = toolbar.some(
+      (item) => item.command === FREE_POSITION_ELEMENT_COMMAND,
+    );
+
+    if (allowed === present) return;
+
+    const next = allowed
+      ? [
+          ...toolbar,
+          {
+            command: FREE_POSITION_ELEMENT_COMMAND,
+            label: FREE_ICON,
+            attributes: { title: "Free position" },
+          },
+        ]
+      : toolbar.filter((item) => item.command !== FREE_POSITION_ELEMENT_COMMAND);
+
+    // `set` is typed for known component properties only; `toolbar` is one of
+    // GrapesJS's own but is not in the public `ComponentProperties` map. It is also
+    // deleted by `toJSON`, which is why writing it costs the document nothing.
+    component.set("toolbar" as never, next as never);
+  });
+};
