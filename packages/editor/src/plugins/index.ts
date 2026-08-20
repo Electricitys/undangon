@@ -16,6 +16,11 @@ export {
 // component types and runs in the server render path, so it follows the rule
 // below — deep-path it from `@repo/editor/plugins/ScrollSnap`.
 export { PluginScrollSnapPreview, SNAP_PREVIEW_COMMAND } from "./ScrollSnap";
+// Same rule, same reason: `PluginLoadingScreen` registers the component type and
+// runs on the server render path, so only its editor-only preview half comes
+// through this barrel. Deep-path the other from
+// `@repo/editor/plugins/LoadingScreen`.
+export { PluginLoadingScreenPreview } from "./LoadingScreen";
 // `PluginVideoEmbed` is deliberately NOT re-exported here. It runs in the
 // headless/server render path, and this barrel pulls in client-only panels —
 // importing it from here fails the RSC build. Use

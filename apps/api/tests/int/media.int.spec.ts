@@ -2,10 +2,12 @@ import { Payload, PayloadRequest } from 'payload'
 import { describe, it, beforeAll, expect, afterAll } from 'vitest'
 import { Media, MediaThumbnail, Team, User } from '@/payload-types'
 import { canReadMedia } from '@/collections/Media/access'
+import { VIDEO_MAX_BYTES } from '@/collections/Media/kinds'
 import { ensurePersonalTeam } from '@/utils/ensure-personal-team'
 import sharp from 'sharp'
 import {
   audioFile,
+  videoFile,
   createTestUser,
   exifImageFile,
   readStoredFile,
@@ -135,6 +137,45 @@ describe('Media Service', () => {
     expect(audio.mimeType).toContain('audio')
     // No image sizes are generated for non-images.
     expect(audio.sizes?.thumbnail?.url ?? null).toBeNull()
+  })
+
+  it('accepts video under the cap, and files it under kind: video', async () => {
+    const video = await payload.create({
+      collection: 'media',
+      file: videoFile(4096, `clip-${uid()}.mp4`),
+      data: { alt: 'A short clip' },
+    })
+    createdMedia.push(video.id)
+    expect(video.mimeType).toContain('video')
+    expect(video.kind).toEqual('video')
+    // Nothing routes a video through sharp, so there are no derivatives.
+    expect(video.sizes?.thumbnail?.url ?? null).toBeNull()
+  })
+
+  /**
+   * The cap is the whole reason the kind exists: video is served from this
+   * container's own disk with no CDN, so one file is streamed in full to every
+   * guest who opens the invitation. See ADR 0025.
+   */
+  it('refuses a video over the 10 MB cap', async () => {
+    await expect(
+      payload.create({
+        collection: 'media',
+        file: videoFile(VIDEO_MAX_BYTES + 1, `too-big-${uid()}.mp4`),
+        data: { alt: 'An oversized clip' },
+      }),
+    ).rejects.toThrow(/10 MB/)
+  })
+
+  /** The cap is per-mime, so it must not touch anything that is not a video. */
+  it('leaves audio alone at a size a video could not be', async () => {
+    const audio = await payload.create({
+      collection: 'media',
+      file: audioFile(`sized-${uid()}.wav`),
+      data: { alt: 'An audio clip' },
+    })
+    createdMedia.push(audio.id)
+    expect(audio.kind).toEqual('audio')
   })
 
   it('auto-creates tag documents from the tags field', async () => {

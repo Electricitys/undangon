@@ -11,7 +11,9 @@ import {
   LOADER_ATTR,
   LOADER_DEFAULTS,
   LOADER_OPTS_ATTR,
+  LOADER_PREVIEW_ATTR,
 } from "../../loader/vocabulary";
+import { OVERLAY_Z } from "../../overlay/layers";
 import { LOADER_CANVAS_CSS } from "./loader-canvas-css";
 import { GjsPluginLoadingScreen, LOADER_TYPE } from "./grapesjs-plugin";
 
@@ -154,11 +156,50 @@ describe("srg-comp-loader-1", () => {
   });
 
   /**
-   * A pinned overlay would cover the whole frame permanently, and there is no
-   * state to toggle out of — the dismissed state is invisible by definition.
+   * A pinned overlay would cover the whole frame permanently, so the default has
+   * to be unpinned — otherwise a designer can edit the splash and nothing else.
    */
   it("unpins the overlay in the canvas so it can be designed", () => {
+    expect(LOADER_CANVAS_CSS).toContain(
+      `[${LOADER_ATTR}]:not([${LOADER_PREVIEW_ATTR}])`,
+    );
     expect(LOADER_CANVAS_CSS).toContain("position: relative !important");
     expect(LOADER_CANVAS_CSS).toContain("animation: none !important");
+  });
+
+  /**
+   * The other half: a designer who asks for it gets the overlay back where it
+   * will actually be, which is the only way to judge a scrim or a translucency.
+   */
+  it("pins it again behind the preview attribute", () => {
+    expect(LOADER_CANVAS_CSS).toContain(
+      `[${LOADER_ATTR}][${LOADER_PREVIEW_ATTR}]`,
+    );
+    expect(LOADER_CANVAS_CSS).toContain("position: fixed !important");
+    expect(LOADER_CANVAS_CSS).toContain(
+      `z-index: ${OVERLAY_Z.loader} !important`,
+    );
+  });
+
+  it("ships the preview switched off, so saved documents open unchanged", () => {
+    const loader = dropLoader(editor);
+    expect(loader.get("previewOverlay")).toBeFalsy();
+  });
+
+  /**
+   * The property that makes this an *editor* affordance rather than a feature:
+   * the preview is stamped onto the DOM by `preview-plugin.ts` and must never
+   * reach the model — not the published HTML, not the saved project, not the
+   * undo stack.
+   */
+  it("keeps the preview marker out of the published markup", () => {
+    const loader = dropLoader(editor);
+    loader.set("previewOverlay", true);
+
+    const html = editor.getHtml({ asDocument: false });
+    expect(html).not.toContain(LOADER_PREVIEW_ATTR);
+    expect(JSON.stringify(editor.getProjectData())).not.toContain(
+      LOADER_PREVIEW_ATTR,
+    );
   });
 });

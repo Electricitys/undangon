@@ -10,6 +10,9 @@ import {
 // `lottie/vocabulary.ts` says outright not to add a third copy of them. This file
 // was the third copy.
 import { DIALOG_CLASS, DIALOG_OPEN_ATTR } from "@repo/editor/loader";
+// The layer this sits on, beside the loading screen's and the gallery
+// lightbox's. Three overlays, one order, argued in one place.
+import { COVER_Z_CLASS } from "@repo/editor/overlay";
 
 /**
  * A text node bound to a data source, in definition form.
@@ -100,7 +103,7 @@ export const GjsPluginCoverBlock: Plugin = (editor) => {
             DIALOG_CLASS,
             "fixed",
             "inset-0",
-            "z-50",
+            COVER_Z_CLASS,
             "flex",
             "items-center",
             "justify-center",
@@ -130,13 +133,42 @@ export const GjsPluginCoverBlock: Plugin = (editor) => {
             name: "Container",
             attributes: { class: "absolute inset-0" },
             components: [
+              /**
+               * Background music, and now a **real component** rather than a
+               * `tagName: "video"` definition with no `type`.
+               *
+               * GrapesJS resolves a typeless definition to the *default*
+               * component, whose traits are `id` and `title` — so this node had
+               * no `src` field at all, and the asset sidebar's click-to-apply
+               * was gated on `is("image")` and silently ignored it. Between them
+               * that made background music unassignable by any route, while
+               * `asset-manager/asset-provider.tsx` refused an audio file dropped
+               * on the canvas by telling the user to do exactly this. Typing it
+               * `video` with the self-hosted provider gives it core's `src`,
+               * `loop` and `volume` traits plus the picker and the `mediaMode`
+               * switch from `@repo/editor/plugins/VideoEmbed`.
+               *
+               * `mediaMode: "audio"` is what keeps it hidden and un-chromed —
+               * the mode *is* the visibility — and it is also what narrows the
+               * picker to audio files. Switch it to a video mode and the same
+               * node becomes a background film without being rebuilt.
+               *
+               * It ships with **no `src`**. It used to carry a hardcoded
+               * `placeholder.guru` URL, so every invitation created from this
+               * block pointed its music at a third party's demo endpoint.
+               *
+               * `media-player` stays: the cover's own script queries
+               * `.media-player` to start playback from the guest's tap, which is
+               * the only moment a browser will let audio play at all.
+               */
               {
-                tagName: "video",
+                type: "video",
+                provider: "so",
+                mediaMode: "audio",
                 name: "Audio",
                 attributes: {
                   "data-gjs-name": "audio",
                   class: "media-player hidden",
-                  src: "https://placeholder.guru/api/audio?type=speech",
                 },
               },
               {
@@ -328,6 +360,9 @@ export const GjsPluginCoverBlock: Plugin = (editor) => {
    * audio file dropped on the canvas and tells the user to select the cover's audio
    * layer instead. So the block contradicted the guidance the product gives two
    * clicks away.
+   *
+   * That guidance did not work for a long time afterwards, for reasons that had
+   * nothing to do with this block — see the audio node above.
    *
    * It was also mistyped — the core `video` type with the default `so` provider
    * (which `PluginVideoEmbed` deliberately skips) and a 350×615 box, for a file

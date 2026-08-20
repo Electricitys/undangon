@@ -16,12 +16,9 @@ export const fontSourceProvider = () => {
   return {
     getList: async () => {
       const res: FontSourceItemResponse[] = await (
-        await fetch(
-          "https://api.fontsource.org/v1/fonts?subsets=latin,latin-ext&variable=true",
-          {
-            method: "get",
-          },
-        )
+        await fetch("https://api.fontsource.org/v1/fonts?subsets=latin", {
+          method: "get",
+        })
       ).json();
       return { data: res };
     },

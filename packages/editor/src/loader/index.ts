@@ -27,6 +27,7 @@ export {
   LOADER_BOUNDS,
   LOADER_DEFAULTS,
   LOADER_OPTS_ATTR,
+  LOADER_PREVIEW_ATTR,
   LOADER_STATE_ATTR,
   type LoaderOpts,
 } from "./vocabulary";

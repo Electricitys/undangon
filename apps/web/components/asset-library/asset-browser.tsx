@@ -48,6 +48,17 @@ export type AssetBrowserProps = {
    * that is empty for a reason the user cannot see.
    */
   lockKind?: MediaKind | null;
+  /**
+   * Narrows the browser to a set of `media.kind`s **without** touching the tabs
+   * — which is the difference from `lockKind` above, and the reason both exist.
+   *
+   * `lockKind` pins the view to *Library*, because an animation is platform-scope
+   * only and any other tab would be empty for a reason the user cannot see. That
+   * is exactly wrong for audio and video: those are a customer's own uploads, so
+   * they live in *Uploads* and *Team* and almost never in the library. Narrowing
+   * had to be separable from pinning before an audio picker could work at all.
+   */
+  allowedKinds?: MediaKind[] | null;
   showUpload?: boolean;
   showSearch?: boolean;
   className?: string;
@@ -75,6 +86,7 @@ export const AssetBrowser = ({
   onDragStart,
   onDragEnd,
   lockKind,
+  allowedKinds,
   showUpload = true,
   showSearch = true,
   className,
@@ -112,6 +124,7 @@ export const AssetBrowser = ({
     useAssetLibrary({
       tab: activeTab,
       kind: lockKind ?? kind,
+      allowedKinds,
       search,
       uploadKind: lockKind ?? publishKind,
     });
@@ -154,7 +167,7 @@ export const AssetBrowser = ({
           )}
           {/* A locked picker already answers "which kind", so the filter would
               only ever let a user choose a set the caller cannot accept. */}
-          {isLibrary && !lockKind && (
+          {isLibrary && !lockKind && !allowedKinds?.length && (
             <Select
               value={kind ?? ALL_KINDS}
               onValueChange={(value) =>

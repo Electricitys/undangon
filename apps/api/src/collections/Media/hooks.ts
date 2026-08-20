@@ -4,6 +4,7 @@ import { APIError, type CollectionBeforeChangeHook, type CollectionBeforeOperati
 import { attachTeamBeforeChange } from '@/utils/attach-team-hook'
 import { isAdmin } from '@/utils/content-access'
 import { authNormalize } from '@/utils/user-normalize'
+import { VIDEO_MAX_BYTES } from './kinds'
 import { isLottieFilename, LOTTIE_MIME, parseLottieUpload } from './lottie'
 
 /**
@@ -32,6 +33,59 @@ export const deriveAudioKind: CollectionBeforeChangeHook = ({ data }) => {
   const isAudio = String(data.mimeType || '').startsWith('audio/')
   if (isAudio && (!data.kind || data.kind === 'photo')) data.kind = 'audio'
   return data
+}
+
+/**
+ * Files a video upload under `kind: 'video'`, on the same reasoning as
+ * `deriveAudioKind` above.
+ */
+export const deriveVideoKind: CollectionBeforeChangeHook = ({ data }) => {
+  const isVideo = String(data.mimeType || '').startsWith('video/')
+  if (isVideo && (!data.kind || data.kind === 'photo')) data.kind = 'video'
+  return data
+}
+
+/**
+ * Refuses a video larger than {@link VIDEO_MAX_BYTES}.
+ *
+ * ## Why a hook rather than `upload.filesizeLimit`
+ *
+ * That option is one number for the whole collection, and the whole collection
+ * is mostly photographs — a limit low enough for video would reject a phone
+ * photo, and one high enough for photos would let a 200 MB clip onto a disk
+ * with no CDN in front of it. The cap is per-mime, so it has to be code.
+ *
+ * ## Why `beforeOperation`
+ *
+ * The same seam `normalizeLottieUpload` uses, and for the same reason: it is
+ * the only place `req.file` exists *before* `generateFileData` has written
+ * anything to disk. Refusing later would mean deleting a file that had already
+ * been stored, and on the way there it would have been read into memory and
+ * fingerprinted.
+ *
+ * ## Why the client check is not enough
+ *
+ * `asset-upload-zone.tsx` checks the same limit so the user hears about it
+ * before spending their upload, but that is a *courtesy*. This collection is
+ * also reachable with an API key, which never sees that component.
+ */
+export const enforceVideoSizeLimit: CollectionBeforeOperationHook = ({ args, operation, req }) => {
+  if (operation !== 'create') return args
+
+  const file = req.file
+  if (!file) return args
+  if (!String(file.mimetype || '').startsWith('video/')) return args
+
+  if (file.size > VIDEO_MAX_BYTES) {
+    const limitMb = Math.round(VIDEO_MAX_BYTES / (1024 * 1024))
+    const actualMb = (file.size / (1024 * 1024)).toFixed(1)
+    throw new APIError(
+      `Video uploads are limited to ${limitMb} MB. This file is ${actualMb} MB — compress it, or host it elsewhere and embed it.`,
+      413,
+    )
+  }
+
+  return args
 }
 
 /**

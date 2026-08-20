@@ -45,19 +45,21 @@ export type AssetGridProps = {
 /**
  * The tile image.
  *
- * Three cases, and the order matters:
+ * Four cases, and the order matters:
  *
  * 1. **An animation** is JSON, so it has no `sizes` *and* its `url` is not an
  *    image — the general fallback below would render `<img src="….json">`. Its
  *    picture is `posterAsset`, the still captured at upload. Checked first
  *    because it is the one row whose `url` must never reach an `<img>`.
- * 2. **An image** gets the 400×300 derivative, not the original.
- * 3. **Audio** has no `sizes` either, and is drawn as an icon by the caller
- *    rather than through this function.
+ * 2. **Audio and video** have no `sizes` either, and their `url` is not an
+ *    image, so they return `null` here and are drawn by the caller — audio as an
+ *    icon, video as a real `<video>` showing its own first frame.
+ * 3. **An image** gets the 400×300 derivative, not the original.
  *
- * The `asset.url` fallback is still safe only while every remaining row is an
- * image — **a video row would render `<img src="….webm">`**. Unreachable today
- * (video is not an accepted mime type); see the note in `to-gjs-asset.ts`.
+ * The `asset.url` fallback used to be reachable by a video row, which would have
+ * rendered `<img src="….webm">`. That was disclaimed as unreachable while video
+ * was not an accepted mime type. It is accepted now (ADR 0025), so the case is
+ * handled rather than described.
  */
 const thumbnailFor = (asset: Media): string | null => {
   if (isAnimation(asset)) {
@@ -65,11 +67,15 @@ const thumbnailFor = (asset: Media): string | null => {
     if (!poster || typeof poster === "number") return null;
     return poster.sizes?.thumbnail?.url || poster.url || null;
   }
+  if (isAudio(asset) || isVideo(asset)) return null;
   return asset.sizes?.thumbnail?.url || asset.url || null;
 };
 
 const isAudio = (asset: Media): boolean =>
   Boolean(asset.mimeType?.startsWith("audio/"));
+
+const isVideo = (asset: Media): boolean =>
+  Boolean(asset.mimeType?.startsWith("video/"));
 
 const isAnimation = (asset: Media): boolean => asset.kind === "animation";
 
@@ -141,6 +147,22 @@ export const AssetGrid = ({
                     src={asset.url ?? ""}
                     poster={thumbnail}
                     alt={asset.alt}
+                  />
+                ) : isVideo(asset) ? (
+                  /*
+                   * A real `<video>`, so the tile shows the clip's own first
+                   * frame rather than a generic icon — `preload="metadata"`
+                   * fetches only enough for that, not the file. Muted and
+                   * without controls: this is a thumbnail, and the tile itself
+                   * is the hit target in `compact`.
+                   */
+                  <video
+                    className="size-full object-contain pointer-events-none bg-black/5"
+                    src={asset.url ?? undefined}
+                    preload="metadata"
+                    muted
+                    playsInline
+                    aria-label={asset.alt}
                   />
                 ) : isAudio(asset) || !thumbnail ? (
                   <div className="size-full flex items-center justify-center text-muted-foreground">

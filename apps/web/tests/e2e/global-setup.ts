@@ -528,6 +528,28 @@ const projectFromAssembler = () =>
         modestbranding: 1,
         classes: ["w-full", "aspect-video"],
       },
+      /**
+       * A self-hosted video, seeded in the **broken** shape a real document was
+       * saved in: the mp4 on the `src` prop, and a leftover embed URL on
+       * `attributes.src` from when the block still had its default `ytnc`
+       * provider.
+       *
+       * `ComponentImage`'s constructor copies `attributes.src` over the prop on
+       * load, so without `normalizeVideoSrc` running before `grapesjs.init` this
+       * publishes as a `<video>` pointing at YouTube — a designer's clip replaced
+       * by an embed URL that a `<video>` element cannot play. Stored broken on
+       * purpose: a repair that only works on freshly authored documents would
+       * pass a clean fixture and fail every real one.
+       */
+      {
+        type: "video",
+        provider: "so",
+        src: "/media/e2e-clip.mp4",
+        attributes: {
+          src: "https://www.youtube-nocookie.com/embed/?&rel=0&modestbranding=1",
+        },
+        classes: ["w-full", "aspect-video"],
+      },
     ],
   });
 

@@ -4,9 +4,11 @@
 // (the DataSources provider calls `createContext`), which fails the RSC build.
 import type { Plugin } from "../../types/plugin";
 import { GjsPluginLoadingScreen } from "./grapesjs-plugin";
+import { GjsPluginLoadingScreenPreview } from "./preview-plugin";
 
 export { GjsPluginLoadingScreen, LOADER_TYPE } from "./grapesjs-plugin";
 export { LOADER_CANVAS_CSS } from "./loader-canvas-css";
+export { GjsPluginLoadingScreenPreview } from "./preview-plugin";
 
 /**
  * The loading screen.
@@ -27,4 +29,18 @@ export const PluginLoadingScreen: Plugin = {
   label: "Loading screen",
   plugin: GjsPluginLoadingScreen,
   environments: ["editor", "preview", "production"],
+};
+
+/**
+ * The canvas overlay preview, **editor-only**.
+ *
+ * Kept apart from `PluginLoadingScreen` above for the reason `preview-plugin.ts`
+ * gives: the component type has to exist on a published page, a preview toggle
+ * does not. Same split as `PluginScrollSnapPreview` beside `PluginScrollSnap`.
+ */
+export const PluginLoadingScreenPreview: Plugin = {
+  name: "loading-screen-preview",
+  label: "Loading screen preview",
+  plugin: GjsPluginLoadingScreenPreview,
+  environments: ["editor"],
 };

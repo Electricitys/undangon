@@ -5,13 +5,17 @@ export interface DataSourceOptions {
 }
 
 /**
- * Whether this image's `src` is bound, rather than a literal path.
+ * Whether this component's `src` is bound, rather than a literal path.
  *
  * The prop holds the *resolved* string once resolution has run, so the resolver
  * itself has to be read back out of the watcher — the same public accessor
  * `use-content-binding.ts` reads for the bind picker.
+ *
+ * Exported because the asset picker has to ask the same question: writing a
+ * plain string onto a key that holds a resolver is exactly the write that
+ * silently unbinds, which is why `onActive` below refuses it too.
  */
-const hasBoundSrc = (model: Component): boolean => {
+export const hasBoundSrc = (model: Component): boolean => {
   const resolvers = model.dataResolverWatchers?.getValueOrResolver?.("props") as
     | Record<string, unknown>
     | undefined;
@@ -27,6 +31,11 @@ type ImageViewLike = {
   model: Component;
   el: HTMLElement;
   updateClasses: () => void;
+};
+
+/** A video view, which keeps the element it actually plays in a second field. */
+type MediaViewLike = ImageViewLike & {
+  videoEl?: HTMLMediaElement;
 };
 
 /**
@@ -150,6 +159,11 @@ const GjsDataSourcePlugin = (editor: Editor) => {
             label: "Source",
             changeProp: true,
             canRef: true,
+            // The picker button beside the bind button. Both answer "where does
+            // this picture come from", and offering only one of them in the
+            // panel is what left the asset library reachable exclusively by a
+            // canvas double-click nobody discovers.
+            canPickAsset: true,
           },
         ],
       },
@@ -172,6 +186,43 @@ const GjsDataSourcePlugin = (editor: Editor) => {
     },
     // `updateSrc` and `onActive` replace; `updateAttributes` composes, so the
     // base class still clears and re-applies before we re-assert `src`.
+    extendFnView: ["updateAttributes"],
+  } as never);
+
+  /**
+   * The same treatment for a self-hosted `video`, which is how audio and video
+   * are both modelled (`plugins/VideoEmbed/media-vocabulary.ts`).
+   *
+   * Binding already worked at the *model* layer — `applyImageBinding` writes the
+   * prop and nothing about it is image-specific, and `ComponentVideo` inherits
+   * `ComponentImage.getAttrToHTML`, so a bound video publishes its resolved
+   * `src` exactly as a bound image does. It was the **canvas** that was wrong:
+   * `ComponentVideoView.updateSrc` assigns `videoEl.src = model.get('src')`
+   * directly, so a bound node showed the resolver object stringified to
+   * `[object Object]`.
+   *
+   * Writing the element rather than the model is the same invariant the image
+   * override exists for: a media model never carries a resolved `src`
+   * attribute, so the constructor's `attributes.src` → prop copy can never
+   * overwrite a resolver on the next load.
+   */
+  editor.Components.addType("video", {
+    view: {
+      updateSrc(this: MediaViewLike) {
+        const src = srcForEl(this.model);
+        // The inner element core creates for `so`; absent for an embed, whose
+        // URL is built by `PluginVideoEmbed` and is not a binding target.
+        if (this.videoEl) this.videoEl.src = src;
+        if (src) this.el.setAttribute("src", src);
+        else this.el.removeAttribute("src");
+        this.updateClasses();
+      },
+      updateAttributes(this: MediaViewLike) {
+        const src = srcForEl(this.model);
+        if (src) this.el.setAttribute("src", src);
+        else this.el.removeAttribute("src");
+      },
+    },
     extendFnView: ["updateAttributes"],
   } as never);
 };

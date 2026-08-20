@@ -5,6 +5,8 @@ import {
   attachMediaTeam,
   deriveAnimationKind,
   deriveAudioKind,
+  deriveVideoKind,
+  enforceVideoSizeLimit,
   normalizeLottieUpload,
   randomizeUploadFilename,
 } from './hooks'
@@ -56,7 +58,14 @@ export const Media: CollectionConfig = {
      * `application/zip` would have opened zip upload to every caller as a side
      * effect of supporting one animation format.
      */
-    mimeTypes: ['image/*', 'audio/*', LOTTIE_MIME],
+    /**
+     * `video/*` is capped at 10 MB by `enforceVideoSizeLimit`, which runs in
+     * `beforeOperation` and therefore *ahead* of the check that consults this
+     * list. The cap is not decoration: media is local disk on this container
+     * with no object storage and no CDN, so every guest streams the whole file
+     * from here. See `kinds.ts` and ADR 0025.
+     */
+    mimeTypes: ['image/*', 'audio/*', 'video/*', LOTTIE_MIME],
     /**
      * **This exists to strip camera metadata, not to resize.**
      *
@@ -97,10 +106,18 @@ export const Media: CollectionConfig = {
   },
   hooks: {
     // `normalizeLottieUpload` first: it rewrites the filename's extension, and
-    // the randomiser must see the final one.
-    beforeOperation: [normalizeLottieUpload, randomizeUploadFilename],
+    // the randomiser must see the final one. `enforceVideoSizeLimit` before
+    // both, because the cheapest thing to do with a file that is going to be
+    // refused is refuse it before anything has parsed or renamed it.
+    beforeOperation: [enforceVideoSizeLimit, normalizeLottieUpload, randomizeUploadFilename],
     // Quota last: `attachMediaTeam` decides which team (if any) is billed.
-    beforeChange: [attachMediaTeam, deriveAudioKind, deriveAnimationKind, enforceStorageQuota],
+    beforeChange: [
+      attachMediaTeam,
+      deriveAudioKind,
+      deriveVideoKind,
+      deriveAnimationKind,
+      enforceStorageQuota,
+    ],
   },
   fields: [
     {

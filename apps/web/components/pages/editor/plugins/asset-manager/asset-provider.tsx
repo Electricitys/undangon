@@ -125,14 +125,20 @@ export const AssetProvider = function ({
         const isAnimation = asset.kind === "animation";
 
         // Refusing the rest is the honest behaviour rather than a fallback,
-        // because there is no standalone audio component to fall back *to*:
-        // background music is a hardcoded child of the Cover block
+        // because there is no standalone audio or video component to fall back
+        // *to*: background music is a child of the Cover block
         // (`cover-block.tsx`), and the way to point it at a file is to select
         // that layer and *click* an asset, which `applyToSelection` in the
-        // sidebar already handles.
+        // sidebar handles.
+        //
+        // That instruction used to be a lie. The sidebar's click-to-apply was
+        // gated on `is("image")` and the audio node had no component type at
+        // all, so following this toast did nothing at all. Both halves are fixed
+        // — the node is a real `video` component and the sidebar asks it what it
+        // accepts — so the sentence is now true.
         if (!isAnimation && asset.mimeType && !asset.mimeType.startsWith("image/")) {
           toast.info(
-            "Only images and animations can be dropped onto the canvas. To set background music, select the Cover block's audio layer and click the file instead.",
+            "Only images and animations can be dropped onto the canvas. To set audio or video, select the layer that plays it and click the file instead.",
           );
           return;
         }

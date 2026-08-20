@@ -25,12 +25,24 @@ import {
 } from "@/components/utils/compress-image";
 import type { MediaThumbnail } from "@/components/providers/payload-types";
 import { captureLottiePoster } from "./capture-lottie-poster";
-import { isAnimationFile, type AssetTab, type MediaKind } from "./types";
+import {
+  isAnimationFile,
+  VIDEO_MAX_BYTES,
+  type AssetTab,
+  type MediaKind,
+} from "./types";
 
 export type UseAssetLibraryOptions = {
   tab: AssetTab;
   /** Filters the `library` tab; the other tabs are a team's own files. */
   kind?: MediaKind | null;
+  /**
+   * Narrows **every** tab to a set of kinds, for a picker that can only accept
+   * some of them. Unlike `kind` above this is not a library-only sub-filter: a
+   * customer's audio and video live in their own uploads, so a picker asking for
+   * audio has to be able to narrow the tab they are actually standing on.
+   */
+  allowedKinds?: MediaKind[] | null;
   /** Free-text match against `alt`. */
   search?: string;
   /** Kind stamped on assets published to the platform library. Admins only. */
@@ -80,6 +92,7 @@ const DEFAULT_PAGE_SIZE = 24;
 export const useAssetLibrary = ({
   tab,
   kind,
+  allowedKinds,
   search,
   uploadKind,
   pageSize = DEFAULT_PAGE_SIZE,
@@ -115,12 +128,17 @@ export const useAssetLibrary = ({
       if (teamId) next.push({ field: "team", operator: "eq", value: teamId });
     }
 
+    // Applied on every tab, unlike `kind` above — see the option's docblock.
+    if (allowedKinds?.length) {
+      next.push({ field: "kind", operator: "in", value: allowedKinds });
+    }
+
     if (search?.trim()) {
       next.push({ field: "alt", operator: "contains", value: search.trim() });
     }
 
     return next;
-  }, [isLibrary, kind, teamId, search]);
+  }, [isLibrary, kind, allowedKinds, teamId, search]);
 
   const { result, query } = useInfiniteList<Media>({
     resource: "media",
@@ -188,6 +206,28 @@ export const useAssetLibrary = ({
       return uploadAnimation(file, opts);
     }
 
+    /**
+     * Video has its own ceiling, and it is **higher** than `MAX_UPLOAD_BYTES` —
+     * so it has to be checked here and exempted below, or a 9 MB clip would be
+     * refused by the image limit with a message about optimising that never
+     * happened.
+     *
+     * The two numbers answer different questions. `MAX_UPLOAD_BYTES` is "how big
+     * may a photograph be *after* we have re-encoded it", which is a statement
+     * about compression. This one is "how much of one file will we stream from
+     * our own disk to every guest", which is a statement about not having a CDN
+     * — see ADR 0025. The server refuses independently in
+     * `enforceVideoSizeLimit`; an API-key caller never reaches this line.
+     */
+    const isVideo = file.type.startsWith("video/");
+    if (isVideo && file.size > VIDEO_MAX_BYTES) {
+      throw new Error(
+        `${file.name} is ${renderBytes(file.size)} — video is served straight from ` +
+          `our own server, so the limit is ${renderBytes(VIDEO_MAX_BYTES)}. Compress ` +
+          `it first, or embed it from YouTube or Vimeo instead.`,
+      );
+    }
+
     // Derived from the *original* name, before any rename to `.webp`. `alt` is a
     // human label, it is `required` server-side, and it is what the search box
     // filters on — so it must read `IMG_4821`, not `IMG_4821.webp`.
@@ -207,7 +247,7 @@ export const useAssetLibrary = ({
     // Checked here rather than in the dropzone for two reasons: it is the
     // *compressed* size that matters, and a programmatic caller that never touches
     // a dropzone is still bound by it.
-    if (optimised.file.size > MAX_UPLOAD_BYTES) {
+    if (!isVideo && optimised.file.size > MAX_UPLOAD_BYTES) {
       throw new Error(
         `${file.name} is still ${renderBytes(optimised.file.size)} after optimising — ` +
           `the limit is ${renderBytes(MAX_UPLOAD_BYTES)}.`,

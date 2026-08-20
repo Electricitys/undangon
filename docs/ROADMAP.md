@@ -53,28 +53,24 @@ Widening the sum is not a bug fix — it would retroactively push teams past lim
 inside — so it needs a decision and, if the basis changes, a matching move of the published limits.
 → [RISKS: storage-understates-disk](./RISKS.md#storage-understates-disk)
 
-### Self-hosted video — deliberately not built
+### Self-hosted video — shipped at a hard cap, and the reasons it was refused still bite
 
-Asked for as "compress video to WebM before upload, cap it at 100 MB". It is **not** built, and the
-reasons are worth keeping because they are all still true:
+Video **is** uploadable now, capped at 10 MB per file, with no transcode — see
+[ADR 0025](./decisions/0025-self-hosted-video-is-allowed-at-a-hard-cap.md) for which of the original
+objections the cap answers and which it merely shrinks. The two that still bite are recorded as
+risks rather than as roadmap items, because they are properties of the current infrastructure and
+not work anybody is scheduled to do:
 
-- **The plan economics do not allow it.** The Free tier is `storageMb: 50`, advertised as *"50 MB
-  penyimpanan aset"* — one 100 MB file is twice the entire allowance. The cheapest paid tier
-  (Personal, Rp 49.000, 1 GB) holds ten.
-- **There is no CDN and no object storage.** Media is local disk on the API container
-  (`staticDir: 'media'`, bind-mounted). Every guest would stream the whole file from that one box —
-  100 guests × 100 MB is 10 GB of egress per invitation.
-- **Client-side WebM transcoding does not work on the target devices.** `ffmpeg.wasm` is a 25–30 MB
-  download whose threaded build needs `SharedArrayBuffer`, which needs `COOP`/`COEP` headers — and
-  those would break every cross-origin subresource without a CORP header, including the
-  `apps/font-source` service that published invitations depend on. WebCodecs needs a demuxer *and* a
-  muxer bolted on with uneven mid-range Android support; `MediaRecorder` takes at least the video's
-  own runtime with the tab foregrounded.
-- **A server-side transcode has nowhere to run** — no queue, no scheduler, no worker (the standing
-  constraint at the top of this file), so it would block a request for minutes.
+- **No CDN and no object storage.** Media is still local disk on the API container, so 100 guests ×
+  10 MB is 1 GB of egress from one box per invitation.
+  → [RISKS: video-egress-from-local-disk](./RISKS.md#video-egress-from-local-disk)
+- **The plan storage limits were sized for images**, and now meter files an order of magnitude
+  larger. → [RISKS: storage-limits-were-sized-for-images](./RISKS.md#storage-limits-were-sized-for-images)
 
-Three things would have to land first: **object storage**, a **job queue**, and a **decision on plan
-storage and pricing**. Until then, video is delivered by embed — see [`STATUS.md`](./STATUS.md).
+What would still have to land before the cap could be raised meaningfully: **object storage**, a
+**job queue** (there is no server-side transcode and nowhere to run one), and a **decision on plan
+storage and pricing**. Until then, anything longer than a few seconds is delivered by embed — see
+[`STATUS.md`](./STATUS.md).
 
 ---
 

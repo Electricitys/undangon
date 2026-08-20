@@ -6,6 +6,7 @@ import { withGuestValues, type GuestValues } from "../guest-fields";
 import { withRepeatCounts } from "../data-sources/repeat-counts";
 import { HEADLESS_RENDER_OPTIONS } from "../components/Editor/constants/default-options";
 import { normalizeLegacyMedia } from "./normalize-legacy-media";
+import { normalizeVideoSrc } from "./normalize-video-src";
 import { mirrorRulesForRenamedIds, withUniqueIds } from "./repeat-row-ids";
 
 export type RenderEnv = "preview" | "production";
@@ -51,10 +52,16 @@ export function renderProjectData(
     // `(max-width: 599px)` default, and a document that was published and never
     // reopened has no other chance to be repaired. That is what makes this a
     // render-time fix rather than a database migration.
+    // `normalizeVideoSrc` sits beside it for the same reason, and *must* run
+    // before `init`: it strips the stale `attributes.src` that GrapesJS's
+    // `ComponentImage` constructor would otherwise copy over a self-hosted
+    // video's real file, publishing a YouTube URL inside a `<video>`.
     projectData: withRepeatCounts(
       withGuestValues(
         withContentValues(
-          normalizeLegacyMedia(projectData as { styles?: unknown }) as ProjectData,
+          normalizeVideoSrc(
+            normalizeLegacyMedia(projectData as { styles?: unknown }),
+          ) as ProjectData,
           opts.contentValues,
         ),
         opts.guest,

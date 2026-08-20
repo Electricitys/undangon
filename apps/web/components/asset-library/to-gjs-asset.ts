@@ -36,28 +36,33 @@ export const toGjsAsset = (media: Media): GjsAssetInput => ({
   src: media.url ?? "",
   name: media.alt || media.filename || undefined,
   /**
-   * Three cases now, and the `image` default is still a default rather than a
+   * Four cases, and the `image` default is still a default rather than a
    * deduction — it is correct only because `media.upload.mimeTypes` admits
-   * nothing else. **A video row would be typed `image` here** and would then
-   * show up in the CSS background-image picker. Left as-is deliberately: no such
-   * row can exist today. If video upload is ever added (see `docs/ROADMAP.md` —
-   * "Self-hosted video"), this line and the thumbnail fallback in
-   * `asset-grid.tsx` are the two places that must change first.
+   * nothing else.
    *
-   * `animation` was the third case this comment used to anticipate. It keys off
-   * `kind` rather than `mimeType` because `application/json` says nothing about
-   * what the JSON is, whereas `kind: 'animation'` is set server-side by
-   * `deriveAnimationKind` from the mime type the parser pinned.
+   * `video` is the case this comment used to anticipate and disclaim: a video
+   * row *would* have been typed `image` here and shown up in the CSS
+   * background-image picker. It can exist now (capped at 10 MB — see ADR 0025),
+   * so it is named, and the thumbnail fallback in `asset-grid.tsx` — the other
+   * place that comment pointed at — is handled too.
    *
-   * Embedded video does not go through here at all; it is a `video` component
-   * with a provider URL, never a `media` row.
+   * `animation` keys off `kind` rather than `mimeType` because
+   * `application/json` says nothing about what the JSON is, whereas
+   * `kind: 'animation'` is set server-side by `deriveAnimationKind` from the
+   * mime type the parser pinned.
+   *
+   * **Embedded** video does not go through here at all; it is a `video`
+   * component with a provider URL, never a `media` row. A row here is the
+   * self-hosted kind, which the same component plays with `provider: "so"`.
    */
   type:
     media.kind === "animation"
       ? "animation"
       : media.mimeType?.startsWith("audio/")
         ? "audio"
-        : "image",
+        : media.mimeType?.startsWith("video/")
+          ? "video"
+          : "image",
   mimeType: media.mimeType ?? undefined,
   assetId: media.id,
   posterSrc: media.kind === "animation" ? posterUrl(media) : undefined,

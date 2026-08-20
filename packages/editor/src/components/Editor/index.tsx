@@ -13,8 +13,13 @@ import {
   PluginCanvasViewport,
   PluginEmptyState,
   PluginGeneral,
+  PluginLoadingScreenPreview,
   PluginScrollSnapPreview,
 } from "@repo/editor/plugins";
+// Deep-pathed for the reason `plugins/index.ts` documents: `PluginVideoEmbed`
+// beside it runs on the server render path, so that module stays out of the
+// barrel and its editor-only half comes from here.
+import { PluginMediaPicker } from "@repo/editor/plugins/VideoEmbed";
 
 export const DEFAULT_EDITOR_PLUGINS = [
   PluginBlocks,
@@ -35,6 +40,13 @@ export const DEFAULT_EDITOR_PLUGINS = [
   // `PluginScrollSnap`, which is in `UNDANGON_RUNTIME_PLUGINS` because they have
   // to be registered on the server render path too.
   PluginScrollSnapPreview,
+  // Likewise: the toggle only. `PluginLoadingScreen` carries the component type
+  // and lives in `UNDANGON_RUNTIME_PLUGINS`, because a published page has to be
+  // able to build a splash.
+  PluginLoadingScreenPreview,
+  // The asset picker behind every `src` trait — image, and self-hosted audio or
+  // video. Editor-only: a headless render has nothing to pick.
+  PluginMediaPicker,
 ];
 
 export const Editor: FC<PropsWithChildren<EditorProps>> = ({

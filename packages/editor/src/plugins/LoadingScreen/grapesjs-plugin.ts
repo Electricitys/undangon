@@ -139,6 +139,30 @@ export const GjsPluginLoadingScreen: Plugin = (editor) => {
         components: lockDefinitions([slotDefinition()]),
         traits: [
           "name",
+          /**
+           * The canvas switch, and the **only** thing that decides whether the
+           * splash is pinned over the frame while it is being designed. Named
+           * and shaped after the cover's `forceOpen` because it answers the same
+           * question — "show me this overlay as an overlay" — and a designer who
+           * has met one should not have to learn the other.
+           *
+           * It reaches the canvas through `preview-plugin.ts`, which stamps an
+           * attribute straight onto the DOM element. It is **not** a component
+           * `script`: GrapesJS emits those as one trailing `<script>` on the
+           * published page, and routing around that channel is the whole design
+           * of this block (ADR 0018).
+           *
+           * Default `false`, so every document saved before this existed opens
+           * exactly as it did — and `avoidDefaults` means it serializes nothing
+           * until somebody switches it on.
+           */
+          {
+            type: "checkbox",
+            name: "previewOverlay",
+            label: "Preview: pin overlay on canvas",
+            changeProp: true,
+            default: false,
+          },
           numberTrait("min", "Minimum shown (ms)"),
           numberTrait("fade", "Fade out (ms)"),
           numberTrait("timeout", "Give up after (ms)"),

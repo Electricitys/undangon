@@ -271,6 +271,30 @@ export const exifImageFile = async (
   return toFile(data, 'image/jpeg', name)
 }
 
+/**
+ * An MP4 of an exact size: a real ISO-BMFF `ftyp` box, zero-padded to length.
+ *
+ * The header has to be genuine — Payload sniffs the buffer with `file-type` and
+ * refuses anything whose declared mime type the bytes do not support, so a
+ * `Buffer.alloc(n)` labelled `video/mp4` is rejected before any hook of ours
+ * runs. Nothing past the box is ever parsed (video never reaches sharp), so the
+ * padding is what makes the size a free parameter — which is the only property
+ * the upload cap is about.
+ */
+export const videoFile = (bytes: number, name = `clip-${uid()}.mp4`): UploadFile => {
+  const ftyp = Buffer.concat([
+    Buffer.from([0, 0, 0, 0x20]), // box size: 32 bytes
+    Buffer.from('ftyp', 'ascii'),
+    Buffer.from('isom', 'ascii'), // major brand
+    Buffer.from([0, 0, 2, 0]), // minor version
+    Buffer.from('isomiso2avc1mp41', 'ascii'), // compatible brands
+  ])
+
+  const data = Buffer.alloc(Math.max(bytes, ftyp.length))
+  ftyp.copy(data)
+  return toFile(data, 'video/mp4', name)
+}
+
 /** Rejected by both upload collections' `mimeTypes`. */
 export const textFile = (name = `note-${uid()}.txt`): UploadFile =>
   toFile(Buffer.from('not an image', 'utf8'), 'text/plain', name)

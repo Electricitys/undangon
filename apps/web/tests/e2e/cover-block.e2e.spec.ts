@@ -87,3 +87,34 @@ test.describe("Cover block", () => {
     expect(html).toContain("Kepada Yth.");
   });
 });
+
+/**
+ * The background-music node, which for a long time could not be pointed at a
+ * file by any route: it was a typeless definition, so GrapesJS resolved it to
+ * the *default* component (traits: `id` and `title`) and it had no `src` field
+ * anywhere — while the asset panel told users to select it and click one.
+ *
+ * It is a real `video` component with `provider: "so"` now. These assert the two
+ * halves that only show up on a published page: that it still serialises as the
+ * hidden `.media-player` the cover's own script queries, and that it no longer
+ * carries a third party's demo URL.
+ */
+test.describe("Cover audio", () => {
+  const cover = fixtures().cover;
+
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test("publishes as the hidden media-player the cover script starts", async ({ request }) => {
+    const html = await (await request.get(`/i/${cover.slug}`)).text();
+
+    const player = html.match(/<video[^>]*class="[^"]*media-player[^"]*"[^>]*>/);
+    expect(player, "the cover must publish a .media-player element").not.toBeNull();
+    // `mediaMode: "audio"` is the visibility, so the element must not be seen.
+    expect(player![0]).toContain("hidden");
+  });
+
+  test("ships with no source, rather than pointing at a third party", async ({ request }) => {
+    const html = await (await request.get(`/i/${cover.slug}`)).text();
+    expect(html).not.toContain("placeholder.guru");
+  });
+});

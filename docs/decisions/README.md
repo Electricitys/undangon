@@ -53,3 +53,6 @@ An ADR is distinct from the other docs:
 | [0021](./0021-monthly-terms-on-manual-billing.md) | A monthly term is a second plan row, and it does not renew | Accepted |
 | [0022](./0022-an-editor-affordance-loses-the-cascade.md) | An editor affordance loses the cascade on purpose | Accepted |
 | [0023](./0023-a-design-declares-how-wide-it-wants-to-be.md) | A design declares how wide it wants to be, on the wrapper | Accepted |
+| [0024](./0024-the-loading-screen-gets-a-canvas-overlay-preview.md) | The loading screen gets a canvas overlay preview | Accepted |
+| [0025](./0025-self-hosted-video-is-allowed-at-a-hard-cap.md) | Self-hosted video is allowed, at a hard 10 MB cap | Accepted |
+| [0026](./0026-the-canvas-element-is-the-published-element.md) | The canvas element is the published element, and a source lives in one place | Accepted |

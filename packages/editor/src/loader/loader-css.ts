@@ -1,3 +1,4 @@
+import { OVERLAY_Z } from "../overlay/layers";
 import {
   CSS_FAILSAFE_MS,
   LOADER_ARMED_ATTR,
@@ -45,6 +46,21 @@ import {
  * - **The overlay is not `display: none` when done.** Removing it from layout
  *   mid-fade would make it vanish instantly instead of fading.
  *
+ * ## What this sheet deliberately does *not* declare
+ *
+ * It used to set `display: flex; align-items: center; justify-content: center`,
+ * and those three were a quiet cascade bug. This sheet is concatenated **after**
+ * the project's own `css` into one unlayered `<style>`
+ * (`render-public-project.tsx`), so at equal specificity it wins — meaning a
+ * designer who centred the splash differently in the Style Manager was overruled
+ * on the published page and nowhere else. The overlay already carries
+ * `flex items-center justify-center` on its model, so removing them changes
+ * nothing about how an untouched splash renders and hands the cascade back.
+ *
+ * What is left is the *mechanism*: `position`, `inset`, `z-index`, `opacity`,
+ * `visibility`, `animation`. Those must outrank the designer, because they are
+ * what makes the overlay an overlay and what reveals it again.
+ *
  * `--srg-loader-fade` is written by the runtime from the decoded options; the
  * fallback here is what a no-JS page would use if it ever reached the done state
  * (it cannot, but a stylesheet that depends on a variable always being set is a
@@ -54,10 +70,7 @@ export const buildLoaderCss = (): string => `
 [${LOADER_ATTR}] {
   position: fixed;
   inset: 0;
-  z-index: 60;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  z-index: ${OVERLAY_Z.loader};
   opacity: 1;
   visibility: visible;
   /*

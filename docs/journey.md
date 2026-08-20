@@ -1239,3 +1239,104 @@ viewport you were on. The roving-focus tab stop is lost in the same collapse, le
 at `tabIndex: -1` and the group unreachable by keyboard. Styling from `aria-checked` and setting
 one tab stop by hand fixes both, and has the side benefit that the visual state and the announced
 state are provably the same attribute.
+
+## The splash you could not see, and the audio you could not assign
+
+Five defects, all sitting on the seam between what the editor shows and what a guest gets.
+
+**The loading screen could not be designed as an overlay.** `LOADER_CANVAS_CSS` unpinned it
+unconditionally, so it sat in normal flow at the bottom of the document — and a splash is designed
+*against the page it covers*. A scrim, a translucency, a wordmark over a photograph: none of them
+can be judged that way. ADR 0018 had argued against a preview toggle, and the argument was sound
+about a different question. It read "preview" as *play the dismissal*, which is indeed nothing to
+look at. Nobody was asking for that. They were asking to see it pinned, which is exactly what the
+cover block's `forceOpen` had been doing for months two files away.
+
+The mechanism could not be copied though. The cover previews through a component `script`, and
+GrapesJS emits those as one `<script>` after all the markup — routing around that channel is the
+whole reason the loader's runtime rides the pre-markup seam. So the trait writes a prop and an
+editor-only plugin stamps `data-srg-loader-preview` straight onto the DOM element, EmptyState-style,
+where it cannot reach the saved project, the published HTML or the undo stack. → ADR 0024.
+
+**One deliberate exception to ADR 0022,** and it is worth stating because the next reader will want
+to fix it: the canvas sheet stays unlayered with `!important`. Rule 1 is about affordances drawn
+over a designer's work. This sheet is a *mirror of a published stylesheet* that itself pins
+unlayered, and a zero-specificity mirror would lose to a stray `relative` and show a preview of
+something the published page will not do.
+
+**Three overlays, two z-indexes, and a tie.** The cover was `z-50`, the gallery lightbox was `z-50`,
+and the loading screen was `z-index: 60` in a stylesheet the cover's author never opens. Which of
+the first two painted on top was decided by where a designer happened to drop a block. They are one
+scale now, in `overlay/layers.ts`, with the argument written down: a splash hides everything
+including a cover, a cover gates content, a lightbox *is* content.
+
+**And a cascade bug found on the way.** `loader-css.ts` declared `display: flex; align-items:
+center; justify-content: center` — duplicated from the overlay's own Tailwind classes — and that
+sheet is concatenated *after* the project's CSS into one unlayered `<style>`. So a designer who
+recentred the splash in the Style Manager was overruled on the published page and nowhere else.
+Deleting three lines changes nothing about an untouched splash and hands the cascade back.
+
+**Background music could not be assigned by any route.** The cover's audio node was
+`{ tagName: "video", … }` with no `type`, so GrapesJS resolved it to the *default* component, whose
+traits are `id` and `title` — there was no `src` field anywhere. The asset sidebar's click-to-apply
+was gated on `is("image")` and ignored it silently. And `asset-provider.tsx` refused an audio file
+dropped on the canvas with a toast telling the user to select that exact layer and click a file,
+which did nothing. The instruction, the gate and the missing type had each been individually
+reasonable and together they made a documented feature unreachable.
+
+It is a real `video` component with `provider: "so"` now, and a **Plays as** trait — audio only,
+video, video with sound — that decides both the visibility and which asset kinds the picker offers.
+One node covers background music and background film, and re-pointing it at a video is a dropdown
+rather than a rebuild. It also stopped shipping a hardcoded `placeholder.guru` URL into every new
+cover.
+
+**A premise worth checking before building on it.** The plan assumed a self-hosted video loses its
+`src` headlessly, the same way an embed does — the failure `PluginVideoEmbed` exists to repair. A
+five-line probe said otherwise: `ComponentVideo` inherits `ComponentImage.getAttrToHTML`, which
+reads `getSrcResult()`, so `<video src>` publishes fine. The plugin's own docblock had said so all
+along. The canvas *was* wrong for a bound one — `ComponentVideoView.updateSrc` assigns the raw prop,
+so a resolver stringified to `[object Object]` — which is a much smaller fix than the one that was
+scoped.
+
+**Video became uploadable, at 10 MB.** It had been refused, and the four objections were recorded
+carefully. Two are about bytes and shrink with the number; two are about transcoding, which is only
+needed because the file was assumed to be 100 MB. At 10 MB with no transcode the request is a
+different request. What the cap does *not* answer is written down as three risks rather than
+implied away: there is still no CDN, the plan limits were sized for images, and — unlike an image —
+**nothing strips metadata from a video**, because nothing re-encodes it. → ADR 0025.
+
+That last one changed a public page. `/security` claimed uploads were "restricted by MIME type to
+images and audio", which had just become false, and its metadata paragraph was scoped to images in a
+way a reader would reasonably generalise. Both are corrected, and the asymmetry is now stated
+outright rather than left to inference.
+
+## 2026-08-20 · One video, two shapes and two sources
+
+A designer picked an mp4 through *Choose file*, saw it on the canvas, and published a YouTube URL
+inside a `<video>` element — which cannot play one, so the clip was simply gone. Two causes, one
+seam each.
+
+The source was written to `attributes.src` rather than the model's `src` prop, which reads as a
+harmless duplicate. GrapesJS resolves the two in *opposite* directions: `getAttrToHTML` reads the
+prop, so within a session the prop wins; `ComponentImage`'s constructor copies the attribute *over*
+the prop, so on reload the attribute wins. The Video block defaults to `provider: "ytnc"`, so
+dropping it seeded an embed URL into the attribute before anyone touched a trait, and switching to
+self-hosted left that seed behind to overwrite the file. Same trap as the bound-image "poisoned
+mirror" — and the repair has the same constraint: it can only run on the JSON, before
+`grapesjs.init`, because once the `Component` exists the file is already gone.
+
+The shape came from the *view*. Core pins `ComponentVideoView.tagName` to `'div'` and appends the
+media element inside, while the model's `tagName` — all a published page reads — is `iframe` or
+`video`. So the designer's classes sat on a wrapper in the editor and on the element itself once
+published, and any Tailwind selector across that boundary matched in one surface only. The canvas is
+what changed rather than the published page, because the alternative breaks the cover's background
+music: its runtime does `querySelector(".media-player").play()`, and a wrapper hands it a `<div>`. →
+ADR 0026.
+
+**Two smaller things fell out, and one was introduced and caught.** Vimeo's `color` fed the URL
+builder with no listener watching it, so the canvas repainted while the saved URL kept the old value.
+The `poster` trait is attribute-backed and had been landing on the wrapper, so it now reaches the
+`<video>` for the first time. And the provider switch has to rebuild the element, where a
+`updateAttributes` that should have been `renderAttributes` stripped `class` and silently deselected
+the component being edited — found by asserting the canvas DOM inside `iframe.gjs-frame`, which is
+the only place any of this is observable.

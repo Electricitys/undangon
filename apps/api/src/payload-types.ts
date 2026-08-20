@@ -285,7 +285,8 @@ export interface Media {
   owner?: (number | null) | User;
   team?: (number | null) | Team;
   scope?: ('team' | 'platform') | null;
-  kind?: ('photo' | 'illustration' | 'icon' | 'shape' | 'sticker' | 'background' | 'audio' | 'animation') | null;
+  kind?:
+    ('photo' | 'illustration' | 'icon' | 'shape' | 'sticker' | 'background' | 'audio' | 'video' | 'animation') | null;
   posterAsset?: (number | null) | MediaThumbnail;
   tags?: string[];
   updatedAt: string;

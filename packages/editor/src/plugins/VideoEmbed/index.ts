@@ -4,6 +4,7 @@
 // calls `createContext`), which fails the RSC build.
 import type { Plugin } from "../../types/plugin";
 import { GjsPluginVideoEmbed } from "./grapesjs-plugin";
+import { GjsPluginMediaPicker } from "./picker-plugin";
 
 /**
  * Headless-only: no panel, no icon, no canvas overlay. It exists solely to copy a
@@ -19,4 +20,32 @@ export const PluginVideoEmbed: Plugin = {
   label: "Video Embed",
   plugin: GjsPluginVideoEmbed,
   environments: ["editor", "preview", "production"],
+};
+
+export {
+  MEDIA_PICK_COMMAND,
+  assetTypesFor,
+  applyAssetSrc,
+  hasBoundSrc,
+} from "./picker-plugin";
+export {
+  DEFAULT_MEDIA_MODE,
+  MEDIA_MODES,
+  MEDIA_MODE_PROP,
+  mediaAssetTypes,
+  type MediaMode,
+} from "./media-vocabulary";
+
+/**
+ * The asset picker behind every `src` trait, **editor-only**.
+ *
+ * Separate from `PluginVideoEmbed` above for the reason `picker-plugin.ts`
+ * gives: the URL repair has to run on the server render path, a file picker has
+ * nothing to do there.
+ */
+export const PluginMediaPicker: Plugin = {
+  name: "media-picker",
+  label: "Media Picker",
+  plugin: GjsPluginMediaPicker,
+  environments: ["editor"],
 };

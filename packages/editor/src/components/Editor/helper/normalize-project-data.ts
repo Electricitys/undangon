@@ -1,4 +1,5 @@
 import { normalizeLegacyMedia } from "../../../render/normalize-legacy-media";
+import { normalizeVideoSrc } from "../../../render/normalize-video-src";
 import { ProjectData } from "../provider";
 
 /**
@@ -14,6 +15,12 @@ import { ProjectData } from "../provider";
  * second migration can work at all: `ComponentImage`'s constructor copies
  * `attributes.src` over the `src` prop, so by the time a `Component` exists the
  * damage is already done and cannot be undone from outside.
+ *
+ * `render/normalize-video-src.ts` is the same migration for a `video`'s `src`,
+ * under the same constraint — `ComponentVideo` extends `ComponentImage`, so it
+ * inherits that constructor copy verbatim. It is called from here rather than
+ * folded into `walk` below because the render path needs it too and there is no
+ * reason for two walkers.
  */
 
 const DATA_VARIABLE = "data-variable";
@@ -123,5 +130,8 @@ export const normalizeProjectData = (
   // editor holds in a `useMemo`, matching `withoutCollectionArtifacts`' contract.
   const cloned = JSON.parse(JSON.stringify(next)) as ProjectData;
   repairPages(cloned as unknown as Node);
-  return normalizeLegacyMedia(cloned);
+  // `normalizeVideoSrc` owns the same repair for a `video`'s `src`, for the same
+  // reason and with the same before-`init` constraint — it lives beside the
+  // render path's copy so a published invitation is fixed too.
+  return normalizeLegacyMedia(normalizeVideoSrc(cloned));
 };

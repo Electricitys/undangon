@@ -90,6 +90,46 @@ test.describe("An assembled template", () => {
     expect(html).toContain("modestbranding=1");
   });
 
+  /**
+   * The self-hosted half, and the bug a designer actually reported: a clip picked
+   * through **Choose file** published as a YouTube embed.
+   *
+   * The fixture is stored the way the old plugin left it — the mp4 on the `src`
+   * prop and a stale embed URL on `attributes.src` — because
+   * `ComponentImage`'s constructor copies the attribute *over* the prop while the
+   * component is being built. So the repair has to happen on the JSON before
+   * `grapesjs.init`, and this is the only test that proves it does on the real
+   * render path rather than in isolation.
+   */
+  test("publishes a self-hosted video's own file, not a stale embed URL", async ({
+    request,
+  }) => {
+    const html = await (await request.get(`/i/${assembled.slug}`)).text();
+
+    expect(html).toContain("/media/e2e-clip.mp4");
+    // The provider stays self-hosted: a `<video>`, and the seed URL gone entirely.
+    expect(html).toContain("<video");
+    expect(html).not.toContain("youtube-nocookie.com/embed/?");
+  });
+
+  /**
+   * One component, one shape. Core renders a video into a wrapper `div` it invents
+   * in the *view* layer, so the designer's classes sat on that wrapper on the
+   * canvas and on the media element once published — which is what broke Tailwind
+   * selectors written against the editor. The canvas now emits the media element
+   * directly; this pins the published side of that contract so nothing puts the
+   * wrapper back.
+   */
+  test("puts the block's classes on the media element itself", async ({
+    request,
+  }) => {
+    const html = await (await request.get(`/i/${assembled.slug}`)).text();
+
+    // Both providers, both tags, classes on the element and no wrapper between.
+    expect(html).toMatch(/<video[^>]*class="[^"]*aspect-video/);
+    expect(html).toMatch(/<iframe[^>]*class="[^"]*aspect-video/);
+  });
+
   test("loads the font it declared", async ({ request }) => {
     const html = await (await request.get(`/i/${assembled.slug}`)).text();
     expect(html).toContain("@font-face");

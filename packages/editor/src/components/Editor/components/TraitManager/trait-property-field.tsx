@@ -14,6 +14,8 @@ import { Button } from "@repo/ui/components/ui/button";
 import { cn } from "@repo/ui/lib/utils";
 import { Label } from "@repo/ui/components/ui/label";
 import { Switch } from "@repo/ui/components/ui/switch";
+import { ImageIcon } from "lucide-react";
+import { MEDIA_PICK_COMMAND } from "../../../../plugins/VideoEmbed/picker-plugin";
 import { ContentBindButton } from "../ContentBinding/content-bind-button";
 import { useContentBinding } from "../ContentBinding/use-content-binding";
 import FieldDataBound from "../StyleManager/fields/field-data-bound";
@@ -60,8 +62,19 @@ export default function TraitPropertyField({
   const traitFlags = trait.attributes as Record<string, unknown>;
 
   // Only traits declaring `canRef` offer content binding — today `content` on
-  // text and `src` on image.
+  // text and `src` on image and self-hosted video.
   const canRef = traitFlags["canRef"];
+
+  /**
+   * The other half of "where does this value come from": a file in the asset
+   * library, beside the field it could be bound to instead.
+   *
+   * The picker itself already existed — as a canvas double-click on an image,
+   * and as a `button` trait on Lottie — but neither is discoverable from the
+   * panel where the source is actually named, and neither covered audio at all.
+   * The flag rides `trait.attributes` the same way `canRef` and `bindOnly` do.
+   */
+  const canPickAsset = traitFlags["canPickAsset"];
   const {
     isBindable,
     bound,
@@ -181,6 +194,22 @@ export default function TraitPropertyField({
       {type !== "checkbox" && type !== "button" && (
         <div className={cn("flex mb-2 items-center gap-1")}>
           <Label className="grow capitalize">{trait.getLabel()}</Label>
+          {/*
+            Hidden rather than disabled while bound: a bound trait renders
+            `FieldDataBound` below, whose clear button is the way back — and
+            picking a file over a resolver is the exact write that silently
+            unbinds, which is why `assetTypesFor` refuses it too.
+          */}
+          {Boolean(canPickAsset) && !bound && (
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              title="Choose a file from your assets"
+              onClick={() => editor.runCommand(MEDIA_PICK_COMMAND)}
+            >
+              <ImageIcon size={14} />
+            </Button>
+          )}
           {showBindButton && (
             <ContentBindButton
               contentFields={contentFields}

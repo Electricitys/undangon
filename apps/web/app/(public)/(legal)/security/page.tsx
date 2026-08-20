@@ -243,6 +243,16 @@ export default function SecurityPage() {
                   device at all.
                 </li>
                 <li>
+                  Video and audio files are stored{" "}
+                  <strong>exactly as you upload them</strong>. We do not
+                  re-encode them, which also means we do not strip anything they
+                  carry — a clip recorded on a phone may still contain the time
+                  it was taken and, depending on the device, where. Remove that
+                  before uploading if it matters to you. Video is limited to
+                  10&nbsp;MB per file; longer footage is better embedded from
+                  YouTube or Vimeo, which keeps it off our servers entirely.
+                </li>
+                <li>
                   Animation files (Lottie) are{" "}
                   <strong>parsed and rebuilt on arrival</strong>: only a file
                   that really is an animation is stored, it is saved under a file
@@ -278,9 +288,9 @@ export default function SecurityPage() {
                   explicit allow-list.
                 </li>
                 <li>
-                  Uploads are restricted by MIME type to images and audio, and
-                  images are re-encoded during processing rather than served
-                  back byte-for-byte.
+                  Uploads are restricted by MIME type to images, audio, video
+                  and animations, and images are re-encoded during processing
+                  rather than served back byte-for-byte.
                 </li>
                 <li>
                   Invitation content is stored as structured project data and

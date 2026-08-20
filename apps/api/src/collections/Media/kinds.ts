@@ -19,6 +19,16 @@ export const MEDIA_KINDS = [
   'background',
   'audio',
   /**
+   * A self-hosted video, capped hard at {@link VIDEO_MAX_BYTES}.
+   *
+   * Like `audio` and unlike every other kind it is not an image, so it has no
+   * `sizes` and nothing about it goes through sharp. It is the only kind whose
+   * *size* is policy rather than incident — see `hooks.ts` and ADR 0025 for why
+   * the cap is the whole reason this kind can exist at all on local disk with no
+   * CDN in front of it.
+   */
+  'video',
+  /**
    * A Lottie animation, always stored as a normalised JSON document — see
    * `lottie.ts`. Unlike every other kind it is not an image, so it has no
    * `sizes` and its library tile and published-page fallback both come from
@@ -37,3 +47,19 @@ export type MediaKind = (typeof MEDIA_KINDS)[number]
 export const MEDIA_SCOPES = ['team', 'platform'] as const
 
 export type MediaScope = (typeof MEDIA_SCOPES)[number]
+
+/**
+ * The ceiling on a single video upload, in bytes.
+ *
+ * **10 MB, and the number is the feature.** Video is delivered from the API
+ * container's own disk with no object storage and no CDN, so every guest who
+ * opens an invitation streams the whole file from that one box — 100 guests is
+ * 100 × the file. The cap is what keeps that arithmetic survivable, and what
+ * keeps one clip from being a fifth of the Free tier's entire 50 MB allowance
+ * rather than twice it. See ADR 0025 for the objections it answers and the two
+ * it does not.
+ *
+ * It lives here, beside the kind, because they are the same decision: this kind
+ * exists *because* there is a cap.
+ */
+export const VIDEO_MAX_BYTES = 10 * 1024 * 1024

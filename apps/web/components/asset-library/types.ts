@@ -41,6 +41,7 @@ export const ASSET_KIND_LABELS: Record<MediaKind, string> = {
   sticker: "Stickers",
   background: "Backgrounds",
   audio: "Audio",
+  video: "Video",
   animation: "Animations",
 };
 
@@ -74,5 +75,21 @@ export const isAnimationFile = (file: File): boolean => {
 export const ASSET_ACCEPT = {
   "image/*": [],
   "audio/*": [],
+  "video/*": [],
   "application/json": [...ASSET_ANIMATION_EXTENSIONS],
 };
+
+/**
+ * The video upload ceiling, mirrored from `VIDEO_MAX_BYTES` in
+ * `apps/api/src/collections/Media/kinds.ts`.
+ *
+ * Checked in the browser purely so the user hears about it before spending the
+ * upload; the server refuses independently in `enforceVideoSizeLimit`, which is
+ * the check that actually holds — this collection is also reachable with an API
+ * key that never loads this file.
+ */
+export const VIDEO_MAX_BYTES = 10 * 1024 * 1024;
+
+/** Whether a dropped file is a video the server would refuse outright. */
+export const isOversizedVideo = (file: File): boolean =>
+  file.type.startsWith("video/") && file.size > VIDEO_MAX_BYTES;

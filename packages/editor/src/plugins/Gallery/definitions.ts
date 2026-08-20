@@ -1,5 +1,6 @@
 import { lockDefinitions, SRG_GROUP_PROP } from "../../blocks";
 import type { ComponentDefinition } from "../../blocks/types";
+import { LIGHTBOX_Z_CLASS } from "../../overlay/layers";
 
 /**
  * The gallery's markup, as builders — so the same section can be assembled two ways.
@@ -149,7 +150,12 @@ const lightbox = (): ComponentDefinition => ({
     "srg-gallery-lightbox",
     "fixed",
     "inset-0",
-    "z-50",
+    /**
+     * Below the cover, which is the layer above it — see `overlay/layers.ts`.
+     * It used to be `z-50` too, and a tie is decided by document order rather
+     * than by anything anyone chose.
+     */
+    LIGHTBOX_Z_CLASS,
     "flex",
     "flex-col",
     "items-center",

@@ -371,6 +371,24 @@ frame `<head>` rather than a longer timeout: Tailwind rewrites its `<style>`'s `
 incremental rebuild, so there is no single moment to wait for. **Symptom to recognise:** a short
 empty spacer that is 56px on the canvas and correct on the published page.
 
+### An embedded video is selected from the Layer Manager, not by clicking it {#embed-not-clickable}
+
+`plugins/VideoEmbed/video-canvas-css.ts` sets `pointer-events: none` on `iframe[data-gjs-type="video"]`
+in the canvas, so an embedded YouTube or Vimeo video cannot be selected by clicking it. It is selected
+from the Layer Manager instead; once selected, the badge, toolbar and resizer live in `.gjs-cv-tools`
+outside the frame, so moving and resizing work normally.
+
+This is the price of ADR 0026. Core's wrapper `div` was catching those clicks — a cross-origin iframe
+swallows every pointer event over its area, which is why core gives its inner element
+`gjs-no-pointer` — and removing the wrapper is what makes the canvas DOM equal the published DOM. A
+self-hosted `<video>` is a normal element in the frame's own document and stays clickable, which is
+the case the change was for.
+
+The real fix is the overlay layer ADR 0022 already considered and rejected for the empty-block
+affordance: composite a transparent hit target above the frame from measured rects, the way Figma and
+Framer do. It costs per-node rect tracking and scroll synchronisation, and it would serve both
+features.
+
 ### An editor affordance bakes into canvas-derived thumbnails {#affordance-in-thumbnails}
 
 Both thumbnail paths screenshot the **live canvas DOM**, not the model, so anything `canvasCss`
@@ -515,6 +533,58 @@ they are already inside and break uploads for paying customers, which makes it a
 rather than a bug — decide the basis (originals, or all bytes written) and, if it changes, migrate
 limits with it. Whatever is chosen, `teamUsage` must stay the one function both the meter and the gate
 call, or `/billing` and the hook will disagree.
+
+### Video is streamed from the API container's own disk {#video-egress-from-local-disk}
+
+Since [ADR 0025](./decisions/0025-self-hosted-video-is-allowed-at-a-hard-cap.md) a customer can
+upload a video, capped at 10 MB. There is still **no CDN and no object storage**: media is local disk
+on the API container (`staticDir: 'media'`, bind-mounted), so every guest who opens an invitation
+streams the whole file from that one box. 100 guests × 10 MB is 1 GB of egress for one invitation,
+and a design with a background loop is a design whose bandwidth is almost entirely that file.
+
+The 10 MB cap is what makes the arithmetic survivable; it does not make it free, and it does not
+scale with the number of invitations that carry a clip. Nothing meters or rate-limits reads — the
+static route is deliberately open, because a published invitation is unlisted rather than secret.
+
+**What to watch:** egress on the API container, and whether one popular invitation can starve the
+rest. **What would fix it:** object storage with a CDN in front, which is the same prerequisite
+`storage-limits-were-sized-for-images` below and the ROADMAP's video entry both point at.
+
+### Plan storage limits were sized for images, and now meter video {#storage-limits-were-sized-for-images}
+
+`storageMb` is 50 on Free and 1024 on the cheapest paid tier, and those numbers were chosen when
+every row in `media` was a photograph — an upload was hundreds of kilobytes, and the interesting
+question was how many of them a team kept. A 10 MB video is a fifth of the entire Free allowance in
+one file.
+
+Nothing is broken: `enforceStorageQuota` counts it correctly and refuses the upload that crosses the
+line. But the *shape* of the limit no longer matches what it is limiting — a Free team can hold five
+clips and nothing else, and will hit the wall in a way the published copy (*"50 MB penyimpanan
+aset"*) is technically honest about and practically surprising.
+
+It also compounds `storage-understates-disk` above in the opposite direction from images: a video has
+**no derivatives**, so for once the meter and the disk agree — which means the ratio between metered
+and actual bytes now depends on a team's *mix*, not just on its image sizes.
+
+**This is a pricing decision, not a bug.** Decide whether video counts against the same allowance or
+a separate one before raising the cap.
+
+### A video keeps its metadata; an image does not {#video-keeps-its-metadata}
+
+`Media.upload.resizeOptions` exists specifically so sharp runs on every image and drops EXIF — the
+collection's own docblock calls that a *control* rather than a side effect, and `/security`'s
+data-handling section relies on it.
+
+**Nothing does the equivalent for video.** There is no transcode (ADR 0025 avoids the problem rather
+than solving it), so an uploaded `.mp4` is stored byte-for-byte with whatever its container carries:
+creation time, device model, and on some phones a location. That file is then served to anyone
+holding the invitation link.
+
+The exposure is narrower than the image one was — a wedding clip is shot at the venue the invitation
+already names — but it is a real difference between two things a customer would reasonably assume
+behave alike. **Do not let a public page claim otherwise:** the security page's wording covers image
+metadata specifically, and it must not be widened to "uploads" while this is true.
+→ [`compliance/iso-27001-27701-roadmap.md`](./compliance/iso-27001-27701-roadmap.md)
 
 ### Image compression is best-effort; the metadata strip is not {#compression-best-effort}
 

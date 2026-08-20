@@ -32,6 +32,17 @@ export const LOADER_STATE_ATTR = "data-srg-loader-state";
 export const LOADER_ARMED_ATTR = "data-srg-loader-armed";
 
 /**
+ * Canvas-only, and **never written through the model**.
+ *
+ * `LoadingScreen/preview-plugin.ts` stamps it straight onto the DOM element when
+ * a designer switches the overlay preview on, and `loader-canvas-css.ts` is the
+ * only stylesheet that reads it. It is declared here beside the other markers
+ * for the same reason `DIALOG_CLASS` is: one file names the vocabulary, and a
+ * grep for the string finds the definition rather than three copies.
+ */
+export const LOADER_PREVIEW_ATTR = "data-srg-loader-preview";
+
+/**
  * The cover contract the animation runtime already speaks.
  *
  * `runtime.ts`'s gate is `COVER = ".srg-dialog"` plus `[data-open="true"]`, and

@@ -10,6 +10,7 @@ import { LOADER_CANVAS_CSS } from "../../../plugins/LoadingScreen/loader-canvas-
 // EmptyState import: that barrel is fine, but keeping the pattern consistent
 // makes it obvious which of these are on the headless path and which are not.
 import { FRAME_CANVAS_CSS } from "../../../layout/frame-canvas-css";
+import { VIDEO_CANVAS_CSS } from "../../../plugins/VideoEmbed/video-canvas-css";
 import { buildLottieCss } from "../../../lottie/lottie-css";
 import { DEFAULT_UNDANGON_STYLE_MANAGER_CONFIG } from "./default-undangon-style-manager-config";
 import { DEFAULT_DEVICE_ID, EDITOR_DEVICES } from "./devices";
@@ -52,10 +53,10 @@ const CANVAS_ANIMATION_CSS = buildAnimationCss(
 const CANVAS_LOTTIE_CSS = buildLottieCss();
 
 export const DEFAULT_EDITOR_OPTIONS: EditorConfig = {
-  // All six sheets ride here for the same reason, and all six are absent
+  // All seven sheets ride here for the same reason, and all seven are absent
   // from `HEADLESS_RENDER_OPTIONS` — which is what keeps any of them off a
   // published page.
-  canvasCss: `${CANVAS_ANIMATION_CSS}\n${EMPTY_STATE_CSS}\n${SCROLL_SNAP_CANVAS_CSS}\n${LOADER_CANVAS_CSS}\n${CANVAS_LOTTIE_CSS}\n${FRAME_CANVAS_CSS}`,
+  canvasCss: `${CANVAS_ANIMATION_CSS}\n${EMPTY_STATE_CSS}\n${SCROLL_SNAP_CANVAS_CSS}\n${LOADER_CANVAS_CSS}\n${CANVAS_LOTTIE_CSS}\n${FRAME_CANVAS_CSS}\n${VIDEO_CANVAS_CSS}`,
   storageManager: false,
   selectorManager: { componentFirst: true },
   assetManager: {
