@@ -118,9 +118,11 @@ generated from that example would have inherited the bug.
 
 - **The generator.** This is the contract; nothing consumes it yet.
 - **A curated font catalogue.** The spec says "at most two families, prefer
-  Fontsource" rather than naming any, because the picker is still the full
-  unfiltered Fontsource list. A model handed 1,500 families chooses worse than one
-  handed 60 grouped by mood.
+  Fontsource" rather than naming any. The *picker* is no longer an undifferentiated
+  list — it groups the catalogue by Fontsource category and pins what the template
+  already uses ([fonts.md](./fonts.md)) — but that is grouping at runtime, for a
+  person. The spec still ships no snapshot, and a model handed 2,000 families
+  chooses worse than one handed 60 grouped by mood.
 - **The style-manager property list.** Not included, because the spec tells the
   model to style with Tailwind classes rather than `styles[]` rules. If that ever
   reverses, the property list becomes mandatory — a property outside it applies but

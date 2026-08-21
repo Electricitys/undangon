@@ -1,5 +1,5 @@
 import type { FontSourceItemResponse } from "@/components/providers/font-source-provider";
-import type { Editor, ProjectData, Property } from "grapesjs";
+import type { Editor, ProjectData } from "grapesjs";
 
 // Local, minimal shape for whatever fields buildFontFaceRule actually needs.
 // Kept separate from FontSourceItemResponse since subset/weight/style here
@@ -17,9 +17,54 @@ interface ProjectDataWithFonts extends ProjectData {
   fontFamilies?: FontSourceItemResponse[];
 }
 
-export const GjsFontManagerPlugin = (editor: Editor) => {
-  console.log("Font Manager Plugin Initialized");
+/**
+ * Fonts this editor has loaded, keyed by Fontsource id, in the order they were
+ * registered — so the last entry is the most recent pick.
+ *
+ * ## Per editor, not per module
+ *
+ * This was a module-level `Map`, which meant two editors mounted on one page (a
+ * template preview beside the editor, say) shared one registry: closing one would
+ * have written the other's fonts into its own `fontFamilies`. Keyed by the editor
+ * and held weakly instead, so it also cannot outlive the editor it belongs to.
+ *
+ * ## Why the font picker reads it from here
+ *
+ * The persisted copy of this list is `projectData.fontFamilies`, written on
+ * `project:get` — and reaching it means `editor.getProjectData()`, which walks
+ * every component and is banned from anything that runs on interaction (ADR 0033).
+ * The picker needs the same list every time it opens, so it reads the registry
+ * directly and never serialises the project to find out which fonts are loaded.
+ */
+const fontRegistries = new WeakMap<
+  Editor,
+  Map<string, FontSourceItemResponse>
+>();
 
+const registryOf = (editor: Editor): Map<string, FontSourceItemResponse> => {
+  let registry = fontRegistries.get(editor);
+  if (!registry) {
+    registry = new Map<string, FontSourceItemResponse>();
+    fontRegistries.set(editor, registry);
+  }
+  return registry;
+};
+
+/**
+ * The fonts loaded for this editor's project, oldest first.
+ *
+ * Empty before the plugin has run, which is the honest answer: a font is "used"
+ * here only once it has been registered, and nothing else knows.
+ */
+export const usedFonts = (
+  editor: Editor | null | undefined,
+): FontSourceItemResponse[] =>
+  editor ? Array.from(registryOf(editor).values()) : [];
+
+/** Fired after the registry changes, so the picker can re-read it. */
+export const FONTS_CHANGED_EVENT = "font:registry";
+
+export const GjsFontManagerPlugin = (editor: Editor) => {
   // We deliberately do NOT use editor.CssComposer.setRule() for @font-face
   // rules. GrapesJS's CssComposer dedupes rules by selectors+state+atRuleType,
   // and since every @font-face has an empty selector, each new weight/style
@@ -30,9 +75,7 @@ export const GjsFontManagerPlugin = (editor: Editor) => {
   const injectedKeys = new Set<string>(); // "id-subset-weight-style" combos already in fontFaceCss
   let fontFaceCss = "";
 
-  // Canonical registry of selected fonts, keyed by fontData.id. This is what
-  // gets persisted into / restored from ProjectData under "fontFamilies".
-  const selectedFonts = new Map<string, FontSourceItemResponse>();
+  const selectedFonts = registryOf(editor);
 
   const buildFontFaceRule = ({
     family,
@@ -107,15 +150,11 @@ export const GjsFontManagerPlugin = (editor: Editor) => {
       },
     ]);
     sm.render();
-    console.log("Dropdown list updated with:", fontData.family);
   };
 
   // Core logic shared by: (1) the font picker's "font:selected" event, and
   // (2) restoring fonts that were previously saved in ProjectData.
-  const registerFont = (
-    fontData: FontSourceItemResponse,
-    { silent = false }: { silent?: boolean } = {},
-  ): void => {
+  const registerFont = (fontData: FontSourceItemResponse): void => {
     if (!fontData || !fontData.id || !fontData.family) {
       console.error("Invalid font data received:", fontData);
       return;
@@ -150,12 +189,6 @@ export const GjsFontManagerPlugin = (editor: Editor) => {
             id: fontData.id,
           })}\n`;
           addedSomething = true;
-
-          if (!silent) {
-            console.log(
-              `Queued @font-face for ${fontData.family} ${weight} ${style} (${subset})`,
-            );
-          }
         });
       });
     });
@@ -165,10 +198,14 @@ export const GjsFontManagerPlugin = (editor: Editor) => {
     }
 
     addToStyleManagerDropdown(fontData);
+
+    // Tell the picker its "used in this template" section is stale. Cheap by
+    // design: listeners re-read the registry, which is a Map of at most a few
+    // dozen entries, and never the project.
+    editor.trigger(FONTS_CHANGED_EVENT, fontData);
   };
 
   editor.on("font:selected", (fontData: FontSourceItemResponse) => {
-    console.log("Font selection caught by plugin:", fontData?.family);
     registerFont(fontData);
     editor.trigger("change");
   });
@@ -192,10 +229,7 @@ export const GjsFontManagerPlugin = (editor: Editor) => {
       const fontFamilies = project?.fontFamilies;
       if (!Array.isArray(fontFamilies) || fontFamilies.length === 0) return;
 
-      console.log(`Restoring ${fontFamilies.length} font(s) from ProjectData`);
-      fontFamilies.forEach((fontData) =>
-        registerFont(fontData, { silent: true }),
-      );
+      fontFamilies.forEach(registerFont);
 
       // The canvas iframe may not be mounted yet at this exact point (it's
       // also re-applied on "canvas:frame:load"), but call it defensively

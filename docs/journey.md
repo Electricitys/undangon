@@ -2074,3 +2074,47 @@ infrastructure — with the integration suite kept behind `pnpm test:int`, becau
 Postgres running is a `test` nobody types. Excluding two vendored minified bundles and Payload's
 generated files from lint took the repo from 1,334 warnings to 273 without touching a line of
 first-party code; a count that is 90% noise is a count nobody reads.
+
+## 2026-08-22 · The font you already used, one click away
+
+The complaint was concrete: to reuse a font that is already on the template you scrolled 2,000
+rows or retyped its name. Two docs had asked for the same thing and had already named the
+taxonomy — `editor-specification.md` wants families "grouped by mood", and `editor-spec.md` filed
+the flat list under *Not built yet*.
+
+The data turned out to be sitting there. Fontsource's `category` was already in the fetched payload
+and already interpolated into every option's value, because it doubles as the CSS fallback in the
+stack. "Used in this template" was already `projectData.fontFamilies`, which the picker itself
+populates. So no service change and no schema change: order the array, insert headers, pin the
+registry.
+
+The one structural constraint was Base UI's. Its `items` array **is** the keyboard index space —
+arrow keys walk it in order and `aria-activedescendant` is `${rootId}-${index}` — so grouping
+cannot be a render-time concern without making the highlight jump around the screen. Display order
+had to be the array's order, which put the whole of it (`orderFontOptions`, `buildFontRows`,
+`fontCategoryOf`) in `@repo/editor/fonts` as pure functions with nineteen tests, and left the
+headers as rows that are deliberately **not** items: no index, no id, `role="presentation"`. What a
+header would have said lives in each option's accessible name instead — *"Poppins, Sans serif"* —
+which is also what makes the pinned section legible without sight.
+
+Three live faults came out on the way. `staleTime: 60 * 60` is 3.6 seconds, so the browser was
+refetching all 2,083 families every few seconds. `getItemKey` indexed the unfiltered array while the
+virtualizer counted the filtered one. And the registry of selected fonts was a module-level `Map`,
+which two editors on one page would have shared — now a `WeakMap` keyed by the editor, with
+`usedFonts(editor)` as the read, because the persisted copy is only reachable through
+`getProjectData()` and [ADR 0033] banned that from anything interactive.
+
+The accessibility claim is the part I had to correct. The plan asserted that arrow-key navigation
+past the rendered window was broken; it was not. Base UI scrolls the highlighted option into view
+itself, and stepping one row at a time never leaves the overscan window, so it always worked — I
+measured it by unwiring `onItemHighlighted` and watching the test still pass. What *was* broken is
+the wrap: `ArrowUp` from the first option jumps to the last, 2,000 rows away, where nothing was
+mounted and nothing rendered — so a keyboard user asking for the end of the list saw no highlight at
+all. That is the fix, and the spec now says so in those words rather than the ones I had guessed.
+`End` moves nothing either way; in a combobox the caret owns that key.
+
+Left alone deliberately: category filter chips, and sticky headers — the scroll container is
+`contain: strict` with absolutely-positioned rows, so `sticky` cannot work without the pinned-header
+dance, and the pinned section already answers "where am I". Also recorded rather than fixed: one
+click still emits an `@font-face` for every weight × style × subset the family declares, whether the
+document uses it or not.

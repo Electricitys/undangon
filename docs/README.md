@@ -55,6 +55,9 @@ AI-assistant guidance is in [`../CLAUDE.md`](../CLAUDE.md). This index routes th
   start to finish, as a spine that links to the doc owning each part; and the one thing it owns
   outright, the complete keyboard and gesture table — including GrapesJS' own bare-letter defaults,
   which were undocumented and surprise everyone.
+- [features/fonts.md](./features/fonts.md) — how a family gets from the Fontsource API onto a
+  published page: the catalogue, the preview service, the per-editor registry, the `@font-face`
+  rules that ride out with `getCss`, and the grouped picker that pins what a template already uses.
 - [features/canvas-chrome.md](./features/canvas-chrome.md) — what the editor draws around a
   component and where a component's actions live: one docked indicator above the frame, one
   right-click menu on the canvas, and the single action vocabulary four surfaces render — plus the

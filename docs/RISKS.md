@@ -1107,6 +1107,23 @@ chain `editor-config.tsx` → `field-font-picker.tsx` → `font-picker/index.tsx
 and this was the render body of every row. A file that looks like a leftover is worth a grep before
 it is worth a verdict.
 
+### Every font ships every weight, every style, every subset {#font-face-crossproduct}
+
+`plugins/font-picker/grapesjs-plugin.ts` builds one `@font-face` per **subset × weight × style** a
+family declares, whether the document uses any of them or not. A variable family with nine weights
+in two styles across three subsets is 54 rules from one click, and a combination the family does not
+actually publish (italic at a weight it has no italic for) yields a jsDelivr URL that 404s —
+silently, because a failed `src` in `@font-face` is not an error anyone sees.
+
+Nothing has broken yet: the rules cost bytes in the published stylesheet rather than requests, since
+a browser only fetches a face it uses. The exposure is page weight and a `@font-face` block that
+grows with every family a designer tries, plus the absence of any `preload` — first paint on an
+invitation shows a fallback and swaps (`font-display: swap`).
+
+The fix, when this matters, is to emit faces for the weights and styles the project's own rules
+name, the way `blocks/serialize.ts` already narrows fonts to the ones a saved block declares.
+Pinned by nothing — measure the published `<style>` on a font-heavy template before deciding.
+
 ### Dead scaffolding {#dead-scaffolding}
 
 `apps/docs` is a Next starter with zero references from any config, but `pnpm-workspace.yaml` globs

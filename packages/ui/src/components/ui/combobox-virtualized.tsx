@@ -335,27 +335,54 @@ function useComboboxAnchor() {
 export type ComboboxVirtualizer = Virtualizer<HTMLDivElement, Element>;
 
 /**
+ * What <ComboboxVirtualList> publishes back to the hook.
+ *
+ * The virtualizer alone is not enough once the list can hold group headers: its
+ * index space counts **rows**, while base-ui's `onItemHighlighted` reports an
+ * **item** index (the position in `useFilteredItems()`). Handing one to the other
+ * would scroll to the wrong place by however many headers precede the row.
+ */
+export type ComboboxVirtualListHandle = {
+  virtualizer: ComboboxVirtualizer;
+  /** Row index for an item index. Identity when the list has no headers. */
+  rowIndexOf: (itemIndex: number) => number;
+  /** Number of item rows, so the caller can recognise the last item. */
+  itemCount: number;
+};
+
+/**
  * Wires a react-virtual instance's active row to Base UI's keyboard/pointer
- * highlight, so ArrowUp/ArrowDown keep the highlighted row scrolled into
- * view even though most rows aren't mounted.
+ * highlight.
+ *
+ * Base UI scrolls the highlighted option into view itself — but only when the
+ * option is *mounted*, which for a virtual list means only while it is inside the
+ * overscan window. That covers a one-step ArrowDown and nothing else, so without
+ * this the two jumps that leave the window do not scroll: `Home`/`End`, and
+ * opening the picker on an already-selected value (reason `"none"`), which is
+ * exactly the case where the user wants to see where they are.
+ *
+ * Follows base-ui's documented pattern for externally-owned virtualizers.
  */
 function useComboboxVirtualizer() {
-  const virtualizerRef = React.useRef<ComboboxVirtualizer | null>(null);
+  const virtualizerRef = React.useRef<ComboboxVirtualListHandle | null>(null);
 
   const onItemHighlighted = React.useCallback<
     NonNullable<ComboboxPrimitive.Root.Props<unknown>["onItemHighlighted"]>
   >((item, { reason, index }) => {
-    const virtualizer = virtualizerRef.current;
-    if (!item || !virtualizer) return;
+    const handle = virtualizerRef.current;
+    if (!item || !handle) return;
 
     const isStart = index === 0;
-    const isEnd = index === virtualizer.options.count - 1;
+    const isEnd = index === handle.itemCount - 1;
     const shouldScroll =
       reason === "none" || (reason === "keyboard" && (isStart || isEnd));
 
     if (shouldScroll) {
+      const rowIndex = handle.rowIndexOf(index);
       queueMicrotask(() => {
-        virtualizer.scrollToIndex(index, { align: isEnd ? "end" : "start" });
+        handle.virtualizer.scrollToIndex(rowIndex, {
+          align: isEnd ? "end" : "start",
+        });
       });
     }
   }, []);
@@ -363,11 +390,30 @@ function useComboboxVirtualizer() {
   return { virtualizerRef, onItemHighlighted };
 }
 
+/**
+ * One rendered row. Items are `Combobox.Item`s and carry an index in base-ui's
+ * item space; headers are inert and carry none — a header must never occupy an
+ * index, because `aria-activedescendant` is built as `${rootId}-${index}` and
+ * arrow keys must never land on a heading.
+ */
+export type ComboboxVirtualRow<TItem> =
+  | { kind: "header"; key: string; label: string; count: number }
+  | {
+      kind: "item";
+      key: string;
+      item: TItem;
+      index: number;
+      /** Overrides the row's accessible name, e.g. to carry its group. */
+      ariaLabel?: string;
+    };
+
 interface ComboboxVirtualListProps<TItem> {
   /** Ref returned by useComboboxVirtualizer(), also passed to Root as onItemHighlighted. */
-  virtualizerRef: React.RefObject<ComboboxVirtualizer | null>;
-  /** Row height in px. Rows must be a fixed height for virtualization math. Default 36. */
+  virtualizerRef: React.RefObject<ComboboxVirtualListHandle | null>;
+  /** Item row height in px. Rows are a fixed height for virtualization math. Default 36. */
   itemHeight?: number;
+  /** Group header height in px. Default 26. */
+  headerHeight?: number;
   /** Rows to render outside the visible window, in each direction. Default 12. */
   overscan?: number;
   /**
@@ -381,29 +427,82 @@ interface ComboboxVirtualListProps<TItem> {
   itemClassName?: string;
   /** Row content; defaults to a check indicator + String(item). */
   children?: (item: TItem, index: number) => React.ReactNode;
-
-  getItemKey?: (index: number) => number | string | bigint;
+  /**
+   * Turns the filtered items into rows — the hook for group headers.
+   *
+   * Called on every filter change, so it must be cheap and it must **preserve
+   * order**: base-ui's keyboard navigation walks the item index space in order,
+   * so display order has to be index order. Order the `items` prop, not this.
+   *
+   * Defaults to one row per item.
+   */
+  rows?: (filteredItems: TItem[]) => ComboboxVirtualRow<TItem>[];
+  /** Header content; defaults to the label and, when > 1, the group's size. */
+  renderHeader?: (
+    row: Extract<ComboboxVirtualRow<TItem>, { kind: "header" }>,
+  ) => React.ReactNode;
 }
+
+/**
+ * The items base-ui is currently showing, after its own filtering.
+ *
+ * Re-exported because a status line ("142 fonts") has to be rendered *inside*
+ * the popup — the count only exists in the root's context — and callers should
+ * not have to import the primitive alongside this wrapper to get at it.
+ */
+function useComboboxFilteredItems<TItem>() {
+  return ComboboxPrimitive.useFilteredItems<TItem>();
+}
+
+const defaultRows = <TItem,>(items: TItem[]): ComboboxVirtualRow<TItem>[] =>
+  items.map((item, index) => ({
+    kind: "item",
+    key: String(index),
+    item,
+    index,
+  }));
 
 function ComboboxVirtualList<TItem>({
   virtualizerRef,
   itemHeight = 36,
+  headerHeight = 26,
   overscan = 12,
   maxHeight = 384,
   className,
   itemClassName,
   children,
-
-  getItemKey,
+  rows: rowsProp,
+  renderHeader,
 }: ComboboxVirtualListProps<TItem>) {
   const filteredItems = ComboboxPrimitive.useFilteredItems<TItem>();
   const scrollElementRef = React.useRef<HTMLDivElement | null>(null);
 
+  const rows = React.useMemo(
+    () => (rowsProp ?? defaultRows)(filteredItems as TItem[]),
+    [rowsProp, filteredItems],
+  );
+
+  // Item index -> row index. Built once per row set rather than searched per
+  // highlight, because `onItemHighlighted` fires on every arrow key.
+  const rowIndexByItem = React.useMemo(() => {
+    const lookup: number[] = [];
+    rows.forEach((row, rowIndex) => {
+      if (row.kind === "item") lookup[row.index] = rowIndex;
+    });
+    return lookup;
+  }, [rows]);
+
+  // Read through refs so the virtualizer's option callbacks always see the
+  // current rows without being re-created (which would drop its measurements).
+  const rowsRef = React.useRef(rows);
+  rowsRef.current = rows;
+
   const virtualizer = useVirtualizer({
-    count: filteredItems.length,
+    count: rows.length,
     getScrollElement: () => scrollElementRef.current,
-    estimateSize: () => itemHeight,
-    getItemKey: getItemKey,
+    estimateSize: (index) =>
+      rowsRef.current[index]?.kind === "header" ? headerHeight : itemHeight,
+    getItemKey: (index) => rowsRef.current[index]?.key ?? index,
     overscan,
     paddingStart: 4,
     paddingEnd: 4,
@@ -411,7 +510,15 @@ function ComboboxVirtualList<TItem>({
     scrollPaddingEnd: 4,
   });
 
-  React.useImperativeHandle(virtualizerRef, () => virtualizer, [virtualizer]);
+  React.useImperativeHandle(
+    virtualizerRef,
+    () => ({
+      virtualizer,
+      rowIndexOf: (itemIndex: number) => rowIndexByItem[itemIndex] ?? itemIndex,
+      itemCount: filteredItems.length,
+    }),
+    [virtualizer, rowIndexByItem, filteredItems.length],
+  );
 
   const handleScrollElementRef = React.useCallback(
     (element: HTMLDivElement | null) => {
@@ -451,30 +558,67 @@ function ComboboxVirtualList<TItem>({
         style={{ position: "relative", width: "100%", height: totalSize }}
       >
         {virtualizer.getVirtualItems().map((virtualItem) => {
-          const item = filteredItems[virtualItem.index];
-          if (!item) return null;
+          const row = rows[virtualItem.index];
+          if (!row) return null;
+
+          // `data-index` is the *row* index: it is what measureElement reads
+          // back to record a size. Items carry their item index separately.
+          const position: React.CSSProperties = {
+            position: "absolute",
+            top: 0,
+            left: 0,
+            width: "100%",
+            height: virtualItem.size,
+            transform: `translateY(${virtualItem.start}px)`,
+          };
+
+          if (row.kind === "header") {
+            return (
+              // Inert by design: not a Combobox.Item, no index, no id. It is
+              // announced through each option's own accessible name instead,
+              // because a listbox may not contain focusable non-options.
+              <div
+                key={virtualItem.key}
+                role="presentation"
+                data-index={virtualItem.index}
+                data-slot="combobox-group-label"
+                ref={virtualizer.measureElement}
+                className="flex items-end px-2 pb-1 text-xs font-medium text-muted-foreground select-none"
+                style={position}
+              >
+                {renderHeader ? (
+                  renderHeader(row)
+                ) : (
+                  <span className="truncate">
+                    {row.label}
+                    {row.count > 1 && (
+                      <span className="ml-1 tabular-nums opacity-60">
+                        {row.count}
+                      </span>
+                    )}
+                  </span>
+                )}
+              </div>
+            );
+          }
+
           return (
             <ComboboxPrimitive.Item
               key={virtualItem.key}
-              index={virtualItem.index}
+              index={row.index}
               data-index={virtualItem.index}
+              data-item-index={row.index}
               data-slot="combobox-item"
               ref={virtualizer.measureElement}
-              value={item}
+              value={row.item}
+              aria-label={row.ariaLabel}
               aria-setsize={filteredItems.length}
-              aria-posinset={virtualItem.index + 1}
+              aria-posinset={row.index + 1}
               className={cn(comboboxItemClassName, itemClassName)}
-              style={{
-                position: "absolute",
-                top: 0,
-                left: 0,
-                width: "100%",
-                height: virtualItem.size,
-                transform: `translateY(${virtualItem.start}px)`,
-              }}
+              style={position}
             >
               {children ? (
-                children(item, virtualItem.index)
+                children(row.item, row.index)
               ) : (
                 <>
                   <ComboboxPrimitive.ItemIndicator
@@ -485,7 +629,7 @@ function ComboboxVirtualList<TItem>({
                   >
                     <CheckIcon className="pointer-events-none size-4 pointer-coarse:size-5" />
                   </ComboboxPrimitive.ItemIndicator>
-                  <span className="truncate">{String(item)}</span>
+                  <span className="truncate">{String(row.item)}</span>
                 </>
               )}
             </ComboboxPrimitive.Item>
@@ -515,4 +659,5 @@ export {
   useComboboxAnchor,
   ComboboxVirtualList,
   useComboboxVirtualizer,
+  useComboboxFilteredItems,
 };

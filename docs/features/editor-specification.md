@@ -111,7 +111,10 @@ Two practical notes for whoever builds this:
   actually appropriate for invitations, grouped by mood (formal script, modern sans,
   editorial serif, and so on) — and keep the full list available at runtime through the font
   picker. A generator handed 1,500 families will make worse choices than one handed 60 good
-  ones organised by feel.
+  ones organised by feel. Half of that is now real: the picker groups the catalogue by
+  Fontsource's own `category` and pins the families a template already uses
+  ([fonts.md](./fonts.md)). The curated snapshot for the *spec* is still unwritten, and
+  "by mood" is a finer taxonomy than the five categories the API gives.
 - Record the pairing constraints a designer would apply anyway: a display or script face for
   headings only, a readable face for body, no more than two families per template.
 

@@ -63,6 +63,8 @@ canvas has focus and nothing is being edited.
 | ↑ / ↓ **in a style field** | Step the value; **Shift** ×10, **Alt** ÷10 | `StyleManager/fields/field-value.tsx` |
 | `Enter` / blur **in a style field** | Commit | as above |
 | `Escape` **in a style field** | Revert to the value before editing | as above |
+| ↑ / ↓ **in the font picker** | Move through the list. It scrolls with you, including the wrap from the first option round to the last | `ui/combobox-virtualized.tsx` |
+| Type **in the font picker** | Filters 2,000 families; the result count is announced. Group headings are never focusable | [`fonts.md`](./fonts.md) |
 
 | Gesture | Does |
 |---|---|
@@ -82,6 +84,7 @@ canvas has focus and nothing is being edited.
 | Empty a style field | Clears the property **at the breakpoint you are on**. A value from a wider breakpoint then shows as dimmed placeholder |
 | Type in a **content field** (Sample tab, or a repeater cell) | The canvas follows as you type. The value becomes the field's shipped `default` on **blur or Enter** — see the trap below |
 | `Escape` in a content field | Nothing. Deliberately not a revert: the value is already on the canvas, so undo is the way back |
+| Pick a font | Registers it for the whole template, so it moves to **Used in this template** at the top of the picker — newest first — while the rest stay grouped by category ([`fonts.md`](./fonts.md)) |
 | Bind a **date** field to text | A *Format…* row appears under the binding. Every preset previews the real value; **Custom…** takes a dayjs pattern (`DD`, `dddd, D MMMM YYYY`, `[pukul] HH.mm`) |
 
 Every keymap is guarded by GrapesJS with `!isEditing() && !Canvas.isInputFocused()`,
