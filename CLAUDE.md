@@ -96,6 +96,12 @@ that there is a single place to update:
 - Only touch `PROJECT_BRIEF.md` when the *shape* of the product changes (what it is, how it works,
   the stack, the domain model) — it is deliberately stable.
 - After a material change, re-sync the matching tab of `PROJECT_BRIEF.html` (Overview / Status /
-  Roadmap / Journey only — it holds highlights, not detail). Its header comment names its sources.
+  Roadmap / Journey only — never add a section its header comment does not list). Its header
+  comment names its sources. It holds highlights, and the budget is strict:
+  - **One sentence per Journey entry and per Status card**, ~180 characters. Say *what shipped*,
+    not how it was diagnosed — no code walk-throughs, no ADR arguments, no rejected alternatives.
+  - Write the full narrative in `docs/journey.md` (or `docs/STATUS.md`, or an ADR) **first**, then
+    write the one-sentence version here. If it will not fit in a sentence, that is the signal it
+    belongs only in the markdown — the dashboard is not a second copy of the log.
 - **Never let a public page promise a control that does not exist** (see below) — that rule
   outranks keeping any doc tidy.
