@@ -10,4 +10,7 @@ export const PluginGeneral: Plugin = {
 export {
   BLOCK_SAVE_REQUEST_EVENT,
   SAVE_AS_BLOCK_COMMAND,
+  TOGGLE_BLOCK_LOCK_COMMAND,
+  DUPLICATE_COMMAND,
+  DUPLICATE_SHORTCUT,
 } from "./grapesjs-plugin";

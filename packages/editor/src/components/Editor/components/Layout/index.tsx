@@ -1,6 +1,7 @@
 import { SidebarInset, SidebarProvider } from "@repo/ui/components/ui/sidebar";
 import { FC, PropsWithChildren, useMemo } from "react";
 import { Canvas } from "../Canvas";
+import { CanvasIndicator } from "../Canvas/canvas-indicator";
 import { EditorSidebarContextProvider } from "../SideBar/provider";
 import { EditorSidebar } from "../SideBar";
 import EditorSidebarContent from "../SideBar/content";
@@ -60,6 +61,12 @@ export const Layout: FC<PropsWithChildren> = () => {
                 className="relative flex h-full grow w-px"
               >
                 <div className="gjs-column-m flex flex-col grow w-px">
+                  {/*
+                    Above the frame, never over it — see the docblock in
+                    `canvas-indicator.tsx` for why a docked slot is the one shape
+                    of canvas chrome that needs no rect measurement.
+                  */}
+                  <CanvasIndicator />
                   <Canvas />
                 </div>
                 <BlockDetailsSidebar

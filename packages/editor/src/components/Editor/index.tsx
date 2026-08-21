@@ -13,8 +13,10 @@ import {
   PluginCanvasViewport,
   PluginEmptyState,
   PluginGeneral,
+  PluginCanvasMenu,
   PluginLoadingScreenPreview,
   PluginScrollSnapPreview,
+  PluginSelectionHandle,
 } from "@repo/editor/plugins";
 // Deep-pathed for the reason `plugins/index.ts` documents: `PluginVideoEmbed`
 // beside it runs on the server render path, so that module stays out of the
@@ -34,6 +36,9 @@ export const DEFAULT_EDITOR_PLUGINS = [
   PluginLayout,
   PluginCanvasViewport,
   PluginGeneral,
+  // Right-click on the canvas. After `PluginGeneral` and `PluginBox`, whose
+  // commands its items run.
+  PluginCanvasMenu,
   PluginAnimation,
   PluginEmptyState,
   // The canvas toggle only. The component types it toggles come from
@@ -44,6 +49,11 @@ export const DEFAULT_EDITOR_PLUGINS = [
   // and lives in `UNDANGON_RUNTIME_PLUGINS`, because a published page has to be
   // able to build a splash.
   PluginLoadingScreenPreview,
+  // The handle on the selection: a move grip in every mode, plus a rotate grip in
+  // Designer mode. `renderToCanvas` only, so it is inert wherever there is no
+  // canvas — and it reads `plugins/FreePosition`'s gate rather than keeping a
+  // second opinion about what may be dragged (ADR 0029).
+  PluginSelectionHandle,
   // The asset picker behind every `src` trait — image, and self-hosted audio or
   // video. Editor-only: a headless render has nothing to pick.
   PluginMediaPicker,

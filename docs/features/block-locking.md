@@ -26,7 +26,7 @@ Illustrator-style isolation (enter a group, dim and lock everything outside,
 breadcrumb out) was designed and dropped. It solves a *designer's* restructuring
 problem, which nobody had reported, and costs a mode, a stack, a breadcrumb and a
 dimming layer. The designer's actual need is one escape hatch, which is the
-toolbar button below. If isolation is ever wanted, `editor.Layers.setRoot()` and
+key below. If isolation is ever wanted, `editor.Layers.setRoot()` and
 `component.delegate` are the two levers, and `SRG_GROUP_PROP` is already the
 predicate it would hang off.
 
@@ -39,7 +39,7 @@ predicate it would hang off.
 | The lock, at runtime | `setSubtreeLocked()` / `isSubtreeLocked()` |
 | One layer row, by default | `groupChildren()`, read by `layer-item.tsx` |
 | Seeing inside one | `plugins/Layers/drill.ts`, a per-editor `WeakMap` |
-| The key | `core:toggle-block-lock`, a toolbar button **and** a padlock on the layer row |
+| The key | `core:toggle-block-lock`, offered by every component menu **and** as a padlock on the layer row |
 
 Three properties are set, and the three left alone matter as much:
 
@@ -216,8 +216,10 @@ a button that does nothing is worse than no button.
 - **Drill wiring:** `packages/editor/src/plugins/Layers/grapesjs-plugin.ts` (reveal on selection,
   end drills on leaving, reset on `load`)
 - **The drag gate:** `packages/editor/src/plugins/Layers/layer-manager/index.tsx`
-- **The key:** `packages/editor/src/plugins/General/grapesjs-plugin.tsx` (canvas toolbar) and the
-  padlock in `layer-item.tsx` (layer row)
+- **The key:** the command in `packages/editor/src/plugins/General/grapesjs-plugin.tsx`, offered by
+  `components/ComponentMenu/component-menu-actions.tsx` (canvas indicator, canvas right-click, layer
+  row) and as the padlock in `layer-item.tsx`. It had a toolbar button until the floating toolbar was
+  removed — [ADR 0028](../decisions/0028-canvas-chrome-is-one-docked-indicator.md)
 - **Renaming a row:** `layer-manager/rename.ts` (+ `rename.test.ts`). Unrelated to locking except
   in one respect worth knowing before editing a row: the tree sorts on **raw pointer events from
   its container**, so anything interactive inside a row must stop `pointerdown`/`move`/`up` at

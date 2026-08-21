@@ -21,9 +21,11 @@
  *
  * An embedded YouTube or Vimeo video can no longer be selected by clicking it on
  * the canvas. It is selected from the Layer Manager — which already renders a
- * video icon for it (`plugins/Layers/layer-manager/layer-item.tsx`) — and once
- * selected the badge, toolbar and resizer all live in `.gjs-cv-tools`, outside
- * the frame, so moving and resizing work normally. Recorded in `RISKS.md`.
+ * video icon for it (`plugins/Layers/layer-manager/layer-item.tsx`) — or reached
+ * from the canvas indicator's ancestor breadcrumb. Once selected, its name and
+ * actions are on that indicator and the resizer still lives in `.gjs-cv-tools`
+ * outside the frame, so moving and resizing work normally. (There is no badge or
+ * toolbar since ADR 0028.) Recorded in `RISKS.md`.
  *
  * The alternative was to keep a wrapper and add it to the published page instead.
  * That breaks the cover block's background music: its runtime does

@@ -109,8 +109,9 @@ export const ContentFieldList: FC<ContentFieldListProps> = ({
    * possible either.
    */
   const actionsFor = (field: ContentFieldDef): RowAction[] => [
-    { label: "Edit", icon: <PencilIcon />, run: () => onEdit(field) },
+    { key: "edit", label: "Edit", icon: <PencilIcon />, run: () => onEdit(field) },
     {
+      key: "move-up",
       label: "Move up",
       icon: <ChevronUpIcon />,
       separated: true,
@@ -121,6 +122,7 @@ export const ContentFieldList: FC<ContentFieldListProps> = ({
       },
     },
     {
+      key: "move-down",
       label: "Move down",
       icon: <ChevronDownIcon />,
       disabled: !step(field.name, 1),
@@ -130,6 +132,7 @@ export const ContentFieldList: FC<ContentFieldListProps> = ({
       },
     },
     {
+      key: "delete",
       label: "Delete",
       icon: <TrashIcon />,
       separated: true,

@@ -1547,3 +1547,154 @@ different component trees, so shared JSX is not available and two hand-written c
 this repo keeps warning about: the one that gets a new item, and the one that quietly does not. A
 plain array of `{ label, icon, disabled, run }` is rendered by both, and `stepField` returning `null`
 is still both "there is nowhere to go" and the arrow's disabled state.
+
+## 2026-08-21 · Chrome that stopped chasing the cursor
+
+GrapesJS draws its editor chrome next to the thing it is about: a name badge beside whatever you
+hover, a toolbar of up to eight buttons above whatever you select. On a 375 px phone frame that
+toolbar is routinely wider than the element it decorates, it covers the element above it, and after
+every click it is somewhere new. Right-click did nothing at all.
+
+Both are now gone — `showToolbar: false`, `customSpots: { hover: true }` — and what they carried
+lives in two fixed places: a **docked bar above the frame** (icon · name · ancestor breadcrumb ·
+actions) and a **right-click menu** on the canvas.
+
+**The docked shape is the whole argument.** The obvious build is an overlay compositing chrome over
+the frame from measured rects, which is what Figma, Framer and Wix actually do — and which this repo
+had already refused twice, in [ADR 0022](./decisions/0022-an-editor-affordance-loses-the-cascade.md)
+and again in [ADR 0027](./decisions/0027-free-drag-is-a-gesture-not-a-component-property.md), on the
+grounds of per-node rect tracking and scroll synchronisation. A bar in a fixed slot measures nothing
+at all, so it delivers what the overlay would have without reopening either decision. It also cannot
+cover the design, and cannot leak into a canvas-derived thumbnail.
+[ADR 0028](./decisions/0028-canvas-chrome-is-one-docked-indicator.md) states the positive form of the
+same rule: chrome that cannot be placed without measuring the design belongs outside the frame, or
+does not ship.
+
+**What it costs is distance**, and it is only affordable because the right-click menu is the near
+surface carrying the same actions. A docked bar *without* one would be a worse editor than the
+toolbar it replaced. So the vocabulary was collapsed first: `components/ComponentMenu/` now owns one
+descriptor list, rendered by four surfaces — the Layers row, the canvas menu, the indicator's `⋯`
+and the content-field row — through a `primitives` object, because Radix's context and dropdown
+menus are different component trees and shared JSX is not on offer. The refusal rules moved with it,
+so a repeat's template item is still never offered *Delete* and a locked block's internals still get
+no *Duplicate*, from any of the four.
+
+**Losing the toolbar loses the move handle, and that turned out to be free.** `ComponentView` binds
+`dragstart` on every element it stamps `draggable="true"`, so components are dragged directly —
+which designer mode had already been implying by giving free elements `cursor: move`. The
+free-position e2e was the proof and it was the one thing that could have stopped the change: its
+drag now grabs the element instead of a handle, and all six of its cases pass. A *Move* button was
+considered and rejected — `tlb-move` without a `dragstart` event falls through to
+`initSorterFromModels`, a pointer-following sorter started from a button outside the iframe.
+
+**Four things about the canvas menu were each a bug before they were a design.**
+
+*The request cannot live in React state.* `Layout` builds its `renderToCanvas` renderer inside a
+`useMemo` keyed on the editor context value, and that value changes on every selection — so React
+unmounts and remounts every canvas overlay, and a right-click *selects*. The instance that received
+the event was never the instance that rendered; the menu set its state and vanished. It lives in a
+`WeakMap` keyed on the editor now, the same shape `drill.ts` uses, and the view reads it on mount.
+For the same reason an action clears the request *before* running, or the remount reopens the menu
+over whatever just happened.
+
+*The RTE guard has to ask the DOM.* `editor.getEditing()` looks like the right question and is
+unreliable in both directions around a right-click, because `disableEditing` is `async`: stale for a
+task after editing ends, and already cleared by the time `contextmenu` fires after the right-button
+`mousedown`. That second case is not theoretical — the menu opened over live editable text until the
+guard started reading `contenteditable`, which is the same signal the browser itself reads to decide
+whether to offer spellcheck.
+
+*The canvas is not 1:1.* `CanvasViewport` fits every fixed device, so a 390 px Mobile frame is drawn
+at about 0.76 and panned. Deriving the factor from `frameRect.width / frameEl.offsetWidth` folds in
+both without knowing how either is implemented — the menu lands within a pixel of the cursor.
+
+*Element → component already existed.* `Utils.helpers.getComponentModel` plus a `parentNode` climb is
+what core's own click-select uses, so the menu and a left-click cannot disagree about what was hit.
+A hand-rolled downward walk would have been a second implementation of selection targeting; it is
+pinned by a canary test instead, since `Utils.helpers` is a typed bag rather than documented API.
+
+One old entry got better and one got worse-looking but honest.
+[`{#unlock-stale-toolbar}`](./RISKS.md#unlock-stale-toolbar) is half fixed — there is no stale
+toolbar left, and the recorded blocker for the other half ("rebuilding a toolbar interacts with the
+two plugins that append to it") is gone with the appends. [`{#embed-not-clickable}`](./RISKS.md#embed-not-clickable)
+keeps its headline, but an embed's parent is now reachable from the breadcrumb rather than only from
+the Layers tree.
+→ [ADR 0028](./decisions/0028-canvas-chrome-is-one-docked-indicator.md) ·
+[`features/canvas-chrome.md`](./features/canvas-chrome.md)
+
+## 2026-08-21 · A handle worth having, and a drag that waits to be asked
+
+ADR 0028 removed the floating toolbar the day before, and the move handle went with it. That was
+right for an eight-button bar that occluded the design and duplicated a menu, and it cost two things
+that only show up in use: nothing said which of the two drags an element would do, and **a child was
+one slipped pointer from being dragged.**
+
+That second one is worth stating precisely, because it is not obvious from the code.
+`ComponentView` stamps `draggable="true"` on every element and binds `dragstart` — and
+`CommandSelectComponent` selects on **`click`**, which fires *after* `dragstart`. So a drag could
+begin on an element the user had never selected, could not see a handle for, and may only have meant
+to click. It is the exact accident block locking exists to prevent, reappearing everywhere a block
+is not.
+
+**The fix is that a drag now waits to be asked.** A `dragstart` on anything outside the current
+selection is aborted, so an unmeant drag moves nothing; moving something is two deliberate gestures,
+select then drag. Getting the *scope* of that promise right took two tries in the browser. The first
+version also selected the target, so that "first press selects, second moves" would be literally
+true — and it does not survive contact: a drag ends with a `click` whose target is the common
+ancestor of the mousedown and the mouseup, so the browser re-selected an ancestor a moment later.
+Measured, the wrapper ended up selected. Keeping it would have meant suppressing a click the browser
+is right to send, to win a race for a selection the user gets by clicking anyway. So the guarantee
+is the narrow one it can actually keep. Aborting costs nothing —
+and it is two lines, in the same `command:run:before:tlb-move` hook designer mode already uses.
+`callRun` hands that hook the *same* options object it is about to pass to `run`, and honours
+`options.abort`, so nothing is written to a component: no model events, no undo entries, nothing
+serialised. A canary test pins both behaviours, because neither is public API.
+
+The same hook got the other half of the ask: **a drag that starts inside a block moves the block.**
+Dragging a line of text in the cover block used to do *nothing at all* — `LOCK_PROPS` sets
+`draggable: false` and `tlb-move` refuses outright — which reads as broken rather than as protective.
+Promoting the target to the nearest group boundary turns that silent refusal into the move the
+gesture obviously meant. `delegate.move` would have said the same thing natively and was rejected
+for needing a per-component model write where one option rewrite does.
+
+**The handle came back as an affordance, not an action bar.** Duplicate, Delete, Wrap and the rest
+stay in the indicator and the menus where 0028 put them; what came back is a grip you drag. It rides
+in `Canvas.getToolsEl()`, which `updateToolsGlobal` already keeps glued to the selection through
+scroll, zoom and resize — the resizer lives there for the same reason — so a child at
+`left: 50%; top: 100%` is centred under the selection by construction, with no coordinate maths and
+no reposition listeners at all. `plugins/CanvasMenu` has to compute a position because a right-click
+has no tracked box. This does not.
+
+**One compromise, and it was forced.** In flow mode the move grip is a *badge* rather than a handle.
+A drag begun outside the iframe reaches `tlb-move`'s non-absolute branch, which arms
+`initSorterFromModels` — a sorter that takes no start point and simply follows the pointer once it
+enters the canvas. That is click-to-pick-up / click-to-place, a different interaction wearing the
+same control, and it is exactly what 0028 named when it refused a Move button. Designer mode's drag
+is `core:component-drag`, which does work from a button. So the grip is live where the gesture is
+real and passive where it is not, and its tooltip says which. Offering a handle that misbehaves in
+one mode would have been worse than the problem being solved.
+
+**Rotation could not use `transform`, and finding that out was the whole design.** Every animation
+preset's keyframes end at `transform: none` and the entrance rule sets `animation-fill-mode: both`,
+so an animated element holds that final frame permanently — a rotation stored in `transform` is
+erased the moment any entrance finishes, on the published page, for good. A looping preset would
+never let it apply at all. And `transform` is already a designer-facing field in the Extra sector, so
+the two would overwrite each other in one `#id` rule. The independent **`rotate`** property has
+neither problem: CSS applies `translate`/`rotate`/`scale` *before* `transform`, so it composes with
+`transform: none` rather than losing to it, and nothing else in this codebase writes it. It is
+registered in the General sector too — a handle that writes a property no panel can show is a trap,
+and this is one most designers have never met.
+
+**Three bugs, all caught by tests rather than by reading.** `/rad$/` also matches `"grad"`, so
+gradians were being read as radians and a right angle came out as 329.58°. Normalising an angle
+before rounding it turned 359.96 into `360deg` instead of `0deg`. And the textbook
+`((d % 360) + 360) % 360` reintroduces float error for a value already in range, so 12.3 was written
+into the stylesheet as `12.300000000000011deg`; only negatives need the shift.
+
+Two smaller things fell out. ⌘D is the **first keymap this repo has ever registered** — everything
+else is GrapesJS' defaults, including bare-letter selection navigation on `a`/`s`/`w`/`d` that
+nobody had written down, which is now in `editor-user-flow.md` along with every other shortcut and
+gesture. And the action menu had been advertising `Esc` for *Select parent* while GrapesJS bound
+that command to the letter `a` and nothing rebound it — the label was simply false. Binding Escape
+was the better half of the fix. Duplicate reads `componentActions().canDuplicate`, the same oracle
+the three menus consult, so "except locked components" is one rule rather than two that can drift.

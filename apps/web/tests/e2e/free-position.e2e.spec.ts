@@ -105,10 +105,21 @@ test.describe("Designer mode", () => {
     }, `#${id}`);
   };
 
-  /** Select on the canvas, then press the named toolbar button outside it. */
+  /**
+   * Free the heading, through the canvas indicator's overflow menu.
+   *
+   * Used to be a `[title="Free position"]` button on GrapesJS' floating toolbar;
+   * that toolbar is gone (ADR 0028) and the action is now one of the shared
+   * component actions, keyed `free-position`, offered by the indicator above the
+   * frame and by the canvas right-click menu.
+   */
   const freePosition = async (page: Page) => {
     await canvas(page).locator("#e2e-heading").click();
-    await page.locator('[title="Free position"]').click();
+    await page
+      .getByTestId("canvas-indicator")
+      .getByTitle("Actions for this element")
+      .click();
+    await page.locator('[data-action="free-position"]').click();
   };
 
   test("the toggle is in the template editor", async ({ page }) => {
@@ -192,20 +203,25 @@ test.describe("Designer mode", () => {
 
     const before = await boxOf(page, "#e2e-heading");
 
-    // The **move** handle specifically, by the `draggable` attribute
-    // `Component.initToolbar` puts on it. `.first()` is the select-parent arrow —
-    // dragging that moves nothing, which is exactly how this test failed the first
-    // time and looked like a broken feature.
-    //
-    // `ToolbarButtonView` listens on `mousedown` and the Dragger picks up
-    // `mousemove`/`mouseup` from there, so this is plain mouse input rather than a
-    // native HTML5 drag.
-    const handle = page.locator('.gjs-toolbar-item[draggable="true"]').first();
-    await expect(handle).toBeVisible();
-    const box = (await handle.boundingBox())!;
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    /**
+     * **The element itself**, not a handle.
+     *
+     * There is no move handle any more — the floating toolbar went with ADR 0028
+     * — and there does not need to be one: `ComponentView` binds `dragstart` on
+     * every element it stamps `draggable="true"`, so a free element is dragged
+     * directly. `free-position-canvas-css.ts` has said so all along by giving it
+     * `cursor: move`.
+     *
+     * This is the proof that designer mode survived losing the toolbar. If it
+     * ever fails, the toolbar removal is what to reconsider — not this
+     * assertion.
+     */
+    const target = canvas(page).locator("#e2e-heading");
+    const box = (await target.boundingBox())!;
+    const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    await page.mouse.move(from.x, from.y);
     await page.mouse.down();
-    await page.mouse.move(box.x + 60, box.y + 100, { steps: 12 });
+    await page.mouse.move(from.x + 60, from.y + 100, { steps: 12 });
     await page.mouse.up();
 
     const after = await boxOf(page, "#e2e-heading");

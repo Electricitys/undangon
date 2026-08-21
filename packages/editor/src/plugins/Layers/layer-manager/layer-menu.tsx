@@ -9,34 +9,22 @@ import {
   ContextMenuShortcut,
   ContextMenuTrigger,
 } from "@repo/ui/components/ui/context-menu";
-import {
-  CopyIcon,
-  EyeIcon,
-  EyeOffIcon,
-  GroupIcon,
-  LockIcon,
-  LockOpenIcon,
-  PackagePlusIcon,
-  PencilIcon,
-  ScanIcon,
-  TrashIcon,
-} from "lucide-react";
+import { PencilIcon, ScanIcon } from "lucide-react";
 
-import { isSubtreeLocked, setSubtreeLocked } from "../../../blocks/lock";
-import { SAVE_AS_BLOCK_COMMAND } from "../../General/grapesjs-plugin";
-import { WRAP_IN_BOX_COMMAND } from "../../Box/grapesjs-plugin";
-import { setDrilled, toggleDrilled } from "../drill";
-import { layerActions, lockTargetOf } from "./layer-actions";
+import {
+  CONTEXT_MENU_PRIMITIVES,
+  MenuActions,
+} from "../../../components/ComponentMenu/menu-action";
+import { componentActions } from "../../../components/ComponentMenu/component-actions";
+import { componentMenuActions } from "../../../components/ComponentMenu/component-menu-actions";
+import { toggleDrilled } from "../drill";
 
 type LayerMenuProps = PropsWithChildren<{
   editor: Editor;
   component: Component;
-  /** Row state the menu labels itself from, already computed by the row. */
-  visible: boolean;
+  /** Row state the drill item labels itself from, already computed by the row. */
   drilled: boolean;
-  locked: boolean;
   onRename: () => void;
-  onToggleVisibility: () => void;
   /** Opens the row, so *Look inside* shows what it just revealed. */
   onDrilled: () => void;
 }>;
@@ -44,36 +32,23 @@ type LayerMenuProps = PropsWithChildren<{
 /**
  * Right-click on a layer row.
  *
- * Every item here already existed as a gesture — a toolbar button on the canvas,
- * an icon that appears on hover, a double-click, a keystroke. That is the point:
- * this is a **discovery surface**, not a second implementation. Each item runs
- * the same command or the same helper the original affordance runs, so there is
- * no path through this menu that can do something the rest of the editor cannot
- * undo, serialize or refuse.
+ * Most of what it offers is `componentMenuActions` — the list the canvas'
+ * right-click and the canvas indicator render too, so the three cannot drift and
+ * the "an item that cannot work is not shown" rule keeps one home. Two items are
+ * genuinely this row's own and are prepended here:
  *
- * Three rules it follows:
+ * - **Rename**, which needs the row's inline `Input`; there is no canvas
+ *   equivalent, so the canvas menu does not offer it.
+ * - **Look inside**, the drill. ADR 0020 makes it a *panel* lens that gates
+ *   panel dragging, so on the canvas it would change nothing visible.
  *
- * 1. **Opening selects the row.** Not decoration: `tlb-clone` and `core:copy`
- *    act on *the selection*, so a menu that acted on a component without
- *    selecting it would duplicate whatever happened to be selected before.
- *    Selecting first also makes the canvas agree with the menu about what is
- *    about to change, which is what stops a mis-click being a surprise.
- * 2. **An item that cannot work is not shown.** `layerActions` reads the same
- *    `removable`/`copyable` flags GrapesJS' own toolbar consults, so a repeat's
- *    template item offers no *Delete* ([ADR 0014]) and a locked block's
- *    internals offer no *Duplicate* — rather than offering an action that logs a
- *    warning and does nothing.
- * 3. **The lock resolves upward**, exactly as `core:toggle-block-lock` does, so
- *    right-clicking the heading you just found you could not move offers the key
- *    to the block that is holding it.
+ * Opening selects the row. Not decoration: `Duplicate` is `core:copy` +
+ * `core:paste`, both of which act on the selection, so a menu that acted without
+ * selecting would duplicate whatever happened to be selected before.
  */
-export const LayerContextMenu: FC<LayerMenuProps> = ({
-  children,
-  ...props
-}) => (
+export const LayerContextMenu: FC<LayerMenuProps> = ({ children, ...props }) => (
   <ContextMenu
     onOpenChange={(open) => {
-      // Selecting on open, not on pick: see rule 1 above.
       if (open) props.editor.select(props.component);
     }}
   >
@@ -91,7 +66,7 @@ export const LayerContextMenu: FC<LayerMenuProps> = ({
     <ContextMenuContent className="w-56">
       {/*
         The items are their own component because Radix mounts the content only
-        while the menu is open — which is exactly when `layerActions` should be
+        while the menu is open — which is exactly when availability should be
         asked. Computed in the wrapper it would answer from whenever the row last
         rendered, and it would run `Components.canMove` once per row per render:
         forty needless tree checks to draw a panel nobody has right-clicked.
@@ -104,105 +79,39 @@ export const LayerContextMenu: FC<LayerMenuProps> = ({
 const LayerMenuItems: FC<Omit<LayerMenuProps, "children">> = ({
   editor,
   component,
-  visible,
   drilled,
-  locked,
   onRename,
-  onToggleVisibility,
   onDrilled,
 }) => {
-  const actions = layerActions(editor, component);
-  const lockTarget = lockTargetOf(component);
+  const { canDrill } = componentActions(editor, component);
 
   const drill = () => {
     if (toggleDrilled(editor, component)) onDrilled();
-  };
-
-  const toggleLock = () => {
-    if (!lockTarget) return;
-    setSubtreeLocked(lockTarget, !isSubtreeLocked(lockTarget));
-    // Same promotion the padlock performs: a drill is a lens and an unlock is a
-    // decision, so a row must never look like both at once.
-    if (drilled) setDrilled(editor, component, false);
-  };
-
-  const run = (command: string) => {
-    editor.select(component);
-    editor.runCommand(command, { component });
   };
 
   return (
     <>
       <ContextMenuItem onSelect={onRename}>
         <PencilIcon />
-        Rename
+        <span>Rename</span>
         <ContextMenuShortcut>F2</ContextMenuShortcut>
       </ContextMenuItem>
 
-      {(actions.canDrill || lockTarget) && <ContextMenuSeparator />}
-
-      {actions.canDrill && (
-        <ContextMenuItem onSelect={drill}>
-          <ScanIcon />
-          {drilled ? "Stop looking inside" : "Look inside"}
-          <ContextMenuShortcut>Dbl-click</ContextMenuShortcut>
-        </ContextMenuItem>
-      )}
-      {lockTarget && (
-        <ContextMenuItem onSelect={toggleLock}>
-          {locked ? <LockOpenIcon /> : <LockIcon />}
-          {locked ? "Unlock structure" : "Lock structure"}
-        </ContextMenuItem>
-      )}
-
-      <ContextMenuSeparator />
-
-      {actions.canWrap && (
-        <ContextMenuItem onSelect={() => run(WRAP_IN_BOX_COMMAND)}>
-          <GroupIcon />
-          Wrap in box
-        </ContextMenuItem>
-      )}
-      {actions.canDuplicate && (
-        <ContextMenuItem
-          onSelect={() => {
-            // `tlb-clone` is `core:copy` + `core:paste`, both of which read the
-            // selection — hence the select, and hence no `{ component }`.
-            editor.select(component);
-            editor.runCommand("tlb-clone");
-          }}
-        >
-          <CopyIcon />
-          Duplicate
-        </ContextMenuItem>
-      )}
-      {actions.canSaveAsBlock && (
-        <ContextMenuItem onSelect={() => run(SAVE_AS_BLOCK_COMMAND)}>
-          <PackagePlusIcon />
-          Save as block…
-        </ContextMenuItem>
-      )}
-
-      <ContextMenuSeparator />
-
-      <ContextMenuItem onSelect={onToggleVisibility}>
-        {visible ? <EyeOffIcon /> : <EyeIcon />}
-        {visible ? "Hide" : "Show"}
-      </ContextMenuItem>
-
-      {actions.canDelete && (
+      {canDrill && (
         <>
           <ContextMenuSeparator />
-          <ContextMenuItem
-            variant="destructive"
-            onSelect={() => run("core:component-delete")}
-          >
-            <TrashIcon />
-            Delete
-            <ContextMenuShortcut>⌫</ContextMenuShortcut>
+          <ContextMenuItem onSelect={drill}>
+            <ScanIcon />
+            <span>{drilled ? "Stop looking inside" : "Look inside"}</span>
+            <ContextMenuShortcut>Dbl-click</ContextMenuShortcut>
           </ContextMenuItem>
         </>
       )}
+
+      <MenuActions
+        actions={componentMenuActions(editor, component, "layers")}
+        primitives={CONTEXT_MENU_PRIMITIVES}
+      />
     </>
   );
 };

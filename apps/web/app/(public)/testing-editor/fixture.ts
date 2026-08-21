@@ -61,11 +61,13 @@ const templateFixture = (): ProjectData =>
               components: [
                 {
                   ...LOCKED,
+                  type: "text",
                   tagName: "h1",
                   components: [{ type: "textnode", content: "Ayu & Budi" }],
                 },
                 {
                   ...LOCKED,
+                  type: "text",
                   tagName: "p",
                   components: [
                     { type: "textnode", content: "14 November 2026" },
@@ -74,6 +76,11 @@ const templateFixture = (): ProjectData =>
               ],
             },
             {
+              // `type: "text"` because that is what every block plugin builds
+              // and what a designer drops from the Blocks panel — it is the type
+              // that opens the RTE on double-click, so a fixture without it
+              // cannot exercise anything that has to behave around text editing.
+              type: "text",
               tagName: "h2",
               components: [
                 { type: "textnode", content: "An ordinary heading" },

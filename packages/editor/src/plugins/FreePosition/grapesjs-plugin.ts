@@ -31,9 +31,10 @@ import {
  * **the same options object** it is about to pass to `run`, so setting
  * `options.mode = "absolute"` there grants free drag for exactly one gesture. That
  * is the whole gate: no component property, no document write, no undo entry — and
- * it covers **both** ways a drag can start, the `tlb-move` button in
- * `.gjs-cv-tools` and the native `dragstart` that `ComponentView` binds on every
- * element it stamps `draggable="true"`.
+ * it covers every way a drag can start: the native `dragstart` that
+ * `ComponentView` binds on every element it stamps `draggable="true"` — which is
+ * now the only one, since the `.gjs-cv-tools` move handle went with the floating
+ * toolbar (ADR 0028) — and `tlb-move` however else it is invoked.
  *
  * ## Why not `setDragMode`, which is the API that looks right
  *
@@ -75,7 +76,15 @@ import {
  */
 
 /** The mode. Stateful — `run`/`stop`, like `snap:preview`. */
-export const FREE_POSITION_COMMAND = "designer:free-position";
+// Both live in `./free-position-gate`, which the canvas indicator reads without
+// importing this plugin. Re-exported so every existing import path keeps
+// resolving.
+export { FREE_POSITION_COMMAND, DENY_SELECTOR } from "./free-position-gate";
+import {
+  canFreePositionNow as gateCanFreePositionNow,
+  DENY_SELECTOR,
+  FREE_POSITION_COMMAND,
+} from "./free-position-gate";
 
 /** Makes the selected component free, preparing its parent if it has to. */
 export const FREE_POSITION_ELEMENT_COMMAND = "designer:free-position-element";
@@ -112,7 +121,6 @@ type ToolbarItem = {
  * the editor cannot show you what you did. A deny-list, not an inference — if a
  * ninth sheet ever asserts `position`, it belongs here.
  */
-const DENY_SELECTOR = `[${LOADER_ATTR}]`;
 
 export const GjsPluginFreePosition: Plugin = (editor: Editor) => {
   const canvasDoc = (): Document | undefined => {
@@ -471,7 +479,9 @@ export const GjsPluginFreePosition: Plugin = (editor: Editor) => {
 
   const clearAll = (): void => {
     canvasDoc()
-      ?.querySelectorAll(`[${DRAG_ATTR}], [${DRAG_LABEL_ATTR}], [${FRAME_ATTR}]`)
+      ?.querySelectorAll(
+        `[${DRAG_ATTR}], [${DRAG_LABEL_ATTR}], [${FRAME_ATTR}]`,
+      )
       .forEach((el) => {
         el.removeAttribute(DRAG_ATTR);
         el.removeAttribute(DRAG_LABEL_ATTR);
@@ -515,19 +525,13 @@ export const GjsPluginFreePosition: Plugin = (editor: Editor) => {
   // The action
   // ---------------------------------------------------------------------------
 
-  const canFreePositionNow = (component: Component): boolean => {
-    const el = elementOf(component);
-    if (!el || isDenied(el)) return false;
-
-    return canFreePosition({
-      position: effectivePosition(el),
-      isWrapper: component.get("type") === "wrapper",
-      hasParent: !!component.parent(),
-      draggable: component.get("draggable") === true,
-      isFluidViewport: isFluidViewport(),
-      inCollection: inCollection(component),
-    });
-  };
+  /**
+   * Delegated to `./free-position-gate` so the canvas indicator, which cannot
+   * reach into this closure, asks the *same* question rather than a second copy
+   * of it that can drift.
+   */
+  const canFreePositionNow = (component: Component): boolean =>
+    gateCanFreePositionNow(editor, component);
 
   /**
    * Make the selected component free, preparing its parent if it has to.
@@ -577,7 +581,8 @@ export const GjsPluginFreePosition: Plugin = (editor: Editor) => {
       if (!parentEl || !win) return;
 
       const parentPosition = win.getComputedStyle(parentEl).position;
-      const needsPosition = parentPosition === "static" || parentPosition === "";
+      const needsPosition =
+        parentPosition === "static" || parentPosition === "";
 
       // Every sibling still in flow once this one leaves. If there are none, the
       // frame has no height of its own left.
@@ -627,41 +632,15 @@ export const GjsPluginFreePosition: Plugin = (editor: Editor) => {
   });
 
   /**
-   * Put the button on the selection — **or take it off**.
+   * ⚠️ **No toolbar button.** `FREE_POSITION_ELEMENT_COMMAND` used to be
+   * appended to — and removed from — the selection's toolbar, because this
+   * answer changes constantly: the mode is toggled, the device switched,
+   * `position` edited, a block locked.
    *
-   * On selection rather than on type registration, for the reason `plugins/Box`
-   * gives: the toolbar is per-instance and every type builds its own default, so
-   * appending here reaches components this package has never heard of, including
-   * every block bought from the marketplace.
-   *
-   * The removal half is not symmetry for its own sake. This answer changes
-   * constantly during a session — the mode is toggled, the device switched,
-   * `position` edited, a block locked — and an add-only handler would leave an inert
-   * button sitting there, which is the exact thing `plugins/Box` refuses to ship.
+   * The floating toolbar is gone (ADR 0028) and the action now lives in the
+   * canvas indicator and the right-click menu, which ask
+   * `canFreePositionNow` when they open. That is why the verdict moved out to
+   * `./free-position-gate` — a surface outside this closure has to be able to
+   * ask the same question rather than keep a second answer.
    */
-  editor.on("component:selected", (component: Component) => {
-    const allowed = isOn() && canFreePositionNow(component);
-    const toolbar = (component.get("toolbar") ?? []) as ToolbarItem[];
-    const present = toolbar.some(
-      (item) => item.command === FREE_POSITION_ELEMENT_COMMAND,
-    );
-
-    if (allowed === present) return;
-
-    const next = allowed
-      ? [
-          ...toolbar,
-          {
-            command: FREE_POSITION_ELEMENT_COMMAND,
-            label: FREE_ICON,
-            attributes: { title: "Free position" },
-          },
-        ]
-      : toolbar.filter((item) => item.command !== FREE_POSITION_ELEMENT_COMMAND);
-
-    // `set` is typed for known component properties only; `toolbar` is one of
-    // GrapesJS's own but is not in the public `ComponentProperties` map. It is also
-    // deleted by `toJSON`, which is why writing it costs the document nothing.
-    component.set("toolbar" as never, next as never);
-  });
 };

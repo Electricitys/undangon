@@ -26,15 +26,6 @@ export const WRAP_IN_BOX_COMMAND = "core:wrap-in-box";
 /** A rounded square, the same visual language as the Columns tile beside it. */
 const BOX_MEDIA = `<svg viewBox="0 0 24 24"><path fill="currentColor" d="M2 20h20V4H2v16Zm-1 0V4a1 1 0 0 1 1-1h20a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1Z"/></svg>`;
 
-/** Inline SVG, because a GrapesJS toolbar item's `label` is an HTML string. */
-const WRAP_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><rect x="2" y="2" width="20" height="20" rx="2"/><rect x="7" y="7" width="10" height="10" rx="1"/></svg>`;
-
-type ToolbarItem = {
-  command?: unknown;
-  label?: string;
-  attributes?: Record<string, unknown>;
-};
-
 /**
  * Whether wrapping `component` would produce a tree GrapesJS considers legal.
  *
@@ -126,42 +117,16 @@ export const GjsPluginBox: Plugin = (editor) => {
   });
 
   /**
-   * Put the button on whatever the designer has selected — **or take it off**.
+   * ⚠️ **No toolbar button.** `WRAP_IN_BOX_COMMAND` used to be appended to — and
+   * removed from — `component.get("toolbar")` on every selection, because a
+   * component's answer to `canWrapInBox` changes mid-session (locking a block
+   * sets `draggable: false` across its internals).
    *
-   * On selection rather than on type registration, for the reason `PluginGeneral`
-   * gives: the toolbar is per-instance and every type builds its own default, so
-   * appending here reaches components this package has never heard of — including
-   * every block bought from the marketplace.
-   *
-   * The removal half is not symmetry for its own sake. A component's answer to
-   * `canWrapInBox` **changes during a session**: locking a block sets
-   * `draggable: false` across its internals, so a heading that was wrappable a
-   * moment ago is not. An add-only handler leaves the button sitting there,
-   * inert — which is the exact thing this plugin refuses to ship, and which the
-   * lock button next to it would have caused on its first press.
+   * That churn is gone with the floating toolbar (ADR 0028), and so is the class
+   * of bug it existed to avoid: `components/ComponentMenu` asks `canWrapInBox`
+   * when a menu **opens**, so the answer cannot be stale and there is nothing to
+   * take away again.
    */
-  editor.on("component:selected", (component: Component) => {
-    const allowed = canWrapInBox(editor, component);
-    const toolbar = (component.get("toolbar") ?? []) as ToolbarItem[];
-    const present = toolbar.some((item) => item.command === WRAP_IN_BOX_COMMAND);
-
-    if (allowed === present) return;
-
-    const next = allowed
-      ? [
-          ...toolbar,
-          {
-            command: WRAP_IN_BOX_COMMAND,
-            label: WRAP_ICON,
-            attributes: { title: "Wrap in a box" },
-          },
-        ]
-      : toolbar.filter((item) => item.command !== WRAP_IN_BOX_COMMAND);
-
-    // `set` is typed for known component properties only; `toolbar` is one of
-    // GrapesJS's own but is not in the public `ComponentProperties` map.
-    component.set("toolbar" as never, next as never);
-  });
 
   editor.BlockManager.add("srg-box-1", {
     category: BLOCK_CATEGORY_LAYOUT,

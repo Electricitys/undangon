@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import grapesjs, { type Component, type Editor } from "grapesjs";
 
-import { HEADLESS_RENDER_OPTIONS } from "../../../components/Editor/constants/default-options";
-import { lockDefinitions, SRG_GROUP_PROP } from "../../../blocks/lock";
-import { DATA_COLLECTION_ITEM_TYPE } from "../../../blocks/collection-item";
-import { GjsPluginBox } from "../../Box/grapesjs-plugin";
-import { layerActions, lockTargetOf } from "./layer-actions";
+import { HEADLESS_RENDER_OPTIONS } from "../Editor/constants/default-options";
+import { lockDefinitions, SRG_GROUP_PROP } from "../../blocks/lock";
+import { DATA_COLLECTION_ITEM_TYPE } from "../../blocks/collection-item";
+import { GjsPluginBox } from "../../plugins/Box/grapesjs-plugin";
+import { componentActions, lockTargetOf } from "./component-actions";
 
 /**
  * The context menu's refusals, against a real editor — because each one is a
@@ -44,14 +44,20 @@ const dropBlock = (editor: Editor): Component => {
     // plugin does it: `lockOne` returns a group boundary untouched, so a block
     // keeps its own mobility while its internals lose theirs.
     components: lockDefinitions([
-      { tagName: "h1", components: [{ type: "textnode", content: "Ayu & Budi" }] },
-      { tagName: "p", components: [{ type: "textnode", content: "14 November" }] },
+      {
+        tagName: "h1",
+        components: [{ type: "textnode", content: "Ayu & Budi" }],
+      },
+      {
+        tagName: "p",
+        components: [{ type: "textnode", content: "14 November" }],
+      },
     ]),
   } as never);
   return block!;
 };
 
-describe("layerActions", () => {
+describe("componentActions", () => {
   let editor: Editor;
 
   beforeEach(() => {
@@ -61,7 +67,7 @@ describe("layerActions", () => {
   it("offers the page wrapper nothing that would act on it", () => {
     // There is nothing above the page to wrap into, nothing to duplicate it
     // beside, and "save the whole page as a block" is what a template already is.
-    const actions = layerActions(editor, wrapper(editor));
+    const actions = componentActions(editor, wrapper(editor));
 
     expect(actions).toMatchObject({
       isBlock: false,
@@ -70,6 +76,9 @@ describe("layerActions", () => {
       canDuplicate: false,
       canDelete: false,
       canSaveAsBlock: false,
+      // Hiding the page is not "hide this element", it is "publish a blank
+      // invitation": `visible` writes `display: none` into the saved project.
+      canHide: false,
     });
   });
 
@@ -79,7 +88,7 @@ describe("layerActions", () => {
       components: [{ type: "textnode", content: "Ayu & Budi" }],
     } as never);
 
-    expect(layerActions(editor, heading!)).toMatchObject({
+    expect(componentActions(editor, heading!)).toMatchObject({
       isBlock: false,
       canDrill: false,
       canWrap: true,
@@ -90,7 +99,7 @@ describe("layerActions", () => {
   });
 
   it("reads a block as a block, with internals to look inside", () => {
-    const actions = layerActions(editor, dropBlock(editor));
+    const actions = componentActions(editor, dropBlock(editor));
 
     expect(actions.isBlock).toBe(true);
     expect(actions.canDrill).toBe(true);
@@ -107,14 +116,14 @@ describe("layerActions", () => {
     // `LOCK_PROPS` is `{ draggable: false, removable: false, copyable: false }`,
     // and each of the three is read here rather than re-derived: this is the
     // menu's half of "a customer retyping a line cannot drag it out of a block".
-    expect(layerActions(editor, heading)).toMatchObject({
+    expect(componentActions(editor, heading)).toMatchObject({
       canWrap: false,
       canDuplicate: false,
       canDelete: false,
     });
     // Selling it, however, is fine — and so is renaming it, which is why Rename
     // is the one item with no condition on it at all.
-    expect(layerActions(editor, heading).canSaveAsBlock).toBe(true);
+    expect(componentActions(editor, heading).canSaveAsBlock).toBe(true);
   });
 
   it("never offers to delete a repeat's template item", () => {
@@ -127,7 +136,7 @@ describe("layerActions", () => {
     const item = collection!.components().at(0)!;
 
     expect(item.get("type")).toBe(DATA_COLLECTION_ITEM_TYPE);
-    expect(layerActions(editor, item).canDelete).toBe(false);
+    expect(componentActions(editor, item).canDelete).toBe(false);
   });
 
   it("does not call an empty block drillable", () => {
@@ -136,8 +145,8 @@ describe("layerActions", () => {
       [SRG_GROUP_PROP]: true,
     } as never);
 
-    expect(layerActions(editor, empty!).isBlock).toBe(true);
-    expect(layerActions(editor, empty!).canDrill).toBe(false);
+    expect(componentActions(editor, empty!).isBlock).toBe(true);
+    expect(componentActions(editor, empty!).canDrill).toBe(false);
   });
 });
 

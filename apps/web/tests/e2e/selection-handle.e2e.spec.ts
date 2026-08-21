@@ -1,0 +1,237 @@
+import { expect, test, type Frame, type Page } from "@playwright/test";
+import { DESIGNER_STATE, fixtures } from "./fixtures";
+
+/**
+ * The handle on the selection, the drag gate, and ⌘D.
+ *
+ * All three are gestures, so none of them is observable in a headless editor —
+ * `general.test.ts` pins the rules and `rotation.test.ts` the maths, and what is
+ * left over is exactly what needs a browser:
+ *
+ * - the bubble is **passive in flow mode and live in Designer mode**, which is the
+ *   compromise [ADR 0029] makes because a drag started outside the iframe reaches
+ *   the sorter, and the sorter takes no start point;
+ * - **select-first** actually stops a drag, which depends on selection happening
+ *   on `click` — i.e. *after* `dragstart` — and no unit test can see that ordering;
+ * - a rotation writes `rotate` and leaves the position alone.
+ */
+test.describe("The selection handle", () => {
+  test.use({ storageState: DESIGNER_STATE });
+
+  const template = fixtures().designerTemplate;
+
+  const canvas = (page: Page) => page.frameLocator("iframe.gjs-frame");
+
+  const canvasFrame = async (page: Page): Promise<Frame> => {
+    const handle = await page.locator("iframe.gjs-frame").elementHandle();
+    const frame = await handle!.contentFrame();
+    if (!frame) throw new Error("No canvas frame");
+    return frame;
+  };
+
+  const openTemplate = async (page: Page) => {
+    await page.goto(`/templates/editor/${template.slug}`);
+    await expect(canvas(page).locator("#e2e-heading")).toBeAttached({
+      timeout: 60_000,
+    });
+  };
+
+  const designerToggle = (page: Page) =>
+    page.getByRole("button", { name: "Designer mode" });
+
+  /** The bubble is portalled into GrapesJS' tools element, in the top document. */
+  const moveGrip = (page: Page) => page.locator('[data-action="move"]');
+  const rotateGrip = (page: Page) => page.locator('[data-action="rotate"]');
+
+  const styleOf = async (page: Page, selector: string) => {
+    const frame = await canvasFrame(page);
+    return frame.evaluate((sel) => {
+      const el = document.querySelector(sel)!;
+      const cs = getComputedStyle(el);
+      const rect = el.getBoundingClientRect();
+      return {
+        position: cs.position,
+        rotate: cs.rotate,
+        transform: cs.transform,
+        left: rect.left,
+        top: rect.top,
+        width: cs.width,
+      };
+    }, selector);
+  };
+
+  /**
+   * The *Free position* action lives in the indicator's `⋯` menu (ADR 0028), so it
+   * has to be opened first — same helper as `free-position.e2e.spec.ts`.
+   */
+  const freePosition = async (page: Page) => {
+    await canvas(page).locator("#e2e-heading").click();
+    await page
+      .getByTestId("canvas-indicator")
+      .getByTitle("Actions for this element")
+      .click();
+    await page.locator('[data-action="free-position"]').click();
+  };
+
+  /** A drag on the element itself, which is how a free element is moved. */
+  const dragBy = async (page: Page, dx: number, dy: number) => {
+    const box = (await canvas(page).locator("#e2e-heading").boundingBox())!;
+    const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x + dx, from.y + dy, { steps: 12 });
+    await page.mouse.up();
+  };
+
+  test("shows a passive badge in flow mode", async ({ page }) => {
+    await openTemplate(page);
+    await canvas(page).locator("#e2e-heading").click();
+
+    // Present — with the toolbar gone there was previously nothing at all saying
+    // an element could be dragged.
+    await expect(moveGrip(page)).toBeVisible();
+    // But not grabbable: a drag from here would arm the sorter, which is
+    // click-to-pick-up rather than a drag. See the file docblock.
+    await expect(moveGrip(page)).toHaveAttribute("data-live", "false");
+    await expect(rotateGrip(page)).toHaveCount(0);
+  });
+
+  test("becomes live, and grows a rotate grip, in Designer mode", async ({
+    page,
+  }) => {
+    await openTemplate(page);
+    await designerToggle(page).click();
+    await freePosition(page);
+
+    await expect(moveGrip(page)).toHaveAttribute("data-live", "true");
+    await expect(rotateGrip(page)).toBeVisible();
+  });
+
+  /**
+   * The accidental-drag fix, end to end. This is the assertion no unit test can
+   * make: it depends on GrapesJS selecting on `click`, which fires *after* the
+   * `dragstart` the gate aborts.
+   */
+  test("a drag on an unselected element moves nothing", async ({
+    page,
+  }) => {
+    await openTemplate(page);
+    await designerToggle(page).click();
+    await freePosition(page);
+
+    /**
+     * Escape selects the parent, which deselects the heading — and it is one of the
+     * two keymaps this change added, so this exercises it too.
+     *
+     * Two things about this that are not obvious. Clicking `#e2e-frame` instead was
+     * the first attempt and does not work: the heading sits at the box's centre,
+     * which is where Playwright clicks, so the "deselect" re-selected the very
+     * element under test. And the click on the canvas below is not redundant —
+     * *Free position* was reached through a Radix menu, so focus is on the menu's
+     * trigger in the top document, and Escape there is swallowed before keymaster
+     * sees it. Clicking the canvas puts focus back where a designer's would be.
+     */
+    await canvas(page).locator("#e2e-heading").click();
+    await page.keyboard.press("Escape");
+    await expect(moveGrip(page)).toHaveAttribute("data-live", "false");
+    const before = await styleOf(page, "#e2e-heading");
+
+    await dragBy(page, 60, 80);
+    const afterFirst = await styleOf(page, "#e2e-heading");
+
+    // The whole guarantee: an unmeant drag moves nothing.
+    expect(Math.abs(afterFirst.left - before.left)).toBeLessThan(2);
+    expect(Math.abs(afterFirst.top - before.top)).toBeLessThan(2);
+
+    /**
+     * Selecting it deliberately, then dragging, does move it.
+     *
+     * The click is not ceremony. An earlier version had the gate select the target
+     * on abort so this step would be unnecessary — and it does not survive: a drag
+     * ends with a `click` whose target is the common ancestor of the mousedown and
+     * the mouseup, so the browser re-selects an ancestor a moment later. Measured
+     * in this very spec, the wrapper ended up selected. The gate promises that
+     * nothing moves, not that something gets selected.
+     */
+    await canvas(page).locator("#e2e-heading").click();
+    await expect(moveGrip(page)).toHaveAttribute("data-live", "true");
+
+    await dragBy(page, 60, 80);
+    const afterSecond = await styleOf(page, "#e2e-heading");
+    expect(afterSecond.left).toBeGreaterThan(before.left + 20);
+    expect(afterSecond.top).toBeGreaterThan(before.top + 20);
+  });
+
+  /**
+   * ⚠️ The reason rotation is stored in `rotate` and not `transform`.
+   *
+   * Every animation preset's keyframes end at `transform: none` with
+   * `animation-fill-mode: both`, so a rotation written into `transform` would be
+   * erased forever by any entrance. This asserts the property that was actually
+   * written, not merely that the element looks turned.
+   */
+  test("rotating writes the independent rotate property", async ({ page }) => {
+    await openTemplate(page);
+    await designerToggle(page).click();
+    await freePosition(page);
+
+    const before = await styleOf(page, "#e2e-heading");
+
+    const grip = (await rotateGrip(page).boundingBox())!;
+    await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+    await page.mouse.down();
+    // Sideways from a grip that sits below the element turns it.
+    await page.mouse.move(grip.x + 120, grip.y + 40, { steps: 12 });
+    await page.mouse.up();
+
+    /**
+     * Polled, not read once.
+     *
+     * The gesture ends in this feature's own `pointerup` handler, which writes the
+     * stored value after the drag stream — so a single read straight after
+     * `mouse.up()` races it. It passed in isolation and failed inside the full
+     * suite, which is exactly the shape of that race.
+     */
+    const rulesFor = async () => {
+      const frame = await canvasFrame(page);
+      return frame.evaluate(() =>
+        Array.from(document.styleSheets)
+          .flatMap((sheet) => {
+            try {
+              return Array.from(sheet.cssRules);
+            } catch {
+              return [];
+            }
+          })
+          .map((rule) => rule.cssText)
+          .filter((text) => text.includes("#e2e-heading"))
+          .join("\n"),
+      );
+    };
+
+    // ⚠️ Written as `rotate`, and never as a `transform`.
+    await expect.poll(rulesFor).toMatch(/rotate:/);
+    expect(await rulesFor()).not.toMatch(/transform:/);
+
+    const after = await styleOf(page, "#e2e-heading");
+    expect(after.rotate).not.toBe("none");
+    expect(after.rotate).toMatch(/deg/);
+
+    // And it is a rotation, not a move.
+    expect(after.position).toBe("absolute");
+    expect(after.width).toBe(before.width);
+  });
+
+  test("⌘D duplicates the selection", async ({ page }) => {
+    await openTemplate(page);
+    const frame = await canvasFrame(page);
+    const count = () =>
+      frame.evaluate(() => document.querySelectorAll("h1").length);
+
+    await canvas(page).locator("#e2e-heading").click();
+    expect(await count()).toBe(1);
+
+    await page.keyboard.press("ControlOrMeta+d");
+    await expect.poll(count).toBe(2);
+  });
+});

@@ -385,8 +385,11 @@ empty spacer that is 56px on the canvas and correct on the published page.
 
 `plugins/VideoEmbed/video-canvas-css.ts` sets `pointer-events: none` on `iframe[data-gjs-type="video"]`
 in the canvas, so an embedded YouTube or Vimeo video cannot be selected by clicking it. It is selected
-from the Layer Manager instead; once selected, the badge, toolbar and resizer live in `.gjs-cv-tools`
-outside the frame, so moving and resizing work normally.
+from the Layer Manager instead — or reached from the canvas indicator's ancestor breadcrumb, which
+since [ADR 0028](./decisions/0028-canvas-chrome-is-one-docked-indicator.md) is the one canvas-side
+route to the section holding it. Once selected, its name and actions are on that indicator and the
+resizer still lives in `.gjs-cv-tools` outside the frame, so moving and resizing work normally.
+(There is no badge or toolbar any more; that chrome is what 0028 removed.)
 
 This is the price of ADR 0026. Core's wrapper `div` was catching those clicks — a cross-origin iframe
 swallows every pointer event over its area, which is why core gives its inner element
@@ -398,6 +401,42 @@ The real fix is the overlay layer ADR 0022 already considered and rejected for t
 affordance: composite a transparent hit target above the frame from measured rects, the way Figma and
 Framer do. It costs per-node rect tracking and scroll synchronisation, and it would serve both
 features.
+
+### A rotated element measures as its bounding box {#rotated-element-measurement}
+
+`getBoundingClientRect()` on an element with a `rotate` returns the axis-aligned box
+of the *rotated* shape, which is larger than the element and whose corners are not
+its corners. Anything deriving geometry from it is wrong by that difference.
+
+Two places care today. The *Free position* action measures a child against its
+parent to seed `left`/`top`/`width`, and the selection handle derives the rotation
+centre — the handle is fine, because a bounding box and the element share a centre,
+but the action is not. Rotating first and then freeing an element therefore places
+it slightly off.
+
+Not yet guarded, because the gesture order that triggers it is unusual (rotation is
+normally the last thing done to an element). The fix is `offsetLeft`/`offsetTop`/
+`offsetWidth`, which ignore transforms — or refusing to free an already-rotated
+element, which is one call to `parseRotate` in `canFreePositionNow`.
+
+### GrapesJS binds bare letters, and nothing here asked it to {#bare-letter-keymaps}
+
+`a`, `s`, `w` and `d` move the selection (parent, next sibling, previous sibling,
+first child) and `backspace`/`delete` delete it — all from GrapesJS' own default
+keymap set, none of it registered by this repo, and none of it documented anywhere
+until [`editor-user-flow.md`](./features/editor-user-flow.md).
+
+They are guarded by `!em.isEditing() && !Canvas.isInputFocused()`, so they do not
+fire while text is being edited or a panel input is focused — which is why this has
+never been reported. But "the canvas has focus and nothing is being edited" is a
+common state, and in it a single keystroke moves the selection with no visible cause.
+`d` is the one most likely to surprise, because it reads as a shortcut nobody would
+guess is bound.
+
+Left alone deliberately: they are also the only keyboard access the canvas has, and
+`compliance/iso-27001-27701-roadmap.md` already records the canvas as
+keyboard-inoperable. Removing them would make that worse before a designed answer
+exists. Documented rather than changed.
 
 ### A free drag on the fluid viewport would write the phone's position {#free-drag-fluid-viewport}
 
@@ -430,19 +469,24 @@ rules with no matching component — the shape `withoutCollectionArtifacts` alre
 
 ### Unlocking a block does not restore its move handle until reload {#unlock-stale-toolbar}
 
-`Component.initToolbar` runs in the constructor behind `if (!model.get('toolbar'))` and builds the
-move button only when `draggable` is truthy. Nothing rebuilds a toolbar on `change:draggable` — only
-the Layer Manager listens for it — and `ComponentView.updateAttributes`, which is what would rewrite
-the element's `draggable="true"`, re-runs only on `change:attributes`. So after
-`setSubtreeLocked(block, false)` the model says draggable and both drag entry points stay dead for
-the rest of the session.
+**Half of this is now fixed, and the half that remains is unblocked.** There used to be two dead drag
+entry points after an unlock; the toolbar's went with the toolbar itself
+([ADR 0028](./decisions/0028-canvas-chrome-is-one-docked-indicator.md)), and every *action* is now
+recomputed when a menu opens, so no menu item can go stale this way again.
 
-Pre-existing, and it predates designer mode by every block that has ever been unlocked. It surfaces
-harder now, because designer mode's whole promise is that you can move things: a designer unlocks a
-block precisely in order to rearrange it, and gets nothing until they reload. The fix is a listener
-that `unset('toolbar')` on `change:draggable`; it is not in yet because rebuilding a toolbar mid-
-session interacts with the two plugins that append to it (`plugins/Box`, `plugins/General`) and
-deserves its own change.
+What remains is the native one. `ComponentView.updateAttributes`, which is what would rewrite the
+element's `draggable="true"`, re-runs only on `change:attributes` — so after
+`setSubtreeLocked(block, false)` the model says draggable while the element still does not, and
+dragging that heading on the canvas stays dead until reload.
+
+It surfaces hardest in designer mode, whose whole promise is that you can move things: a designer
+unlocks a block precisely in order to rearrange it. The recorded blocker — "rebuilding a toolbar
+mid-session interacts with the two plugins that append to it" — is **gone**: nothing appends to a
+toolbar any more. The fix is a `component:update:draggable` listener that re-runs
+`updateAttributes()` across the subtree, and it is left out of 0028 on purpose, because
+`updateAttributes` runs `__clearAttributes()` first and therefore drops `class` — including
+`gjs-selected` and every runtime class `plugins/VideoEmbed` warns about. Doing it safely means going
+through `renderAttributes`, and that deserves its own change with its own e2e.
 
 ### An editor affordance bakes into canvas-derived thumbnails {#affordance-in-thumbnails}
 

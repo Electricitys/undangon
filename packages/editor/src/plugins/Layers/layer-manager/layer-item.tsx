@@ -322,11 +322,8 @@ export default function LayerItem({
       <LayerContextMenu
         editor={editor}
         component={component}
-        visible={visible}
         drilled={drilled}
-        locked={locked}
         onRename={startRename}
-        onToggleVisibility={toggleVisibility}
         onDrilled={() => Layers.setLayerData(component, { open: true })}
       >
         <Item

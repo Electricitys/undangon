@@ -1,12 +1,16 @@
 import type { Component, Editor } from "grapesjs";
 
-import { closestGroupBoundary, isGroupBoundary } from "../../../blocks/lock";
-import { canWrapInBox } from "../../Box/grapesjs-plugin";
+import { closestGroupBoundary, isGroupBoundary } from "../../blocks/lock";
+import { canWrapInBox } from "../../plugins/Box/grapesjs-plugin";
 
 /**
- * What the context menu may offer for one component — asked once, per open.
+ * What a menu may offer for one component — asked once, per open, by every surface.
  *
- * Separated from the menu that renders it for the reason the toolbar buttons give
+ * Lives here rather than in `plugins/Layers` because three surfaces ask it now — the
+ * Layers row, the canvas right-click and the canvas indicator — and a canvas feature
+ * importing from the Layers plugin is the wrong dependency direction.
+ *
+ * Separated from the menu that renders it for the reason the toolbar buttons gave
  * ("a button that does nothing is worse than no button"): every one of these
  * refusals is a real component in this codebase, and each is easier to get wrong
  * than to state. A menu that offers *Delete* on a repeat's template item is
@@ -20,7 +24,7 @@ import { canWrapInBox } from "../../Box/grapesjs-plugin";
  * marketplace block bought locked all answer correctly without knowing about any
  * of them.
  */
-export type LayerActionSet = {
+export type ComponentActionSet = {
   /** A block boundary: the lock and the drill both apply to it. */
   isBlock: boolean;
   /** …and it has internals to look inside. */
@@ -30,12 +34,19 @@ export type LayerActionSet = {
   canDelete: boolean;
   /** Saving a *page* as a block is what a template already is. */
   canSaveAsBlock: boolean;
+  /**
+   * Hiding writes `display: none` into the saved project and the published page
+   * (`docs/RISKS.md {#layers-visibility-publishes}`). On the page wrapper that
+   * is not "hide this element", it is "publish a blank invitation" — so the root
+   * is refused here rather than left to whoever renders the item.
+   */
+  canHide: boolean;
 };
 
-export const layerActions = (
+export const componentActions = (
   editor: Editor,
   component: Component,
-): LayerActionSet => {
+): ComponentActionSet => {
   const isBlock = isGroupBoundary(component);
   // The page wrapper answers `true` to plenty of these and must be offered none
   // of them: there is nothing above it to wrap into, and it cannot be removed.
@@ -48,6 +59,7 @@ export const layerActions = (
     canDuplicate: !isRoot && !!component.get("copyable"),
     canDelete: !isRoot && !!component.get("removable"),
     canSaveAsBlock: !isRoot,
+    canHide: !isRoot,
   };
 };
 

@@ -4,12 +4,19 @@ import {
   isSubtreeLocked,
   setSubtreeLocked,
 } from "../../blocks/lock";
+import { componentActions } from "../../components/ComponentMenu/component-actions";
 
 /** Opens the "save this selection as a block" flow. */
 export const SAVE_AS_BLOCK_COMMAND = "core:save-as-block";
 
 /** Flips a block's internals between fixed-in-place and freely editable. */
 export const TOGGLE_BLOCK_LOCK_COMMAND = "core:toggle-block-lock";
+
+/** Copies the selection and drops the copy in beside it. */
+export const DUPLICATE_COMMAND = "core:duplicate";
+
+/** What the menus advertise, and what `Keymaps` binds. */
+export const DUPLICATE_SHORTCUT = "⌘D";
 
 /**
  * Fired with `{ component }` when the command runs.
@@ -21,14 +28,6 @@ export const TOGGLE_BLOCK_LOCK_COMMAND = "core:toggle-block-lock";
  * is mounted the button is simply inert rather than broken.
  */
 export const BLOCK_SAVE_REQUEST_EVENT = "block:save-request";
-
-/** Inline SVG, because a GrapesJS toolbar item's `label` is an HTML string. */
-const SAVE_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M17.5 14v7M14 17.5h7"/></svg>`;
-
-/** A closed padlock. The button is the key, so it reads the same in both states. */
-const LOCK_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>`;
-
-type ToolbarItem = { command?: unknown; label?: string; attributes?: Record<string, unknown> };
 
 export const GjsGeneralPlugin: Plugin = (editor) => {
   // Note: `core:preview` is owned by the editor provider (wires `onPreview`);
@@ -80,47 +79,190 @@ export const GjsGeneralPlugin: Plugin = (editor) => {
   });
 
   /**
-   * Add the button to whatever the designer has selected.
+   * Duplicate, as a command so the menus and the keymap run one thing.
    *
-   * Done on selection rather than on component type registration because the
-   * toolbar is per-instance and every type builds its own default — appending
-   * here reaches components this package has never heard of, which is the whole
-   * marketplace's worth of them.
+   * ⚠️ `noStop: true`, for the reason spelled out above.
+   *
+   * **The availability question is asked, not re-answered.** `componentActions`
+   * is the same oracle the three menus consult, and its `canDuplicate` is
+   * `!isRoot && !!component.get("copyable")` — which is already exactly "except
+   * locked components", because `LOCK_PROPS` sets `copyable: false` across a
+   * locked block's internals. It covers a repeat's template item for free
+   * ([ADR 0014]) and the page wrapper too. A second copy of that rule here is
+   * how the keyboard and the menu would come to disagree.
+   *
+   * `tlb-clone` — `core:copy` then `core:paste` — is what the menu already runs.
+   * Styling survives it: `Component.clone()` copies every `#<id>` rule onto the
+   * new id, and `CssComposer.getRules` matches on the selector across the whole
+   * collection, so `:hover` states and per-device media variants come along. A
+   * duplicated element keeps the positions designer mode wrote for each viewport.
    */
-  editor.on("component:selected", (component: Component) => {
-    // The page wrapper is not a section; "save the entire page as a block" is
-    // what a template already is.
-    if (component.get("type") === "wrapper" || !component.parent()) return;
+  editor.Commands.add(DUPLICATE_COMMAND, {
+    noStop: true,
+    run(em, _sender, options?: { component?: Component }) {
+      const component = options?.component ?? em.getSelected();
+      if (!component) return;
+      if (!componentActions(em, component).canDuplicate) return;
 
-    const toolbar = (component.get("toolbar") ?? []) as ToolbarItem[];
-    const has = (command: string) =>
-      toolbar.some((item) => item.command === command);
-
-    const added: ToolbarItem[] = [];
-
-    if (!has(SAVE_AS_BLOCK_COMMAND)) {
-      added.push({
-        command: SAVE_AS_BLOCK_COMMAND,
-        label: SAVE_ICON,
-        attributes: { title: "Save as block" },
-      });
-    }
-
-    // Only inside a block — everywhere else there is no lock to undo, and a
-    // button that does nothing is worse than no button.
-    const block = closestGroupBoundary(component);
-    if (block && !has(TOGGLE_BLOCK_LOCK_COMMAND)) {
-      added.push({
-        command: TOGGLE_BLOCK_LOCK_COMMAND,
-        label: LOCK_ICON,
-        attributes: { title: "Lock / unlock block structure" },
-      });
-    }
-
-    if (!added.length) return;
-
-    // `set` is typed for known component properties only; `toolbar` is one of
-    // GrapesJS's own but is not in the public `ComponentProperties` map.
-    component.set("toolbar" as never, [...toolbar, ...added] as never);
+      em.select(component);
+      em.runCommand("tlb-clone");
+    },
   });
+
+  /**
+   * ⌘D / Ctrl+D.
+   *
+   * Four things make this safe, and each was verified against `grapesjs@0.23.2`
+   * rather than assumed:
+   *
+   * - **`prevent: true` really does suppress the browser's bookmark dialog**, even
+   *   for a key pressed with focus inside the canvas. `FrameView` re-dispatches
+   *   canvas key events into the top document as a synthetic copy carrying
+   *   `_parentEvent`, and `CanvasView.preventDefault` calls `preventDefault()` on
+   *   both the copy and the original.
+   * - **It fires from the canvas at all**, for the same reason: keymaster binds the
+   *   top document, and the frame forwards to it.
+   * - **It cannot fire mid-typing.** `Keymaps.add` wraps every handler in
+   *   `!em.isEditing() && !Canvas.isInputFocused()`.
+   * - **It is the first keymap this repo registers.** Everything else in the editor
+   *   is GrapesJS' own default set, including the bare letters `a`/`s`/`w`/`d` for
+   *   selection navigation — see `docs/features/editor-user-flow.md`, which is the
+   *   first place any of that is written down.
+   */
+  /**
+   * ⚠️ **A keymap id must never be one of GrapesJS' own**, however natural it reads.
+   *
+   * `Keymaps.add` begins `const pk = this.keymaps[id]; pk && this.remove(id)`, and
+   * `KeymapsModule.onLoad` installs the default set **after** plugins have
+   * initialised. So registering under a default's id does not extend it — the
+   * default arrives later and silently removes *yours*. Binding Escape as
+   * `core:component-exit` (the id GrapesJS uses for its `a` binding) looked
+   * correct, type-checked, and did nothing at all; `a` kept working, which made it
+   * read as "Escape is not supported" rather than as a collision.
+   *
+   * Hence the `srg:` prefix. The **command** ids below are GrapesJS-style on
+   * purpose — those are ours and collide with nothing.
+   */
+  editor.Keymaps.add(
+    "srg:duplicate",
+    "⌘+d, ctrl+d",
+    (ed) => ed.runCommand(DUPLICATE_COMMAND),
+    { prevent: true },
+  );
+
+  /**
+   * Escape selects the parent, which the menu has been claiming all along.
+   *
+   * `component-menu-actions.tsx` advertised `shortcut: "Esc"` on *Select parent*
+   * while `core:component-exit` was bound to the bare letter **`a`** and nothing
+   * rebound it — so the label was simply false. Binding it is the better half of
+   * the fix: a modifier-less letter is a poor shortcut on a surface where typing
+   * happens, and Escape is what every design tool uses to step out.
+   *
+   * GrapesJS' `a` binding is left in place — a second id means both work, and
+   * `editor-user-flow.md` documents the pair.
+   *
+   * `force: 1` is mandatory here for the same reason the menu item needs it —
+   * `CommandComponentExit.run` returns early unless the canvas has focus.
+   */
+  editor.Keymaps.add(
+    "srg:select-parent",
+    "escape",
+    (ed) => ed.runCommand("core:component-exit", { force: 1 }),
+    { prevent: true },
+  );
+
+  /**
+   * The drag gate: what a drag acts on, and whether it may start at all.
+   *
+   * Both halves rewrite the options object `CommandAbstract.callRun` is about to
+   * hand to `run` — it passes the *same* reference and honours `options.abort` —
+   * so nothing here writes to a component. No model events, no undo entries,
+   * nothing serialised. `delegate.move` was the alternative and would have needed
+   * a per-component write to express the same thing.
+   *
+   * **1. A drag inside a block moves the block.** Dragging a line of text in the
+   * cover block used to do nothing at all: `LOCK_PROPS` sets `draggable: false`
+   * and `tlb-move` refuses outright. Promoting the target to the group boundary
+   * turns that silent refusal into the thing the gesture obviously meant — in
+   * Designer mode the block moves freely, in flow mode it reorders like any other
+   * component. Reaching a *child* still needs the padlock or a drill, which is
+   * ADR 0020's line and is not moved by this.
+   *
+   * **2. A drag only ever moves what is already selected.** `ComponentView`
+   * stamps `draggable="true"` on every element and binds `dragstart`, while
+   * selection happens on `click` — which fires *after* `dragstart`. So a drag
+   * could begin on an element the user had never selected and, before ADR 0028
+   * removed the toolbar, could not even see a handle for. Aborting that
+   * gesture costs nothing — `handleDragStart` has already `preventDefault`ed the
+   * native drag — and it is the reason a slipped pointer can no longer rearrange
+   * somebody's invitation. Moving something is two deliberate gestures: select it,
+   * then drag. See the note on the abort below for why the gate does *not* select
+   * on your behalf.
+   *
+   * ⚠️ **This must run before `plugins/FreePosition`'s hook on the same event**,
+   * which decides free-versus-flow from the final target. Registration order is what
+   * guarantees it, and the order is not arbitrary: `PluginGeneral` sits in
+   * `DEFAULT_EDITOR_PLUGINS` while `PluginFreePosition` is appended per-resource in
+   * `editor-config.tsx`, after it.
+   *
+   * There is no unit assertion on that ordering, and it is worth knowing why: the
+   * combined result is only observable once views exist, because FreePosition's half
+   * reads computed style. `general.test.ts` pins this listener's own behaviour and
+   * puts a canary on the `callRun` contract both halves depend on; the composition —
+   * dragging inside a locked block in Designer mode — is covered by
+   * `selection-handle.e2e.spec.ts`.
+   */
+  editor.on(
+    "command:run:before:tlb-move",
+    ({ options }: { options: Record<string, unknown> }) => {
+      const raw = options.target;
+      const targets = (
+        Array.isArray(raw) ? raw : raw ? [raw] : editor.getSelectedAll()
+      ) as Component[];
+      const target = targets[targets.length - 1];
+      if (!target) return;
+
+      const boundary = closestGroupBoundary(target);
+      const promoted = boundary && boundary !== target ? boundary : target;
+      if (promoted !== target) options.target = promoted;
+
+      const event = options.event as { type?: string } | undefined;
+      if (
+        event?.type === "dragstart" &&
+        !editor.getSelectedAll().includes(promoted)
+      ) {
+        /**
+         * Abort, and **do not** touch the selection.
+         *
+         * Selecting the target here was tried and is worse than doing nothing. A
+         * drag ends with a `click` whose target is the common ancestor of the
+         * mousedown and the mouseup — plain DOM semantics — so a drag that leaves
+         * the element hands GrapesJS' click-select an ancestor, and it overwrote the
+         * explicit selection a moment later. Measured: the wrapper ended up
+         * selected. Fighting that would mean suppressing a click the browser is
+         * right to send.
+         *
+         * So the guarantee this makes is the one that matters and the one it can
+         * keep: **an unmeant drag moves nothing.** Where the selection lands
+         * afterwards is ordinary click behaviour, unchanged by this gate.
+         */
+        options.abort = true;
+      }
+    },
+  );
+
+  /**
+   * ⚠️ **No toolbar buttons.** Both commands used to be appended to
+   * `component.get("toolbar")` on selection; the floating toolbar is gone
+   * (`showToolbar: false` — ADR 0028) and they are now offered by the canvas
+   * indicator, the canvas right-click menu and the Layers row, all through
+   * `components/ComponentMenu/component-menu-actions.tsx`.
+   *
+   * The commands themselves are unchanged and still reachable by id, which is
+   * what those three surfaces run. Keeping the append as well would put four
+   * copies of the same availability logic in the codebase, and two of them
+   * (`plugins/Box`, `plugins/FreePosition`) also *unset*, so they churned model
+   * events on every selection change.
+   */
 };

@@ -12,6 +12,7 @@ import { LOADER_CANVAS_CSS } from "../../../plugins/LoadingScreen/loader-canvas-
 import { FRAME_CANVAS_CSS } from "../../../layout/frame-canvas-css";
 import { VIDEO_CANVAS_CSS } from "../../../plugins/VideoEmbed/video-canvas-css";
 import { FREE_POSITION_CANVAS_CSS } from "../../../plugins/FreePosition/free-position-canvas-css";
+import { CANVAS_HOVER_CSS } from "../canvas-hover-css";
 import { buildLottieCss } from "../../../lottie/lottie-css";
 import { DEFAULT_UNDANGON_STYLE_MANAGER_CONFIG } from "./default-undangon-style-manager-config";
 import { DEFAULT_DEVICE_ID, EDITOR_DEVICES } from "./devices";
@@ -54,10 +55,25 @@ const CANVAS_ANIMATION_CSS = buildAnimationCss(
 const CANVAS_LOTTIE_CSS = buildLottieCss();
 
 export const DEFAULT_EDITOR_OPTIONS: EditorConfig = {
-  // All eight sheets ride here for the same reason, and all eight are absent
-  // from `HEADLESS_RENDER_OPTIONS` — which is what keeps any of them off a
-  // published page.
-  canvasCss: `${CANVAS_ANIMATION_CSS}\n${EMPTY_STATE_CSS}\n${SCROLL_SNAP_CANVAS_CSS}\n${LOADER_CANVAS_CSS}\n${CANVAS_LOTTIE_CSS}\n${FRAME_CANVAS_CSS}\n${VIDEO_CANVAS_CSS}\n${FREE_POSITION_CANVAS_CSS}`,
+  // All nine sheets ride here for the same reason, and all nine are absent from
+  // `HEADLESS_RENDER_OPTIONS` — which is what keeps any of them off a published
+  // page.
+  canvasCss: `${CANVAS_ANIMATION_CSS}\n${EMPTY_STATE_CSS}\n${SCROLL_SNAP_CANVAS_CSS}\n${LOADER_CANVAS_CSS}\n${CANVAS_LOTTIE_CSS}\n${FRAME_CANVAS_CSS}\n${VIDEO_CANVAS_CSS}\n${FREE_POSITION_CANVAS_CSS}\n${CANVAS_HOVER_CSS}`,
+
+  /**
+   * ## The canvas draws no per-element chrome
+   *
+   * Both of these remove something GrapesJS draws next to whatever you hover or
+   * select, and both are replaced by `components/Canvas/canvas-indicator.tsx`
+   * plus the canvas right-click menu — one label and one action list, in fixed
+   * places. See ADR 0028.
+   *
+   * `showToolbar: false` is the supported switch for the floating toolbar and
+   * removes nothing else. **Dragging is unaffected**: `ComponentView` binds
+   * `dragstart` on every element it stamps `draggable="true"`, so elements are
+   * dragged directly rather than by a handle.
+   */
+  showToolbar: false,
   storageManager: false,
   selectorManager: { componentFirst: true },
   assetManager: {
@@ -81,6 +97,18 @@ export const DEFAULT_EDITOR_OPTIONS: EditorConfig = {
     },
   },
   canvas: {
+    /**
+     * ⚠️ **`hover` only. Never add `select` here.**
+     *
+     * `hover` disables the name badge (and, unavoidably, the hover highlighter —
+     * `CANVAS_HOVER_CSS` redraws it). `select` would additionally stop
+     * `gjs-selected` being applied *inside the frame*, and two first-party
+     * sheets are keyed on that class: designer mode's dashed refusal outline and
+     * its `::after` refusal label (`FreePosition/free-position-canvas-css.ts`),
+     * and EmptyState's "Drop into …" label. Both would go dark silently, which
+     * is why `default-options.test.ts` asserts the key is absent.
+     */
+    customSpots: { hover: true },
     styles: ["/editor-style.css"],
     scripts: [
       // "/tailwind_browser@4.1.18.js",

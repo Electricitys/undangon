@@ -6,7 +6,11 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import grapesjs, { type Component, type Editor } from "grapesjs";
 
 import { HEADLESS_RENDER_OPTIONS } from "../../../components/Editor/constants/default-options";
-import { lockDefinitions, SRG_GROUP_PROP } from "../../../blocks/lock";
+import {
+  lockDefinitions,
+  setSubtreeLocked,
+  SRG_GROUP_PROP,
+} from "../../../blocks/lock";
 import { GjsPluginBox } from "../../Box/grapesjs-plugin";
 import { LayerContextMenu } from "./layer-menu";
 
@@ -48,17 +52,13 @@ const noop = () => {};
 /** Renders the row, right-clicks it, and returns the menu's item labels. */
 const openMenu = (editor: Editor, component: Component, props = {}) => {
   const onRename = vi.fn();
-  const onToggleVisibility = vi.fn();
 
   render(
     <LayerContextMenu
       editor={editor}
       component={component}
-      visible
       drilled={false}
-      locked
       onRename={onRename}
-      onToggleVisibility={onToggleVisibility}
       onDrilled={noop}
       {...props}
     >
@@ -70,11 +70,20 @@ const openMenu = (editor: Editor, component: Component, props = {}) => {
 
   return {
     onRename,
-    onToggleVisibility,
+    /**
+     * Labels only. The shortcut hint is stripped by **element**, not by matching
+     * its glyphs: the previous `/F2|Dbl-click|⌫/` had to be extended every time
+     * an action learned a shortcut, and silently asserted `"Duplicate⌘D"` the
+     * first time one did. Radix's shortcut span carries a stable `data-slot`.
+     */
     items: () =>
-      screen
-        .getAllByRole("menuitem")
-        .map((item) => item.textContent?.replace(/F2|Dbl-click|⌫/g, "").trim()),
+      screen.getAllByRole("menuitem").map((item) => {
+        const label = item.cloneNode(true) as HTMLElement;
+        label
+          .querySelectorAll('[data-slot$="menu-shortcut"]')
+          .forEach((hint) => hint.remove());
+        return label.textContent?.trim();
+      }),
   };
 };
 
@@ -126,15 +135,19 @@ describe("the layer context menu", () => {
     ]);
   });
 
-  it("labels the lock and the visibility item from the row's own state", () => {
+  it("labels the lock and the visibility item from the model", () => {
+    // Read rather than passed in: the row and the menu would otherwise be two
+    // copies of the same state, and the padlock on the row already keeps its own
+    // in step by listening to `component:update:draggable`.
     const editor = headless();
-    const menu = openMenu(editor, block(editor), {
-      locked: false,
-      visible: false,
-    });
+    const section = block(editor);
+    setSubtreeLocked(section, false);
+    editor.Layers.setLayerData(section, { visible: false });
 
-    expect(menu.items()).toContain("Lock structure");
-    expect(menu.items()).toContain("Show");
+    const items = openMenu(editor, section).items();
+
+    expect(items).toContain("Lock structure");
+    expect(items).toContain("Show");
   });
 
   it("selects the row it was opened on", () => {

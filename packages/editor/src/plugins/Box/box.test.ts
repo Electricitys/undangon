@@ -289,56 +289,36 @@ describe("saving and reloading", () => {
   });
 });
 
-describe("the toolbar button", () => {
+describe("selection and the toolbar", () => {
   let editor: Editor;
-
-  const titles = (c: Component) =>
-    ((c.get("toolbar") ?? []) as { attributes?: Record<string, unknown> }[])
-      .map((item) => item.attributes?.title)
-      .filter(Boolean);
 
   beforeEach(() => {
     editor = headless();
   });
 
-  it("appears on a component that can be wrapped", () => {
+  /**
+   * The floating toolbar is gone (ADR 0028) and with it this plugin's
+   * append-and-remove handler. What used to be four tests about keeping a button
+   * in step with `canWrapInBox` is now one about writing nothing at all: the
+   * answer is asked when a menu opens, by
+   * `components/ComponentMenu/component-menu-actions.tsx`, and *that* is where
+   * the availability cases live now.
+   */
+  it("writes no toolbar when a component is selected", () => {
     const [p] = wrapper(editor).append({ tagName: "p", name: "P" } as never);
     editor.select(p!);
 
-    expect(titles(p!)).toContain("Wrap in a box");
+    const toolbar = (p!.get("toolbar") ?? []) as { command?: unknown }[];
+    expect(
+      toolbar.some((item) => item.command === WRAP_IN_BOX_COMMAND),
+    ).toBe(false);
   });
 
-  it("is not offered on a component that cannot be", () => {
-    const [row] = wrapper(editor).append({ type: "srg-comp-columns-1" } as never);
-    const cell = row!.components().at(0)!;
-    editor.select(cell);
-
-    expect(titles(cell)).not.toContain("Wrap in a box");
-  });
-
-  it("is taken off again when the answer changes mid-session", () => {
-    // Locking a block sets `draggable: false` across its internals, so a heading
-    // that was wrappable a moment ago is not. An add-only handler would leave the
-    // button sitting there doing nothing — the exact thing `canWrapInBox` exists
-    // to prevent.
+  it("still runs the command by id, which is what the menus call", () => {
     const [p] = wrapper(editor).append({ tagName: "p", name: "P" } as never);
-    editor.select(p!);
-    expect(titles(p!)).toContain("Wrap in a box");
+    wrap(editor, p!);
 
-    p!.set("draggable" as never, false as never);
-    editor.select(null as never);
-    editor.select(p!);
-
-    expect(titles(p!)).not.toContain("Wrap in a box");
-  });
-
-  it("is added once, however often the component is reselected", () => {
-    const [p] = wrapper(editor).append({ tagName: "p", name: "P" } as never);
-    editor.select(p!);
-    editor.select(null as never);
-    editor.select(p!);
-
-    expect(titles(p!).filter((t) => t === "Wrap in a box")).toHaveLength(1);
+    expect(wrapper(editor).components().at(0)!.getName()).toBe("Box");
   });
 });
 

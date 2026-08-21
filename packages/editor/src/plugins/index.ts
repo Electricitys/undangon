@@ -1,6 +1,7 @@
 export { PluginBlocks } from "./Blocks";
 export { PluginLayout } from "./Layout";
 export { PluginLayers } from "./Layers";
+export { PluginCanvasMenu, CANVAS_MENU_EVENT } from "./CanvasMenu";
 export { PluginDataSources } from "./DataSources";
 export { PluginBox, WRAP_IN_BOX_COMMAND, canWrapInBox, boxDefinition } from "./Box";
 export { PluginContentFields, contentFieldsPlugin } from "./ContentFields";
@@ -35,3 +36,4 @@ export {
   FREE_POSITION_COMMAND,
   FREE_POSITION_ELEMENT_COMMAND,
 } from "./FreePosition";
+export { PluginSelectionHandle, SelectionHandle } from "./SelectionHandle";
