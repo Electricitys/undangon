@@ -11,6 +11,7 @@ import {
 } from "./free-position-canvas-css";
 import {
   canFreePosition,
+  dragUnitFor,
   dropStyleFor,
   elementStyleFor,
   frameStyleFor,
@@ -209,22 +210,30 @@ export const GjsPluginFreePosition: Plugin = (editor: Editor) => {
    * than calling it, because we need *all* of them and it returns only the
    * current one.
    */
-  const competingAnchor = (component: Component, axis: "x" | "y"): boolean => {
-    // `Css.getIdRule` rather than `component.getStyle({ mediaText })`: the latter
-    // reaches the same rule at runtime but is not typed for a `mediaText`, and a
-    // cast here would hide the day that stops being true.
-    const specified = getDeviceMedias(editor).map(
+  /**
+   * Every `#id` declaration that applies to this component, narrowest first.
+   *
+   * `Css.getIdRule` rather than `component.getStyle({ mediaText })`: the latter
+   * reaches the same rule at runtime but is not typed for a `mediaText`, and a
+   * cast here would hide the day that stops being true.
+   *
+   * Shared by the anchor check and the unit resolution below — two questions
+   * about the same *specified* values, which computed style cannot answer because
+   * it resolves both `left` and `right`, and both `px` and `%`, to used pixels.
+   */
+  const specifiedStyles = (component: Component): Record<string, unknown>[] =>
+    getDeviceMedias(editor).map(
       ({ mediaText }) =>
         (editor.Css.getIdRule(component.getId(), { mediaText })?.getStyle() ??
           {}) as Record<string, unknown>,
     );
 
-    return hasCompetingAnchor(
+  const competingAnchor = (component: Component, axis: "x" | "y"): boolean =>
+    hasCompetingAnchor(
       axis,
-      specified,
+      specifiedStyles(component),
       elementOf(component)?.className ?? "",
     );
-  };
 
   // ---------------------------------------------------------------------------
   // The gate
@@ -325,6 +334,21 @@ export const GjsPluginFreePosition: Plugin = (editor: Editor) => {
       const win = el.ownerDocument?.defaultView;
       const frame = el.offsetParent as HTMLElement | null;
 
+      /**
+       * The unit, resolved **once per gesture** rather than per move.
+       *
+       * Read off the promoted target's specified declarations, so a designer who
+       * set `left: 40px` keeps px and one who left the seeded `%` keeps `%`. Once
+       * per gesture because the answer cannot change mid-drag — and because the
+       * drag itself is about to overwrite the very declaration it is reading.
+       *
+       * An element positioned only by a Tailwind class has no declaration to read,
+       * so the first drag necessarily invents one and it stays `%`.
+       */
+      const specified = specifiedStyles(target);
+      const unitX = dragUnitFor(specified, "left");
+      const unitY = dragUnitFor(specified, "top");
+
       const dragger = (options.dragger ?? {}) as Record<string, unknown>;
       dragger.container = canvasBody();
       dragger.onStart = (event: unknown) => {
@@ -380,6 +404,8 @@ export const GjsPluginFreePosition: Plugin = (editor: Editor) => {
             frameWidth: rect?.width ?? 0,
             frameHeight: rect?.height ?? 0,
             partial,
+            unitX,
+            unitY,
             clearAnchorX: partial ? false : competingAnchor(component, "x"),
             clearAnchorY: partial ? false : competingAnchor(component, "y"),
           }),

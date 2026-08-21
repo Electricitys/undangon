@@ -7,6 +7,10 @@ import {
 import { contentFieldPath } from "../../content-fields";
 import { UTC_OFFSET_TRAIT } from "../../datetime/naive-datetime";
 import {
+  FORMAT_RESOLVER_KEY,
+  type ValueFormatSpec,
+} from "../../datetime/format-naive";
+import {
   AGENDA_FIELD_NAME,
   ensureAgendaField,
 } from "./agenda-field";
@@ -70,13 +74,19 @@ const text = (
 /**
  * A resolver scoped to the row being rendered. `path` is a **column** name, not a
  * data-source path — that is what `variableType: "currentItem"` means.
+ *
+ * `format` rides on the resolver, which is where a per-binding format lives
+ * ([ADR 0034]) — so the designer can change it from the Trait Manager afterwards,
+ * exactly as if they had chosen it themselves. That is the point of putting it
+ * here rather than hardcoding a formatted string.
  */
-const row = (path: string) => ({
+const row = (path: string, format?: ValueFormatSpec) => ({
   type: "data-variable",
   collectionId: AGENDA_FIELD_NAME,
   variableType: "currentItem",
   path,
   defaultValue: "",
+  ...(format ? { [FORMAT_RESOLVER_KEY]: format } : {}),
 });
 
 /**
@@ -92,13 +102,14 @@ const boundColumn = (
   path: string,
   name: string,
   classes: string[],
+  format?: ValueFormatSpec,
 ) => ({
   type: "text",
   editable: false,
   name,
   classes,
   attributes: { "data-agenda-field": path },
-  content: row(path),
+  content: row(path, format),
 });
 
 export const GjsPluginAgendaBlock: Plugin = (editor) => {
@@ -149,11 +160,29 @@ export const GjsPluginAgendaBlock: Plugin = (editor) => {
                     "srg-agenda-title",
                     "font-medium",
                   ]),
-                  boundColumn("startAt", "Waktu", [
-                    "srg-agenda-when",
-                    "text-sm",
-                    "opacity-70",
-                  ]),
+                  /**
+                   * ⚠️ **Formatted, and it was not.** This column published the
+                   * stored string verbatim — a guest opening a real invitation
+                   * read `2026-11-14T09:00` as the time of the akad. It is what
+                   * [ADR 0034] was written for.
+                   *
+                   * Time only: the date is the invitation's, said once in the
+                   * cover, and repeating it on every row of the schedule is
+                   * noise. `HH.mm` rather than `HH:mm` because a full stop is the
+                   * Indonesian convention.
+                   *
+                   * Note what is **not** touched: `data-agenda-at` on the
+                   * calendar anchor below stays raw, because the block's script
+                   * parses it with `naiveToEpoch`. Formatting a value a script
+                   * consumes is the failure mode `plugins/ValueFormat` is
+                   * deliberately unable to cause.
+                   */
+                  boundColumn(
+                    "startAt",
+                    "Waktu",
+                    ["srg-agenda-when", "text-sm", "opacity-70"],
+                    { kind: "date", pattern: "HH.mm" },
+                  ),
                   boundColumn("place", "Lokasi", [
                     "srg-agenda-place",
                     "text-sm",

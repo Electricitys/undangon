@@ -5,9 +5,15 @@ import {
   CONTENT_DS_ID,
   CONTENT_RECORD_ID,
   ContentFieldDef,
+  type ContentFieldControl,
   contentFieldPath,
-  readContentFields,
+  editorContentFields,
 } from "../../../../content-fields";
+import {
+  FORMAT_RESOLVER_KEY,
+  isValueFormatSpec,
+  type ValueFormatSpec,
+} from "../../../../datetime/format-naive";
 import { contentFieldNameFromPath } from "../../../../plugins/ContentFields/repeat-blocks";
 import {
   COLLECTION_SOURCE_TRAIT,
@@ -24,7 +30,7 @@ import {
  * content fields could never offer any other source, and two affordances for one concept
  * is the drift this codebase keeps being bitten by.
  */
-export type BindableTrait = "content" | "src" | "collection";
+export type BindableTrait = "content" | "src" | "href" | "collection";
 
 
 
@@ -44,6 +50,15 @@ export type BindableField = {
   variableType?: "currentItem";
   /** Identity, for comparing a picker entry against the current binding. */
   key: string;
+  /**
+   * The declared control, where one is known.
+   *
+   * Present for a **repeat column**, because a column's definition is not
+   * reachable any other way once a binding is only `{collectionId, path}` — and
+   * `describeBinding` needs it to decide whether to offer a date format. Absent
+   * for a plain data-source field, whose `records` carry no schema at all.
+   */
+  control?: ContentFieldControl;
 };
 
 /**
@@ -85,6 +100,18 @@ type BoundState = {
   key: string;
   collectionId?: string;
   variableType?: string;
+  /**
+   * The bound field's `control`, resolved from the schema rather than guessed
+   * from the value.
+   *
+   * The picker needs it to know whether to offer a *format* at all: only a `date`
+   * or `datetime` field has a stored form that differs from what a guest should
+   * read. Nothing else in the hook needed it before, which is why `BoundState`
+   * carried only the path.
+   */
+  control?: ContentFieldControl;
+  /** The display format on this binding, if the designer has chosen one. */
+  format?: ValueFormatSpec;
 } | null;
 
 const RESERVED_KEYS = ["id", "__p"];
@@ -189,6 +216,9 @@ const collectEnclosingRepeats = (
         path: sub.name,
         name: sub.name,
         label: sub.label,
+        // Carried so a bound column can be traced back to its declaration — the
+        // format picker asks "is this a date?" and a bare column name cannot say.
+        control: sub.control,
         collectionId,
         variableType: "currentItem" as const,
         key: bindKey({
@@ -238,7 +268,7 @@ export function useContentBinding(traitName: string) {
    * unrelated trait that happens to be called `source` never picks up a bind button.
    */
   const bindable: BindableTrait | null =
-    traitName === "content" || traitName === "src"
+    traitName === "content" || traitName === "src" || traitName === "href"
       ? traitName
       : traitName === COLLECTION_SOURCE_TRAIT && isCollection(selected)
         ? "collection"
@@ -266,6 +296,30 @@ export function useContentBinding(traitName: string) {
     }
 
     const resolvers = selected.dataResolverWatchers.getValueOrResolver("props");
+    const attributeResolvers =
+      selected.dataResolverWatchers.getValueOrResolver("attributes");
+
+    /**
+     * `href` lives in **attributes**, not props — `ComponentLink`'s traits are
+     * all attribute traits, and there is no `href` prop to shadow it the way
+     * `ComponentImage` shadows `src`. GrapesJS resolves attribute resolvers
+     * natively (`getValueOrResolver('attributes', …)` is what `getAttrToHTML`,
+     * `toJSON` and `updateAttributes` all read), so this needs no applier
+     * cleverness — only a read from the right bag.
+     */
+    if (bindable === "href") {
+      const attrResolver = attributeResolvers?.href as
+        | Record<string, unknown>
+        | undefined;
+      if (!attrResolver || attrResolver.type !== DATA_VARIABLE) return null;
+      const attrPath = attrResolver.path;
+      if (typeof attrPath !== "string" || !attrPath) return null;
+      return {
+        path: attrPath,
+        label: labelForPath(attrPath),
+        key: bindKey({ path: attrPath }),
+      };
+    }
     // The attribute fallback is for **legacy documents only**: repeat images
     // used to carry their resolver there. `normalizeProjectData` migrates those
     // on load, so this reads a shape nothing writes any more — keep it until
@@ -274,9 +328,7 @@ export function useContentBinding(traitName: string) {
     const resolver =
       resolvers?.[bindable] ??
       (bindable === "src"
-        ? (selected.dataResolverWatchers.getValueOrResolver("attributes")?.src as
-            | Record<string, unknown>
-            | undefined)
+        ? (attributeResolvers?.src as Record<string, unknown> | undefined)
         : undefined);
     if (!resolver || resolver.type !== DATA_VARIABLE) return null;
 
@@ -303,12 +355,17 @@ export function useContentBinding(traitName: string) {
       label: collectionId ? path : labelForPath(path),
       key: bindKey({ collectionId, variableType, path }),
       ...(collectionId && { collectionId, variableType }),
+      ...describeBinding(resolver, path, collectionId, contentFields, repeats),
     };
-  }, [selected, bindable]);
+  }, [selected, bindable, contentFields, repeats]);
 
   useEffect(() => {
     const sync = () => {
-      const fields = readContentFields(editor.getProjectData());
+      // ⚠️ Not `readContentFields(editor.getProjectData())`. This hook is mounted
+      // **once per rendered trait field**, and it syncs on `data:path` — which a
+      // Sample-mode keystroke fires — so the O(document) serialisation was paid
+      // three to seven times per write. [ADR 0033].
+      const fields = editorContentFields(editor);
       setBound(readBound());
       setSources(collectSources(editor));
       setContentFields(fields);
@@ -342,6 +399,7 @@ export function useContentBinding(traitName: string) {
 
       if (bindable === "collection") applyCollectionBinding(selected, resolver);
       else if (bindable === "content") applyTextBinding(selected, resolver);
+      else if (bindable === "href") applyLinkBinding(selected, resolver);
       else applyImageBinding(selected, resolver);
 
       setBound(next);
@@ -349,6 +407,78 @@ export function useContentBinding(traitName: string) {
     },
     [selected, bindable, editor],
   );
+
+  /**
+   * Change how this binding's value reads, without touching what it points at.
+   *
+   * `null` clears the format and the value goes back to rendering raw.
+   *
+   * ## Rewrite the resolver, do not mutate it
+   *
+   * The resolver read back from `getValueOrResolver` is the live
+   * `DataVariable.toJSON()` output. Mutating that object writes nothing — the
+   * component's prop holds the **resolved string**, and the resolver lives inside
+   * the watcher. So the format is applied by re-running the ordinary bind: same
+   * path, same collection, one extra key. `applyTextBinding` then does what it
+   * always does, and the watcher rebuilds its listener around the new props.
+   *
+   * ## ⚠️ `content` only
+   *
+   * This is the write-side guard that keeps a format off a value a **script**
+   * consumes. `plugins/Countdown` binds `eventDate` into a `data-target-at`
+   * attribute and parses it with `naiveToEpoch`; `plugins/Agenda` does the same.
+   * `plugins/ValueFormat` cannot reach an attribute by construction, and this
+   * makes sure nothing writes a format there in the first place — belt and
+   * braces, because the two guards fail differently. [ADR 0034].
+   */
+  const setFormat = useCallback(
+    (format: ValueFormatSpec | null) => {
+      if (!selected || bindable !== "content" || !bound) return;
+
+      const resolver: Record<string, unknown> = {
+        type: DATA_VARIABLE,
+        path: bound.path,
+        defaultValue: "",
+        ...(bound.collectionId && {
+          collectionId: bound.collectionId,
+          variableType: bound.variableType ?? "currentItem",
+        }),
+        ...(format ? { [FORMAT_RESOLVER_KEY]: format } : {}),
+      };
+
+      applyTextBinding(selected, resolver);
+      setBound({ ...bound, format: format ?? undefined });
+      editor.trigger("component:update", selected);
+    },
+    [selected, bindable, bound, editor],
+  );
+
+  /**
+   * The value this binding currently resolves to, for the picker's preview.
+   *
+   * A format is chosen by **looking at the answer**, not by knowing that `DD`
+   * means a zero-padded day — so every preset row renders the real value. Read
+   * from the record rather than from the component, because the component's prop
+   * holds the value already formatted by whatever the current choice is, and
+   * previewing a format applied to an already-formatted string is nonsense.
+   *
+   * A repeat column previews the **first** row: it is the one on screen at the top
+   * of the list, and every row shares the format anyway.
+   */
+  const previewValue = useCallback((): string => {
+    if (!bound) return "";
+
+    if (bound.collectionId) {
+      const rows = editor.DataSources.get(CONTENT_DS_ID)
+        ?.getRecord(CONTENT_RECORD_ID)
+        ?.get(bound.collectionId) as Record<string, unknown>[] | undefined;
+      const cell = Array.isArray(rows) ? rows[0]?.[bound.path] : undefined;
+      return typeof cell === "string" ? cell : "";
+    }
+
+    const value = editor.DataSources.getValue(bound.path, "");
+    return typeof value === "string" ? value : "";
+  }, [editor, bound]);
 
   /** Bind to a full `sourceId.recordId.fieldName` path, resolved against root data. */
   const bind = useCallback(
@@ -407,6 +537,13 @@ export function useContentBinding(traitName: string) {
       return;
     }
 
+    if (bindable === "href") {
+      selected.removeAttributes("href");
+      setBound(null);
+      editor.trigger("component:update", selected);
+      return;
+    }
+
     if (bindable === "content") {
       // A plain-string `set` is what drops the resolver listener — the same
       // mechanism that made `editable: true` unsafe while bound.
@@ -439,7 +576,54 @@ export function useContentBinding(traitName: string) {
     bindContentField,
     bindInRepeat,
     clear,
+    /**
+     * Change the display format of the current binding. A no-op unless this is a
+     * `content` binding — see the note on the callback.
+     */
+    setFormat,
+    /** What the binding resolves to right now, for previewing a format choice. */
+    previewValue,
   };
+}
+
+/**
+ * The two things a bound state needs beyond its path: what kind of field it is,
+ * and how it is currently formatted.
+ *
+ * `control` is resolved from the **schema**, not inferred from the value, because
+ * a value can be absent (an unanswered field) or misleading (a text field holding
+ * something date-shaped) and the picker must not offer a date format on either.
+ *
+ * Two lookups, because a binding is one of two shapes:
+ * - a **content field** — `content.values.<name>`, so `contentFieldNameFromPath`
+ *   gives the name and `contentFields` gives the definition;
+ * - a **repeat column** — a bare column name scoped by `collectionId`, which is
+ *   why `repeats` is searched by collection first. A column called `startAt` in
+ *   two different repeats is two different fields.
+ *
+ * Returns a partial rather than throwing or defaulting: an unresolvable path is a
+ * normal state (a field deleted after being bound), and the caller shows the
+ * binding with no format control rather than nothing at all.
+ */
+function describeBinding(
+  resolver: Record<string, unknown>,
+  path: string,
+  collectionId: string | undefined,
+  contentFields: ContentFieldDef[],
+  repeats: RepeatScope[],
+): { control?: ContentFieldControl; format?: ValueFormatSpec } {
+  const spec = resolver[FORMAT_RESOLVER_KEY];
+  const format = isValueFormatSpec(spec) ? spec : undefined;
+
+  const control = collectionId
+    ? repeats
+        .find((repeat) => repeat.collectionId === collectionId)
+        ?.fields.find((column) => column.path === path)?.control
+    : contentFields.find(
+        (field) => field.name === contentFieldNameFromPath(path),
+      )?.control;
+
+  return { ...(control && { control }), ...(format && { format }) };
 }
 
 /** `content.values.brideName` → `brideName`; other sources keep their full path. */
@@ -460,6 +644,24 @@ function applyTextBinding(cmp: Component, resolver: object) {
 function applyImageBinding(cmp: Component, resolver: object) {
   cmp.removeAttributes("src");
   cmp.set("src", resolver as never);
+}
+
+/**
+ * Binds a link's `href`.
+ *
+ * The simplest of the four, and deliberately so: `href` is an ordinary attribute
+ * with no prop mirroring it, so there is no `ComponentImage`-style dance to do —
+ * write the resolver into `attributes` and GrapesJS resolves it on every render,
+ * on `getAttrToHTML`, and swaps it back to a resolver object in `toJSON()`.
+ *
+ * The value is **not** sanitised here. It cannot be: what is stored is a resolver,
+ * not a URL, and the URL only exists once the record is read. `plugins/Link`
+ * sanitises in `getAttrToHTML` instead, which is the last point before the markup
+ * reaches a browser and therefore the only place that catches a value a customer
+ * types into the bound field later.
+ */
+function applyLinkBinding(cmp: Component, resolver: object) {
+  cmp.addAttributes({ href: resolver } as never);
 }
 
 /**

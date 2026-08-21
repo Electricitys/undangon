@@ -73,12 +73,29 @@ const bound = (
   tagName: string,
   path: string,
   className: string,
+  /**
+   * How the value should read, for a field whose stored form is not what a guest
+   * should see — today that means a date. Rides on the resolver, which is where a
+   * per-binding format lives (ADR 0034), so a designer can change it afterwards
+   * from the Trait Manager exactly as if they had chosen it themselves.
+   *
+   * ⚠️ Typed loosely on purpose: `apps/api` does not depend on `@repo/editor`,
+   * and importing `ValueFormatSpec` here would be the first edge between them.
+   * The shape is `{ kind, pattern, locale? }` and `packages/editor`'s
+   * `isValueFormatSpec` is what actually validates it at render.
+   */
+  format?: { kind: 'date'; pattern: string; locale?: string },
 ): ComponentDefinition => ({
   tagName,
   type: 'text',
   editable: false,
   attributes: { class: className },
-  content: { type: 'data-variable', path, defaultValue: '' },
+  content: {
+    type: 'data-variable',
+    path,
+    defaultValue: '',
+    ...(format ? { srgFormat: format } : {}),
+  },
 })
 
 const section = (
@@ -123,7 +140,19 @@ export const SEED_BLOCKS: SeedBlock[] = [
         bound('h1', 'content.values.brideName', 'text-3xl font-semibold leading-tight'),
         text('span', '&', 'text-xl opacity-60'),
         bound('h1', 'content.values.groomName', 'text-3xl font-semibold leading-tight'),
-        bound('p', 'content.values.eventDate', 'text-sm opacity-80 pt-2'),
+        /**
+         * ⚠️ **Formatted, and it was not.** This shipped as a raw
+         * `2026-11-14T09:00` on the seeded hero — the first block a new template
+         * gets, so it was the most likely raw date anyone would actually see.
+         *
+         * The long Indonesian form, because a hero says the date once and in full;
+         * the agenda's rows use time-only for the opposite reason.
+         */
+        bound('p', 'content.values.eventDate', 'text-sm opacity-80 pt-2', {
+          kind: 'date',
+          pattern: 'dddd, D MMMM YYYY',
+          locale: 'id',
+        }),
       ]),
     ]),
   },

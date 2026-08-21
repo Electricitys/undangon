@@ -5,6 +5,7 @@ import {
   EyeIcon,
   EyeOffIcon,
   GroupIcon,
+  LinkIcon,
   LockIcon,
   LockOpenIcon,
   MoveIcon,
@@ -15,6 +16,7 @@ import {
 import { isSubtreeLocked, setSubtreeLocked } from "../../blocks/lock";
 import { SAVE_AS_BLOCK_COMMAND, DUPLICATE_COMMAND, DUPLICATE_SHORTCUT } from "../../plugins/General";
 import { WRAP_IN_BOX_COMMAND } from "../../plugins/Box/grapesjs-plugin";
+import { WRAP_IN_LINK_COMMAND } from "../../plugins/Link/grapesjs-plugin";
 import { setDrilled } from "../../plugins/Layers/drill";
 import {
   canFreePositionNow,
@@ -131,6 +133,22 @@ export const componentMenuActions = (
       icon: <GroupIcon />,
       separated: true,
       run: run(WRAP_IN_BOX_COMMAND),
+    },
+    /**
+     * The other half of *Wrap in box*, and grouped with it on purpose: both take
+     * a component and give it a parent it did not have. This one is what makes
+     * "any DOM can have a link" true — the anchor is the wrapper, and the `href`
+     * on it is bindable, so a button, an image or a whole card becomes tappable
+     * without every block type growing a link trait of its own.
+     *
+     * The label follows `actions.linkConverts`, because the command does two
+     * different things (see {@link ComponentActionSet.linkConverts}).
+     */
+    actions.canLink && {
+      key: "wrap-in-link",
+      label: actions.linkConverts ? "Turn into link" : "Wrap in link",
+      icon: <LinkIcon />,
+      run: run(WRAP_IN_LINK_COMMAND),
     },
     actions.canDuplicate && {
       key: "duplicate",

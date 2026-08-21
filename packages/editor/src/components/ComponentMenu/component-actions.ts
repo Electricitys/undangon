@@ -2,6 +2,8 @@ import type { Component, Editor } from "grapesjs";
 
 import { closestGroupBoundary, isGroupBoundary } from "../../blocks/lock";
 import { canWrapInBox } from "../../plugins/Box/grapesjs-plugin";
+import { canWrapInLink } from "../../plugins/Link/grapesjs-plugin";
+import { isInteractiveTag } from "../../plugins/Link/link";
 
 /**
  * What a menu may offer for one component — asked once, per open, by every surface.
@@ -30,6 +32,17 @@ export type ComponentActionSet = {
   /** …and it has internals to look inside. */
   canDrill: boolean;
   canWrap: boolean;
+  /**
+   * Whether the link action would produce something legal — the same verdict
+   * `core:wrap-in-link` reaches, read from the plugin rather than restated.
+   */
+  canLink: boolean;
+  /**
+   * …and which of the two things it would do. A `<button>` **becomes** an anchor;
+   * a box gets one **around** it. Two outcomes, so two labels — a single "Wrap in
+   * link" would be false half the time it was shown.
+   */
+  linkConverts: boolean;
   canDuplicate: boolean;
   canDelete: boolean;
   /** Saving a *page* as a block is what a template already is. */
@@ -56,6 +69,8 @@ export const componentActions = (
     isBlock,
     canDrill: isBlock && component.components().length > 0,
     canWrap: !isRoot && canWrapInBox(editor, component),
+    canLink: !isRoot && canWrapInLink(editor, component),
+    linkConverts: isInteractiveTag(component.get("tagName")),
     canDuplicate: !isRoot && !!component.get("copyable"),
     canDelete: !isRoot && !!component.get("removable"),
     canSaveAsBlock: !isRoot,

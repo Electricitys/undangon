@@ -416,6 +416,55 @@ hand one column's flag to its neighbour.
 
 Only while *creating*: the name is immutable afterwards (see **Identity is immutable**).
 
+## Formatting a bound value
+
+A `date` / `datetime` field stores a **naive string** — `"2026-11-14"`, `"2026-11-14T09:00"` — and
+that is right for storage and wrong for a reader. Until [ADR 0034] nothing formatted it, so two
+places published the ISO string to guests: the Agenda block's time column, and the seeded hero
+fragment.
+
+**The format lives on the binding, not on the field.** That is the whole point: one field the
+customer fills in once renders as a big `17` in the cover, `Sabtu, 17 Januari 2027` in the details,
+and `17.01.2027` in the footer. It rides on the resolver:
+
+```ts
+{ type: "data-variable", path: "content.values.eventDate", defaultValue: "",
+  srgFormat: { kind: "date", pattern: "dddd, D MMMM YYYY", locale: "id" } }
+```
+
+Chosen in the Trait Manager, on the row a bound trait shows in place of its input
+(`StyleManager/fields/field-data-bound.tsx`) — not in the bind dropdown, because a menu closes on
+every click and never shows you the current answer. Every preset previews the **real** bound value.
+
+Patterns are dayjs-spelled (`YYYY MMMM MMM MM M DD D dddd ddd HH H hh h mm m ss s A a`), with
+`[literal]` escaping — needed for `[at]` and `[pukul]`, because `a` is the meridiem token.
+
+### Four rules that are load-bearing
+
+- **⚠️ It reaches displayed text only.** `plugins/ValueFormat` extends the `text` type; `src`, `href`
+  and style bindings are untouched. This is not a limitation, it is the point — `plugins/Countdown`
+  binds the *same* `eventDate` into `data-target-at` and parses it with `naiveToEpoch`, so formatting
+  it would break every countdown and calendar link while the visible date looked fine
+  (`RISKS.md {#format-on-script-attribute}`).
+- **⚠️ Formatting needs no timezone, and must not have one.** `format-naive.ts` parses digits and
+  prints digits. [ADR 0013]'s `utcOffset` belongs to `naiveToEpoch`, which answers a different
+  question — *when is this?* — and converting to an instant and back prints the wrong **day** either
+  side of midnight.
+- **⚠️ `plugins/ValueFormat` must stay in `UNDANGON_RUNTIME_PLUGINS`.** Editor-only would format the
+  canvas and publish the raw string, so a designer would watch it work and ship the bug.
+- **⚠️ Changing a format fires no `change:content`.** The resolved value is identical — same date,
+  different rendering — so Backbone emits nothing and `ComponentView` never repaints.
+  `plugins/ValueFormat` listens on `component:update:__data_values` instead. Anything else that
+  changes *how* a bound value reads, rather than *what* it is, needs the same treatment;
+  `RISKS.md {#unchanged-value-no-event}` has the other two times this happened.
+- **Empty renders empty; unparseable renders raw.** An unanswered field shows nothing. `next April`
+  prints `next April` — visibly wrong, therefore fixable. A date that silently vanishes from a
+  wedding invitation is the failure nobody catches.
+
+`srgFormat` is a key GrapesJS **stores and never acts on**, so nothing will warn if it is misspelled;
+import `FORMAT_RESOLVER_KEY` rather than typing the string
+(`RISKS.md {#srgformat-is-stored-not-honoured}`).
+
 ## Extending it
 
 Adding a field kind:
@@ -433,6 +482,12 @@ Adding a field kind:
 
 Adding a **column** to the repeater needs only step 1 — the customer form renders columns through
 the same `CONTROL_TO_INPUT` map, recursively.
+
+Adding a **value format** for a new control (a number, a currency): add a `kind` to
+`ValueFormatSpec` and a branch to `formatBoundValue` in `datetime/format-naive.ts`, then a preset
+list and a guard in `field-data-bound.tsx`'s picker. `kind` exists precisely so this is an addition
+rather than a schema change — see [ADR 0034]. Nothing in `plugins/ValueFormat` needs touching: it
+already applies whatever `formatBoundValue` returns.
 
 ## Repeatable fields
 

@@ -63,8 +63,12 @@ import {
  * `schema` is the field's definition entry, read for presentation only
  * (`placeholder`, `options`) — never written.
  *
- * `onFocus`/`onBlur` exist for the record binding, which uses them to suppress
- * inbound syncs while the designer is typing. A row editor can ignore them.
+ * `onFocus`/`onBlur`/`onKeyDown` exist for the record binding, which uses them to
+ * suppress inbound syncs while the designer is typing and to decide when the value
+ * has settled enough to be written durably ([ADR 0033]). A row editor can ignore
+ * them — but a control that renders a **text input and does not spread them** opts
+ * itself out of commit-on-blur, and its edits will only land on the idle timer. If
+ * you add a control, spread them.
  */
 export type ValueControlProps<T> = {
   value: T;
@@ -72,6 +76,7 @@ export type ValueControlProps<T> = {
   schema?: Record<string, unknown>;
   onFocus?: () => void;
   onBlur?: () => void;
+  onKeyDown?: (event: { key: string }) => void;
 };
 
 const placeholderOf = (schema: Record<string, unknown> | undefined, fallback: string) =>

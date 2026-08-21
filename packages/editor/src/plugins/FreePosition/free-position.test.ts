@@ -23,7 +23,8 @@ import {
   frameStyleFor,
   freeDragVerdict,
   hasCompetingAnchor,
-  parsePx,
+  parseLength,
+  dragUnitFor,
   pxToPercent,
   REFUSAL_LABEL,
 } from "./free-position";
@@ -239,13 +240,70 @@ describe("percentages", () => {
     expect(pxToPercent(NaN, 390)).toBe("");
   });
 
-  it("parses only px values", () => {
-    expect(parsePx("12px")).toBe(12);
-    expect(parsePx("-4.5px")).toBe(-4.5);
-    expect(parsePx("50%")).toBeNull();
-    expect(parsePx("auto")).toBeNull();
-    expect(parsePx(12)).toBeNull();
+  it("parses a length into a number and its unit", () => {
+    expect(parseLength("12px")).toEqual({ value: 12, unit: "px" });
+    expect(parseLength("-4.5px")).toEqual({ value: -4.5, unit: "px" });
+    expect(parseLength("50%")).toEqual({ value: 50, unit: "%" });
+    expect(parseLength("2rem")).toEqual({ value: 2, unit: "rem" });
+    // A bare zero is legal CSS and carries no unit to preserve.
+    expect(parseLength("0")).toEqual({ value: 0, unit: "" });
   });
+
+  /**
+   * `null` rather than a guess. A drag claiming to "keep the unit" of
+   * `calc(100% - 2rem)` would be inventing one.
+   */
+  it.each(["auto", "calc(100% - 2rem)", "var(--x)", "", "10px 20px"])(
+    "refuses %s",
+    (input) => {
+      expect(parseLength(input)).toBeNull();
+    },
+  );
+
+  it("refuses a non-string", () => {
+    expect(parseLength(12)).toBeNull();
+    expect(parseLength(undefined)).toBeNull();
+  });
+});
+
+describe("which unit a drag preserves", () => {
+  /** The seeded default, and the one whose basis the drag measures. */
+  it("defaults to percent when nothing is declared", () => {
+    expect(dragUnitFor([], "left")).toBe("%");
+    expect(dragUnitFor([{}, {}], "left")).toBe("%");
+  });
+
+  it("keeps px when the designer authored px", () => {
+    expect(dragUnitFor([{ left: "40px" }], "left")).toBe("px");
+  });
+
+  it("keeps percent when the designer authored percent", () => {
+    expect(dragUnitFor([{ left: "10%" }], "left")).toBe("%");
+  });
+
+  /** Per side: `left` in px must not make `top` px too. */
+  it("answers per side", () => {
+    const specified = [{ left: "40px", top: "10%" }];
+    expect(dragUnitFor(specified, "left")).toBe("px");
+    expect(dragUnitFor(specified, "top")).toBe("%");
+  });
+
+  /**
+   * Last wins, which is the mobile-first cascade — a tablet rule overrides the
+   * base one, and `getDeviceMedias` hands them over narrowest first.
+   */
+  it("lets a wider breakpoint win", () => {
+    expect(dragUnitFor([{ left: "10%" }, { left: "40px" }], "left")).toBe("px");
+    expect(dragUnitFor([{ left: "40px" }, { left: "10%" }], "left")).toBe("%");
+  });
+
+  /** A unit the drag cannot measure a basis for falls back to the default. */
+  it.each(["2rem", "5vh", "auto", "calc(100% - 1rem)"])(
+    "falls back to percent for %s",
+    (value) => {
+      expect(dragUnitFor([{ left: value }], "left")).toBe("%");
+    },
+  );
 });
 
 describe("the frame style", () => {
@@ -357,6 +415,43 @@ describe("the drop style", () => {
       left: "10%",
       top: "10%",
     });
+  });
+
+  /**
+   * The unit-respecting half ([ADR 0030]). The default stays `%`, so ADR 0027's
+   * seeded behaviour is unchanged and only an element authored in px gets px.
+   */
+  it("writes px when the axis was authored in px", () => {
+    expect(dropStyleFor({ ...dropped, partial: true, unitX: "px" })).toEqual({
+      left: "39px",
+      top: "10%",
+    });
+  });
+
+  it("respects each axis independently", () => {
+    expect(
+      dropStyleFor({ ...dropped, partial: true, unitX: "px", unitY: "px" }),
+    ).toEqual({ left: "39px", top: "84px" });
+  });
+
+  it("still defaults to percent", () => {
+    expect(dropStyleFor({ ...dropped, partial: true })).toEqual({
+      left: "10%",
+      top: "10%",
+    });
+  });
+
+  /** px is exact, so an unmeasurable frame costs it nothing. */
+  it("writes px with no frame regardless of the requested unit", () => {
+    expect(
+      dropStyleFor({
+        ...dropped,
+        frameWidth: 0,
+        frameHeight: 0,
+        partial: true,
+        unitX: "px",
+      }),
+    ).toEqual({ left: "39px", top: "84px" });
   });
 
   /** Better a pixel than an `Infinity%` if the frame cannot be measured. */

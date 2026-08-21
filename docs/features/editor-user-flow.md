@@ -16,6 +16,7 @@
 | **Edit** | Style Manager, Trait Manager, and double-click for text. Inside a block, text stays editable and stylable even while locked. | [`block-locking.md`](./block-locking.md), [`content-fields.md`](./content-fields.md) |
 | **Arrange** | Drag to reorder in flow; in **Designer mode** drag freely and rotate. Dragging inside a block moves the block. | [ADR 0027](../decisions/0027-free-drag-is-a-gesture-not-a-component-property.md), [ADR 0029](../decisions/0029-a-handle-on-the-selection-and-a-drag-that-waits.md) |
 | **Restructure** | *Look inside* a block to reorder its internals in the panel; the padlock to unlock them on the canvas too. | [ADR 0020](../decisions/0020-a-drill-in-is-a-view-lens-not-an-unlock.md) |
+| **Link** | *Wrap in link* on anything, from the action menu. Its `href` can be bound to a content field, so a customer changes where it points without the editor. | [ADR 0032](../decisions/0032-a-link-is-a-wrapper-and-its-href-is-a-content-field.md) |
 | **Declare** | On a template, the Content Fields panel declares the form a customer will fill; sample values become the shipped defaults. | [`content-fields.md`](./content-fields.md), [ADR 0010](../decisions/0010-sample-content-is-the-default.md) |
 | **Check** | Four viewports, plus *Play animations* and *Live snap* to see motion and snapping as a guest will. | [ADR 0023](../decisions/0023-a-design-declares-how-wide-it-wants-to-be.md), [`animation.md`](./animation.md) |
 | **Ship** | Save, then Publish. Both snapshot a thumbnail from the live canvas. | [`architecture.md`](../architecture.md) |
@@ -61,6 +62,9 @@ canvas has focus and nothing is being edited.
 | `F2` or `Enter` | Rename the focused **Layers row** or the indicator's name | `layer-item.tsx`, `canvas-indicator.tsx` |
 | `Escape` (renaming) | Cancel the rename | as above |
 | `Shift` (while rotating) | Snap to 15° | `plugins/SelectionHandle` |
+| ↑ / ↓ **in a style field** | Step the value; **Shift** ×10, **Alt** ÷10 | `StyleManager/fields/field-value.tsx` |
+| `Enter` / blur **in a style field** | Commit | as above |
+| `Escape` **in a style field** | Revert to the value before editing | as above |
 
 | Gesture | Does |
 |---|---|
@@ -69,9 +73,18 @@ canvas has focus and nothing is being edited.
 | Double-click a **block's** Layers row | *Look inside* — reorder its internals in the panel |
 | Double-click any other row | Rename it |
 | Right-click (canvas or row) | The action menu — and it selects first |
+| *Wrap in link* / *Turn into link* in that menu | Gives the selection a link. A `<button>` (or any interactive element) **becomes** an anchor; everything else gets one **around** it |
 | Drag the element | Reorder in flow; move freely in Designer mode. **Only if it is already selected** — dragging something unselected moves nothing |
 | Drag the handle's move grip | Move freely — **Designer mode only** |
 | Drag the handle's rotate grip | Rotate — **Designer mode only** |
+| Drag a style field's glyph | Scrub the value. Step comes from the unit — 1 for `px`/`%`, 0.1 for `rem`, 0.01 for a 0–1 range |
+| Scroll over a **focused** style field | Same as ↑/↓. Deliberately focus-only: on hover it would hijack the panel's scrolling |
+| Type `100/2` or `48+8` in a style field | Evaluated on commit |
+| Type `+8` / `-4` in a style field | Adjusts the current value instead of replacing it |
+| Empty a style field | Clears the property **at the breakpoint you are on**. A value from a wider breakpoint then shows as dimmed placeholder |
+| Type in a **content field** (Sample tab, or a repeater cell) | The canvas follows as you type. The value becomes the field's shipped `default` on **blur or Enter** — see the trap below |
+| `Escape` in a content field | Nothing. Deliberately not a revert: the value is already on the canvas, so undo is the way back |
+| Bind a **date** field to text | A *Format…* row appears under the binding. Every preset previews the real value; **Custom…** takes a dayjs pattern (`DD`, `dddd, D MMMM YYYY`, `[pukul] HH.mm`) |
 
 Every keymap is guarded by GrapesJS with `!isEditing() && !Canvas.isInputFocused()`,
 so none of them fires while you are typing. `F2`/`Enter` are bound **on the row**
@@ -80,6 +93,15 @@ in the Style Manager.
 
 ## The traps
 
+- **⚠️ A style field's text is only what is set *here*.** An inherited value is the
+  placeholder, dimmed. That distinction is the whole fix for a bug where clearing a
+  value appeared to do nothing: GrapesJS refills the property from a wider
+  breakpoint, and a field that cannot tell own from inherited shows it as text.
+  [ADR 0031].
+- **⚠️ A keyword a property does not list cannot be typed into its field** — it
+  would be coerced to `''`, which deletes the declaration. The lists live in
+  `constants/default-undangon-style-manager-config.ts` and widening them is a
+  deliberate act. See `RISKS.md` (`#fixed-values-deletion`).
 - **⚠️ A keymap id must never be one of GrapesJS' own.** `Keymaps.add` starts with
   `pk && this.remove(id)`, and `KeymapsModule.onLoad` installs the default set
   **after** plugins initialise — so registering under a default's id does not extend
@@ -102,6 +124,44 @@ in the Style Manager.
   [ADR 0029](../decisions/0029-a-handle-on-the-selection-and-a-drag-that-waits.md):
   every animation preset ends at `transform: none` with `fill-mode: both`, so a
   rotation in `transform` is erased forever by any entrance.
+- **⚠️ A content field writes twice, at two speeds.** The canvas update and the
+  durable write are separate channels, and only the cheap one runs while you type —
+  [ADR 0033](../decisions/0033-a-bound-field-writes-on-two-cadences.md). The
+  consequence that bites: after the live write **the record already holds your
+  value while the `default` is still unwritten**, so any "did this change?" check
+  measured against the record says no and the durable half never runs. Track
+  dirtiness against the last *committed* value. `RISKS.md`
+  (`#live-write-hides-dirtiness`).
+- **⚠️ Never call `editor.getProjectData()` from an event listener.** It serialises
+  every component and every style rule — 63 ms on a real template — and it reads
+  like a getter. Three listeners were doing it to fetch one schema key, which was
+  the whole of the Sample-mode lag. `RISKS.md` (`#getprojectdata-is-o-document`).
+- **A control that renders a text input must spread `onBlur`/`onKeyDown`**
+  (`fields/controls.tsx`), or it opts itself out of commit-on-blur and its edits
+  land only on the idle timer. Nothing enforces it.
+- **⚠️ A date format reaches displayed text only, and that is deliberate.** The same
+  `eventDate` is bound into `data-target-at` by the countdown and parsed with
+  `naiveToEpoch`; formatting it would break every countdown and calendar link
+  while the visible date looked perfect. `plugins/ValueFormat` extends the `text`
+  type and cannot reach an attribute — [ADR 0034], `RISKS.md`
+  (`#format-on-script-attribute`).
+- **⚠️ Formatting a date needs no timezone.** `datetime/format-naive.ts` parses
+  digits and prints digits; [ADR 0013]'s `utcOffset` belongs to `naiveToEpoch`,
+  which answers *when is this*. Threading it into the formatter prints the wrong
+  **day** either side of midnight.
+- **⚠️ A published `href` is sanitised in exactly one function**, the `link` type's
+  `getAttrToHTML` — which means `plugins/Link` **must** stay in
+  `UNDANGON_RUNTIME_PLUGINS`. Editor-only would clean the canvas and publish the raw
+  value. See [ADR 0032](../decisions/0032-a-link-is-a-wrapper-and-its-href-is-a-content-field.md)
+  and `RISKS.md` (`#href-allowlist`).
+- **An `<a>` may not contain interactive content**, which is why *Wrap in link* has two
+  behaviours rather than one. Browsers parse `<a><button>` silently, so nothing would
+  have told you.
+- **⚠️ Removing a component destroys its `#id` CSS rules**, and `toJSON()` is a
+  *shallow* clone whose `components` is the live collection. Any remove-and-rebuild has
+  to deep-clone the definition and snapshot the rules — both learned from the link
+  conversion. `RISKS.md` (`#tojson-is-shallow`, `#remove-destroys-id-rules`). Re-parent
+  instead, the way `plugins/Box` does, whenever you can.
 - **The handle is passive in flow mode on purpose**, because a drag begun outside
   the iframe reaches a sorter that takes no start point. Making it live there
   reintroduces exactly what [ADR 0028](../decisions/0028-canvas-chrome-is-one-docked-indicator.md)
@@ -116,6 +176,14 @@ in the Style Manager.
 | Canvas right-click | `plugins/CanvasMenu/` |
 | The handle, and rotation | `plugins/SelectionHandle/` |
 | The drag gate, ⌘D, Escape | `plugins/General/grapesjs-plugin.tsx` |
+| Style values, and their gestures | `StyleManager/fields/field-value.tsx`, `StyleManager/value-input.ts` (the pure half), `StyleManager/property-glyphs.ts` |
+| Which values a property accepts | `constants/default-undangon-style-manager-config.ts` — the `units`/`fixedValues` per property, which [ADR 0031](../decisions/0031-a-style-value-is-free-text-and-the-unit-is-part-of-it.md) makes a product decision |
+| Links, and the `href` sanitiser | `plugins/Link/` — `link.ts` is the pure half (`safeHref`, `isInteractiveTag`) |
+| Date display, and its picker | `datetime/format-naive.ts` (pure), `plugins/ValueFormat/` (the two `text` seams), `StyleManager/fields/field-data-bound.tsx` (the UI) |
+| Date **arithmetic** — a countdown, a calendar entry | `datetime/naive-datetime.ts`. Different question, and it is the one that needs `utcOffset` |
+| Bindable traits | `components/Editor/components/ContentBinding/use-content-binding.ts` — `BindableTrait` is the whole vocabulary: `content`, `src`, `href`, `collection` |
+| Content-field write cadence | `plugins/DataSources/data-source-manager/fields/` — `use-write-cadence.ts` (the timers), `commit-cadence.ts` (which controls stream and which settle), `use-record-field.ts` (record binding), and `ContentFields/sample-control.tsx` for repeater cells |
+| Reading the designer's fields | `content-fields/index.ts` — `editorContentFields(editor)` on any editor event, `readContentFields(projectData)` on the render path only |
 | Free positioning | `plugins/FreePosition/`, and its shared verdict in `free-position-gate.ts` |
 | Locking and drilling | `blocks/lock.ts`, `plugins/Layers/drill.ts` |
 
@@ -126,6 +194,13 @@ pnpm --filter @repo/editor test
 pnpm --filter web test:e2e selection-handle
 pnpm --filter web test:e2e free-position
 ```
+
+| File | What it pins |
+|---|---|
+| `StyleManager/value-input.test.ts` | the parsing, the expression evaluator's refusals, the unit-derived step |
+| `StyleManager/fields/field-value.test.tsx` | the field as a designer meets it — **jsdom, and that is required**: `PropertyNumber.parseValue` reaches through `this.input`, which only exists when there is a window, so a headless editor cannot parse a value and the clear bug is invisible to it |
+| `plugins/FreePosition/free-position.test.ts` | `parseLength`, `dragUnitFor`, and `dropStyleFor` in both units |
+| `apps/web/tests/e2e/free-position.e2e.spec.ts` | that a px-authored element keeps px across a real drag — asserted on the canvas stylesheet, since computed style cannot tell `%` from the px it resolves to |
 
 ## Not built, deliberately
 

@@ -839,8 +839,8 @@ const projectWithLoader = () =>
  * node may carry a `position` of its own — a `relative` here would mean the test
  * passed because the fixture had already done the interesting half.
  */
-const projectWithBoxedHeading = () =>
-  projectWith([
+const projectWithBoxedHeading = () => ({
+  ...projectWith([
     {
       tagName: "div",
       attributes: { id: "e2e-frame", class: "p-8" },
@@ -851,9 +851,43 @@ const projectWithBoxedHeading = () =>
           attributes: { id: "e2e-heading" },
           components: [{ type: "textnode", content: "Move me" }],
         },
+        {
+          tagName: "h2",
+          type: "text",
+          attributes: { id: "e2e-px" },
+          components: [{ type: "textnode", content: "Authored in px" }],
+        },
       ],
     },
-  ]);
+  ]),
+  /**
+   * `#e2e-px` arrives already positioned **in pixels**, which is what a designer
+   * who typed `40px` into the field would have.
+   *
+   * ⚠️ Written as `selectors: [{ name, type: 2 }]` — a real id selector — and
+   * **not** as `selectorsAdd: "#e2e-px"`. `Css.getIdRule` resolves through the
+   * SelectorManager, so a `selectorsAdd`-shaped rule has an empty `selectors`
+   * collection and is invisible to it. `dragUnitFor` reads exactly that call, so
+   * the wrong shape here would make the fixture render in px while the drag saw
+   * no unit at all — a test that passes for the wrong reason, or fails for an
+   * unrelated one. (It is the same asymmetry `blocks/serialize.ts` relies on
+   * deliberately, one direction along.)
+   *
+   * The frame is given `position: relative` for the same reason the *Free
+   * position* action does: an absolute child needs a positioned ancestor, or it
+   * resolves against the page.
+   */
+  styles: [
+    {
+      selectors: [{ name: "e2e-frame", type: 2 }],
+      style: { position: "relative", "min-height": "300px" },
+    },
+    {
+      selectors: [{ name: "e2e-px", type: 2 }],
+      style: { position: "absolute", left: "40px", top: "40px" },
+    },
+  ],
+});
 
 /**
  * A template owned by a designer, which is the only editor designer mode is in.

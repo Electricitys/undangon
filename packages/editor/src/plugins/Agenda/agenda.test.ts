@@ -4,6 +4,7 @@ import { HEADLESS_RENDER_OPTIONS } from "../../components/Editor/constants/defau
 import { renderProjectData } from "../../render/render-project-data";
 import { InvalidFragmentError, serializeBlock } from "../../blocks";
 import { readContentFields } from "../../content-fields";
+import { PluginValueFormat } from "../ValueFormat";
 import { GjsPluginAgendaBlock } from "./grapesjs-plugin";
 import {
   AGENDA_FIELD,
@@ -74,6 +75,21 @@ const render = (contentValues: Record<string, unknown> | null) =>
     contentValues,
   });
 
+/**
+ * The same render with the runtime plugin that formats a bound date.
+ *
+ * Separate on purpose, so the tests above keep asserting the block **in
+ * isolation** and this one asserts the composition. `PluginValueFormat` is in
+ * `UNDANGON_RUNTIME_PLUGINS` alongside `PluginAgendaBlock`, so this pair is what
+ * actually ships.
+ */
+const renderFormatted = (contentValues: Record<string, unknown> | null) =>
+  renderProjectData(project() as never, {
+    plugins: [PluginAgendaBlock, PluginValueFormat],
+    env: "production",
+    contentValues,
+  });
+
 const headless = (projectData?: Record<string, unknown>): Editor =>
   grapesjs.init({
     headless: true,
@@ -113,6 +129,69 @@ describe("srg-comp-agenda-1", () => {
     expect(new Set(rowDates(html))).toEqual(
       new Set(ROWS.map((entry) => entry.startAt)),
     );
+  });
+
+  describe("the time a guest actually reads", () => {
+    /**
+     * ⚠️ **This column used to publish `2026-11-14T09:00`.** A guest opening a
+     * real invitation read the ISO string as the time of the akad — the bug
+     * [ADR 0034] was written for.
+     *
+     * Time only, in the Indonesian `HH.mm` convention: the date belongs to the
+     * invitation and is said once in the cover, so repeating it on every row of
+     * the schedule is noise.
+     */
+    it("is formatted, not the stored string", () => {
+      const { html } = renderFormatted({ [AGENDA_FIELD_NAME]: ROWS });
+
+      expect(html).toContain("09.00");
+      expect(html).toContain("11.00");
+      expect(html).toContain("18.30");
+    });
+
+    it("formats each row from that row's own value", () => {
+      // A repeat renders N clones of one stored item, so "it formatted" and "it
+      // formatted per row" are genuinely different claims — the second is the one
+      // a guest notices.
+      const { html } = renderFormatted({ [AGENDA_FIELD_NAME]: ROWS });
+      const shown = Array.from(html.matchAll(/srg-agenda-when[^>]*>([^<]*)</g)).map(
+        (match) => match[1]!,
+      );
+
+      expect(new Set(shown)).toEqual(new Set(["09.00", "11.00", "18.30"]));
+    });
+
+    /**
+     * ⚠️ The regression that protects this block's own script.
+     *
+     * `data-agenda-at` feeds `naiveToEpoch` in the serialized calendar script
+     * ([ADR 0013]). Formatting it would hand the script `09.00`, `naiveToEpoch`
+     * would return `NaN`, and every *Add to calendar* link on every published
+     * invitation would silently stop working — while the visible time looked
+     * perfect. `plugins/ValueFormat` is deliberately unable to reach an attribute.
+     */
+    it("leaves the calendar attribute raw", () => {
+      const { html } = renderFormatted({ [AGENDA_FIELD_NAME]: ROWS });
+
+      for (const entry of ROWS) {
+        expect(html).toContain(`data-agenda-at="${entry.startAt}"`);
+      }
+    });
+
+    it("shows nothing for a row whose time the customer cleared", () => {
+      const { html } = renderFormatted({
+        [AGENDA_FIELD_NAME]: [{ title: "Akad", startAt: "", place: "Masjid" }],
+      });
+      // Scoped to the time cell: the block's own serialized script contains the
+      // words `NaN` and `Invalid` legitimately, so a whole-document search here
+      // asserts nothing and fails for the wrong reason.
+      const shown = Array.from(html.matchAll(/srg-agenda-when[^>]*>([^<]*)</g)).map(
+        (match) => match[1]!,
+      );
+
+      expect(html).toContain("Akad");
+      expect(shown).toEqual([""]);
+    });
   });
 
   it("leaves no literal binding token on a published page", () => {

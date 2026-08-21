@@ -60,6 +60,7 @@ describe("the canvas menu", () => {
     expect(openOn(editor, section!.components().at(0)!)).toEqual([
       "select-parent",
       "wrap-in-box",
+      "wrap-in-link",
       "duplicate",
       "save-as-block",
       "toggle-visibility",

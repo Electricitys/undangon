@@ -33,12 +33,39 @@ import { updateDataRecord } from "./update-record";
  * schema drops empty defaults, so `""` and absent alternated forever. Writing
  * explicitly removes the comparison, and with it both bugs.
  */
+/**
+ * Which of the two channels a write belongs to.
+ *
+ * **`commit: false` — a live keystroke.** Paint the canvas and nothing else: no
+ * panel-wide `data` event, no persistence. Cheap enough to run while typing.
+ *
+ * **`commit: true` — the value is settled** (blur, Enter, or a control that emits
+ * one discrete change). Do the expensive, durable half.
+ *
+ * The distinction exists because in Sample mode the two halves have wildly
+ * different costs and only one of them is what the designer is watching. See
+ * [ADR 0033]. A writer that has no expensive half — the default
+ * {@link updateDataRecord} — honours `commit` by staying quiet on the collection,
+ * which is the right behaviour for the Data Sources editor too.
+ */
+export type RecordWriteMode = { commit?: boolean };
+
 export type RecordWriter = (
   record: DataRecord,
   attributes: Record<string, unknown>,
+  mode?: RecordWriteMode,
 ) => void;
 
-const RecordWriterContext = createContext<RecordWriter>(updateDataRecord);
+/**
+ * The default writer: straight onto the record, notifying the panels only on a
+ * commit. `updateDataRecord` cannot be passed directly any more — its third
+ * argument is `{ notify }`, and handing it `{ commit: false }` would read as
+ * `notify: undefined`, i.e. *notify*, which is the opposite of what is meant.
+ */
+const writeToRecord: RecordWriter = (record, attributes, mode) =>
+  updateDataRecord(record, attributes, { notify: mode?.commit !== false });
+
+const RecordWriterContext = createContext<RecordWriter>(writeToRecord);
 
 export const RecordWriterProvider: FC<
   PropsWithChildren<{ write: RecordWriter }>

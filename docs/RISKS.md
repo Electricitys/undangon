@@ -25,6 +25,31 @@ collection the others got. Do this before any multi-user exposure.
 `apps/web/.env` and `apps/api/.env.local` are correctly untracked, but the live-looking
 `SERVER_API_KEY` / `PAYLOAD_SECRET` values in them have been exposed in terminals and logs.
 
+### A published `href` is allowlisted in exactly one place {#href-allowlist}
+
+`plugins/Link`'s `safeHref` is the only thing between a stored `href` and a guest's browser, and it
+runs in **one** function — the `link` type's `getAttrToHTML`, which is what `getHtml()` reads. That is
+the right place ([ADR 0032](./decisions/0032-a-link-is-a-wrapper-and-its-href-is-a-content-field.md)
+argues why: the value can arrive from a bound content field, an imported project or the generator,
+none of which pass through the trait input). It is also a single point of failure with three ways to
+go quiet:
+
+- **The plugin has to be in `UNDANGON_RUNTIME_PLUGINS`.** Drop it to editor-only and every published
+  page emits its raw `href` — including `javascript:`. Nothing fails loudly.
+  `render/link-href.test.ts` pins the sanitiser through the real `renderProjectData` path *given the
+  plugin*, so the behaviour is covered; the **membership** is not, because `apps/web` has no unit
+  runner (only Playwright), so `runtime-plugins.ts` cannot be asserted from a test today.
+- **Only the `link` type is covered.** An `<a>` that arrives as a plain component with `tagName: "a"`
+  — hand-authored project JSON, or a parsed HTML import that missed the type map — is not a
+  `ComponentLink` and never reaches the sanitiser.
+- **It does not cover other attributes that take a URL.** `src`, `action`, `formaction`, `poster` and
+  the `on*` handlers are untouched here. `parser.optionsHtml.allowScripts` is `true`
+  (`constants/default-options.ts`), so an imported document is trusted by design — the assumption is
+  that project data is authored by the space's own designers, not submitted by guests.
+
+The remaining mitigations are cheap: widen the check to `tagName === "a"` rather than
+`type === "link"`, and give `apps/web` a unit runner so the plugin list can be asserted at all.
+
 ### Set `ALLOWED_ORIGINS` per environment {#allowed-origins}
 
 CORS + CSRF are an allowlist (was `cors: '*'`), and that list is **empty by default in
@@ -438,6 +463,67 @@ Left alone deliberately: they are also the only keyboard access the canvas has, 
 keyboard-inoperable. Removing them would make that worse before a designed answer
 exists. Documented rather than changed.
 
+### A numeric field deletes any value the property does not list {#fixed-values-deletion}
+
+`PropertyNumber.parseValue` → `InputNumber.validateInputValue` keeps a non-numeric value **only** if
+it appears in that property's `fixedValues`; anything else it coerces to `''`, and
+`StyleableModel.setStyle` deletes any declaration whose value is exactly `''`. So typing a keyword a
+property does not list does not fail — it removes the declaration, silently.
+
+GrapesJS' defaults are thin: `['initial','inherit','auto']` for lengths, twelve font keywords for
+`font-size`, and **`unset`/`revert` on nothing at all** even though both are legal everywhere in CSS.
+Before [ADR 0031] that meant `none` vanished on every numeric field and `auto` vanished on
+`font-size`.
+
+Mitigated, not eliminated. `constants/default-undangon-style-manager-config.ts` now widens the lists
+per property, and the value field routes anything still outside them down the raw path instead. But
+the rule stands for anything added later: **a keyword that is not in a property's `fixedValues`
+cannot be typed into its field**, and adding a property to a sector without thinking about its
+keywords re-arms this.
+
+There is also a latent GrapesJS bug behind it worth knowing: the check is
+`new RegExp('^' + fixed.join('|'))`, which anchors only the *first* alternative — so `22inherit`
+matches `inherit` and is read as `inherit`. `parseValueInput` matches keywords exactly instead.
+
+### A style commit identical to its last partial writes no undo entry {#identical-commit-no-undo}
+
+`Property.upValue` ends in a Backbone `set`. An unchanged value fires no `change`, so
+`__upTargets` never runs, no style is written, and the UndoManager records nothing. For a gesture
+that streams partial values and then commits the final one — a scrub, a slider drag — the commit is
+*usually* identical to the last partial, so the whole gesture can end up absent from the undo stack.
+
+GrapesJS hits this in its own input and works around it by writing `value - step` with `avoidStore`
+and then writing the real value (`InputNumber.upIncrement`). Every scrub commit in
+`StyleManager/fields/field-value.tsx` does the same. Anything new that streams partials and commits
+has to do it too, and nothing enforces that.
+
+### A raw style value and its Property model can disagree {#raw-value-divergence}
+
+`calc()`, `var()`, an unknown unit and an unlisted keyword cannot pass through
+`PropertyNumber.parseValue` without being destroyed, so the value field writes them straight onto the
+rule with `addStyle` and fires `component:styleUpdate:<key>` by hand ([ADR 0031]). The declaration is
+then correct and the Property model does not know about it.
+
+In practice the panel re-reads on the next `style:custom` and `__upProp` pulls the raw value back in
+as a string, so the divergence is brief. But it is real while it lasts, and a consumer that reads the
+*property* rather than the rule — `matchPropertyBreakpoints` takes a `Property` — can be looking at a
+stale value for a tick. Kept deliberately narrow for that reason.
+
+### A percentage offset resolves against the padding box, and the drag measures the border box {#percentage-basis-mismatch}
+
+`FreePosition`'s drag divides by `frame.getBoundingClientRect()` — the **border** box — while a CSS
+percentage offset resolves against the containing block's **padding** box. On a frame with a border
+the two disagree by twice the border width.
+
+Pre-existing and invisible while everything was percentages, because the same basis was used to read
+and to write. [ADR 0030] made the drag preserve `px` as well, and a px↔% round-trip is what surfaces
+it: convert one way and back, and the element moves slightly.
+
+Not fixed, because the basis is baked into every design already authored against it — changing it
+would move existing invitations rather than correct them. The fix, if it is ever worth it, is to
+measure `clientWidth`/`clientHeight` minus padding rather than the bounding rect, and to accept a
+one-off shift on bordered frames.
+
 ### A free drag on the fluid viewport would write the phone's position {#free-drag-fluid-viewport}
 
 The `responsive` device carries `widthMedia: ""` on purpose, so a rule written while it is selected
@@ -487,6 +573,134 @@ toolbar any more. The fix is a `component:update:draggable` listener that re-run
 `updateAttributes` runs `__clearAttributes()` first and therefore drops `class` — including
 `gjs-selected` and every runtime class `plugins/VideoEmbed` warns about. Doing it safely means going
 through `renderAttributes`, and that deserves its own change with its own e2e.
+
+### `srgFormat` is a key GrapesJS stores and never honours {#srgformat-is-stored-not-honoured}
+
+A binding's display format rides on the resolver itself ([ADR 0034]), which works because
+`isDataResolverProps` checks only `type` and `DataVariable.toJSON` strips only keys equal to
+`defaults()`. The flip side: **GrapesJS will happily carry a misspelled key forever and say nothing.**
+`getDataValue` rebuilds a four-key literal from its own attributes, so the format never reaches the
+library at all — applying it is entirely ours, and so is noticing when it is not applied.
+
+`FORMAT_RESOLVER_KEY` is exported from `datetime/format-naive.ts` so the writer
+(`use-content-binding.ts`) and the readers (`plugins/ValueFormat`) cannot drift. Nothing enforces
+that a future writer imports it. The symptom of getting it wrong is a date that renders raw — which
+looks exactly like a binding nobody has formatted yet.
+
+Second-order: if a library bump ever tightened that `toJSON` filter, every designer's format choice
+would vanish on the next save with no warning. `render/date-format.test.ts` asserts the round trip
+for that reason.
+
+### A format on a script-consumed attribute would break the block that reads it {#format-on-script-attribute}
+
+`plugins/Countdown` binds `eventDate` into a `data-target-at` attribute and parses it with
+`naiveToEpoch`; `plugins/Agenda` does the same with `data-agenda-at`. Both are the *same content
+field* a designer formats for display. Hand either script `Sabtu, 17 Januari 2027` and `naiveToEpoch`
+returns `NaN`, so the countdown and every *Add to calendar* link fall into their unset state on every
+published invitation — while the visible date looks perfect. It is the worst shape of failure: silent,
+total, and invisible in review.
+
+Two independent guards, which fail differently on purpose:
+
+1. **`plugins/ValueFormat` cannot reach an attribute.** It overrides the `text` type's content
+   seams, and nothing else. This is structural.
+2. **`setFormat` refuses any trait but `content`.** So the picker never writes a format where one
+   would be dangerous. This is a policy, and a future writer could bypass it.
+
+`render/date-format.test.ts` and `plugins/Agenda/agenda.test.ts` both pin the raw attribute. What is
+*not* covered: a hand-authored or imported project that carries a format on an attribute resolver
+anyway — guard 1 ignores it, which is why guard 1 is the one that matters.
+
+### `editor.getProjectData()` is O(document), and reads like a getter {#getprojectdata-is-o-document}
+
+It serialises **every component and every style rule** in the project. Measured on a synthetic
+template of 1,288 components and 1,718 rules: **63 ms**. It is named like a property access and used
+like one, and that is the trap — `readContentFields(editor.getProjectData())` was sitting in three
+live listeners, one of them (`ContentBinding/use-content-binding`) mounted **once per rendered trait
+field**, to read a single `dataSources[i].schema` key. One keystroke in Sample mode cost 259 ms.
+[ADR 0033] fixed those three with `editorContentFields`, which reads the source's `schema` attribute
+directly — the same object, 0.004 ms.
+
+**Two callers still take the slow path**, both in the Data Sources panel
+(`data-source-manager/provider.tsx`, `data-source-item-details-list.tsx`), and both subscribe to
+`data data:add data:remove data:update data:path`. They are only mounted while that panel is open, so
+they are recorded rather than changed — but a designer with it open is paying for it on every record
+edit, and anything new must not join them. The rule: **never call `getProjectData()` from an event
+listener.** If you need one key, read the model that owns it.
+
+### An unchanged value is not an event, and it has now bitten three times {#unchanged-value-no-event}
+
+Backbone fires nothing when a `set` does not change the value. Three features have now tripped over
+that, each from a different direction, and the pattern is worth naming because a fourth is likely:
+
+| where | what was unchanged | symptom |
+|---|---|---|
+| [ADR 0031] — a style scrub | the commit equalled its last partial | the whole gesture was **absent from the undo stack** |
+| [ADR 0033] — a bound field's write | the store already matched the draft, because the live write had landed | the canvas was right and **nothing persisted** |
+| [ADR 0034] — a date format | the *resolved* value was byte-identical; only the resolver's format changed | the model and the published page were right and **the canvas never repainted** |
+
+The common shape: **the interesting state sits beside the value rather than in it** — the undo entry,
+the durability, the rendering — so a value-equality check is the wrong signal and every one of these
+failed silently, with no error and a plausible-looking screen.
+
+Each has its own fix and they do not generalise into one: `field-value.tsx` forces a diff the way
+GrapesJS' own `InputNumber.upIncrement` does, `use-record-field.ts` tracks the last **committed**
+value rather than comparing against the store, and `plugins/ValueFormat` listens on
+`component:update:__data_values` because that is the thing that *does* change. What generalises is
+the question: **when this state changes but the value does not, what fires?** Ask it before relying
+on `change:<prop>`.
+
+### A live write makes the store agree with the draft while the durable write is still owed {#live-write-hides-dirtiness}
+
+[ADR 0033] splits a bound field's write into a cheap live half (`record.set`, so the canvas follows)
+and an expensive commit half (the panel-wide `data` event, and in Sample mode the field's stored
+`default`). The consequence is unintuitive and bit immediately: **after the live write, the record
+holds the typed value and the commit has not happened.** Any "has this changed?" check measured
+against the record therefore concludes *no*, cancels, and the durable half never runs.
+
+The symptom is the worst available shape — the canvas is correct, the designer sees their value, and
+nothing persists. It was found by a test, not by using the editor.
+
+`useRecordField` and `SampleControl` both track a `committed` ref and measure dirtiness against that.
+`useWriteCadence` deliberately owns no dedupe at all, and says so, so the next caller has to make the
+same decision consciously. It is the same class of error [ADR 0031] hit from the other direction,
+where a scrub read its base from a stale render-time snapshot.
+
+### `Component.toJSON()` is a shallow clone, so its `components` is the live collection {#tojson-is-shallow}
+
+`Component.toJSON` bottoms out in Backbone's `Model.toJSON`, which is `_.clone(this.attributes)`.
+Every nested value is therefore the **same object the model is using** — `components` is the live
+`Components` collection, `classes` is the live `Selectors` collection. `JSON.stringify` hides this
+completely, because both have their own `toJSON`, so the value inspects as a plain array.
+
+Anything that reads a component's JSON and *then* mutates or removes that component is reading a
+handle, not a snapshot. `plugins/Link`'s conversion hit it exactly: read the JSON, `remove()` the
+component, append the JSON as a `link`. The remove emptied the collection the definition was still
+pointing at, and a button labelled *RSVP* converted to `<a><div></div></a>` — label gone, stray div
+in its place. It looked like a parser bug and was an aliasing bug.
+
+The fix there is `JSON.parse(JSON.stringify(...))`, which is the same normalisation a save performs
+and preserves resolver objects intact. Nothing enforces it, and `plugins/Box` avoids the whole class
+by re-parenting instead of rebuilding — which is the better move whenever it is available.
+
+### `Component.remove()` destroys the component's `#id` CSS rules {#remove-destroys-id-rules}
+
+Remove a styled component and `editor.Css.getRules()` no longer contains its `#<id>` rule — measured,
+in `plugins/Link/link-plugin.test.ts`. So the trick `plugins/Link`'s conversion relies on, minting a
+replacement with the **same** id so every `#id` rule keeps matching (`Component.createId` honours a
+free explicit `attributes.id`), preserves the id and *not* the styling. The failure is quiet in the
+worst way: the tree is correct, the id is correct, and the element is unstyled on screen.
+
+The conversion snapshots the rules before removing and re-creates them after, across every
+`mediaText` **and** `state` — and the state half is its own trap, because `selectorsToString()`
+renders a `:hover` rule as `#id:hover`, so a naive equality filter drops every state a designer
+wrote while the base rule survives and makes it look like it worked. `skipState` and `skipAdd` are
+mandatory.
+
+Two things this does *not* cover: a style whose value is a bound resolver (re-created from its
+resolved value, which would break the binding — noted at the line, unreachable today because nothing
+binds a style on a linkable element), and any future code that removes and re-adds a component
+without knowing this. `plugins/Box` is safe only because it re-parents.
 
 ### An editor affordance bakes into canvas-derived thumbnails {#affordance-in-thumbnails}
 

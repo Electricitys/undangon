@@ -97,6 +97,7 @@ describe("the layer context menu", () => {
     expect(openMenu(editor, heading!).items()).toEqual([
       "Rename",
       "Wrap in box",
+      "Wrap in link",
       "Duplicate",
       "Save as block…",
       "Hide",
@@ -114,6 +115,7 @@ describe("the layer context menu", () => {
       "Look inside",
       "Unlock structure",
       "Wrap in box",
+      "Wrap in link",
       "Duplicate",
       "Save as block…",
       "Hide",

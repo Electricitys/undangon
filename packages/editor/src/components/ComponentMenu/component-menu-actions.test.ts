@@ -63,6 +63,7 @@ describe("componentMenuActions", () => {
 
     expect(keys(componentMenuActions(editor, heading, "layers"))).toEqual([
       "wrap-in-box",
+      "wrap-in-link",
       "duplicate",
       "save-as-block",
       "toggle-visibility",
@@ -73,11 +74,27 @@ describe("componentMenuActions", () => {
     expect(keys(componentMenuActions(editor, heading, "canvas"))).toEqual([
       "select-parent",
       "wrap-in-box",
+      "wrap-in-link",
       "duplicate",
       "save-as-block",
       "toggle-visibility",
       "delete",
     ]);
+  });
+
+  it("says what the link action will actually do", () => {
+    // Two outcomes behind one command: a `<button>` **becomes** an anchor (an
+    // `<a>` may not contain interactive content), everything else gets one
+    // around it. One label would be wrong half the time it was shown.
+    const [button] = wrapper(editor).append({ tagName: "button" } as never);
+    const [box] = wrapper(editor).append({ tagName: "div" } as never);
+
+    expect(labels(componentMenuActions(editor, button!, "layers"))).toContain(
+      "Turn into link",
+    );
+    expect(labels(componentMenuActions(editor, box!, "layers"))).toContain(
+      "Wrap in link",
+    );
   });
 
   it("adds the lock on a block, and resolves it upward from an internal", () => {

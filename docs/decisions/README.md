@@ -18,7 +18,7 @@ An ADR is distinct from the other docs:
 
 ## Convention
 
-- **Numbered, four digits, never reused.** `0030-...` is next.
+- **Numbered, four digits, never reused.** `0032-...` is next.
 - **Immutable once merged.** A decision that changes gets a *new* ADR that supersedes the old one
   (note it in both). You do not rewrite history; you append to it.
 - **One decision per file.** Use [`0000-template.md`](./0000-template.md).
@@ -59,3 +59,8 @@ An ADR is distinct from the other docs:
 | [0027](./0027-free-drag-is-a-gesture-not-a-component-property.md) | Free drag is a gesture, not a component property | Accepted |
 | [0028](./0028-canvas-chrome-is-one-docked-indicator.md) | Canvas chrome is one docked indicator | Accepted |
 | [0029](./0029-a-handle-on-the-selection-and-a-drag-that-waits.md) | A handle on the selection, and a drag that waits to be asked | Accepted |
+| [0030](./0030-an-authored-unit-wins-over-the-seeded-percentage.md) | An authored unit wins over the seeded percentage | Accepted |
+| [0031](./0031-a-style-value-is-free-text-and-the-unit-is-part-of-it.md) | A style value is free text, and the unit is part of it | Accepted |
+| [0032](./0032-a-link-is-a-wrapper-and-its-href-is-a-content-field.md) | A link is a wrapper, and its `href` is a content field | Accepted |
+| [0033](./0033-a-bound-field-writes-on-two-cadences.md) | A bound field writes on two cadences, and never serialises the project to read one key | Accepted |
+| [0034](./0034-a-format-lives-on-the-binding-and-reaches-displayed-text-only.md) | A format lives on the binding, and reaches displayed text only | Accepted |

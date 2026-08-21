@@ -17,8 +17,8 @@ import {
   CONTENT_RECORD_ID,
   ContentFieldDef,
   contentFieldToSchemaEntry,
+  editorContentFields,
   normalizeRepeaterValue,
-  readContentFields,
   repeaterRowDefaults,
 } from "../../content-fields";
 import { syncRepeatBlocks } from "./repeat-blocks";
@@ -62,11 +62,37 @@ type ContentFieldsContextValue = {
    * designer types. The schema `default` is what `contentFieldDefaults` reads, so
    * writing it is what makes a customer's invitation start out complete rather
    * than blank.
+   *
+   * ⚠️ **They also cost wildly different amounts, so they run at different
+   * cadences.** `commit: false` — a keystroke — does the record only. The schema
+   * write is a whole-schema `set` plus a `data` event that re-runs
+   * `syncRepeatBlocks` and every panel's listener, and it changes nothing the
+   * designer can see; it happens on blur. See [ADR 0033].
+   *
+   * The default is `true`, so a caller that has not thought about it persists —
+   * losing a designer's value is a worse failure than a slow one.
    */
-  setSampleValue: (name: string, value: unknown) => void;
+  setSampleValue: (
+    name: string,
+    value: unknown,
+    mode?: { commit?: boolean },
+  ) => void;
 };
 
 const ContentFieldsContext = createContext<ContentFieldsContextValue | null>(null);
+
+/**
+ * Whether two reads of the schema describe the same form.
+ *
+ * `JSON.stringify` rather than a hand-written deep compare: a field carries a
+ * repeater's nested column list, so shallow is not enough, and the definitions are
+ * small, key-ordered by the same producer, and read from the same place — the
+ * stringify is microseconds and cannot be wrong in the direction that matters. A
+ * false *negative* costs one re-render; a false positive would freeze the panel,
+ * and identical serialisations of the same producer's output cannot give one.
+ */
+const sameFields = (a: ContentFieldDef[], b: ContentFieldDef[]): boolean =>
+  a.length === b.length && JSON.stringify(a) === JSON.stringify(b);
 
 /**
  * Read/write access to the designer's content field definitions, which live on
@@ -101,7 +127,24 @@ export const ContentFieldsProvider: FC<PropsWithChildren> = ({ children }) => {
   useEffect(() => {
     if (!editor) return;
     const events = "data data:add data:remove data:update";
-    const sync = () => setFields(readContentFields(editor.getProjectData()));
+
+    /**
+     * ⚠️ **`editorContentFields`, never `readContentFields(getProjectData())`.**
+     *
+     * This runs on every data event, and `getProjectData()` is O(document) — 63 ms
+     * on a 1,288-component template, for one key. See the note on
+     * `contentFieldsFromSchema` and [ADR 0033].
+     *
+     * And the **result is compared before it is stored.** `setFields` with a fresh
+     * array re-renders every row in the panel and invalidates `repeatSignature`,
+     * and the overwhelmingly common data event here is a *sample value* write,
+     * which changes no field definition at all. Without the guard, typing in Sample
+     * mode re-rendered the form it was being typed into.
+     */
+    const sync = () => {
+      const next = editorContentFields(editor);
+      setFields((current) => (sameFields(current, next) ? current : next));
+    };
 
     source();
     sync();
@@ -136,7 +179,7 @@ export const ContentFieldsProvider: FC<PropsWithChildren> = ({ children }) => {
   // be able to place one — there is no second step and nothing to keep in step.
   useEffect(() => {
     if (!editor) return;
-    syncRepeatBlocks(editor, readContentFields(editor.getProjectData()));
+    syncRepeatBlocks(editor, editorContentFields(editor));
     // `repeatSignature` rather than `fields`: see above.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor, repeatSignature]);
@@ -274,11 +317,17 @@ export const ContentFieldsProvider: FC<PropsWithChildren> = ({ children }) => {
   );
 
   const setSampleValue = useCallback(
-    (name: string, value: unknown) => {
+    (name: string, value: unknown, mode?: { commit?: boolean }) => {
+      const isCommit = mode?.commit !== false;
       const record = contentRecord();
       // The canvas first, so the designer sees the change immediately even if the
-      // schema write is the slower half.
-      if (record) updateDataRecord(record, { [name]: value });
+      // schema write is the slower half. `notify` is what separates the cheap half
+      // from the expensive one: the resolvers watch the *record*, so the canvas
+      // updates from this `set` alone, while the collection's `data` event is what
+      // wakes every panel and is therefore held back until the value settles.
+      if (record) updateDataRecord(record, { [name]: value }, { notify: isCommit });
+
+      if (!isCommit) return;
 
       const schema = rawSchema();
       const next = withSchemaDefault(schema, name, value);

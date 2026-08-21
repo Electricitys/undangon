@@ -1,5 +1,39 @@
 import { StyleManagerConfig } from "grapesjs";
 
+/**
+ * ## Keywords are a product decision here, not GrapesJS' default
+ *
+ * `PropertyNumber.parseValue` keeps a non-numeric value **only** if it appears in
+ * that property's `fixedValues`; anything else it coerces to `''`, and `''`
+ * deletes the declaration. So a keyword this list omits is not "unsupported" —
+ * typing it silently throws the value away.
+ *
+ * GrapesJS' defaults are thin: `['initial','inherit','auto']` for lengths, twelve
+ * font keywords for `font-size`, and **`unset`/`revert` nowhere at all** even
+ * though they are legal on every property in CSS. Widening them is the supported
+ * fix — `Sector` merges an object carrying `extend` *over* the built-in
+ * definition — and it is what lets the value field be honest free text. See
+ * [ADR 0031].
+ *
+ * Anything still outside these lists (`calc()`, `var()`, an unknown unit) takes
+ * the field's raw path instead, which writes the declaration directly.
+ */
+
+/** Legal on every property, and absent from every GrapesJS default. */
+const CSS_WIDE = ["initial", "inherit", "unset", "revert"];
+
+/** Offsets: `auto` is the CSS default for all four. */
+const OFFSET_KEYWORDS = ["auto", ...CSS_WIDE];
+
+/** Box sizes also take the intrinsic-sizing keywords. */
+const SIZE_KEYWORDS = [
+  "auto",
+  "fit-content",
+  "min-content",
+  "max-content",
+  ...CSS_WIDE,
+];
+
 export const DEFAULT_UNDANGON_STYLE_MANAGER_CONFIG = {
   sectors: [
     {
@@ -9,16 +43,30 @@ export const DEFAULT_UNDANGON_STYLE_MANAGER_CONFIG = {
         "display",
         "float",
         "position",
-        "top",
-        "right",
-        "left",
-        "bottom",
+        { extend: "top", fixedValues: OFFSET_KEYWORDS },
+        { extend: "right", fixedValues: OFFSET_KEYWORDS },
+        { extend: "left", fixedValues: OFFSET_KEYWORDS },
+        { extend: "bottom", fixedValues: OFFSET_KEYWORDS },
         // Free positioning immediately creates stacking questions, and until
         // designer mode there was no control for them at all. Keep new values
         // below `OVERLAY_Z.lightbox` (40) — `overlay/layers.ts` owns the 40/50/60
         // band for the lightbox, the cover and the splash, and an element that
         // outranks them covers the thing that is meant to be covering the page.
-        "z-index",
+        {
+          /**
+           * Neither `z-index` nor `rotate` exists in GrapesJS' `PropertyFactory`,
+           * so a bare string leaves them `type: ''` — a plain box with no step, no
+           * units and no keywords. Declaring them properly is what puts them on
+           * the same scrubbable control as everything else, and they are exactly
+           * the two a designer reaches for after free positioning.
+           */
+          property: "z-index",
+          type: "number",
+          // Unitless on purpose: `z-index: 3px` is not a thing.
+          units: [],
+          default: "auto",
+          fixedValues: ["auto", ...CSS_WIDE],
+        },
         /**
          * Written by the rotate grip (ADR 0029), and here so it can be read,
          * typed and cleared by hand — a handle that writes a property no panel
@@ -38,7 +86,13 @@ export const DEFAULT_UNDANGON_STYLE_MANAGER_CONFIG = {
          * a typed control would mean teaching the factory a property the library
          * does not know.
          */
-        "rotate",
+        {
+          property: "rotate",
+          type: "number",
+          units: ["deg", "turn", "rad", "grad"],
+          default: "0deg",
+          fixedValues: ["none", ...CSS_WIDE],
+        },
       ],
     },
     {
@@ -61,10 +115,10 @@ export const DEFAULT_UNDANGON_STYLE_MANAGER_CONFIG = {
       name: "Dimension",
       open: false,
       properties: [
-        "width",
-        "height",
-        "max-width",
-        "min-height",
+        { extend: "width", fixedValues: SIZE_KEYWORDS },
+        { extend: "height", fixedValues: SIZE_KEYWORDS },
+        { extend: "max-width", fixedValues: SIZE_KEYWORDS },
+        { extend: "min-height", fixedValues: SIZE_KEYWORDS },
         "margin",
         "padding",
       ],

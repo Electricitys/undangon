@@ -85,6 +85,8 @@ export default function TraitPropertyField({
     bindContentField,
     bindInRepeat,
     clear,
+    setFormat,
+    previewValue,
   } = useContentBinding(trait.getName());
   const showBindButton = Boolean(canRef) && isBindable;
 
@@ -170,7 +172,19 @@ export default function TraitPropertyField({
   // *resolved* value, and any keystroke would write a plain string — which is
   // exactly what drops the resolver and silently unbinds.
   if (bound) {
-    inputToRender = <FieldDataBound path={bound.path} onClear={clear} />;
+    inputToRender = (
+      <FieldDataBound
+        path={bound.path}
+        onClear={clear}
+        // The format row appears only for a date binding, and only on `content` —
+        // `setFormat` refuses anything else, which is what keeps a format off a
+        // value a block's script parses. [ADR 0034].
+        control={bound.control}
+        format={bound.format}
+        onFormatChange={setFormat}
+        previewValue={previewValue}
+      />
+    );
   } else if (traitFlags["bindOnly"]) {
     inputToRender = (
       <Input

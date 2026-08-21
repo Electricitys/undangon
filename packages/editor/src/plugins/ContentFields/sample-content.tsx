@@ -61,11 +61,23 @@ export const SampleContentPanel: FC = () => {
     };
   }, [record]);
 
-  /** Redirects every bound scalar input's write into the dual write. */
+  /**
+   * Redirects every bound scalar input's write into the dual write.
+   *
+   * `mode` is passed straight through, which is the whole of this panel's part in
+   * [ADR 0033]: a live keystroke reaches `setSampleValue` with `commit: false` and
+   * paints the canvas only, while blur reaches it with `commit: true` and persists
+   * the value as the field's `default`. The inputs themselves know nothing about
+   * either — the cadence is `useRecordField`'s and the cost is this panel's.
+   */
   const write = useCallback(
-    (_record: unknown, attributes: Record<string, unknown>) => {
+    (
+      _record: unknown,
+      attributes: Record<string, unknown>,
+      mode?: { commit?: boolean },
+    ) => {
       for (const [name, value] of Object.entries(attributes)) {
-        setSampleValue(name, value);
+        setSampleValue(name, value, mode);
       }
     },
     [setSampleValue],
@@ -108,7 +120,9 @@ export const SampleContentPanel: FC = () => {
                   key={field.name}
                   field={field}
                   value={record.get(field.name)}
-                  onChange={(rows) => setSampleValue(field.name, rows)}
+                  onChange={(rows, mode) =>
+                    setSampleValue(field.name, rows, mode)
+                  }
                 />
               ) : (
                 <ScalarSampleField

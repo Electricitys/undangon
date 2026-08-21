@@ -1743,3 +1743,269 @@ only exists once a view is mounted, so styling a component with the real sectors
 out of band. What the real sectors *produce* is pinned separately, against the real thing: that
 `padding` expands to four sides, and that `background` is the one detached stack whose children have
 to be searched.
+
+## 2026-08-21 · The unit that would not stick, and the value that would not clear
+
+Three asks that turned out to be one root: the Style Manager's fields were text boxes with no value
+lifecycle worth the name, and nothing else in the editor knew what unit a value was in.
+
+**The clear bug had two causes, not one, and neither was a missing guard.** `handleChange("")` called
+`prop.setValue("")` — `@private` in GrapesJS, and it skips `_up` entirely. On a composite like
+`margin` that leaves the four children intact, and `__getFullValue` then *derives the old shorthand
+back from them* and writes it to the rule: a literal write-back. On a plain property like `font-size`
+the declaration really was removed — and then `StyleManager.__upProp` refilled the property from
+`parentStyles`, which under mobile-first includes the base rule, so clearing at Laptop put the
+phone's value back. A `useEffect` keyed on the value *read during render* then copied it into the
+input. Two mechanisms, one symptom, and the symptom is why it read as "the last saved value": on a
+mobile-first sheet, that is usually exactly what it is.
+
+The fix is not a guard but a distinction. A field's text now holds only what is set **at the
+breakpoint being edited**; an inherited value is the dimmed placeholder. `hasValue({noParent:true})`
+and `hasValueParent()` are the discriminator, and `StyleManager/index.tsx` had been drawing its
+sector dots from that same pair all along — so the input now agrees with the dot beside it. The value
+state and the sync effect are **gone**: a `Property` is a live Backbone model and the panel already
+re-renders on `style:custom`, so deriving on render is both simpler and always right. The only local
+state is the draft being typed, which is precisely what a sync must never overwrite.
+
+**Then the user came back from Figma and corrected the design, for the better.** The plan had a
+number input plus a unit dropdown. What Figma actually does is a dim glyph on the left that *is* the
+drag handle, and the value as free text. Adopting that collapsed two components into one: with the
+value as text, the `number` branch and the plain-text fallback stop differing, and the fallback was
+where `z-index` and `rotate` had been living — the two properties a designer reaches for immediately
+after free positioning. It also fixed the small daily weirdness of typing `20px` and watching the
+`px` jump out of the box into a dropdown.
+
+**The correction that made free text actually work is the interesting part.** "Type any unit" is not
+free: `PropertyNumber.parseValue` keeps a value only if it is a number carrying a unit from that
+property's `units`, or a keyword from its `fixedValues` — and turns everything else into `''`, which
+*deletes the declaration*. GrapesJS' defaults are thin enough that `none` vanished on every numeric
+field, `auto` vanished on `font-size`, and `unset`/`revert` were legal nowhere. So each property's
+keyword list became a **product** decision, widened deliberately in the sector config, with a narrow
+raw path for `calc()` and `var()` that bypasses the parser rather than feeding it something it will
+eat. There is a latent library bug underneath: the check is `'^' + fixed.join('|')`, which anchors
+only the first alternative, so `22inherit` reads as `inherit`.
+
+**Two traps the gestures walked straight into, both found by tests rather than by reading.** A commit
+whose value equals the last partial writes **no undo entry at all** — Backbone fires no `change`, so
+nothing is written and nothing is recorded; GrapesJS' own input offsets by a step and restores to
+force a diff, and every scrub here now does the same. And a gesture must read its base from the
+*property*, not from its props: the panel re-renders on a debounced `style:custom`, so up-then-down
+landed on 9px instead of 10px because both presses measured from the same stale snapshot. The
+relative `+8` case had the same shape from the other end — it was using the draft `"+8"` as its own
+base and doing nothing at all.
+
+**The drag now keeps the unit each axis already has**, per side, read from the specified declaration
+rather than the computed one — computed resolves `%` and `px` to the same used pixels and cannot tell
+them apart. Only `px` and `%` are preserved, and that limit is deliberate: `rem` and `vh` would each
+need a basis the drag does not have, and converting them would quietly discard the intent. The seed
+stays `%`, so ADR 0027's argument is untouched and pixels are opt-in. `parsePx` grew into
+`parseLength` on the way — it had been exported, tested, and called by nothing.
+
+**And the audit turned up four more faults in the same path**, of which one was real corruption: a
+fully cleared composite joined its children to `"   "` — three spaces, which is *truthy*, so
+`setStyle` kept it and whitespace was written into the stylesheet. The slider rendered an unset
+`opacity` at zero rather than its default, which reads as "this element is invisible", and flooded
+the undo stack with every intermediate drag position. One claim in the original audit turned out to
+be overstated and is worth correcting: clearing one side of a combined `margin` does not shift the
+other three — the cleared child returns its default `"0"`, which is a truthy *string*, so it holds
+its position. It resurrects as `0` instead of disappearing, which is inherent to writing a shorthand.
+
+One thing worth recording because it shaped every test: this is only testable in **jsdom**, not a
+headless editor. `PropertyNumber.parseValue` reaches through `this.input`, which `initialize` only
+builds `if (hasWin())` — so headless cannot parse a numeric value at all, and the clear bug is
+invisible there.
+
+## 2026-08-21 · A link you can wrap around anything, pointing wherever the customer says
+
+The editor has shipped a Link block since the beginning: core GrapesJS `type: "link"`, an `<a>` with a
+text child. Two things it could not do, and each made the other worse. **Nothing else could be a
+link** — a designer wanting a tappable button, image or card had to use the link block or nothing, so
+the button block was decorative. And **the `href` was a literal**: `content` and `src` were bindable
+and `href` was not, so the one value on an invitation most likely to differ per customer — the venue's
+Maps URL, the gift link, the RSVP form — could only be changed by opening the editor.
+
+*Wrap in link* fixes the first by making the anchor a **wrapper**, so no other block type has to know
+about links. It has two behaviours, and that is not a nicety: **an `<a>` may not contain interactive
+content.** The spec forbids it, a nested control has no defined click target, takes two tab stops and
+is announced wrong by a screen reader — and browsers parse `<a><button>` silently, which is exactly
+why it ships. So a `button`, `input`, `label`, `details`, `video` or any other interactive element is
+**converted** into an anchor; everything else gets one **around** it. The menu says which, because one
+label would be wrong half the time it was shown.
+
+The conversion is where the interesting part was, and it took two measured GrapesJS facts that both
+produce components which look correct in the tree and wrong on screen.
+
+**`Component.toJSON()` is a shallow clone.** It bottoms out in Backbone's `Model.toJSON`, which is
+`_.clone(this.attributes)` — so `json.components` is the component's *live* `Components` collection,
+not an array of definitions. `JSON.stringify` hides this completely, because the collection has its
+own `toJSON` and inspects as a plain array. Read the JSON, `remove()` the component, append the JSON:
+the remove empties the collection the definition is still pointing at. A button labelled *RSVP*
+converted to `<a><div></div></a>` — label gone, stray div in its place. It read like a parser bug and
+was an aliasing bug.
+
+**And `remove()` destroys the component's `#id` CSS rules.** Preserving the id — which
+`Component.createId` allows, and which is the whole trick that lets a rebuilt component keep every
+`#id` rule matching — preserves the id and *not* the styling. So the conversion snapshots the rules
+first and re-creates them after, across every `mediaText` **and** state. The state half is its own
+trap: `selectorsToString()` renders a `:hover` rule as `#id:hover`, so a naive equality filter drops
+every state a designer wrote while the base rule survives and makes it look like it worked. Both of
+these were found by tests written to assert something else, and both are now in `RISKS.md`.
+
+Binding `href` turned out to be the *simplest* of the four appliers rather than a special case.
+`content` is a prop; `src` is a prop `ComponentImage` mirrors into an attribute, with a documented
+trap about writing the attribute back. `href` has no prop at all, and GrapesJS resolves attribute
+resolvers natively — `getValueOrResolver('attributes', …)` is what `getAttributes`, `getAttrToHTML`
+and `toJSON` all read. One `addAttributes` call, and one read from the right bag. The round-trip
+through save deserves a note, because it looks broken and is not: `Component.toJSON` passes the
+*resolved* attributes down, and `StyleableModel.toJSON` → `getProps` is what swaps the resolver back
+in. Two layers, and nothing else in the repo depended on it, so it has a test now.
+
+The last piece is a security boundary, and it is the reason `PluginLink` declares `production` rather
+than just `editor`. An `href` is the only bindable value that is also an **instruction to the
+browser** — `javascript:`, `data:text/html`, a scheme split by control characters, a
+protocol-relative `//` that silently leaves the site. So the allowlist runs in `getAttrToHTML`, the
+last point before markup reaches a guest, and **not** at the trait input: the value can also arrive
+from a bound content field a *customer* filled in, from an imported project, or from the generator.
+Editor-only sanitisation would clean the canvas and publish the raw value, which is the worst
+possible split. A refused value drops the attribute entirely rather than being cleaned — the anchor
+renders as inert text, which is visible and fixable, where a half-cleaned `href` that still executes
+is not.
+
+## 2026-08-21 · The lag that was a getter
+
+Typing in the Content Fields **Sample** panel made the editor stutter, and the obvious reading —
+"it updates on every change, so debounce it harder" — was wrong twice over. It was *already*
+debounced, at 400 ms. And a longer debounce only makes the freezes rarer, longer, and worse timed,
+because a slower debounce lands the write closer to whatever the designer clicks next.
+
+So the first thing was to measure rather than tune. On a synthetic template of **1,288 components and
+1,718 style rules**, one committed keystroke cost **259 ms** of model-layer work — and almost none of
+it was the canvas.
+
+**It was `editor.getProjectData()`, in a listener, three to seven times per write.**
+`readContentFields(projectData)` reads exactly one thing: `dataSources[i].schema`. Getting that
+projectData serialises **every component and every style rule in the document**: 63 ms a call, ~100%
+of it in the serialisation. Three live listeners were doing it — the Content Fields provider, and
+`use-content-binding`, which is mounted **once per rendered trait field**, so a selection with three
+traits paid for it three times. The schema those calls were after is sitting on the data source as a
+plain attribute, because that is where `commit()` writes it: **0.004 ms.** Four orders of magnitude,
+for the same object.
+
+That is a nasty shape of bug, and worth naming: `getProjectData()` is spelled like a property access
+and used like one. Nothing about the call site suggests it is O(document). It is a `RISKS.md` entry
+now, and two callers in the Data Sources panel still take the slow path — recorded rather than
+changed, because they are only mounted while that panel is open.
+
+**The second half is what the ask was actually about**, and it turned out the right answer is not
+"update on blur" but "update on blur *the half that nobody is looking at*". A bound field's write was
+one thing doing two jobs with wildly different costs. `record.set` is what paints the canvas — and
+that is *all* it needs, because GrapesJS' `DataResolverListener` subscribes to the record's own
+`change` event. The other two — `collection.trigger("data")`, which exists purely to wake the React
+panels, and the schema `default`, which is what makes a customer's invitation start out complete —
+are expensive and change nothing on screen. So they wait for blur, Enter, or a long idle; the cheap
+one keeps up with your typing, which is Sample mode's entire reason to exist. 259 ms became 0.01 ms
+per keystroke, and 0.03 ms on blur.
+
+The worst offender turned out to be the one place with **no** debounce at all: a repeater cell wrote
+the whole row array *and* the schema, synchronously, on every character. It has a draft now, like the
+style fields got last week.
+
+**And the split immediately produced a bug worth keeping a test for**, because it is invisible from
+the outside. After a live write, the record holds the typed value *and the commit has not happened*.
+So a "has this changed?" check measured against the record concludes **no**, cancels, and the durable
+half never runs: the canvas is right, the designer sees their value, and nothing persists. The first
+version of the refactor did exactly that. Dirtiness has to be measured against the last *committed*
+value — which is the same trap the style scrub hit from the other direction a day earlier, where it
+read its base from a stale render-time snapshot. Twice in two days, from opposite ends. The shared
+timer hook now owns no dedupe at all and says why, so the next caller has to decide consciously.
+
+## 2026-08-21 · The date nobody had formatted
+
+A bound `date` content field stored `"2026-11-14T09:00"` and published `2026-11-14T09:00`. Not a
+hypothetical: the Agenda block's time column shipped it as the time of the akad, and the seeded hero
+fragment — the first block a new template gets — shipped it under the couple's names. There was no
+date formatter anywhere on the render path, in a product whose entire subject is one date.
+
+**The interesting decision was where the format lives, and the answer is the binding.** Per *field*
+was the tempting shape, because that is where every other option lives, and it cannot express the
+thing anyone actually wants: a cover with a huge `17`, a details line reading
+`Sabtu, 17 Januari 2027`, and a footer with `17.01.2027` — all from one question the customer answers
+once. Per field, that is three duplicate fields and a customer typing their wedding date three times.
+
+So the format rides on the resolver, next to `path` and `defaultValue`. That works because of two
+GrapesJS details that had to be read rather than assumed: `isDataResolverProps` checks `type` alone,
+so an unknown key never stops a resolver resolving, and `DataVariable.toJSON` strips only keys equal
+to its `defaults()` — so ours survives a save. The flip side is worth writing down: **GrapesJS stores
+the key and never acts on it.** `getDataValue` rebuilds a four-key literal from its own attributes,
+so nothing in the library will ever complain if the key is misspelled. A new resolver *type* was not
+available either — `getDataResolverInstance` is a hardcoded switch that warns and gives up.
+
+**Then the obvious mechanism turned out to be a correctness bug**, which is the part worth
+remembering. `DataVariable.prototype.getDataValue` is the one funnel every resolved value passes
+through — props, attributes, styles, canvas and publish alike — so patching it is the whole feature
+in three lines. It also breaks the countdown. The countdown binds the *same* `eventDate` into a
+`data-target-at` attribute and parses it with `naiveToEpoch`; the agenda does the same for its
+calendar links. Hand either one `Sabtu, 17 Januari 2027` and it returns `NaN`, so both fall into
+their "unset" state on every published invitation **while the visible date looks perfect**. Silent,
+total, and invisible in review.
+
+The distinction that matters — *is this value read by a person or parsed by a script?* — does not
+exist at the resolver. It does exist at the component type. So the format is applied on `text`, the
+seam this repo already uses for image `src` and for `href`, and it is structurally unable to reach an
+attribute. `src`, `href` and style bindings get no formatting, which reads like a limitation and is
+the actual feature.
+
+**Two smaller traps.** Formatting a wall-clock string needs no timezone, and threading [ADR 0013]'s
+`utcOffset` into it — the natural-looking move, since that ADR put the offset on every date-consuming
+block — prints the wrong *day* whenever the conversion lands on the far side of midnight. The
+formatter parses digits and prints digits; `Intl` is used for month and weekday names only, through a
+UTC round trip that cancels itself. And "follow the guest's browser locale" was asked for and is not
+reachable: published pages are static HTML with `revalidate = 120`, so one render is cached and
+served to many guests, and reading `Accept-Language` would hand one guest another's locale out of the
+cache. The designer picks instead, which has the side benefit of being the only option where the
+canvas shows what actually ships.
+
+**And the picker had a bug that only a test could have found.** Clicking *Custom…* opens a pattern
+box; Radix restores focus to the trigger when the menu closes, on the same tick the box mounts and
+autofocuses, so the box blurred instantly — and blur commits, so an empty value cleared the format.
+It appeared and vanished faster than a person would trust their own eyes about. The component test
+caught it as a state trace: `null → "" → null`. Focus is deferred a tick now, and an untouched blur
+writes nothing at all, because blur is not always the designer's doing.
+
+## 2026-08-21 · The same trap, a third time
+
+Picking a date format did nothing on the canvas. The model was right, the published page was right,
+and the editor showed the old text — which is the most misleading combination available, because
+every test passed.
+
+The cause is one I had already written two ADRs about. `ComponentView` repaints text on exactly two
+signals: the initial render, and `change:content`. A format change writes a **new resolver** whose
+*resolved* value is byte-identical to the one already there — same date, different rendering — and
+Backbone fires nothing when a `set` does not change the value. Measured: `change:content` fired
+**zero** times.
+
+That is the third appearance of one shape, and it is worth naming because a fourth is likely:
+
+- the style scrub whose commit equalled its last partial, so the gesture left **no undo entry**;
+- the bound field whose live write had already put the value in the store, so the dirtiness check
+  concluded nothing was owed and **nothing persisted**;
+- and now a format change where the value is identical by construction, so **nothing repainted**.
+
+Every time, *the interesting state sits beside the value rather than in it* — the undo entry, the
+durability, the rendering. And every time it failed silently, with a plausible-looking screen. The
+fixes do not generalise into one mechanism, but the question does: **when this state changes and the
+value does not, what fires?**
+
+Here the answer was `__data_values`, where the watchers keep their resolvers. Two details of the fix
+were worth more thought than the diagnosis. It calls the view's own `updateContent` rather than a
+private helper, because that method already decides format-versus-raw — so *clearing* a format
+repaints back through the same path that applied it, and the two directions cannot drift. And it is
+gated on the component **having a binding**, not on having a *format*: the obvious guard repaints
+when a format is applied and stays silent when one is removed, which would have made *Show the
+stored value* inert in exactly the way the listener exists to fix. I wrote it the obvious way first
+and the test for the second direction caught it.
+
+Also worth recording: the four canvas tests written a few hours earlier all called `updateContent`
+by hand. Every one of them proved the *painting* and not one of them proved the canvas was ever
+**told** to paint. A test that invokes the thing it is testing cannot discover that nobody invokes
+it.

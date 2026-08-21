@@ -39,8 +39,18 @@ export const SampleRepeaterField: FC<{
   field: ContentFieldDef;
   /** Current stored value for this field, straight off the record. */
   value: unknown;
-  /** Writes the whole array — the record and the field's default, both. */
-  onChange: (rows: Record<string, unknown>[]) => void;
+  /**
+   * Writes the whole array — the record and, on a commit, the field's default.
+   *
+   * `mode` is threaded so a cell being typed into can paint the canvas without
+   * paying for the schema write ([ADR 0033]). Every **structural** change below —
+   * add, remove, reorder — commits, and deliberately: those are settled decisions
+   * with nothing to stream, and they immediately re-read the array from the record.
+   */
+  onChange: (
+    rows: Record<string, unknown>[],
+    mode?: { commit?: boolean },
+  ) => void;
 }> = ({ field, value, onChange }) => {
   const rows = normalizeRepeaterValue(field, value);
   const columns = field.fields ?? [];
@@ -130,8 +140,11 @@ export const SampleRepeaterField: FC<{
                   control={column.control}
                   schema={column as unknown as Record<string, unknown>}
                   value={row[column.name]}
-                  onChange={(next) =>
-                    onChange(rowsWithCell(rows, index, column.name, next))
+                  onChange={(next, mode) =>
+                    onChange(
+                      rowsWithCell(rows, index, column.name, next),
+                      mode,
+                    )
                   }
                 />
               </Field>

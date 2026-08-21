@@ -452,7 +452,32 @@ export function readContentFields(projectData: unknown): ContentFieldDef[] {
   const index = findContentSourceIndex(projectData as ProjectDataLike);
   if (index < 0) return [];
 
-  const schema = (projectData as ProjectDataLike).dataSources![index]!.schema;
+  return contentFieldsFromSchema(
+    (projectData as ProjectDataLike).dataSources![index]!.schema,
+  );
+}
+
+/**
+ * The same parse, from the schema object itself.
+ *
+ * ## ⚠️ Prefer this, or {@link editorContentFields}, in anything that runs on an
+ * editor event
+ *
+ * `readContentFields` is the render-path entry point and it is the *only* reason
+ * this split exists. Reaching it needs a whole `projectData`, and
+ * `editor.getProjectData()` serialises **every component and every style rule in
+ * the document** to hand back an object from which exactly one key is then read.
+ *
+ * Measured on a 1,288-component / 1,718-rule template: `getProjectData()` is
+ * **63 ms**, and reading the source's `schema` directly is **0.004 ms** — four
+ * orders of magnitude, and `getProjectData()` is ~100% of the former. Three live
+ * listeners used to take the slow path (`ContentFields/provider`,
+ * `ContentBinding/use-content-binding`, and the latter is mounted **once per
+ * rendered trait field**), so one keystroke in Sample mode cost 3–7 full project
+ * serialisations. That was the whole of the Sample-mode lag. See [ADR 0033] and
+ * `docs/RISKS.md {#getprojectdata-is-o-document}`.
+ */
+export function contentFieldsFromSchema(schema: unknown): ContentFieldDef[] {
   if (!isRecord(schema)) return [];
 
   const fields: ContentFieldDef[] = [];
@@ -496,6 +521,34 @@ export function readContentFields(projectData: unknown): ContentFieldDef[] {
     })
     .map(({ field }) => field);
 }
+
+/**
+ * Just enough of an editor to find the reserved source.
+ *
+ * Structural rather than `import type { Editor }` so this module — which is on the
+ * headless render path — keeps stating that it needs one collection lookup and
+ * nothing else. It also makes the function trivially callable from a test with a
+ * two-line stand-in.
+ */
+export type ContentSchemaHost = {
+  DataSources: {
+    get: (id: string) => { get: (key: string) => unknown } | undefined;
+  };
+};
+
+/**
+ * The designer's field definitions, read straight off the live data source.
+ *
+ * **This is what an editor-side listener should call.** It returns the same thing
+ * `readContentFields(editor.getProjectData())` does — `content-fields.test.ts`
+ * asserts that — for ~1/15,000th of the cost, because `commit()` writes the schema
+ * with `ds.set("schema", …)` and this reads that very attribute rather than a
+ * serialised copy of it. It is also *fresher*: no snapshot in between.
+ */
+export const editorContentFields = (
+  editor: ContentSchemaHost,
+): ContentFieldDef[] =>
+  contentFieldsFromSchema(editor.DataSources.get(CONTENT_DS_ID)?.get("schema"));
 
 /** Heading for fields the designer gave no `group`. */
 export const UNGROUPED_CONTENT_GROUP = "Details";

@@ -162,7 +162,35 @@ they win and the binding never shows.
 
 For an image, bind \`src\` the same way and omit any \`src\` attribute.
 
-### 4.3 A field \`name\` is an identifier, and permanent
+### 4.3 A bound date needs a format, or it publishes an ISO string
+
+A \`date\`/\`datetime\` field stores \`"2026-11-14"\` or \`"2026-11-14T09:00"\`, and a
+binding renders that **verbatim** unless you say otherwise. Add \`srgFormat\` to the
+resolver:
+
+\`\`\`json
+{
+  "tagName": "p", "type": "text", "editable": false,
+  "content": {
+    "type": "data-variable",
+    "path": "content.values.eventDate",
+    "defaultValue": "",
+    "srgFormat": { "kind": "date", "pattern": "dddd, D MMMM YYYY", "locale": "id" }
+  }
+}
+\`\`\`
+
+Patterns are dayjs-style: \`YYYY MMMM MMM MM M DD D dddd ddd HH mm ss A a\`, with
+\`[literal]\` for words that contain token letters (\`[pukul] HH.mm\`). \`locale\`
+defaults to \`id\`.
+
+**The format belongs on each binding, not on the field** — that is how one date
+renders as \`DD\` in a cover and \`dddd, D MMMM YYYY\` in a details line.
+
+⚠️ **Only on text.** Never put \`srgFormat\` on a bound **attribute**: those are
+parsed as machine values by block scripts, and formatting one breaks the block.
+
+### 4.4 A field \`name\` is an identifier, and permanent
 
 Must match \`/^[A-Za-z_][A-Za-z0-9_]*$/\`. No dots, no dashes, no spaces — resolution
 goes through a path lookup, so \`bride.name\` silently resolves to nothing. \`id\` and
@@ -198,7 +226,8 @@ ${controlRows}
 
 \`control: "select"\` additionally requires \`options: string[]\`. Optional on any
 field: \`group\` (a form section heading), \`placeholder\`, \`helpText\`, \`required\`,
-\`order\`.
+\`order\`. A \`date\`/\`datetime\` field should be bound with an \`srgFormat\` — see
+§4.3.
 
 Declare a field for anything a couple would change: names, dates, venue, times,
 photos. That form is how a non-technical customer edits their invitation, so a

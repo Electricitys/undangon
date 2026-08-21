@@ -8,11 +8,16 @@ import { renderProjectData } from "./render-project-data";
  *
  * ## Why this file exists
  *
- * The bind picker writes exactly two traits — `content` on a text node and `src` on
- * an image (`BindableTrait` in `ContentBinding/use-content-binding.ts`). Anything
- * else a block wants bound to a content field has to reach for an attribute, and
- * blocks do want that: a countdown needs a target datetime, and *Add to calendar*
- * needs one per repeat row. Neither is text and neither is an image.
+ * The bind picker writes three traits — `content` on a text node, `src` on an image
+ * and `href` on a link (`BindableTrait` in `ContentBinding/use-content-binding.ts`).
+ * Anything else a block wants bound to a content field has to reach for an
+ * attribute, and blocks do want that: a countdown needs a target datetime, and
+ * *Add to calendar* needs one per repeat row. None of those is text, an image or a
+ * link.
+ *
+ * ⚠️ `href` binds *through* this very channel — it is an attribute resolver, not a
+ * prop ([ADR 0032]) — so the rule below applies to it too, and `plugins/Link`'s
+ * conversion is careful never to put `class` into `attributes` for that reason.
  *
  * That channel works. It is also **silently destroyed by one adjacent property**,
  * and the failure is invisible in every way that matters — the HTML renders

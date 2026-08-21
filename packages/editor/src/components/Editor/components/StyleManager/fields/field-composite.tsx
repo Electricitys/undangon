@@ -9,6 +9,7 @@ import { ButtonGroup } from "@repo/ui/components/ui/button-group";
 import { Button } from "@repo/ui/components/ui/button";
 import { SquareDashedBottomIcon, SquareIcon } from "lucide-react";
 import { useDisclosure } from "@repo/editor/hooks/use-disclosure";
+import { joinComposite } from "../value-input";
 
 export default function FieldComposite({
   prop,
@@ -58,9 +59,19 @@ export default function FieldComposite({
       // Break the loop: If we are the ones actively pushing this change to GrapesJS, ignore the echo event.
       if (isSyncingOut.current) return;
 
+      /**
+       * ⚠️ Join only the parts that have something in them.
+       *
+       * `getValues` stringifies every child (`"" + prop.__getFullValue()`), so a
+       * fully cleared `margin` joined to `"   "` — three spaces, which is
+       * **truthy**, so the sync-out below wrote `margin: "   "` into the rule and
+       * `setStyle` kept it, because it only deletes a value that is exactly `''`.
+       *
+       * The `?? prop.getValue(...)` that used to follow was dead: `Array.join`
+       * never returns nullish.
+       */
       const currentValues = prop.getValues({ byName: true });
-      const firstValue = Object.values(currentValues).join(" ") as string;
-      const latestValue = firstValue ?? prop.getValue({ noDefault: true });
+      const latestValue = joinComposite(Object.values(currentValues));
       // Break the loop: Ensure the value actually changed before updating React state.
       if (latestValue !== lastKnownValue.current) {
         lastKnownValue.current = latestValue;

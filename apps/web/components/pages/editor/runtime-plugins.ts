@@ -4,6 +4,8 @@ import type { Plugin } from "@repo/editor/types/plugin";
 // it the barrel way breaks the build with "createContext in a Server Component".
 import { PluginVideoEmbed } from "@repo/editor/plugins/VideoEmbed";
 import { PluginColumns } from "@repo/editor/plugins/Columns";
+import { PluginLink } from "@repo/editor/plugins/Link";
+import { PluginValueFormat } from "@repo/editor/plugins/ValueFormat";
 import { PluginRepeat } from "@repo/editor/plugins/Repeat";
 import { PluginScrollSnap } from "@repo/editor/plugins/ScrollSnap";
 import { PluginLoadingScreen } from "@repo/editor/plugins/LoadingScreen";
@@ -28,6 +30,23 @@ import { PluginGiftBlock } from "@/components/pages/editor/plugins/gift-block";
  */
 export const UNDANGON_RUNTIME_PLUGINS: Plugin[] = [
   PluginFontPicker, // environments: editor, preview, production
+  /**
+   * Links, and it needs `production` for a **security** reason rather than a
+   * rendering one: it extends the core `link` type's `getAttrToHTML`, which is
+   * what `getHtml()` calls, and that is where an `href` is checked against an
+   * allowlist before a guest's browser sees it. An `href` can be bound to a
+   * content field a *customer* fills in, so `javascript:` has to be refused on
+   * the render path and not only in the editor. Editor-only would sanitise the
+   * canvas and publish the raw value — the worst possible split.
+   */
+  PluginLink, // environments: editor, preview, production
+  /**
+   * Formats a bound date, and it needs `production` for the same reason
+   * `PluginLink` does: the whole feature is what a *guest* reads. Editor-only
+   * would format the canvas and publish the raw `2026-11-14T09:00`, so a designer
+   * would watch it work and ship the bug. [ADR 0034].
+   */
+  PluginValueFormat, // environments: editor, preview, production
   // The layout primitive, not a feature block — but it must run at render time all
   // the same: its `init` reconciles cells against the `columns` prop, so a project
   // holding `{ type: "srg-comp-columns-1", columns: 3 }` would publish two cells

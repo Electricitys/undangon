@@ -3,17 +3,16 @@
 import type {
   Property,
   PropertyComposite,
-  PropertyNumber,
   PropertyRadio,
   PropertySelect,
   PropertySlider,
   PropertyStack,
 } from "grapesjs";
-import { Input } from "@repo/ui/components/ui/input";
 import { Button } from "@repo/ui/components/ui/button";
 import { PlusIcon, XIcon } from "lucide-react";
 import { cn } from "@repo/ui/lib/utils";
-import { HTMLProps, useEffect, useState } from "react";
+import { HTMLProps } from "react";
+import { useEditor } from "@grapesjs/react";
 
 // Components & Hooks
 import { BreakpointIndicator } from "./breakpoint/breakpoint-indicator";
@@ -21,7 +20,7 @@ import DataBindingButton from "./data-bind-button"; // Adjust path
 import { useStyleDataBinding } from "./data-bind-button/use-data-binding"; // Adjust path
 
 // Input Sub-components
-import FieldNumber from "./fields/field-number";
+import FieldValue from "./fields/field-value";
 import FieldRadio from "./fields/field-radio";
 import FieldSelect from "./fields/field-select";
 import FieldSlider from "./fields/field-slider";
@@ -50,27 +49,72 @@ export default function StylePropertyField({
   const canClear = prop.canClear();
   const canRef = prop.attributes["canRef"];
   const propertyName = prop.getName();
-  const propGetValue = () => prop.getValue({ noDefault: true });
+  const editor = useEditor();
 
   // 1. PLUG AND PLAY HOOK
   const { isDataBound, bindData, clearBinding } =
     useStyleDataBinding(propertyName);
 
-  // 2. STANDARD VALUE STATE
-  const [localValue, setLocalValue] = useState(propGetValue() || "");
+  /**
+   * ## The value, split into the two things it was conflated with
+   *
+   * GrapesJS puts an **inherited** value into the property as well as an own one:
+   * `StyleManager.__upProp` falls back to `parentStyles` when the current target
+   * has no declaration, and under mobile-first (`mediaCondition: "min-width"`)
+   * the base rule is a *parent* of the Laptop rule. So a single `getValue()` says
+   * "20px" whether that 20px was set here or on the phone.
+   *
+   * That conflation was the clear bug. Emptying the box removed the declaration,
+   * `__upProp` immediately refilled the property from the wider breakpoint, and
+   * the old `useEffect(…, [propGetValue()])` copied it straight back into the
+   * input — which reads exactly like "it went back to the last saved value".
+   *
+   * `hasValue({ noParent: true })` and `hasValueParent()` are the discriminator,
+   * and `index.tsx` already uses the same pair to draw the sector dots. Now the
+   * input agrees with the dot and with the `BreakpointIndicator` beside it.
+   *
+   * **Derived on render, not stored.** There is no `useState` and no sync effect
+   * any more: a `Property` is a live Backbone model and this component already
+   * re-renders on every `style:custom`, so reading it is both simpler and always
+   * right. The only local state is the *draft* inside the field being typed into,
+   * which is what a sync must never overwrite.
+   */
+  const fullValue = String(prop.getFullValue() ?? "");
+  const ownValue = prop.hasValue({ noParent: true }) ? fullValue : "";
+  const inheritedValue = prop.hasValueParent() ? fullValue : "";
+  /** What the older, write-on-change fields show: whatever is in effect. */
+  const effectiveValue = ownValue || inheritedValue;
 
-  // Keep raw input text in sync with standard CSS changes
-  useEffect(() => {
-    setLocalValue(propGetValue() || "");
-  }, [propGetValue()]);
+  /**
+   * The escape hatch for values the property cannot hold — `calc()`, `var()`, an
+   * unknown unit, a keyword this property does not list. Handed to the field
+   * rather than done inside it, because it needs the editor and every
+   * `useEditor` variant throws outside `EditorInstanceProvider`.
+   *
+   * `addStyle` targets the current media the same way the rest of the panel does;
+   * the trigger is what tells the breakpoint snapshot and the sibling fields to
+   * re-read, since the property model does not know about this value. Mirrors
+   * `breakpoint/breakpoint-indicator.tsx`'s *copy here*.
+   */
+  const writeRaw = (val: string) => {
+    const selected = editor.getSelected();
+    if (!selected) return;
+    const style = { [propertyName]: val };
+    selected.addStyle(style);
+    editor.trigger(`component:styleUpdate:${propertyName}`, selected, { style });
+  };
 
   const handleChange = (val: string) => {
-    setLocalValue(val);
     if (val === "") {
-      prop.setValue("");
-    } else {
-      prop.upValue(val);
+      // `clear()`, never `setValue("")`. `setValue` is `@private`, skips `_up`,
+      // and on a composite leaves the children intact — after which
+      // `__getFullValue` *derives* the old shorthand back from them and writes it
+      // straight to the rule. `clear()` is also the only call that resets a
+      // stack's layers.
+      prop.clear();
+      return;
     }
+    prop.upValue(val);
   };
 
   const handleClear = () => {
@@ -80,12 +124,15 @@ export default function StylePropertyField({
 
   const sharedProps = {
     prop,
-    value: localValue,
-    localValue,
+    value: effectiveValue,
+    localValue: effectiveValue,
     defValue,
-    valueWithDef: localValue || defValue,
+    valueWithDef: effectiveValue || defValue,
     onChange: handleChange,
     handleChange,
+    ownValue,
+    inheritedValue,
+    onRaw: writeRaw,
   };
 
   const renderField = () => {
@@ -103,7 +150,7 @@ export default function StylePropertyField({
 
     switch (type) {
       case "number":
-        return <FieldNumber {...sharedProps} prop={prop as PropertyNumber} />;
+        return <FieldValue {...sharedProps} prop={prop} />;
       case "radio":
         return <FieldRadio {...sharedProps} prop={prop as PropertyRadio} />;
       case "select":
@@ -120,15 +167,15 @@ export default function StylePropertyField({
         );
       case "stack":
         return <FieldStack {...sharedProps} prop={prop as PropertyStack} />;
+      /**
+       * Everything GrapesJS has no definition for — `z-index` and `rotate` today,
+       * which are exactly the two a designer reaches for after free positioning.
+       * `PropertyFactory` falls back to `{ property: prop }`, so their type is
+       * `''`. With the value as free text there is nothing left for a separate
+       * plain-text branch to do differently.
+       */
       default:
-        return (
-          <Input
-            value={localValue}
-            placeholder={localValue || defValue}
-            onChange={(e) => handleChange(e.target.value)}
-            className="h-8"
-          />
-        );
+        return <FieldValue {...sharedProps} prop={prop} />;
     }
   };
 

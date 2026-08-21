@@ -240,4 +240,46 @@ test.describe("Designer mode", () => {
     expect(rules).toMatch(/top:\s*[\d.]+%/);
     expect(rules).not.toMatch(/width:\s*[\d.]+px/);
   });
+
+  /**
+   * ⚠️ The unit-respecting half ([ADR 0030]).
+   *
+   * The seeded default is still `%` — the test above pins that. What changes is
+   * that an element the designer authored in **px** keeps px across a drag rather
+   * than being converted to a percentage of its frame.
+   *
+   * `#e2e-px` arrives from the fixture already `position: absolute; left: 40px`,
+   * so it needs no *Free position* first: it is already free, and the unit under
+   * test is the one in its saved rule.
+   *
+   * Asserted through `rulesFor` — the canvas stylesheet — because computed style
+   * resolves `%` and `px` to the same used pixels and cannot tell them apart.
+   */
+  test("keeps px across a drag when the designer authored px", async ({
+    page,
+  }) => {
+    await openTemplate(page);
+    await designerToggle(page).click();
+
+    // Already free, so selecting it is the whole preparation.
+    await canvas(page).locator("#e2e-px").click();
+
+    const before = await boxOf(page, "#e2e-px");
+    expect(before.position).toBe("absolute");
+    expect(await rulesFor(page, "e2e-px")).toMatch(/left:\s*40px/);
+
+    const box = (await canvas(page).locator("#e2e-px").boundingBox())!;
+    const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 50, from.y + 40, { steps: 10 });
+    await page.mouse.up();
+
+    const after = await boxOf(page, "#e2e-px");
+    expect(after.left).toBeGreaterThan(before.left);
+
+    const rules = await rulesFor(page, "e2e-px");
+    expect(rules).toMatch(/left:\s*[\d.]+px/);
+    expect(rules).not.toMatch(/left:\s*[\d.]+%/);
+  });
 });

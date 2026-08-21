@@ -204,11 +204,59 @@ export const pxToPercent = (px: number, basis: number): string => {
   return `${Math.round((px / basis) * 10000) / 100}%`;
 };
 
-/** A number out of a `"12px"`-shaped declaration, or `null`. */
-export const parsePx = (value: unknown): number | null => {
-  if (typeof value !== "string" || !/px\s*$/.test(value)) return null;
-  const parsed = parseFloat(value);
-  return Number.isFinite(parsed) ? parsed : null;
+/** The units a drag can preserve, because their basis is unambiguous. */
+export type DragUnit = "px" | "%";
+
+/**
+ * A length as a number and its unit, or `null`.
+ *
+ * Replaces the old `parsePx`, which only ever answered about `px` and had no
+ * callers. Conventions from `SelectionHandle/rotation.ts`'s `parseRotate`: total
+ * function, never `NaN`, and only the shapes a declaration can actually hold —
+ * `calc()`, `var()` and keywords are `null` rather than a guess, because a drag
+ * that "kept the unit" of `calc(100% - 2rem)` would be inventing one.
+ *
+ * A bare `0` parses with an empty unit, which is legal CSS and means the caller
+ * has no unit to preserve.
+ */
+export const parseLength = (
+  value: unknown,
+): { value: number; unit: string } | null => {
+  if (typeof value !== "string") return null;
+  const match = /^\s*([+-]?(?:\d+\.?\d*|\.\d+))\s*([a-z%]*)\s*$/i.exec(value);
+  if (!match) return null;
+  const parsed = parseFloat(match[1]!);
+  return Number.isFinite(parsed)
+    ? { value: parsed, unit: match[2] ?? "" }
+    : null;
+};
+
+/**
+ * Which unit a drag should write on an axis, given every `#id` declaration that
+ * applies — narrowest first, the shape `getDeviceMedias` produces.
+ *
+ * **Only `px` wins; everything else falls back to `%`.** That is not laziness:
+ * `%` is the seeded default ([ADR 0027]) and the only other unit whose basis the
+ * drag actually measures. `rem` or `vh` would need a basis this code does not
+ * have, and silently converting them to px would lose the authoring intent — so
+ * an element authored in `rem` keeps `%` and the designer can type the value they
+ * want. Recorded in [ADR 0030].
+ *
+ * The last declaration wins, which is the mobile-first cascade: a tablet rule
+ * overrides the base one.
+ */
+export const dragUnitFor = (
+  specified: Record<string, unknown>[],
+  key: "left" | "top" | "right" | "bottom",
+): DragUnit => {
+  let unit: DragUnit = "%";
+
+  for (const style of specified) {
+    const parsed = parseLength(style?.[key]);
+    if (parsed) unit = parsed.unit === "px" ? "px" : "%";
+  }
+
+  return unit;
 };
 
 /**
@@ -296,14 +344,26 @@ export const dropStyleFor = (args: {
   partial: boolean;
   clearAnchorX: boolean;
   clearAnchorY: boolean;
+  /**
+   * The unit to write on each axis, from {@link dragUnitFor}.
+   *
+   * Defaults to `%` so a fresh drop still seeds percentages — ADR 0027's
+   * reasoning is unchanged, and px is opt-in per element per side.
+   */
+  unitX?: DragUnit;
+  unitY?: DragUnit;
 }): Record<string, string> => {
   const style: Record<string, string> = {};
 
-  const left = pxToPercent(args.left, args.frameWidth);
-  const top = pxToPercent(args.top, args.frameHeight);
+  /**
+   * px is exact and needs no basis; `%` needs the frame, and an unmeasurable
+   * frame falls back to px rather than writing `Infinity%`.
+   */
+  const emit = (px: number, basis: number, unit: DragUnit) =>
+    (unit === "%" ? pxToPercent(px, basis) : "") || `${Math.round(px)}px`;
 
-  style.left = left || `${Math.round(args.left)}px`;
-  style.top = top || `${Math.round(args.top)}px`;
+  style.left = emit(args.left, args.frameWidth, args.unitX ?? "%");
+  style.top = emit(args.top, args.frameHeight, args.unitY ?? "%");
 
   if (!args.partial) {
     if (args.clearAnchorX) style.right = "auto";

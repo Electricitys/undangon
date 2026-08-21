@@ -17,6 +17,7 @@ import {
   TextareaControl,
   UrlControl,
 } from "./controls";
+import { commitOnFor } from "./commit-cadence";
 import { recordBound } from "./record-bound";
 import { RepeaterField } from "./repeater-field";
 
@@ -44,16 +45,28 @@ export const FieldRegistry: Record<
   ContentFieldControl,
   FC<DataRecordFieldBaseType>
 > = {
-  text: recordBound(TextControl),
-  textarea: recordBound(TextareaControl),
-  url: recordBound(UrlControl),
-  number: recordBound(NumberControl, { empty: "" }),
-  image: recordBound(ImageControl),
-  color: recordBound(ColorControl),
-  boolean: recordBound(BooleanControl, { empty: false, debounceMs: 0 }),
-  date: recordBound(DateControl),
-  datetime: recordBound(DateTimeControl),
-  select: recordBound(SelectControl),
+  // `commitOn` decides the write cadence and comes from `commit-cadence.ts` rather
+  // than being spelled out per row — Sample mode's repeater cells need the same
+  // classification and cannot use `recordBound` at all, so two hand-written lists
+  // would be two lists that drift. The argument for each control lives there.
+  text: recordBound(TextControl, { commitOn: commitOnFor("text") }),
+  textarea: recordBound(TextareaControl, { commitOn: commitOnFor("textarea") }),
+  url: recordBound(UrlControl, { commitOn: commitOnFor("url") }),
+  number: recordBound(NumberControl, {
+    empty: "",
+    commitOn: commitOnFor("number"),
+  }),
+  image: recordBound(ImageControl, { commitOn: commitOnFor("image") }),
+  color: recordBound(ColorControl, { commitOn: commitOnFor("color") }),
+  boolean: recordBound(BooleanControl, {
+    empty: false,
+    commitOn: commitOnFor("boolean"),
+  }),
+  date: recordBound(DateControl, { commitOn: commitOnFor("date") }),
+  datetime: recordBound(DateTimeControl, {
+    commitOn: commitOnFor("datetime"),
+  }),
+  select: recordBound(SelectControl, { commitOn: commitOnFor("select") }),
   // The one entry that is not a bound control: an array has no single input, and
   // rows are edited in the Content Fields panel. See `repeater-field.tsx`.
   repeater: RepeaterField,
