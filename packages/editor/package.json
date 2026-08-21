@@ -24,6 +24,7 @@
       "./src/components/*.tsx",
       "./src/components/*.ts"
     ],
+    "./components/Editor/strip-affordances": "./src/components/Editor/strip-affordances.ts",
     "./data-sources/*": [
       "./src/data-sources/*.ts",
       "./src/data-sources/*.tsx"

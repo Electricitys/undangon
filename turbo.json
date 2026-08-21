@@ -31,6 +31,13 @@
       "cache": false,
       "persistent": true
     },
+    // The unit suites: `@repo/editor` and `@repo/font-preview-gen`. Deliberately
+    // separate from `test:int` and `test:e2e`, which need a live Postgres and a
+    // running server respectively — see the root `test` script for why that split
+    // is what makes this one worth having.
+    "test": {
+      "dependsOn": ["^test"]
+    },
     "test:int": {
       "cache": false
     },

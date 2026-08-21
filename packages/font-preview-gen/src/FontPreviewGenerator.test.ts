@@ -63,6 +63,38 @@ describe("FontPreviewGenerator", () => {
         "Both 'input' and 'text' are required.",
       );
     });
+
+    /**
+     * The other direction, and the reason the guard is `!input` rather than
+     * anything cleverer.
+     *
+     * These two tests failed for months — `generate` had no validation at all and
+     * died inside `downloadUrlToTemp` with
+     * `Cannot read properties of undefined (reading 'ok')` — and nobody saw it,
+     * because no root command ran this package's tests. A guard added under that
+     * pressure is exactly the kind that over-rejects, so both accepted shapes are
+     * pinned here.
+     */
+    it("should accept a Buffer input, which is falsy-adjacent but valid", async () => {
+      // An empty Buffer is still an object, so `!input` must not catch it. With
+      // `canvas` mocked in this suite it goes all the way through, which is the
+      // clearest possible statement that the guard let it past.
+      await expect(fontGen.generate(Buffer.alloc(0), "Hello")).resolves.toBeInstanceOf(
+        Buffer,
+      );
+    });
+
+    it("should accept whitespace-only text, which is a real request", async () => {
+      // A preview of a single space is a legitimate thing to ask for; the guard
+      // rejects *absent* text, not blank text.
+      await expect(fontGen.generate(Buffer.alloc(0), " ")).resolves.toBeInstanceOf(
+        Buffer,
+      );
+      // Still refused when it is the input that is missing.
+      await expect(fontGen.generate("", " ")).rejects.toThrow(
+        "Both 'input' and 'text' are required.",
+      );
+    });
   });
 
   describe("Input Resolvers", () => {

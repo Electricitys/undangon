@@ -6,9 +6,13 @@ import { useCallback, useEffect, useRef } from "react";
  * `LIVE_WRITE_MS` is deliberately short — it is the canvas following your typing,
  * and after [ADR 0033] it is cheap. `COMMIT_IDLE_MS` is deliberately *long*: it is
  * the safety net for a value that arrives as a stream from something that never
- * blurs (dragging the hue slider in `ColorControl`, the asset dialog in
- * `ImageControl`, a repeater cell whose row is removed before it loses focus), and
- * it must never fire *between* two keystrokes. Inter-key intervals are well under
+ * blurs — dragging the hue slider in `ColorControl`, the asset dialog in
+ * `ImageControl` — and it must never fire *between* two keystrokes.
+ *
+ * ⚠️ This note used to list "a repeater cell whose row is removed before it loses
+ * focus" as a case the idle timer protects. It was the one case cancelling on
+ * unmount guaranteed it could **not** — unmount now flushes instead (see below),
+ * and repeater cells no longer debounce at all (`sample-control.tsx`). Inter-key intervals are well under
  * 300 ms even at 40 wpm, so 1200 ms only elapses when someone has genuinely
  * stopped.
  */
@@ -64,6 +68,11 @@ export function useWriteCadence<T>({
 }: WriteCadenceOptions<T>) {
   const live = useRef<ReturnType<typeof setTimeout> | null>(null);
   const idle = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /**
+   * The value a scheduled-but-unfired commit still owes, so unmount can flush it.
+   * `null` means nothing is owed.
+   */
+  const owed = useRef<{ value: T } | null>(null);
 
   const handlers = useRef({ onLive, onCommit });
   handlers.current = { onLive, onCommit };
@@ -73,11 +82,38 @@ export function useWriteCadence<T>({
     if (idle.current) clearTimeout(idle.current);
     live.current = null;
     idle.current = null;
+    owed.current = null;
   }, []);
 
-  // A component that unmounts mid-gesture — a repeater row being deleted, the
-  // panel being switched — must not fire a write into a record that has moved on.
-  useEffect(() => cancel, [cancel]);
+  /**
+   * ⚠️ **Unmount flushes; it does not cancel.**
+   *
+   * This used to `cancel`, with a comment saying a component unmounting
+   * mid-gesture "must not fire a write into a record that has moved on". That
+   * reasoning was wrong in the direction that loses work, and it contradicted the
+   * note above on `COMMIT_IDLE_MS`, which named *"a repeater cell whose row is
+   * removed before it loses focus"* as the case the idle timer exists to protect —
+   * the one case cancelling on unmount guarantees it cannot.
+   *
+   * The record cannot "move on" underneath it: `onCommit` is the caller's closure
+   * over the record and field it was created for, so a flush writes where it
+   * always meant to. And the alternative is strictly worse — a designer's typed
+   * value discarded because they switched panels, with nothing on screen to say so.
+   *
+   * Deliberately **not** in the `[cancel]` cleanup: this reads a ref at teardown,
+   * so it must be its own effect with an empty dep list or a re-arm would flush
+   * mid-gesture.
+   */
+  useEffect(
+    () => () => {
+      if (live.current) clearTimeout(live.current);
+      if (idle.current) clearTimeout(idle.current);
+      const pending = owed.current;
+      owed.current = null;
+      if (pending) handlers.current.onCommit(pending.value);
+    },
+    [],
+  );
 
   /**
    * Flush now, cancelling both timers.
@@ -95,6 +131,9 @@ export function useWriteCadence<T>({
     [cancel],
   );
 
+  /** What a scheduled commit would write, for a caller that needs to know. */
+  const owes = useCallback(() => owed.current !== null, []);
+
   const schedule = useCallback(
     (value: T) => {
       cancel();
@@ -104,16 +143,19 @@ export function useWriteCadence<T>({
         return;
       }
 
+      owed.current = { value };
+
       live.current = setTimeout(() => {
         handlers.current.onLive(value);
       }, LIVE_WRITE_MS);
 
       idle.current = setTimeout(() => {
+        owed.current = null;
         handlers.current.onCommit(value);
       }, COMMIT_IDLE_MS);
     },
     [cancel, immediate],
   );
 
-  return { schedule, commit, cancel };
+  return { schedule, commit, cancel, owes };
 }

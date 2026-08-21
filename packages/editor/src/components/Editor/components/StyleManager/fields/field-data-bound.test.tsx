@@ -68,6 +68,19 @@ describe("a bound trait's row", () => {
     expect(screen.queryByTitle(/Showing/)).toBeNull();
   });
 
+  it("offers no format for a binding that cannot hold one", () => {
+    /**
+     * ⚠️ `setFormat` refuses any trait but `content`, and the caller used to pass
+     * it unconditionally — so binding an image's `src` to a date field drew a full
+     * picker, previews and all, whose every click was silently inert. The gate is
+     * now `isFormattable ? setFormat : undefined` at the call site, which is what
+     * this asserts from the component's side.
+     */
+    setup({ control: "datetime", onFormatChange: undefined });
+
+    expect(screen.queryByTitle(/Showing/)).toBeNull();
+  });
+
   it("offers no format when nothing can receive one", () => {
     // `setFormat` refuses anything but a `content` binding, so the trait manager
     // passes no handler — the control must not appear rather than appear inert.

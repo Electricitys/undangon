@@ -39,8 +39,16 @@ export type RecordWriteOptions = {
  * of what those panels then do. Firing it per keystroke was the Sample-mode lag
  * ([ADR 0033]).
  *
- * Hence `notify`. A live keystroke writes with `notify: false` — canvas follows,
- * panels stay asleep — and the commit on blur writes with the default `true`.
+ * Hence `notify`. A live keystroke writes with `notify: false` and the commit on
+ * blur writes with the default `true`.
+ *
+ * ⚠️ **`notify: false` does not put every panel to sleep**, and an earlier version
+ * of this note claimed it did. `sample-content.tsx` subscribes to the *record's*
+ * own `change`, which Backbone fires either way, so the Sample form still
+ * re-renders on each live write. What `notify: false` actually skips is the
+ * collection-wide `data` event and therefore `editorContentFields`,
+ * `syncRepeatBlocks` and the provider's field diff — which is where the cost was
+ * ([ADR 0033]), but it is a narrower claim than "panels stay asleep".
  */
 export const updateDataRecord = (
   record: DataRecord,

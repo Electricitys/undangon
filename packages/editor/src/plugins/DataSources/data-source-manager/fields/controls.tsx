@@ -215,8 +215,18 @@ export const SelectControl: FC<ValueControlProps<string>> = ({
   }
 
   return (
+    /**
+     * ⚠️ `onBlur` on the trigger, because the focus props have nowhere else to go.
+     *
+     * A Radix `Select` renders no text input, so the `...focus` spread the
+     * fallback `<Input>` above receives had no home here — and `commitOnFor`
+     * classes `select` as `"blur"`. So a dropdown pick relied *entirely* on the
+     * 1200 ms idle timer, and picking an option then immediately switching panels
+     * lost the stored default. Wiring the trigger's blur gives it the same commit
+     * point every other typed control has.
+     */
     <Select value={value} onValueChange={(v) => onChange(v)}>
-      <SelectTrigger className="w-full">
+      <SelectTrigger className="w-full" {...focus}>
         <SelectValue placeholder="Choose…" />
       </SelectTrigger>
       <SelectContent>

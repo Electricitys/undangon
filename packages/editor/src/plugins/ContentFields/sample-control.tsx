@@ -1,6 +1,6 @@
 "use client";
 
-import { FC, useCallback, useEffect, useRef, useState } from "react";
+import { FC, useCallback } from "react";
 import { ContentFieldControl } from "../../content-fields";
 import {
   BooleanControl,
@@ -15,8 +15,6 @@ import {
   UrlControl,
   type ValueControlProps,
 } from "../DataSources/data-source-manager/fields/controls";
-import { commitOnFor } from "../DataSources/data-source-manager/fields/commit-cadence";
-import { useWriteCadence } from "../DataSources/data-source-manager/fields/use-write-cadence";
 
 /**
  * One widget, chosen by control, driven by a plain value.
@@ -44,8 +42,16 @@ const CONTROLS: Record<
   date: DateControl as never,
   datetime: DateTimeControl as never,
   select: SelectControl as never,
-  // A repeater cannot be a column — one level of nesting only — so there is
-  // nothing to render and no sensible fallback.
+  /**
+   * A repeater cannot be a column — one level of nesting only.
+   *
+   * ⚠️ The lookup below **does** fall back to `TextControl` for an unknown
+   * control, so a legacy `repeater` column would get a text input and `coerce`
+   * would hand it `""` — typing a string over a column declared as an array. The
+   * guard is in `readSubFields`, which drops nested repeaters on read, so this
+   * entry is unreachable in practice. Stated because the previous note claimed
+   * there was "no sensible fallback" while one was three lines away.
+   */
   repeater: undefined,
 };
 
@@ -54,79 +60,53 @@ export const SampleControl: FC<{
   schema?: Record<string, unknown>;
   value: unknown;
   /**
-   * `commit: false` — a keystroke: paint the canvas, persist nothing.
-   * `commit: true` — the value has settled.
+   * Writes the whole row array. Always a **commit** — see below.
    *
-   * The parent writes the **whole row array** either way, which is why this
-   * matters more here than for a scalar field: every keystroke used to rewrite the
-   * array *and* the schema, synchronously, with no debounce at all. It was the
-   * worst offender in the Sample panel. [ADR 0033].
+   * The `mode` argument is still threaded so the signature matches
+   * `setSampleValue`'s and a future caller can opt into the live channel, but
+   * every write from here is durable.
    */
   onChange: (next: unknown, mode?: { commit?: boolean }) => void;
 }> = ({ control, schema, value, onChange }) => {
   const Control = CONTROLS[control] ?? (TextControl as never);
-  // The same classification `FieldRegistry` uses, from the same place.
-  const immediate = commitOnFor(control) === "change";
-
-  const typed = coerce(control, value);
 
   /**
-   * A local draft, for the same reason `StyleManager/fields/field-value.tsx` keeps
-   * one: with the write debounced, the input has to show what was typed rather
-   * than what is stored, or every character would appear and then vanish.
+   * ## ⚠️ A cell commits on every change, and keeps no draft
    *
-   * `null` means "not editing" — the stored value shows through. That distinction
-   * is what lets an undo, or a row reorder, reach a cell nobody is typing in.
+   * It briefly had both — a local draft and the live/commit cadence
+   * `useRecordField` uses. That was wrong twice over, and the reason is worth
+   * keeping because the same reasoning will come up again.
+   *
+   * **The cost it was avoiding no longer exists.** The draft was added when one
+   * keystroke in the Sample panel cost 259 ms, and [ADR 0033] found *all* of that
+   * in listeners calling `editor.getProjectData()`. With those gone, a cell's
+   * durable write measures ~0.03 ms — and it costs **nothing** in undo, because
+   * data-source writes are not on the undo stack at all (measured: five commits,
+   * stack unchanged at 2). So the debounce was buying a saving that had already
+   * been made elsewhere.
+   *
+   * **And it bought two bugs.** A cell is identified by *(row index, column)* —
+   * rows have no stable id — so a pending write and a structural change to the
+   * array are conflicting edits with no correct resolution. Reorder a row while a
+   * colour slider was mid-drag (a picker never blurs, so nothing flushed) and the
+   * queued value landed on the row that had moved into that index, destroying its
+   * neighbour. Removing the row instead lost the edit entirely, because the
+   * cadence hook cancels on unmount. Both were silent.
+   *
+   * Committing immediately removes the overlap by construction rather than
+   * racing it. The two-channel split stays where it earns its keep: a *scalar*
+   * record field, which writes one key rather than rewriting an array.
    */
-  const [draft, setDraft] = useState<unknown>(null);
-  const dirty = useRef(false);
-
-  const { schedule, commit, cancel } = useWriteCadence<unknown>({
-    immediate,
-    onLive: (next) => onChange(next, { commit: false }),
-    onCommit: (next) => {
-      dirty.current = false;
-      setDraft(null);
-      onChange(next, { commit: true });
-    },
-  });
-
-  // A cell that is not being edited follows the store. Guarded on `dirty` rather
-  // than on a value comparison, because a live write makes the store agree with
-  // the draft while the durable write is still owed — see `use-write-cadence.ts`.
-  useEffect(() => {
-    if (!dirty.current) setDraft(null);
-  }, [value]);
-
   const handleChange = useCallback(
-    (next: unknown) => {
-      if (immediate) {
-        cancel();
-        dirty.current = false;
-        setDraft(null);
-        onChange(next, { commit: true });
-        return;
-      }
-      dirty.current = true;
-      setDraft(next);
-      schedule(next);
-    },
-    [immediate, cancel, onChange, schedule],
+    (next: unknown) => onChange(next, { commit: true }),
+    [onChange],
   );
-
-  const flush = useCallback(() => {
-    if (dirty.current) commit(draft);
-  }, [commit, draft]);
 
   return (
     <Control
-      value={(draft === null ? typed : draft) as never}
+      value={coerce(control, value) as never}
       onChange={handleChange as never}
       schema={schema}
-      onBlur={flush}
-      onKeyDown={(event) => {
-        if (event.key === "Enter") flush();
-      }}
     />
   );
 };

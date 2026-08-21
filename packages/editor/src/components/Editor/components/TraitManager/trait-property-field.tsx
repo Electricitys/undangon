@@ -87,6 +87,7 @@ export default function TraitPropertyField({
     clear,
     setFormat,
     previewValue,
+    isFormattable,
   } = useContentBinding(trait.getName());
   const showBindButton = Boolean(canRef) && isBindable;
 
@@ -176,12 +177,13 @@ export default function TraitPropertyField({
       <FieldDataBound
         path={bound.path}
         onClear={clear}
-        // The format row appears only for a date binding, and only on `content` —
-        // `setFormat` refuses anything else, which is what keeps a format off a
-        // value a block's script parses. [ADR 0034].
+        // The format row appears only for a date binding, and only on `content`.
+        // ⚠️ Both halves are needed: `setFormat` refuses a non-`content` trait, so
+        // passing it unconditionally drew a live-looking picker on an image's
+        // `src` whose every click did nothing. [ADR 0034].
         control={bound.control}
         format={bound.format}
-        onFormatChange={setFormat}
+        onFormatChange={isFormattable ? setFormat : undefined}
         previewValue={previewValue}
       />
     );

@@ -60,6 +60,26 @@ export class FontPreviewGenerator {
     text: string,
     overrideConfig?: FontPreviewConfig,
   ): Promise<Buffer> {
+    /**
+     * ⚠️ **Validate before resolving, or a missing argument dies deep in a fetch.**
+     *
+     * Without this, `generate("", "Hello")` falls through `resolveFont` — empty
+     * string is not a Buffer, not an object, not `http`, not an existing path — to
+     * the font-family branch, and surfaces as
+     * `Cannot read properties of undefined (reading 'ok')` from
+     * `downloadUrlToTemp`. A caller sees a network-shaped error for what is an
+     * argument mistake, and the two failures are debugged in completely different
+     * places.
+     *
+     * `!input` catches `""`/`null`/`undefined` while leaving a `Buffer` or a
+     * Fontsource config object truthy. `!text` matches the contract the tests
+     * assert; a whitespace-only `text` stays legal, because a preview of `" "` is a
+     * real request and not this function's business to second-guess.
+     */
+    if (!input || !text) {
+      throw new Error("Both 'input' and 'text' are required.");
+    }
+
     const config = { ...this.config, ...overrideConfig };
     const { fontPath, isTempFile } = await this.resolveFont(input);
 

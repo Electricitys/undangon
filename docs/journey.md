@@ -2009,3 +2009,68 @@ Also worth recording: the four canvas tests written a few hours earlier all call
 by hand. Every one of them proved the *painting* and not one of them proved the canvas was ever
 **told** to paint. A test that invokes the thing it is testing cannot discover that nobody invokes
 it.
+
+## 2026-08-21 · An audit, and the bug I had shipped that morning
+
+A cleanup pass before starting anything new. The most useful thing it produced was not the list of
+bugs — it was the reason bugs survive here: **nothing runs the tests.** No CI, no root `test` script,
+and no `test` task in `turbo.json`. So `@repo/font-preview-gen` had been shipping two failing tests,
+and the only way to have known was to type a filter nobody had reason to type.
+
+Those two failures were a real regression, not a stale expectation: `generate()` had lost its
+argument validation, so a missing `input` died as
+`Cannot read properties of undefined (reading 'ok')` deep inside a `fetch`. An argument mistake
+wearing a network error's clothes, debugged in entirely the wrong place.
+
+**Verifying before fixing turned out to be the highest-value part of the pass.** Three entries in
+`RISKS.md` would have sent me to fix code that was already fixed — the orphan-`#id`-rule sweep *is*
+`withoutCollectionArtifacts`, on the save path, tested; both O(document) listeners had already been
+converted; and `@repo/ui`'s type error had been fixed by me, days earlier, and forgotten. One entry
+was worse than stale: a file filed under *dead scaffolding* was live code with a production bug in
+it. `font-picker/item.tsx` built every preview URL from `http://localhost:3003`, so **every font
+thumbnail in the picker 404'd on any deploy**, or was blocked as mixed content over HTTPS. The
+variable that should have been there had existed all along and was imported by nothing. A file that
+looks like a leftover is worth a grep before it is worth a verdict.
+
+**And the adversarial review of my own week found seven defects, one of which was serious.** Adding
+`contentFields`/`repeats` to `readBound`'s dependencies — for the date-format picker, the day before
+— made `use-content-binding` an **unbounded render loop**: the subscribing effect depends on that
+callback, and its own `sync()` sets both states to a *fresh array* every call. `TraitPropertyField`
+calls the hook once per trait row, so selecting anything started three to seven copies. I verified it
+rather than reasoning about it: the test hung at 90 seconds and again at 120, against an identical
+harness without the hook that passes in one. The fix — pass the values in rather than close over them
+— also cured a quieter fault it had been masking, where the picker read the *previous* pass's fields
+and so had no `control` at all on the first sync.
+
+Two more were silent data loss, and both came from giving a repeater cell the debounced write a
+scalar field uses. A cell is identified by *(row index, column)* — rows have no stable id — so a
+queued write and a structural change to the array are conflicting edits with **no correct
+resolution**: reorder a row mid-drag on a colour slider (a picker never blurs, so nothing flushed)
+and the queued value landed on whatever row had moved into that index. Removing the row instead lost
+the edit outright, because the cadence hook cancelled on unmount — the one case its own docblock
+named as the reason the idle timer exists.
+
+The fix was to delete the mechanism rather than race it, and the justification was a measurement: the
+draft had been added when a keystroke cost 259 ms, and [ADR 0033] found *all* of that in
+`getProjectData()`. A cell's durable write now measures ~0.03 ms and costs **nothing** in undo —
+data-source writes are not on the undo stack at all, which I checked rather than assumed. So the
+debounce was buying a saving already made elsewhere, and paying for it with two bugs.
+
+Also fixed: dirtiness in `useRecordField` was measured against the last *committed* value alone, so
+typing a character and deleting it left the input, the record and the stored default all disagreeing
+with nothing committing on blur — it needs both refs, because the two failures are mirror images.
+`safeHref` let `/\evil.example` through, which browsers resolve off-site, and refused
+`rsvp?time=10:00`, which they do not. And *Turn into link* reused "may not nest inside an `<a>`" to
+decide "should **become** an `<a>`", so it rebuilt a `video` as an anchor and threw the video away,
+under a menu label saying it had turned it into a link.
+
+Ten of my own ⚠️ comments claimed guarantees the code did not provide, and I treated those as
+defects rather than tidying. One contradicted itself two sentences later: *"Indonesian connecting
+words need no escaping — only the letters that happen to be tokens do."* `a` is a token, so `pada`
+renders `pamdam`.
+
+The gate is the durable part of all this. `pnpm test` now runs both unit suites — 1,230 tests, no
+infrastructure — with the integration suite kept behind `pnpm test:int`, because a `test` that needs
+Postgres running is a `test` nobody types. Excluding two vendored minified bundles and Payload's
+generated files from lint took the repo from 1,334 warnings to 273 without touching a line of
+first-party code; a count that is 90% noise is a count nobody reads.

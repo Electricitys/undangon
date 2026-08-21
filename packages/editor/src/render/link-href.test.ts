@@ -127,6 +127,20 @@ describe("a published link", () => {
     );
   });
 
+  it("adds to an authored rel instead of replacing it", () => {
+    // `rel` is a space-separated token list; assigning over it threw away a
+    // designer's or an import's `nofollow`.
+    const html = render({
+      href: "https://maps.example/venue",
+      target: "_blank",
+      rel: "nofollow",
+    });
+
+    expect(html).toContain("nofollow");
+    expect(html).toContain("noopener");
+    expect(html).toContain("noreferrer");
+  });
+
   it("hardens a new-tab link", () => {
     const html = render({
       href: "https://maps.example/venue",

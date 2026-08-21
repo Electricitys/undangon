@@ -7,14 +7,9 @@ import { SAMPLE_GUEST, withGuestValues } from "@repo/editor/guest-fields";
 import { withRepeatCounts } from "@repo/editor/data-sources/repeat-counts";
 import { ProjectData } from "@repo/editor/components/Editor/provider";
 import { htmlToBase64 } from "@/components/hooks/html-to-base64";
-// Deep-pathed rather than through `@repo/editor/plugins`: only the attribute
-// names are wanted here, and the barrel reaches client-only panels.
-import {
-  DRAG_ATTR,
-  DRAG_LABEL_ATTR,
-  FRAME_ATTR,
-  FREEPOS_ATTR,
-} from "@repo/editor/plugins/FreePosition";
+// Deep-pathed rather than through `@repo/editor/plugins`: the barrel reaches
+// client-only panels, and this file only wants the one pure helper.
+import { stripAffordances } from "@repo/editor/components/Editor/strip-affordances";
 import { type Editor as GjsEditor } from "grapesjs";
 import {
   UNDANGON_EDITOR_PLUGINS,
@@ -168,16 +163,12 @@ export const UserEditor: FC<EditorWrapperProps> = ({
        * `SNAP_LIVE_ATTR` is: on `<html>` it would sit on an ancestor the clone does
        * not carry, and the outline would vanish by accident rather than by design.
        */
-      onclone: (_document, clone) => {
-        clone.removeAttribute(FREEPOS_ATTR);
-        clone
-          .querySelectorAll(`[${DRAG_ATTR}], [${DRAG_LABEL_ATTR}], [${FRAME_ATTR}]`)
-          .forEach((node) => {
-            node.removeAttribute(DRAG_ATTR);
-            node.removeAttribute(DRAG_LABEL_ATTR);
-            node.removeAttribute(FRAME_ATTR);
-          });
-      },
+      // ⚠️ One shared list, not a hand-written one per call site. This used to
+      // strip designer mode's four attributes and no empty-state attributes, so
+      // every saved thumbnail baked in `min-height: 56px` on every empty box.
+      // `save-block-dialog.tsx` had the mirror-image gap. See
+      // `strip-affordances.ts`.
+      onclone: (_document, clone) => stripAffordances(clone),
     });
 
     // GrapesJS accumulates an `assets` collection as the user picks images;

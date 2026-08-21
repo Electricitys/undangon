@@ -44,6 +44,28 @@
  * small-ICU build fails the suite rather than silently publishing English.
  */
 
+/**
+ * The parts as a UTC instant, **for name lookup only**.
+ *
+ * `Intl` needs a `Date`, and this is the one safe way to give it one: build the
+ * instant in UTC and read it back in UTC, so the trip is a no-op. Any other
+ * combination reintroduces the offset bug this module exists to avoid.
+ *
+ * Deliberately not exported. Nothing outside should be holding a `Date` made from
+ * a wall-clock reading — that is `naiveToEpoch`'s job, with an offset.
+ */
+const asUtc = (parts: NaiveParts): Date =>
+  new Date(
+    Date.UTC(
+      parts.year,
+      parts.month - 1,
+      parts.day,
+      parts.hour,
+      parts.minute,
+      parts.second,
+    ),
+  );
+
 /** A wall-clock reading, with no zone and no instant behind it. */
 export type NaiveParts = {
   year: number;
@@ -66,8 +88,10 @@ export type NaiveParts = {
  * a date-only string parses as UTC while a datetime string parses as viewer-local,
  * so the two disagree with each other. A regex cannot disagree with anything.
  *
- * Range-checked, so `"2026-13-40"` is `null` rather than silently rolling forward
- * into the next year the way `Date` would.
+ * Range-checked **against the calendar**, not just against 12 and 31 — so
+ * `"2026-13-40"` and `"2026-02-30"` are both `null` rather than silently rolling
+ * forward the way `Date` would. The second is the one that hid: it rolled into
+ * March and only the *name* tokens showed it.
  */
 const NAIVE = /^\s*(\d{4})-(\d{2})-(\d{2})(?:[T\s](\d{2}):(\d{2})(?::(\d{2}))?)?/;
 
@@ -89,30 +113,23 @@ export const parseNaive = (raw: unknown): NaiveParts | null => {
   if (parts.day < 1 || parts.day > 31) return null;
   if (parts.hour > 23 || parts.minute > 59 || parts.second > 59) return null;
 
+  /**
+   * ⚠️ **The `<= 31` check above is not enough, and the gap was invisible in the
+   * one token anyone tests with.**
+   *
+   * `2026-02-30` passed it, and then `named()` formats `Date.UTC(2026, 1, 30)` —
+   * which *is* 2 March. So `dddd, D MMMM YYYY` printed `Senin, 30 Maret 2026`:
+   * the day number taken from the string, the month and weekday names taken from
+   * a different month. `DD` alone looked perfectly fine, which is why it survived.
+   *
+   * Asking the calendar is the only honest month-length check — 30 days in some
+   * months, 28 or 29 in February depending on the year, and no lookup table gets
+   * the leap rule right for less code than this.
+   */
+  if (asUtc(parts).getUTCDate() !== parts.day) return null;
+
   return parts;
 };
-
-/**
- * The parts as a UTC instant, **for name lookup only**.
- *
- * `Intl` needs a `Date`, and this is the one safe way to give it one: build the
- * instant in UTC and read it back in UTC, so the trip is a no-op. Any other
- * combination reintroduces the offset bug this module exists to avoid.
- *
- * Deliberately not exported. Nothing outside should be holding a `Date` made from
- * a wall-clock reading — that is `naiveToEpoch`'s job, with an offset.
- */
-const asUtc = (parts: NaiveParts): Date =>
-  new Date(
-    Date.UTC(
-      parts.year,
-      parts.month - 1,
-      parts.day,
-      parts.hour,
-      parts.minute,
-      parts.second,
-    ),
-  );
 
 /**
  * Cached, because a repeat renders one formatter call per row per token and
@@ -195,9 +212,18 @@ const PATTERN = new RegExp(
 /**
  * Parts + pattern → the string a guest reads.
  *
- * Anything that is not a token or a `[literal]` passes through verbatim, so
- * separators, commas and Indonesian connecting words need no escaping — only the
- * letters that happen to be tokens do.
+ * Anything that is not a token or a `[literal]` passes through verbatim — so
+ * separators, digits and punctuation need no escaping.
+ *
+ * ⚠️ **Words do.** `a`, `s`, `m`, `h`, `D`, `M` and `Y` are all tokens, so a bare
+ * `pada` renders `pamdam` and `Januari` renders `Jamnuamri`. An earlier version of
+ * this note said "Indonesian connecting words need no escaping" and then said the
+ * opposite in the same sentence; the second half was the true one. Any literal
+ * word must be bracketed: `[pada] D MMMM`, `[pukul] HH.mm`.
+ *
+ * `DATE_FORMAT_PRESETS` contains no bare words, so the presets are safe — but the
+ * custom-pattern box is exactly where someone types one, and the picker's preview
+ * shows the garbled result rather than hiding it, which is the intended feedback.
  */
 export const formatNaive = (
   parts: NaiveParts,

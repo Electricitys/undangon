@@ -7,6 +7,7 @@ import { useCreate, useCustomMutation } from "@refinedev/core";
 import { toast } from "sonner";
 import { serializeBlock, InvalidFragmentError } from "@repo/editor/blocks";
 import { BLOCK_SAVE_REQUEST_EVENT } from "@repo/editor/plugins";
+import { stripAffordances } from "@repo/editor/components/Editor/strip-affordances";
 import { htmlToBase64 } from "@/components/hooks/html-to-base64";
 import { Button } from "@repo/ui/components/ui/button";
 import {
@@ -52,16 +53,19 @@ const snapshotOf = async (component: Component): Promise<string | undefined> => 
       // 0.8, because this rides to the server base64-encoded inside a JSON body.
       mime: "image/webp",
       quality: 0.8,
-      // The component is selected at this moment by construction (that is how
-      // the toolbar button was reached), and GrapesJS marks selection with a
-      // class *inside* the canvas iframe. Left alone, the snapshot of a single
-      // block is mostly selection outline.
-      onclone: (_document, clone) => {
-        clone.classList.remove("gjs-selected", "gjs-hovered");
-        clone
-          .querySelectorAll(".gjs-selected, .gjs-hovered")
-          .forEach((node) => node.classList.remove("gjs-selected", "gjs-hovered"));
-      },
+      /**
+       * The component is selected at this moment by construction (that is how the
+       * toolbar button was reached), and GrapesJS marks selection with a class
+       * *inside* the canvas iframe. Left alone, the snapshot of a single block is
+       * mostly selection outline.
+       *
+       * ⚠️ It also used to strip **only** those two classes and no attributes at
+       * all — so a block whose root is empty was snapshotted with the
+       * "Drop into …" label at full opacity, over boxes inflated by the empty-state
+       * `min-height`. Shared with `editor.tsx` now, because two hand-written lists
+       * gave two different wrong answers.
+       */
+      onclone: (_document, clone) => stripAffordances(clone),
     });
   } catch {
     return undefined;

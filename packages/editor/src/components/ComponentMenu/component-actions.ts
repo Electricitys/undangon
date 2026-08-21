@@ -3,7 +3,7 @@ import type { Component, Editor } from "grapesjs";
 import { closestGroupBoundary, isGroupBoundary } from "../../blocks/lock";
 import { canWrapInBox } from "../../plugins/Box/grapesjs-plugin";
 import { canWrapInLink } from "../../plugins/Link/grapesjs-plugin";
-import { isInteractiveTag } from "../../plugins/Link/link";
+import { convertsToLink } from "../../plugins/Link/link";
 
 /**
  * What a menu may offer for one component — asked once, per open, by every surface.
@@ -41,6 +41,11 @@ export type ComponentActionSet = {
    * …and which of the two things it would do. A `<button>` **becomes** an anchor;
    * a box gets one **around** it. Two outcomes, so two labels — a single "Wrap in
    * link" would be false half the time it was shown.
+   *
+   * ⚠️ Reads `convertsToLink`, **not** `isInteractiveTag`. Those answer different
+   * questions, and using the second here labelled a `video` *Turn into link* for
+   * an action that rebuilt it as an anchor and threw the video away. `canLink` now
+   * refuses that case outright, so this only ever describes a real conversion.
    */
   linkConverts: boolean;
   canDuplicate: boolean;
@@ -70,7 +75,7 @@ export const componentActions = (
     canDrill: isBlock && component.components().length > 0,
     canWrap: !isRoot && canWrapInBox(editor, component),
     canLink: !isRoot && canWrapInLink(editor, component),
-    linkConverts: isInteractiveTag(component.get("tagName")),
+    linkConverts: convertsToLink(component.get("tagName")),
     canDuplicate: !isRoot && !!component.get("copyable"),
     canDelete: !isRoot && !!component.get("removable"),
     canSaveAsBlock: !isRoot,

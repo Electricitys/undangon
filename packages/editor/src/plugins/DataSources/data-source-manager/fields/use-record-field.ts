@@ -81,13 +81,33 @@ export function useRecordField<T = string>(
    * field and would otherwise close over a stale `value`.
    */
   const committed = useRef<T>(read());
+  /**
+   * The last value **written to the record**, by either channel.
+   *
+   * ⚠️ Tracked separately from `committed`, and both are needed. Measuring
+   * dirtiness against `committed` alone loses an edit; measuring it against the
+   * record alone loses the durable write. The two failures are mirror images:
+   *
+   * | | |
+   * |---|---|
+   * | against `committed` only | a live write lands `"Rina "`; backspace brings the draft back to `"Rina"`, which *equals* `committed`, so the effect concludes there is nothing to do and cancels. The record keeps `"Rina "` forever and blur commits nothing — input, record and stored default all disagree. |
+   * | against the record only | a live write makes them agree while the schema `default` is still owed, so blur skips the commit. Canvas right, nothing persisted. |
+   *
+   * So a field is dirty when **either** the record needs updating *or* the durable
+   * write is owed.
+   */
+  const written = useRef<T>(read());
   const dirty = useRef(false);
 
   const { schedule, commit, cancel } = useWriteCadence<T>({
     immediate: commitOn === "change",
-    onLive: (next) => write(record, { [name]: next }, { commit: false }),
+    onLive: (next) => {
+      written.current = next;
+      write(record, { [name]: next }, { commit: false });
+    },
     onCommit: (next) => {
       committed.current = next;
+      written.current = next;
       dirty.current = false;
       write(record, { [name]: next }, { commit: true });
     },
@@ -106,6 +126,7 @@ export function useRecordField<T = string>(
     cancel();
     dirty.current = false;
     committed.current = read();
+    written.current = read();
     setValue(read());
 
     const sync = () => {
@@ -114,6 +135,7 @@ export function useRecordField<T = string>(
       if (isEditing.current || dirty.current) return;
       const next = read();
       committed.current = next;
+      written.current = next;
       setValue(next);
     };
 
@@ -136,9 +158,10 @@ export function useRecordField<T = string>(
     };
   }, [editor, record, name, read, cancel]);
 
-  // Push local edits out.
+  // Push local edits out. Dirty if the record is behind **or** the durable write
+  // is still owed — see the note on `written`.
   useEffect(() => {
-    if (value === committed.current) {
+    if (value === committed.current && value === written.current) {
       dirty.current = false;
       cancel();
       return;

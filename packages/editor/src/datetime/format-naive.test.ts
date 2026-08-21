@@ -77,6 +77,26 @@ describe("parsing a naive date", () => {
     );
   });
 
+  it("range-checks against the calendar, not just against 12 and 31", () => {
+    /**
+     * ⚠️ `2026-02-30` used to parse. `day <= 31` accepted it, and then the name
+     * tokens were formatted from `Date.UTC(2026, 1, 30)` — which is 2 March. So
+     * `dddd, D MMMM YYYY` printed `Senin, 30 Maret 2026`: the day from the string,
+     * the month and weekday from a *different month*. `DD` alone looked correct,
+     * which is exactly why it survived.
+     */
+    expect(parseNaive("2026-02-30")).toBeNull();
+    expect(parseNaive("2026-04-31")).toBeNull();
+    expect(parseNaive("2026-06-31")).toBeNull();
+    // 2026 is not a leap year; 2028 is.
+    expect(parseNaive("2026-02-29")).toBeNull();
+    expect(parseNaive("2028-02-29")).not.toBeNull();
+    // And every real month-end still parses.
+    expect(parseNaive("2026-01-31")).not.toBeNull();
+    expect(parseNaive("2026-04-30")).not.toBeNull();
+    expect(parseNaive("2026-02-28")).not.toBeNull();
+  });
+
   it("range-checks instead of rolling over the way Date does", () => {
     // `new Date("2026-13-01")` is invalid but `new Date(2026, 12, 1)` is January
     // 2027. A silent year change on somebody's invitation is not acceptable.

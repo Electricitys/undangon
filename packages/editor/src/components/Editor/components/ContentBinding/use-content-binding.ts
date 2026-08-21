@@ -279,85 +279,108 @@ export function useContentBinding(traitName: string) {
   const [contentFields, setContentFields] = useState<ContentFieldDef[]>([]);
   const [repeats, setRepeats] = useState<RepeatScope[]>([]);
 
-  const readBound = useCallback((): BoundState => {
-    if (!selected || !bindable) return null;
-    // Public typed API, rather than the private `__data_values` reach-in the
-    // style binding uses.
-    if (bindable === "collection") {
-      const resolver = (
-        selected.get("dataResolver") as
-          | { dataSource?: { type?: string; path?: string } }
-          | undefined
-      )?.dataSource;
+  /**
+   * The current binding, described.
+   *
+   * ⚠️ **Takes `fields` and `scopes` as arguments; it must not close over the
+   * state.** `describeBinding` needs both to resolve a bound path back to its
+   * declaration, and the obvious way to give it them — adding `contentFields` and
+   * `repeats` to this callback's deps — is an **unbounded render loop**: the
+   * subscribing effect below depends on this callback, and its own `sync()` sets
+   * both states to a *fresh array* every call (`editorContentFields` and
+   * `collectEnclosingRepeats` each build a new one). New arrays → new callback
+   * identity → the effect re-arms → it syncs again. This hook is mounted once per
+   * rendered trait row, so selecting anything started three to seven copies of it.
+   * Measured: `render()` never returned.
+   *
+   * Passing them in also fixes a second, quieter fault. `sync()` calls this
+   * *before* `setContentFields`/`setRepeats`, so a closed-over version always read
+   * the **previous** pass's values — the format picker was one render late, and on
+   * the first sync had no `control` at all. The loop was accidentally papering
+   * over that.
+   */
+  const readBound = useCallback(
+    (fields: ContentFieldDef[], scopes: RepeatScope[]): BoundState => {
+      if (!selected || !bindable) return null;
+      // Public typed API, rather than the private `__data_values` reach-in the
+      // style binding uses.
+      if (bindable === "collection") {
+        const resolver = (
+          selected.get("dataResolver") as
+            | { dataSource?: { type?: string; path?: string } }
+            | undefined
+        )?.dataSource;
+        if (!resolver || resolver.type !== DATA_VARIABLE) return null;
+        const path = resolver.path;
+        if (typeof path !== "string" || !path) return null;
+        return { path, label: labelForPath(path), key: bindKey({ path }) };
+      }
+
+      const resolvers = selected.dataResolverWatchers.getValueOrResolver("props");
+      const attributeResolvers =
+        selected.dataResolverWatchers.getValueOrResolver("attributes");
+
+      /**
+       * `href` lives in **attributes**, not props — `ComponentLink`'s traits are
+       * all attribute traits, and there is no `href` prop to shadow it the way
+       * `ComponentImage` shadows `src`. GrapesJS resolves attribute resolvers
+       * natively (`getValueOrResolver('attributes', …)` is what `getAttrToHTML`,
+       * `toJSON` and `updateAttributes` all read), so this needs no applier
+       * cleverness — only a read from the right bag.
+       */
+      if (bindable === "href") {
+        const attrResolver = attributeResolvers?.href as
+          | Record<string, unknown>
+          | undefined;
+        if (!attrResolver || attrResolver.type !== DATA_VARIABLE) return null;
+        const attrPath = attrResolver.path;
+        if (typeof attrPath !== "string" || !attrPath) return null;
+        return {
+          path: attrPath,
+          label: labelForPath(attrPath),
+          key: bindKey({ path: attrPath }),
+        };
+      }
+      // The attribute fallback is for **legacy documents only**: repeat images
+      // used to carry their resolver there. `normalizeProjectData` migrates those
+      // on load, so this reads a shape nothing writes any more — keep it until
+      // every stored project has been opened once, then delete it. Without it a
+      // not-yet-migrated image would show as unbound with no way to clear it.
+      const resolver =
+        resolvers?.[bindable] ??
+        (bindable === "src"
+          ? (attributeResolvers?.src as Record<string, unknown> | undefined)
+          : undefined);
       if (!resolver || resolver.type !== DATA_VARIABLE) return null;
+
+      const collectionId = resolver.collectionId as string | undefined;
+      const variableType = resolver.variableType as string | undefined;
       const path = resolver.path;
-      if (typeof path !== "string" || !path) return null;
-      return { path, label: labelForPath(path), key: bindKey({ path }) };
-    }
+      // A column binding always has a path; some collection variables
+      // (`currentIndex`, `totalItems`) legitimately have none. Neither is
+      // offerable in this build, but reading one must not throw.
+      if (typeof path !== "string") {
+        return collectionId
+          ? {
+              path: "",
+              label: variableType ?? collectionId,
+              key: bindKey({ collectionId, variableType }),
+              collectionId,
+              variableType,
+            }
+          : null;
+      }
 
-    const resolvers = selected.dataResolverWatchers.getValueOrResolver("props");
-    const attributeResolvers =
-      selected.dataResolverWatchers.getValueOrResolver("attributes");
-
-    /**
-     * `href` lives in **attributes**, not props — `ComponentLink`'s traits are
-     * all attribute traits, and there is no `href` prop to shadow it the way
-     * `ComponentImage` shadows `src`. GrapesJS resolves attribute resolvers
-     * natively (`getValueOrResolver('attributes', …)` is what `getAttrToHTML`,
-     * `toJSON` and `updateAttributes` all read), so this needs no applier
-     * cleverness — only a read from the right bag.
-     */
-    if (bindable === "href") {
-      const attrResolver = attributeResolvers?.href as
-        | Record<string, unknown>
-        | undefined;
-      if (!attrResolver || attrResolver.type !== DATA_VARIABLE) return null;
-      const attrPath = attrResolver.path;
-      if (typeof attrPath !== "string" || !attrPath) return null;
       return {
-        path: attrPath,
-        label: labelForPath(attrPath),
-        key: bindKey({ path: attrPath }),
+        path,
+        label: collectionId ? path : labelForPath(path),
+        key: bindKey({ collectionId, variableType, path }),
+        ...(collectionId && { collectionId, variableType }),
+        ...describeBinding(resolver, path, collectionId, fields, scopes),
       };
-    }
-    // The attribute fallback is for **legacy documents only**: repeat images
-    // used to carry their resolver there. `normalizeProjectData` migrates those
-    // on load, so this reads a shape nothing writes any more — keep it until
-    // every stored project has been opened once, then delete it. Without it a
-    // not-yet-migrated image would show as unbound with no way to clear it.
-    const resolver =
-      resolvers?.[bindable] ??
-      (bindable === "src"
-        ? (attributeResolvers?.src as Record<string, unknown> | undefined)
-        : undefined);
-    if (!resolver || resolver.type !== DATA_VARIABLE) return null;
-
-    const collectionId = resolver.collectionId as string | undefined;
-    const variableType = resolver.variableType as string | undefined;
-    const path = resolver.path;
-    // A column binding always has a path; some collection variables
-    // (`currentIndex`, `totalItems`) legitimately have none. Neither is
-    // offerable in this build, but reading one must not throw.
-    if (typeof path !== "string") {
-      return collectionId
-        ? {
-            path: "",
-            label: variableType ?? collectionId,
-            key: bindKey({ collectionId, variableType }),
-            collectionId,
-            variableType,
-          }
-        : null;
-    }
-
-    return {
-      path,
-      label: collectionId ? path : labelForPath(path),
-      key: bindKey({ collectionId, variableType, path }),
-      ...(collectionId && { collectionId, variableType }),
-      ...describeBinding(resolver, path, collectionId, contentFields, repeats),
-    };
-  }, [selected, bindable, contentFields, repeats]);
+    },
+    [selected, bindable],
+  );
 
   useEffect(() => {
     const sync = () => {
@@ -366,10 +389,18 @@ export function useContentBinding(traitName: string) {
       // Sample-mode keystroke fires — so the O(document) serialisation was paid
       // three to seven times per write. [ADR 0033].
       const fields = editorContentFields(editor);
-      setBound(readBound());
+      const scopes = collectEnclosingRepeats(editor.getSelected(), fields);
+
+      setBound(readBound(fields, scopes));
       setSources(collectSources(editor));
-      setContentFields(fields);
-      setRepeats(collectEnclosingRepeats(editor.getSelected(), fields));
+      /**
+       * Compared before storing, for the reason `ContentFields/provider.tsx` gives:
+       * both readers build a fresh array every call, and the overwhelmingly common
+       * event here is a *sample value* write, which changes no definition at all.
+       * Without the guard every keystroke re-rendered every trait row.
+       */
+      setContentFields((current) => (sameList(current, fields) ? current : fields));
+      setRepeats((current) => (sameList(current, scopes) ? current : scopes));
     };
 
     sync();
@@ -564,6 +595,16 @@ export function useContentBinding(traitName: string) {
   return {
     /** Whether this trait supports binding at all. */
     isBindable: bindable !== null,
+    /**
+     * Whether a **format** can be set on this binding.
+     *
+     * `setFormat` refuses anything but `content` (a format on a script-consumed
+     * attribute breaks the block that parses it), and the UI needs to know that
+     * *before* rendering a control. It previously only checked the bound field's
+     * control, so binding an image's `src` to a date field drew a full format
+     * picker whose every click was silently inert.
+     */
+    isFormattable: bindable === "content",
     /** Current binding, or null. */
     bound,
     /** Every source → record → field, for the picker. */
@@ -585,6 +626,23 @@ export function useContentBinding(traitName: string) {
     previewValue,
   };
 }
+
+/**
+ * Whether two reads describe the same list.
+ *
+ * The same guard, and the same argument, as `sameFields` in
+ * `ContentFields/provider.tsx`: `JSON.stringify` rather than a hand-written deep
+ * compare, because a field carries a repeater's nested columns so shallow is not
+ * enough, and the values are small and produced key-ordered by one producer. A
+ * false negative costs one re-render; a false positive would freeze the panel, and
+ * identical serialisations of the same producer's output cannot give one.
+ *
+ * Not shared with the provider's copy on purpose — this one is generic over two
+ * different element types, and merging them would mean a type parameter for no
+ * behavioural gain.
+ */
+const sameList = <T,>(a: T[], b: T[]): boolean =>
+  a.length === b.length && JSON.stringify(a) === JSON.stringify(b);
 
 /**
  * The two things a bound state needs beyond its path: what kind of field it is,

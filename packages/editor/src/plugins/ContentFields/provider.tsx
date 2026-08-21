@@ -180,8 +180,10 @@ export const ContentFieldsProvider: FC<PropsWithChildren> = ({ children }) => {
   useEffect(() => {
     if (!editor) return;
     syncRepeatBlocks(editor, editorContentFields(editor));
-    // `repeatSignature` rather than `fields`: see above.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // `repeatSignature` rather than `fields`: see above. No suppression needed —
+    // switching to `editorContentFields(editor)` removed the `fields` reference
+    // that used to make the dep list incomplete, and ESLint flagged the leftover
+    // directive as unused.
   }, [editor, repeatSignature]);
 
   const commit = useCallback(

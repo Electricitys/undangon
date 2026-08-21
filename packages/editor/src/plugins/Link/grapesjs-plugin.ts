@@ -1,5 +1,10 @@
 import type { Component, Editor, Plugin } from "grapesjs";
-import { isInteractiveTag, linkDefinition, safeHref } from "./link";
+import {
+  convertsToLink,
+  isInteractiveTag,
+  linkDefinition,
+  safeHref,
+} from "./link";
 
 /**
  * Links: an `href` that can be bound to a variable, and a way to make anything
@@ -112,6 +117,21 @@ export const canWrapInLink = (editor: Editor, component: Component): boolean => 
   if (component.closestType?.("link")) return false;
   if (component.get("type") === "link") return false;
 
+  /**
+   * ⚠️ **Interactive, but not a control: refuse both.**
+   *
+   * A `video`, `iframe`, `embed`, `object`, `details` or `select` may not sit
+   * *inside* an anchor (the spec forbids interactive content there), and turning
+   * it *into* one destroys it — see {@link CONVERTS_TO_LINK}. Neither option is
+   * valid, so the honest answer is no action, and the menu then hides the item
+   * rather than offering a demolition labelled *Turn into link*.
+   *
+   * A designer who wants a clickable video wraps the *container* instead, which is
+   * a normal wrap and already works.
+   */
+  const tagName = component.get("tagName");
+  if (isInteractiveTag(tagName) && !convertsToLink(tagName)) return false;
+
   return editor.Components.canMove(parent, linkDefinition()).result;
 };
 
@@ -192,7 +212,16 @@ export const GjsPluginLink: Plugin = (editor: Editor) => {
          * else's phone, and `noreferrer` additionally stops the invitation's URL
          * leaking to whatever was linked.
          */
-        if (attrs.target === "_blank") attrs.rel = "noopener noreferrer";
+        if (attrs.target === "_blank") {
+          /**
+           * Merged, not assigned. A designer's or an import's `rel="nofollow"`
+           * was being thrown away — and `rel` is a space-separated token list, so
+           * there was never a reason to replace it rather than add to it.
+           */
+          const existing = typeof attrs.rel === "string" ? attrs.rel.split(/\s+/) : [];
+          const tokens = new Set([...existing.filter(Boolean), "noopener", "noreferrer"]);
+          attrs.rel = [...tokens].join(" ");
+        }
 
         return attrs;
       },
@@ -231,7 +260,7 @@ export const GjsPluginLink: Plugin = (editor: Editor) => {
       const computed = el && win ? win.getComputedStyle(el) : undefined;
       const classes = String(el?.className ?? "");
 
-      if (isInteractiveTag(target.get("tagName"))) {
+      if (convertsToLink(target.get("tagName"))) {
         /**
          * Convert, keeping the **id**.
          *

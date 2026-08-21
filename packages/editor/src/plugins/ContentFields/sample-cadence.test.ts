@@ -8,7 +8,7 @@ import {
 } from "../../content-fields";
 import { updateDataRecord } from "../../data-sources/update-record";
 import { commitOnFor } from "../DataSources/data-source-manager/fields/commit-cadence";
-import { withSchemaDefault } from "./sample-values";
+import { rowsMoved, rowsWithCell, withSchemaDefault } from "./sample-values";
 
 /**
  * The two-channel write, and the read that made it necessary — [ADR 0033].
@@ -234,5 +234,62 @@ describe("the commit classification", () => {
     // exact regression this whole change exists to remove. The other way round
     // costs one idle timer.
     expect(commitOnFor("repeater")).toBe("blur");
+  });
+});
+
+describe("a repeater cell", () => {
+  /**
+   * ⚠️ **Two silent data-loss bugs lived here**, and both came from giving a cell
+   * the debounced live/commit split that a scalar field uses.
+   *
+   * A cell is identified by *(row index, column)* — rows have no stable id — so a
+   * queued write and a structural change to the array are conflicting edits with
+   * no correct resolution. These tests pin the property that removes the conflict
+   * rather than racing it: **a cell's write is durable by the time the change
+   * handler returns**, so any structural change that follows reads a record that
+   * already contains it.
+   */
+  it("commits immediately, so nothing is left queued", () => {
+    const editor = open();
+    const ds = editor.DataSources.get("content")!;
+    const record = contentRecord(editor);
+    const rows = [{ caption: "one" }, { caption: "two" }];
+    record.set({ gallery: rows } as never);
+
+    // What `SampleControl` -> `SampleRepeaterField` -> `setSampleValue` does for
+    // one keystroke in row 2's caption.
+    const next = rowsWithCell(rows, 1, "caption", "twoX");
+    updateDataRecord(record, { gallery: next });
+    ds.set(
+      "schema",
+      withSchemaDefault(ds.get("schema") as Record<string, unknown>, "gallery", next) as never,
+    );
+
+    // In the record…
+    expect((record.get("gallery") as { caption: string }[])[1]!.caption).toBe("twoX");
+    // …and durable, so a reorder or a delete next reads the real array.
+    const stored = editorContentFields(editor).find((f) => f.name === "gallery")
+      ?.default as { caption: string }[];
+    expect(stored[1]!.caption).toBe("twoX");
+  });
+
+  it("keeps a reorder and a cell edit from destroying each other", () => {
+    // The exact scenario that broke: edit row 2, then move it up. With the edit
+    // already durable, the move operates on the edited array — so both survive.
+    const editor = open();
+    const record = contentRecord(editor);
+    const rows = [{ caption: "one" }, { caption: "two" }];
+    record.set({ gallery: rows } as never);
+
+    const edited = rowsWithCell(rows, 1, "caption", "twoX");
+    updateDataRecord(record, { gallery: edited });
+
+    const current = record.get("gallery") as { caption: string }[];
+    const moved = rowsMoved(current, 1, -1);
+    updateDataRecord(record, { gallery: moved });
+
+    expect(
+      (record.get("gallery") as { caption: string }[]).map((r) => r.caption),
+    ).toEqual(["twoX", "one"]);
   });
 });

@@ -40,12 +40,18 @@ export const SampleRepeaterField: FC<{
   /** Current stored value for this field, straight off the record. */
   value: unknown;
   /**
-   * Writes the whole array — the record and, on a commit, the field's default.
+   * Writes the whole array — the record and the field's default.
    *
-   * `mode` is threaded so a cell being typed into can paint the canvas without
-   * paying for the schema write ([ADR 0033]). Every **structural** change below —
-   * add, remove, reorder — commits, and deliberately: those are settled decisions
-   * with nothing to stream, and they immediately re-read the array from the record.
+   * `mode` is threaded so the signature matches `setSampleValue`'s, but every
+   * write from this subtree is a **commit**: cells no longer debounce (see
+   * `sample-control.tsx` for why), and structural changes never did.
+   *
+   * ⚠️ The previous version of this note claimed structural changes were safe
+   * because they "immediately re-read the array from the record". That was the
+   * assumption that failed: a debounced cell edit is *not yet in the record*, and
+   * rows are keyed by index, so a reorder could commit a queued value onto the row
+   * that had moved into that index. Committing cells immediately is what makes the
+   * claim true rather than aspirational.
    */
   onChange: (
     rows: Record<string, unknown>[],

@@ -39,9 +39,21 @@ go quiet:
   `render/link-href.test.ts` pins the sanitiser through the real `renderProjectData` path *given the
   plugin*, so the behaviour is covered; the **membership** is not, because `apps/web` has no unit
   runner (only Playwright), so `runtime-plugins.ts` cannot be asserted from a test today.
-- **Only the `link` type is covered.** An `<a>` that arrives as a plain component with `tagName: "a"`
-  — hand-authored project JSON, or a parsed HTML import that missed the type map — is not a
-  `ComponentLink` and never reaches the sanitiser.
+- **Only the `link` type is covered**, and ⚠️ **the obvious fix does not work.** Widening the check to
+  `tagName === "a"` cannot be done from inside `addType("link", …)`, because the three plain anchors
+  that actually ship — the Agenda's *Tambah ke kalender*, the Share block's WhatsApp link, the
+  Location block's *Petunjuk arah* — are `type: "text"` with `tagName: "a"` and never enter that
+  model at all. None is exploitable today (each computes its `href` client-side and ships none), but
+  the shape is ordinary rather than hypothetical. A real fix needs a render-path seam that inspects
+  `tagName` regardless of type — the `addType("text")` pattern `plugins/ValueFormat` establishes, or
+  a post-`getHtml` sweep. Note the *parse* path is not the hole: `ComponentLink.isComponent` types
+  any `<a>` DOMParser produces, so the exposure is hand-authored or generator-produced project JSON.
+- **A backslash used to be a bypass — now closed.** WHATWG URL treats `\` as `/` for special
+  schemes, so `/\evil.example` resolved to `https://evil.example` past a `//`-only check, and
+  `\\evil.example` slipped through the *scheme-less* allowance because it contains no colon. Both
+  are refused now, and `link.test.ts` pins them. The same pass fixed the mirror fault: a scheme was
+  detected with `includes(":")`, which refused an ordinary `rsvp?time=10:00` — and refusing means
+  *dropping the attribute*, so the link vanished rather than visibly failing.
 - **It does not cover other attributes that take a URL.** `src`, `action`, `formaction`, `poster` and
   the `on*` handlers are untouched here. `parser.optionsHtml.allowScripts` is `true`
   (`constants/default-options.ts`), so an imported document is trusted by design — the assumption is
@@ -539,19 +551,25 @@ does not, and should not: typing a colour there is the case the empty `widthMedi
 inconsistency is deliberate and worth knowing about — the same viewport accepts one kind of edit and
 refuses another.
 
-### Position rules for deleted components accumulate forever {#orphan-position-rules}
+### A fresh component can be born on a dead one's coordinates {#orphan-position-rules}
 
-`clearStyles` is not set (GrapesJS defaults it to `false`) and `render/render-project-data.ts` emits
-with `keepUnusedStyles: true`, so deleting a styled component leaves its `#id` rule in
-`projectData.styles` and that rule still ships. Pre-existing for any Style Manager edit — but free
-positioning makes `left`/`top` rules routine, and `Component.getNewId` collision-checks new ids
-against the live component list and **never against the stylesheet**. For a project under a hundred
-components it mints `i` plus three base36 characters, so a fresh element can be born absolutely
-positioned at a dead one's coordinates.
+**The sweep this entry used to ask for already exists.** `withoutCollectionArtifacts`
+(`content-fields/collection-artifacts.ts`) drops any `#id` rule naming an id no live component
+holds, it is deliberately provenance-agnostic — its own docblock says *"an orphan #id rule is dead
+weight whoever minted it"* — and it is on the save path for both resources
+(`resource-editor.tsx:238`). `collection-artifacts.test.ts` pins it. Verified: the earlier version of
+this entry would have sent a reader to build something that was already there.
 
-Nothing sweeps them. The fix, when it is worth it, is a save-time pass over `styles` dropping `#id`
-rules with no matching component — the shape `withoutCollectionArtifacts` already uses in
-`resource-editor.tsx`.
+What survives is the case the sweep **cannot** catch. `Component.getNewId` collision-checks a new id
+against the live component list and **never against the stylesheet**, and for a project under a
+hundred components it mints `i` plus three base36 characters. So a fresh element can be given a dead
+one's id — and by the time the sweep runs that id is *live*, so the dead rule is kept and the new
+element silently inherits a corpse's `left`/`top`. Free positioning makes such rules routine, which
+is what turns a birthday-paradox curiosity into something a designer would actually hit.
+
+Nothing guards it. The fix, when it is worth one, is to collision-check against `projectData.styles`
+as well as the component tree — cheap, and it belongs in `getNewId`'s caller rather than in the
+sweep.
 
 ### Unlocking a block does not restore its move handle until reload {#unlock-stale-toolbar}
 
@@ -565,14 +583,20 @@ element's `draggable="true"`, re-runs only on `change:attributes` — so after
 `setSubtreeLocked(block, false)` the model says draggable while the element still does not, and
 dragging that heading on the canvas stays dead until reload.
 
+⚠️ **Two `component:update:draggable` listeners do now exist** — `use-block-lock.ts:41` and
+`canvas-indicator.tsx:90` — and **neither touches the DOM**; both only sync React state for the
+padlock icon and the indicator. So this entry must not be read as "nothing listens". The missing
+piece is specifically a listener that re-runs the *view's* attribute render across the subtree.
+
 It surfaces hardest in designer mode, whose whole promise is that you can move things: a designer
 unlocks a block precisely in order to rearrange it. The recorded blocker — "rebuilding a toolbar
 mid-session interacts with the two plugins that append to it" — is **gone**: nothing appends to a
-toolbar any more. The fix is a `component:update:draggable` listener that re-runs
-`updateAttributes()` across the subtree, and it is left out of 0028 on purpose, because
-`updateAttributes` runs `__clearAttributes()` first and therefore drops `class` — including
-`gjs-selected` and every runtime class `plugins/VideoEmbed` warns about. Doing it safely means going
-through `renderAttributes`, and that deserves its own change with its own e2e.
+toolbar any more. The fix is cheaper than it reads: `renderAttributes` already pairs `updateAttributes()` with
+`updateClasses()`, so it is a one-line call per node rather than new machinery — and going through it
+is *mandatory*, because `updateAttributes` alone runs `__clearAttributes()` first and drops `class`,
+including `gjs-selected` and every runtime class `plugins/VideoEmbed` warns about. What actually
+costs here is the proof: nothing in the package asserts a canvas element's `draggable` attribute, so
+this needs an e2e rather than a unit test. That is why it is still open.
 
 ### `srgFormat` is a key GrapesJS stores and never honours {#srgformat-is-stored-not-honoured}
 
@@ -621,12 +645,11 @@ field**, to read a single `dataSources[i].schema` key. One keystroke in Sample m
 [ADR 0033] fixed those three with `editorContentFields`, which reads the source's `schema` attribute
 directly — the same object, 0.004 ms.
 
-**Two callers still take the slow path**, both in the Data Sources panel
-(`data-source-manager/provider.tsx`, `data-source-item-details-list.tsx`), and both subscribe to
-`data data:add data:remove data:update data:path`. They are only mounted while that panel is open, so
-they are recorded rather than changed — but a designer with it open is paying for it on every record
-edit, and anything new must not join them. The rule: **never call `getProjectData()` from an event
-listener.** If you need one key, read the model that owns it.
+**Every listener has since been converted** — `grep` finds no `getProjectData()` anywhere under
+`plugins/DataSources/`, and the surviving callers are all one-shot (`Editor/provider.tsx`'s `getData`
+and the `core:save` body, `blocks/serialize.ts` and `blocks/deserialize.ts` reading `fontFamilies` on
+a save gesture). The rule is what remains, and nothing lints for it: **never call
+`getProjectData()` from an event listener.** If you need one key, read the model that owns it.
 
 ### An unchanged value is not an event, and it has now bitten three times {#unchanged-value-no-event}
 
@@ -704,24 +727,21 @@ without knowing this. `plugins/Box` is safe only because it re-parents.
 
 ### An editor affordance bakes into canvas-derived thumbnails {#affordance-in-thumbnails}
 
-Both thumbnail paths screenshot the **live canvas DOM**, not the model, so anything `canvasCss`
-paints is in the render. `editor.tsx`'s `buildResult` feeds the `gjs-frame` body to `htmlToBase64`
-with an `onclone` that strips **only designer mode's** attributes (see
-[ADR 0027](./decisions/0027-free-drag-is-a-gesture-not-a-component-property.md) — the mode's stamp
-sits on that very `<body>`, which is the clone root, precisely so it can be reached from there). The
-empty-state attributes are still not stripped, so a saved `previewImage` carries `min-height: 56px`
-on every empty box (the label itself stays at `opacity: 0`, so it does not show — the inflated
-height does).
-`save-block-dialog.tsx`'s `snapshotOf` does pass an `onclone`, but it strips only `gjs-selected` and
-`gjs-hovered` — and since the component is selected by construction at that moment, the
-`.gjs-selected::after` rule means a block whose root is empty can be snapshotted **with the "Drop
-into …" label and drop glyph at full opacity**.
+**Fixed.** Both thumbnail paths screenshot the **live canvas DOM**, not the model, so anything
+`canvasCss` paints lands in the stored image — and the two `onclone` handlers each stripped a
+different, incomplete set. `editor.tsx`'s `buildResult` removed designer mode's four attributes and
+no empty-state attributes, so every saved `previewImage` carried `min-height: 56px` on every empty
+box; `save-block-dialog.tsx`'s `snapshotOf` removed two *classes* and no attributes at all, so a
+block whose root is empty could be snapshotted with the "Drop into …" label at full opacity.
 
-This is cosmetic and self-correcting on the next save, which is why it is here rather than fixed:
-the repair is to strip `data-srg-empty*` in both clones, alongside the `data-srg-freepos`/
-`data-srg-drag*` strip that is already there in one of them. It is the same class of leak the plugin's
-model-write ban exists to prevent — the DOM is simply a second way out that the publish-safety tests
-(`empty-state.test.ts`) do not cover, because they assert on `getHtml()` and `getProjectData()`.
+Both now call `stripAffordances` (`components/Editor/strip-affordances.ts`), which owns one list of
+every affordance attribute and class and applies it to the clone root as well as its descendants.
+`strip-affordances.test.ts` covers it.
+
+⚠️ **Add to that list whenever a plugin paints an affordance from `canvasCss`.** This is the one leak
+class the rest of the suite structurally cannot see: every other test asserts on `getHtml()` or
+`getProjectData()`, and these attributes appear in neither — they exist only on the canvas DOM and in
+whatever image was taken of it.
 
 ## Guests & wishes
 
@@ -1027,11 +1047,51 @@ two hard-won workarounds are in [`ops/migrations.md`](./ops/migrations.md).
 
 ## Hygiene
 
+### A `.ts` module under `src/components/` is unreachable from `apps/web` {#exports-tsx-first}
+
+`@repo/editor`'s exports map has `"./components/*": ["./src/components/*.tsx", "./src/components/*.ts"]`
+— **`.tsx` first**. `tsc` falls back to the second alternative; **Turbopack does not**. So a non-React
+`.ts` module under `src/components/` type-checks perfectly and then fails `next build` with
+`Module not found`.
+
+Measured, by walking into it: `pnpm check-types` was 7/7 green while `pnpm --filter web build`
+reported the error for `components/Editor/strip-affordances`. Every *other*
+`@repo/editor/components/…` import in the app resolves to a `.tsx` file, which is why the trap had
+never been sprung.
+
+The workaround is an explicit single-string entry beside the pattern, which is what
+`strip-affordances` now has — the same escape hatch `./plugins/Agenda/agenda-field` uses. The real
+fix is to reorder the array (`.ts` before `.tsx`) or split the pattern in two, and neither is free:
+reordering would make every existing `.tsx` resolution take the slow path first, and nothing tests
+resolution at all.
+
+⚠️ **The type gate cannot catch this**, which is the part worth remembering. Adding a non-React
+module under `src/components/` needs a `pnpm --filter web build` before it is believed.
+
+### The font picker previewed from a hardcoded localhost {#font-preview-localhost}
+
+**Fixed.** `seragam/font-picker/item.tsx` built every preview `src` from
+`http://localhost:3003/api/font/…`, so **every font thumbnail in the picker 404'd on any deploy** — or
+was blocked as mixed content on an HTTPS page. It now reads `FONT_SOURCE_URL`
+(`NEXT_PUBLIC_FONT_SOURCE_URL`), which had existed for exactly this and was imported by nothing, and
+renders no image at all when that is unset rather than requesting `undefined/font/…`.
+
+Recorded because of *how* it hid: it was filed under **dead scaffolding**, and it was not dead. The
+chain `editor-config.tsx` → `field-font-picker.tsx` → `font-picker/index.tsx` → `item.tsx` is live,
+and this was the render body of every row. A file that looks like a leftover is worth a grep before
+it is worth a verdict.
+
 ### Dead scaffolding {#dead-scaffolding}
 
-Legacy pieces linger — `/testing-editor`, the starter `apps/docs`, and
-`apps/web/components/seragam/font-picker/item.tsx` hardcoding `http://localhost:3003` while the
-`FONT_SOURCE_URL` constant sits unused. Cheap cleanup that reduces confusion.
+`apps/docs` is a Next starter with zero references from any config, but `pnpm-workspace.yaml` globs
+`apps/*`, so it is pulled into `turbo run build` and `turbo run check-types` and costs time in both.
+Safe to delete.
+
+⚠️ **`/testing-editor` is *not* dead**, whatever its name suggests. `architecture.md:248` documents it
+as the one route that runs the editor with no session, record or database; `app/robots.ts:35`
+deliberately excludes it; `plugins/ContentFields/index.tsx:18` carries a guard *for* it; and
+`content-fields.md:578` tells the reader to use it. Deleting it would remove the documented way to
+exercise the editor without a DB.
 
 ### The HTML brief is a curated dashboard, not a mirror {#html-dashboard}
 
