@@ -56,9 +56,7 @@ canvas has focus and nothing is being edited.
 | **`⌘D` / `Ctrl+D`** | **Duplicate the selection** — refused on a locked block's internals and on a repeat's template item | `plugins/General` |
 | **`Escape`** | Select parent | `plugins/General` |
 | `Backspace` / `Delete` | Delete the selection | GrapesJS default |
-| `a` | Select parent — the same command as `Escape`; both are bound | GrapesJS default |
-| `d` | Select first child | GrapesJS default |
-| `w` / `s` | Previous / next sibling | GrapesJS default |
+| ~~`a` / `d` / `w` / `s`~~ | **Unbound.** GrapesJS binds these to select parent / first child / previous / next sibling with no modifier. `Canvas.isInputFocused()` was measured returning `false` after both a canvas click and a panel click, so they were live in ordinary use — a stray keystroke moved the selection with nothing on screen to explain it. `plugins/General` removes them **on `load`**, because `KeymapsModule.onLoad` installs the defaults *after* plugins initialise | removed |
 | `F2` or `Enter` | Rename the focused **Layers row** or the indicator's name | `layer-item.tsx`, `canvas-indicator.tsx` |
 | `Escape` (renaming) | Cancel the rename | as above |
 | `Shift` (while rotating) | Snap to 15° | `plugins/SelectionHandle` |
@@ -102,6 +100,23 @@ in the Style Manager.
   would be coerced to `''`, which deletes the declaration. The lists live in
   `constants/default-undangon-style-manager-config.ts` and widening them is a
   deliberate act. See `RISKS.md` (`#fixed-values-deletion`).
+- **⚠️ Ctrl/⌘+D is refused to the browser separately from the shortcut.** `Keymaps.add`
+  puts its `preventDefault` *inside* the focus gate and in a bubble-phase listener,
+  so any focus state the gate treats as "typing" skips the prevent too and Chrome
+  bookmarks the editor. `plugins/General` claims that one combo in the **capture**
+  phase, on the top document and on each canvas frame, gated only on real text
+  entry. The list is one entry long on purpose — swallowing ⌘T or ⌘R would be a
+  worse bug.
+- **⚠️ `Canvas.isInputFocused()` is not "is the user typing".** It is
+  `!['body', ...notTextable].some((s) => focused.matches(s))`, and `notTextable`
+  defaults to `['button', 'a', 'input[type=checkbox]', 'input[type=radio]']`. So a
+  focused `<button>` *is* exempt — but a `<div tabindex>`, a `[role=menuitem]` or a
+  Layers row is not, and in those states every keymap goes quiet. Measured: it
+  returns `false` after load, after a canvas click and after a panel-button click.
+  Worth re-measuring before blaming it for a dead shortcut.
+- **⚠️ `Keymaps.remove` has the same ordering trap as `Keymaps.add`.** The defaults
+  arrive in `onLoad`, *after* plugins — so removing during plugin init removes
+  nothing and the binding comes back. Do it on `editor.on("load")`.
 - **⚠️ A keymap id must never be one of GrapesJS' own.** `Keymaps.add` starts with
   `pk && this.remove(id)`, and `KeymapsModule.onLoad` installs the default set
   **after** plugins initialise — so registering under a default's id does not extend
@@ -175,7 +190,7 @@ in the Style Manager.
 | The action vocabulary | `components/ComponentMenu/` |
 | Canvas right-click | `plugins/CanvasMenu/` |
 | The handle, and rotation | `plugins/SelectionHandle/` |
-| The drag gate, ⌘D, Escape | `plugins/General/grapesjs-plugin.tsx` |
+| The drag gate, ⌘D, Escape | `plugins/General/grapesjs-plugin.tsx`, with the focus and combo rules in `plugins/General/hotkeys.ts` |
 | Style values, and their gestures | `StyleManager/fields/field-value.tsx`, `StyleManager/value-input.ts` (the pure half), `StyleManager/property-glyphs.ts` |
 | Which values a property accepts | `constants/default-undangon-style-manager-config.ts` — the `units`/`fixedValues` per property, which [ADR 0031](../decisions/0031-a-style-value-is-free-text-and-the-unit-is-part-of-it.md) makes a product decision |
 | Links, and the `href` sanitiser | `plugins/Link/` — `link.ts` is the pure half (`safeHref`, `isInteractiveTag`) |

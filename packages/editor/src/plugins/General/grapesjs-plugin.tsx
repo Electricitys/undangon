@@ -5,6 +5,7 @@ import {
   setSubtreeLocked,
 } from "../../blocks/lock";
 import { componentActions } from "../../components/ComponentMenu/component-actions";
+import { isClaimedCombo, isTextEntry } from "./hotkeys";
 
 /** Opens the "save this selection as a block" flow. */
 export const SAVE_AS_BLOCK_COMMAND = "core:save-as-block";
@@ -143,6 +144,88 @@ export const GjsGeneralPlugin: Plugin = (editor) => {
    * Hence the `srg:` prefix. The **command** ids below are GrapesJS-style on
    * purpose — those are ours and collide with nothing.
    */
+  /**
+   * ## ⚠️ Ctrl/⌘+D is refused to the browser in the **capture** phase, always
+   *
+   * The reported symptom was Ctrl+D opening Chrome's bookmark dialog instead of
+   * duplicating. `Keymaps.add`'s own `prevent: true` should stop that, and it is
+   * where the fragility is:
+   *
+   * ```js
+   * const ableTorun = !em.isEditing() && !editor.Canvas.isInputFocused();
+   * if (ableTorun || opts.force) {
+   *   opts.prevent && canvasView?.preventDefault(e);
+   * ```
+   *
+   * The `preventDefault` sits **inside** the gate and runs in keymaster's
+   * bubble-phase listener on `document`. So it is conditional on a focus test we
+   * do not control, and it is the last listener before the browser acts. Whenever
+   * that test says "the user is typing" — which it does for any focused element
+   * outside `['body', 'button', 'a', 'input[type=checkbox]', 'input[type=radio]']`,
+   * so a `<div tabindex>`, a `[role=menuitem]`, a Layers row — the shortcut is
+   * skipped *and so is the prevent*, and the browser bookmarks the editor.
+   *
+   * This listener answers only the narrow question the browser cares about, and
+   * answers it unconditionally: **capture phase, both documents, one combo.** It
+   * runs before keymaster either way, so the duplicate still comes from the keymap
+   * below and this cannot double-fire.
+   *
+   * ⚠️ It deliberately does **not** reimplement the focus test for the *action* —
+   * that stays GrapesJS'. Two focus tests disagreeing is worse than one being
+   * strict. What it does add is `isTextEntry`, so Ctrl+D inside a real text field
+   * still reaches the browser: somebody bookmarking while their cursor sits in a
+   * style input is not our key to take.
+   *
+   * The frame needs its own listener because the canvas is a real iframe: its
+   * keydown never reaches the top document natively, and the synthetic copy
+   * GrapesJS forwards is dispatched on the `<iframe>` element — too late to
+   * prevent the original's default from the top document alone.
+   */
+  const claimBrowserCombo = (event: KeyboardEvent) => {
+    if (!isClaimedCombo(event)) return;
+    if (isTextEntry(event.target)) return;
+    event.preventDefault();
+  };
+
+  if (typeof document !== "undefined") {
+    document.addEventListener("keydown", claimBrowserCombo, true);
+  }
+  editor.on(
+    "canvas:frame:load",
+    ({ window: frameWindow }: { window?: Window }) => {
+      frameWindow?.document?.addEventListener("keydown", claimBrowserCombo, true);
+    },
+  );
+
+  /**
+   * ## Drop GrapesJS' bare-letter navigation
+   *
+   * `a` / `s` / `d` / `w` select parent / next / previous / first child with **no
+   * modifier**. Measured in the running editor: `Canvas.isInputFocused()` returns
+   * `false` after a canvas click *and* after a panel-button click, so these are
+   * live in ordinary use — pressing `d` with focus on a toolbar button steps the
+   * selection into a child with nothing on screen to explain why. On a design
+   * surface that is a footgun, and `Escape` already does select-parent with a key
+   * nobody hits by accident.
+   *
+   * Removed by id, which works because those ids are GrapesJS' own — the mirror of
+   * why *ours* must be namespaced (see the note below).
+   *
+   * ⚠️ **On `load`, not during plugin init**, and the e2e is what caught it.
+   * `KeymapsModule.onLoad` installs the default set *after* plugins have
+   * initialised — the same ordering that makes registering under a core id
+   * useless. So removing during init removes nothing, `onLoad` then adds them, and
+   * the letters stay live. Same trap, opposite direction.
+   */
+  editor.on("load", () => {
+    [
+      "core:component-exit",
+      "core:component-next",
+      "core:component-prev",
+      "core:component-enter",
+    ].forEach((id) => editor.Keymaps.remove(id));
+  });
+
   editor.Keymaps.add(
     "srg:duplicate",
     "⌘+d, ctrl+d",

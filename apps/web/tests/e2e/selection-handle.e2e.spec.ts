@@ -234,4 +234,85 @@ test.describe("The selection handle", () => {
     await page.keyboard.press("ControlOrMeta+d");
     await expect.poll(count).toBe(2);
   });
+
+  /**
+   * Coverage for the state the test above cannot reach, and an honest note about
+   * what it does *not* prove.
+   *
+   * The assertion above clicks the canvas immediately before pressing, leaving
+   * `document.activeElement` as the `<iframe>`. A designer is far more often on a
+   * panel control. Both states are now covered — and both **passed before any of
+   * this change**, which is exactly why they are framed as coverage rather than as
+   * a regression test: `Canvas.isInputFocused()` was measured returning `false` in
+   * each, so the keymap gate was never what broke Ctrl+D.
+   *
+   * ⚠️ What no Playwright spec can assert: that the *browser* did not also act.
+   * `keyboard.press` goes through CDP and never fires Chrome's own bookmark
+   * accelerator, so "Ctrl+D does not bookmark" is unobservable here. The
+   * capture-phase claim in `plugins/General` is defended by reasoning and by
+   * `hotkeys.test.ts`, not by this file.
+   */
+  test("⌘D works from a panel-focused state too", async ({ page }) => {
+    await openTemplate(page);
+    const frame = await canvasFrame(page);
+    const count = () =>
+      frame.evaluate(() => document.querySelectorAll("h1").length);
+
+    await canvas(page).locator("#e2e-heading").click();
+    expect(await count()).toBe(1);
+
+    await designerToggle(page).click();
+    await expect
+      .poll(() => page.evaluate(() => document.activeElement?.tagName ?? ""))
+      .toBe("BUTTON");
+
+    await page.keyboard.press("ControlOrMeta+d");
+    await expect.poll(count).toBe(2);
+  });
+
+  test("undo works from a panel-focused state too", async ({ page }) => {
+    await openTemplate(page);
+    const frame = await canvasFrame(page);
+    const count = () =>
+      frame.evaluate(() => document.querySelectorAll("h1").length);
+
+    await canvas(page).locator("#e2e-heading").click();
+    await page.keyboard.press("ControlOrMeta+d");
+    await expect.poll(count).toBe(2);
+
+    await designerToggle(page).click();
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect.poll(count).toBe(1);
+  });
+
+  /**
+   * ⚠️ **This one is a real regression test** — it fails without the removal.
+   *
+   * GrapesJS binds `a`/`s`/`d`/`w` to select parent / next / previous / first
+   * child, with no modifier. They are not harmlessly dead: `isInputFocused()` was
+   * measured returning `false` after both a canvas click and a panel click, so a
+   * stray keystroke moved the selection with nothing on screen explaining it.
+   *
+   * Asserted on the **canvas' own** `gjs-selected` marker rather than on any panel
+   * chrome, so the assertion cannot pass by matching nothing.
+   */
+  test("the bare letters no longer move the selection", async ({ page }) => {
+    await openTemplate(page);
+    const frame = await canvasFrame(page);
+
+    const selectedId = () =>
+      frame.evaluate(
+        () => document.querySelector(".gjs-selected")?.getAttribute("id") ?? "none",
+      );
+
+    await canvas(page).locator("#e2e-heading").click();
+    await expect.poll(selectedId).toBe("e2e-heading");
+
+    for (const key of ["a", "d", "w", "s"]) {
+      await page.keyboard.press(key);
+    }
+
+    // Still the heading: `d` would have stepped into a child, `a` to the parent.
+    expect(await selectedId()).toBe("e2e-heading");
+  });
 });

@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import grapesjs, { type Editor } from "grapesjs";
+import grapesjs, { type Component, type Editor } from "grapesjs";
 import { HEADLESS_RENDER_OPTIONS } from "../../components/Editor/constants/default-options";
 import { findUnrenderableTypes } from "../../spec/component-types";
 import { GjsPluginVideoEmbed } from "./grapesjs-plugin";
 import { assetTypesFor } from "./picker-plugin";
+import GjsDataSourcePlugin from "../DataSources/grapesjs-plugin";
 import { VIDEO_CANVAS_CSS } from "./video-canvas-css";
 
 /**
@@ -272,6 +273,70 @@ describe("self-hosted media", () => {
  * tell the two apart, and only a reload showed a designer's self-hosted clip
  * coming back as a YouTube embed.
  */
+describe("pointing a self-hosted media node at a file", () => {
+  /**
+   * The picker route for the cover block's background music, asserted end to end.
+   *
+   * This was written while chasing a report that the cover's audio node could not
+   * be given a file. **The route turned out to be intact** — the flags, the button,
+   * the command, the type filter and the apply are all present and all work — so
+   * these tests document a working chain rather than fix a broken one. They are
+   * kept because two links in it had no coverage at all, and because the next
+   * person to read that report should be able to rule the model layer out in one
+   * test run instead of an afternoon.
+   *
+   * ⚠️ The flags ride on **`getSourceTraits`**, not on `model.defaults.traits`:
+   * `ComponentVideo.updateTraits()` does `this.set({ traits })` from that method in
+   * the constructor and again on every `change:provider`, so defaults would be
+   * replaced before anyone saw them. That is also why the provider round-trip
+   * below is worth asserting.
+   */
+  const withDataSources = (props: object = {}): Component => {
+    const editor = grapesjs.init({
+      headless: true,
+      ...HEADLESS_RENDER_OPTIONS,
+      plugins: [GjsPluginVideoEmbed, GjsDataSourcePlugin],
+    } as never);
+    editor.addComponents({ type: "video", provider: "so", ...props } as never);
+    return editor.getWrapper()!.components().at(0)!;
+  };
+
+  const srcTrait = (component: Component) =>
+    component.getTraits().find((trait) => trait.get("name") === "src")!;
+
+  it("offers the picker and the bind button on the cover's audio node", () => {
+    // The definition from `cover-block.tsx`, verbatim in the parts that matter —
+    // including the `hidden` class, which is why there is no canvas double-click
+    // to fall back on and the trait row is the only route.
+    const audio = withDataSources({
+      mediaMode: "audio",
+      attributes: { "data-gjs-name": "audio", class: "media-player hidden" },
+    });
+
+    expect(srcTrait(audio).get("canPickAsset" as never)).toBe(true);
+    expect(srcTrait(audio).get("canRef" as never)).toBe(true);
+  });
+
+  it("keeps the flags across a provider round-trip, which defaults could not", () => {
+    // The reason `getSourceTraits` is the seam: `updateTraits` rebuilds the list
+    // on every `change:provider`, so anything set on `defaults.traits` is lost.
+    const media = withDataSources({ mediaMode: "video" });
+    media.set("provider", "yt" as never);
+    media.set("provider", "so" as never);
+
+    expect(srcTrait(media).get("canPickAsset" as never)).toBe(true);
+  });
+
+  it("gives an embed no src trait at all — there is no file to pick", () => {
+    const embed = withDataSources({});
+    embed.set("provider", "ytnc" as never);
+
+    expect(
+      embed.getTraits().find((trait) => trait.get("name") === "src"),
+    ).toBeUndefined();
+  });
+});
+
 describe("one source of truth for src", () => {
   /** Save, then load that JSON into a fresh editor — as publishing does. */
   const reload = (editor: Editor): Editor =>

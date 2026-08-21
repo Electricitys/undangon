@@ -179,6 +179,72 @@ describe("the drag gate", () => {
   });
 });
 
+describe("the keymap gate and the browser", () => {
+  /**
+   * ## What was actually wrong, after a wrong first answer
+   *
+   * The report was Ctrl+D opening the browser's bookmark dialog instead of
+   * duplicating. My first diagnosis was that GrapesJS' `Canvas.isInputFocused()`
+   * blocks every keymap whenever anything is focused — and **that was wrong**, in a
+   * way worth recording because it looked airtight from the source:
+   *
+   * ```js
+   * const toIgnore = ['body', ...config.notTextable];
+   * ```
+   *
+   * `notTextable` defaults to `['button', 'a', 'input[type=checkbox]',
+   * 'input[type=radio]']`, so a focused button is already exempt. Measured in the
+   * running editor, `isInputFocused()` returned `false` after load, after a canvas
+   * click **and** after a panel-button click — the gate allows the shortcut in
+   * every state I could reach, and disabling my "fix" changed no test.
+   *
+   * What survives is narrower and real: the `preventDefault` for a browser-owned
+   * combo lives *inside* that gate, in a bubble-phase listener. So it is
+   * conditional on a focus test we do not control and does not cover — a
+   * `<div tabindex>`, a `[role=menuitem]`, a Layers row are all outside
+   * `notTextable`. `plugins/General` therefore claims Ctrl/⌘+D in the **capture**
+   * phase, unconditionally, on both documents.
+   *
+   * And the bare letters are removed, which the same measurement justifies from the
+   * other direction: the gate says `false`, so `a`/`s`/`d`/`w` are live in ordinary
+   * use rather than harmlessly dead.
+   */
+  it("keeps the two shortcuts this repo owns", () => {
+    const editor = headless();
+    const keymaps = editor.Keymaps.getAll() as Record<string, unknown>;
+
+    expect(keymaps["srg:duplicate"]).toBeTruthy();
+    expect(keymaps["srg:select-parent"]).toBeTruthy();
+  });
+
+  /**
+   * `Keymaps.add` begins `pk && this.remove(id)` and `onLoad` installs the default
+   * set **after** plugins initialise — so a repo keymap registered under a
+   * default's id is silently removed when the default arrives. Hence the `srg:`
+   * prefix, and hence `remove("core:component-exit")` being the right way to disown
+   * a *GrapesJS* binding.
+   */
+  it("registers nothing under a core id", () => {
+    const editor = headless();
+    const ids = Object.keys(editor.Keymaps.getAll() as Record<string, unknown>);
+
+    expect(ids.length).toBeGreaterThan(0);
+    ids.forEach((id) => expect(id.startsWith("core:")).toBe(false));
+  });
+
+  /**
+   * ⚠️ **Removing the bare letters cannot be asserted here.**
+   * `KeymapsModule.onLoad` returns early when `em.isHeadless`, so the defaults are
+   * never installed in this editor and there is nothing to remove. The removal is
+   * covered in `apps/web/tests/e2e/selection-handle.e2e.spec.ts`, in a browser.
+   */
+  it("does not throw when disowning a binding that was never installed", () => {
+    // The headless path through the same code, so a typo in an id still fails
+    // here rather than only in the browser.
+    expect(() => headless()).not.toThrow();
+  });
+});
+
 describe("duplicate", () => {
   let editor: Editor;
 

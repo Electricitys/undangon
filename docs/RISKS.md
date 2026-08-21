@@ -1047,6 +1047,32 @@ two hard-won workarounds are in [`ops/migrations.md`](./ops/migrations.md).
 
 ## Hygiene
 
+### A keymap's `preventDefault` is conditional on a focus test we do not control {#keymap-prevent-is-conditional}
+
+`Keymaps.add` runs `opts.prevent && canvasView.preventDefault(e)` **inside**
+`if (ableTorun || opts.force)`, where `ableTorun` is
+`!em.isEditing() && !Canvas.isInputFocused()`. So a shortcut the gate refuses also
+loses its `preventDefault`, and for a browser-owned combo the browser wins — Ctrl+D
+bookmarks the editor.
+
+`isInputFocused()` is more forgiving than it first looks: `notTextable` defaults to
+`['button', 'a', 'input[type=checkbox]', 'input[type=radio]']`, so focused buttons
+and links are exempt, and it was measured returning `false` after load, after a
+canvas click and after a panel-button click. **A `<div tabindex>`, a
+`[role=menuitem]` and a Layers row are not exempt**, and in those states every
+keymap — undo, redo, copy, paste, delete — goes quiet along with its prevent.
+
+`plugins/General` therefore claims Ctrl/⌘+D in the **capture** phase on both
+documents, unconditionally except for real text entry (`hotkeys.ts`). That covers
+the one combo whose failure mode is the browser acting; the rest are left on
+GrapesJS' gate, because two disagreeing focus tests would be worse than one strict
+one.
+
+Not covered, and worth knowing: no test can assert "the browser did not act".
+Playwright's `keyboard.press` goes through CDP and never fires Chrome's own
+accelerators, so `hotkeys.test.ts` pins the rules and the e2e pins the shortcut —
+neither can see the bookmark dialog.
+
 ### A `.ts` module under `src/components/` is unreachable from `apps/web` {#exports-tsx-first}
 
 `@repo/editor`'s exports map has `"./components/*": ["./src/components/*.tsx", "./src/components/*.ts"]`
