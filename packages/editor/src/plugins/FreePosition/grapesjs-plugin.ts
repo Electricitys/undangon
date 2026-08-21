@@ -1,6 +1,7 @@
 import type { Component, Editor, Plugin } from "grapesjs";
 import { isCollection, isCollectionItem } from "../../blocks/collection-item";
 import { RESPONSIVE_DEVICE_ID } from "../../components/Editor/constants/devices";
+import { getDeviceMedias } from "../../helper/device-medias";
 import { LOADER_ATTR } from "../../loader/vocabulary";
 import {
   DRAG_ATTR,
@@ -204,24 +205,16 @@ export const GjsPluginFreePosition: Plugin = (editor: Editor) => {
    * here: it resolves `left` and `right` to used pixels whichever one was written,
    * so it cannot tell a right-anchored box from a left-anchored one.
    *
-   * The media list mirrors `EditorModel.getCurrentMedia`'s formula rather than
-   * calling it, because we need *all* of them and it returns only the current one.
+   * `helper/device-medias` mirrors `EditorModel.getCurrentMedia`'s formula rather
+   * than calling it, because we need *all* of them and it returns only the
+   * current one.
    */
   const competingAnchor = (component: Component, axis: "x" | "y"): boolean => {
-    const condition = editor.getConfig().mediaCondition ?? "min-width";
-    const medias = [
-      "",
-      ...editor.Devices.getDevices()
-        .map((device) => device.getWidthMedia())
-        .filter(Boolean)
-        .map((width) => `(${condition}: ${width})`),
-    ];
-
     // `Css.getIdRule` rather than `component.getStyle({ mediaText })`: the latter
     // reaches the same rule at runtime but is not typed for a `mediaText`, and a
     // cast here would hide the day that stops being true.
-    const specified = medias.map(
-      (mediaText) =>
+    const specified = getDeviceMedias(editor).map(
+      ({ mediaText }) =>
         (editor.Css.getIdRule(component.getId(), { mediaText })?.getStyle() ??
           {}) as Record<string, unknown>,
     );

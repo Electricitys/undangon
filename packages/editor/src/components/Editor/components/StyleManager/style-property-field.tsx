@@ -16,6 +16,7 @@ import { cn } from "@repo/ui/lib/utils";
 import { HTMLProps, useEffect, useState } from "react";
 
 // Components & Hooks
+import { BreakpointIndicator } from "./breakpoint/breakpoint-indicator";
 import DataBindingButton from "./data-bind-button"; // Adjust path
 import { useStyleDataBinding } from "./data-bind-button/use-data-binding"; // Adjust path
 
@@ -150,6 +151,9 @@ export default function StylePropertyField({
             </div>
           )}
         </div>
+
+        {/* Says the value also exists on a breakpoint you are not looking at. */}
+        <BreakpointIndicator prop={prop} />
 
         {/* 3. ISOLATED BUTTON COMPONENT */}
         {canRef && (

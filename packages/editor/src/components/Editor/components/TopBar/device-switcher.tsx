@@ -7,23 +7,10 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@repo/ui/components/ui/tooltip";
-import {
-  LaptopIcon,
-  LucideIcon,
-  MoveHorizontalIcon,
-  SmartphoneIcon,
-  TabletIcon,
-} from "lucide-react";
 import { useEditor as useEditorInstance } from "@grapesjs/react";
 import { useSelectedDevice } from "@repo/editor/hooks/use-selected-device";
+import { DEVICE_ICONS } from "../../constants/device-icons";
 import { EDITOR_DEVICES } from "../../constants/devices";
-
-const ICONS: Record<string, LucideIcon> = {
-  mobile: SmartphoneIcon,
-  tablet: TabletIcon,
-  laptop: LaptopIcon,
-  responsive: MoveHorizontalIcon,
-};
 
 /**
  * The canvas viewport switcher.
@@ -72,7 +59,7 @@ export const DeviceSwitcher = () => {
     >
       {EDITOR_DEVICES.map((device) => {
         const id = String(device.id);
-        const Icon = ICONS[id];
+        const Icon = DEVICE_ICONS[id];
         return (
           <Tooltip key={id}>
             <TooltipTrigger asChild>

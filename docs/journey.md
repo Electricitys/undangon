@@ -1698,3 +1698,48 @@ gesture. And the action menu had been advertising `Esc` for *Select parent* whil
 that command to the letter `a` and nothing rebound it — the label was simply false. Binding Escape
 was the better half of the fix. Duplicate reads `componentActions().canDuplicate`, the same oracle
 the three menus consult, so "except locked components" is one rule rather than two that can drift.
+
+## 2026-08-21 · A field that says which breakpoint it is talking about
+
+Since ADR 0023 the cascade is mobile-first — the phone design is the unconditional base, tablet and
+laptop are `min-width` overrides — and until now the Style Manager said nothing about it. Every edit
+lands in the selected viewport's media query, so you could type a value on Laptop, switch to Mobile,
+and find the field empty with the value still there one viewport away. Worse, you could edit on
+Mobile and watch nothing happen, because Laptop was quietly overriding that property. Each property
+field now grows a small indicator when the property is set on a breakpoint you are **not** looking
+at, and its popover names each one with its value, jumps to it, copies it here, or clears it.
+
+**Amber only for the case that actually misleads.** A value on a *narrower* breakpoint is the
+cascade working as designed — it is the value in the field. A value on a *wider* one is the reason
+an edit appears to do nothing, so that is the only case that gets a colour, and the sentence
+explaining it is spelled out on the **nearest** wider row rather than on every one of them. The
+button renders nothing at all the rest of the time: it sits in the label row of forty-odd fields,
+and a permanent strip of viewport dots would cost more attention than it returns.
+
+**Two viewports, one breakpoint.** Mobile and Responsive both carry `widthMedia: ""` and resolve to
+the same CssRule, so `helper/device-medias.ts` dedupes by media rather than by device id — and by
+`priority`, not collection order, so the answer does not depend on how `DeviceManager` holds its
+models. Without that, the fluid viewport would have had no current breakpoint at all and every
+property would have reported its own base value as belonging somewhere else. The helper replaced an
+inline copy of the same formula in `plugins/FreePosition`, which now has one caller's worth of
+truth instead of two.
+
+**A composite child never appears under its own name.** `padding` is a *combined* composite: the
+panel writes one `padding: 4px 8px` declaration, so a `padding-top` field looking only for
+`padding-top` would report "not set anywhere" while the value was plainly on screen. `background` is
+the mirror image — a *detached* stack whose layers are written out individually, so the parent's own
+name never appears. Matching therefore walks own name → parent shorthand → children, exact match
+first, and a row matched only through a shorthand shows the shorthand and refuses to clear it: that
+would drop the other three sides too, and the tooltip says to use the Padding field instead.
+
+**The read is done once for the panel, not once per field.** `Css.getIdRule` scans the rule
+collection and the panel re-renders on every keystroke that reaches GrapesJS; a hook per field would
+have been roughly two hundred scans a render against three. It is a provider, and each field does
+object-key lookups against the result.
+
+The matching rules are tested against fake `Property` objects rather than real ones, because a
+headless `PropertyNumber` cannot parse a value — `parseValue` reaches through `this.input`, which
+only exists once a view is mounted, so styling a component with the real sectors registered throws
+out of band. What the real sectors *produce* is pinned separately, against the real thing: that
+`padding` expands to four sides, and that `background` is the one detached stack whose children have
+to be searched.
