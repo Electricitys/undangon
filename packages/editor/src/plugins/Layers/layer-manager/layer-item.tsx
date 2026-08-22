@@ -334,8 +334,22 @@ export default function LayerItem({
           data-hover={isHovered}
           data-inside-block={!!props.insideBlock}
           data-drilled={drilled}
+          /**
+           * ⚠️ `flex-nowrap`, overriding `Item`'s base variant.
+           *
+           * A row is a gutter beside a label, always on one line. Without this a
+           * deeply indented row **wrapped**: the indent is `level * 10px` with no
+           * cap, and past about level six the label dropped underneath its own
+           * gutter — which also shrank the drag target, since `data-layer-item` is
+           * on the content half.
+           *
+           * Overridden here rather than removed from `itemVariants`, because
+           * `asset-library/asset-grid.tsx` *depends* on the base wrapping to stack
+           * an `ItemHeader` over an `ItemFooter` inside one row-direction `Item`.
+           * `ContentFields/field-list.tsx` overrides it locally the same way.
+           */
           className={
-            "p-0 w-full flex gap-2 text-red cursor-pointer data-[active=true]:bg-accent opacity-50 data-[visible=true]:opacity-100 data-[hover=true]:bg-primary-foreground data-[hover=true]:border-accent-foreground hover:border-accent-foreground rounded-none items-stretch"
+            "p-0 w-full flex flex-nowrap gap-2 text-red cursor-pointer data-[active=true]:bg-accent opacity-50 data-[visible=true]:opacity-100 data-[hover=true]:bg-primary-foreground data-[hover=true]:border-accent-foreground hover:border-accent-foreground rounded-none items-stretch"
           }
         >
           <ItemMedia
@@ -366,7 +380,15 @@ export default function LayerItem({
             onMouseEnter={() => hover(true)}
             onMouseLeave={() => hover(false)}
             className={cn(
-            "max-w-full border-b outline-none",
+            /**
+             * `min-w-0` is what lets the label truncate at all. `truncate` on
+             * `ItemTitle` sets `white-space: nowrap`, so its *min-content* width is
+             * the whole string — and a flex child's `min-width: auto` resolves to
+             * that, so without this the row could not shrink and broke its line
+             * instead. `max-w-full` caps the used width but not the min-content
+             * contribution, which is why it never helped.
+             */
+            "min-w-0 max-w-full border-b outline-none",
             // Visible on keyboard focus only: the row is focusable so F2/Enter
             // have somewhere to land, and a ring on every click would read as a
             // second selection state next to `data-active`.
@@ -400,7 +422,9 @@ export default function LayerItem({
             {...keymapTransparent(selected)}
             ref={layerRef}
           >
-            <div className={"flex p-1 pr-2 gap-1 items-center"}>
+            {/* `min-w-0` again: this is the second flex box between the row and
+                the label, and one unshrinkable link in that chain is enough. */}
+            <div className={"flex min-w-0 p-1 pr-2 gap-1 items-center"}>
               {renaming ? (
                 <Input
                   autoFocus

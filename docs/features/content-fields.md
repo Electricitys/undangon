@@ -544,6 +544,41 @@ by the bind picker under *This repeat* whenever the selection sits inside one:
 Scalar `content.values.*` bindings still work inside a repeat — a heading above the gallery resolves
 against root data, because a resolver with no `collectionId` always does.
 
+**A *style* can be bound to a column too**, from the Style panel's own bind button — pick a colour
+property, choose *This repeat → <column>*, and every row paints its own value. It cannot go where a
+style normally goes: a style write lands in a CSS rule, a `CssRule` has no `collectionsStateMap`, and
+every row shares the template item's id, so one rule would paint them all the last row's colour.
+Instead a column binding is stored as a `data-srg-style-<property>` **attribute** resolver and
+hoisted into a real declaration by `render/bound-styles.ts` on the page and `plugins/BoundStyles` on
+the canvas ([ADR 0038]). A *root* binding still writes the rule, which is per breakpoint and per
+state; ⚠️ a repeat-bound one applies at **every** breakpoint and carries no `:hover`.
+
+### A colour column is a swatch, not a hex string
+
+`control: "color"` in a repeater column renders as a painted swatch — a plain `<div>` with its
+`background-color` bound through that same channel:
+
+```jsonc
+{ "tagName": "div", "classes": ["srg-swatch", "size-5", "rounded-full", "border", …],
+  "attributes": { "data-srg-style-background-color":
+    { "type": "data-variable", "collectionId": "dresscode",
+      "variableType": "currentItem", "path": "colour" } } }
+```
+
+Nothing about it is special: it is exactly what a designer gets by selecting any element and binding
+`background-color` by hand. Three details that look cosmetic and are not:
+
+- **an attribute, never a prop.** Both are per-row, but only an attribute re-renders the DOM when the
+  resolver re-resolves — a prop leaves the canvas showing a stale colour after the customer edits it;
+- **an empty colour paints nothing**, so the swatch is transparent and its `border` reads as "not
+  chosen yet". `defaultValue` would not help: it fires only for a *missing* key, and a blank row seeds
+  `""`. `DEFAULT_COLOR_VALUE` separately gives a new row a real grey;
+- **classes in `classes`, never `attributes.class`** — the node carries a resolver, and `initClasses`
+  would drop it from the saved document.
+
+A field with a colour column also gets a **`Dresscode: <label>`** section entry, the same way an
+image column gets `Galeri: <label>` — see [`invitation-sections.md`](./invitation-sections.md).
+
 ### Three rules that are load-bearing, not stylistic
 
 - **Style the item by its class, never by its id.** Measured across save → reload → save: an `#id`

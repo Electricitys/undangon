@@ -51,9 +51,12 @@ export const Layout: FC<PropsWithChildren> = () => {
           <SidebarInset>
             <EditorTopBar />
             <div className="flex h-full">
+              {/* No width here any more — the panel owns it, because the width is
+                  drag-resizable and persisted and has to be suppressed while the
+                  panel is collapsed. See `SideBar/content.tsx`. */}
               <EditorSidebarContent
                 className={
-                  "gjs-column-r w-75 border-r data-[selected=false]:border-0"
+                  "gjs-column-r shrink-0 border-r data-[selected=false]:border-0"
                 }
               />
               <div

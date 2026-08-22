@@ -15,6 +15,8 @@ import { PluginAgendaBlock } from "@repo/editor/plugins/Agenda";
 import { PluginGalleryBlock } from "@repo/editor/plugins/Gallery";
 import { PluginLocationBlock } from "@repo/editor/plugins/Location";
 import { PluginShareBlock } from "@repo/editor/plugins/Share";
+import { PluginDresscodeBlock } from "@repo/editor/plugins/Dresscode";
+import { PluginBoundStyles } from "@repo/editor/plugins/BoundStyles";
 import { PluginFontPicker } from "@/components/pages/editor/plugins/font-picker/index";
 import { PluginCoverBlock } from "@/components/pages/editor/plugins/cover-block";
 import { PluginRsvpBlock } from "@/components/pages/editor/plugins/rsvp-block";
@@ -77,6 +79,24 @@ export const UNDANGON_RUNTIME_PLUGINS: Plugin[] = [
   PluginGalleryBlock, // environments: editor, preview, production
   PluginLocationBlock, // environments: editor, preview, production
   PluginShareBlock, // environments: editor, preview, production
+  /**
+   * ⚠️ The one section block that is **editor-only**, and deliberately so. Its
+   * swatches are `svg > rect` with the row's colour in the rect's `fill`
+   * presentation attribute, resolved by GrapesJS core — so a published dresscode
+   * needs no plugin and no JavaScript at all ([ADR 0036]). All this contributes is
+   * the Blocks entry and the listener that declares the `dresscode` field, both of
+   * which only mean anything in the editor. It sits in this list rather than in
+   * `editor-config.tsx` so "which plugins exist" stays one declaration;
+   * `pluginsForEnv` is what keeps it out of the render path.
+   */
+  PluginDresscodeBlock, // environments: editor
+  /**
+   * Paints a data-bound style declaration on the canvas. Editor-only on purpose:
+   * `renderProjectData` hoists the same `data-srg-style-*` markers itself in its
+   * `getHtml` call, so the render path needs nothing from this — which is what makes
+   * a bug in it a fidelity bug rather than a broken page ([ADR 0038]).
+   */
+  PluginBoundStyles, // environments: editor
   // Not an Undangon feature block — it repairs GrapesJS's own `video` component,
   // which resolves its embed URL in the view layer and therefore serializes
   // without a `src`. Must run at render time or every embedded video publishes as

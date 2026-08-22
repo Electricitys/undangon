@@ -17,7 +17,8 @@ import { useEditor } from "@grapesjs/react";
 // Components & Hooks
 import { BreakpointIndicator } from "./breakpoint/breakpoint-indicator";
 import DataBindingButton from "./data-bind-button"; // Adjust path
-import { useStyleDataBinding } from "./data-bind-button/use-data-binding"; // Adjust path
+import { useStyleDataBinding } from "./data-bind-button/use-data-binding";
+import FieldDataBound from "./fields/field-data-bound";
 
 // Input Sub-components
 import FieldValue from "./fields/field-value";
@@ -47,13 +48,31 @@ export default function StylePropertyField({
   const type = prop.getType();
   const defValue = prop.getDefaultValue();
   const canClear = prop.canClear();
-  const canRef = prop.attributes["canRef"];
+  /**
+   * Whether this property offers a data binding.
+   *
+   * Derived from the property's **type**, not only from the config flag. Two colour
+   * properties carry `canRef: true` in `default-undangon-style-manager-config.ts`,
+   * but the colour *children* of `border`, `box-shadow`, `text-shadow` and
+   * `background` are built by GrapesJS and carry no flag — and they render through
+   * this very component, because `FieldComposite` and `FieldStack` recurse back into
+   * it. So keying on `type === "color"` is what makes every colour input in the
+   * panel bindable, with nothing to configure per property.
+   */
+  const canRef = prop.attributes["canRef"] ?? type === "color";
   const propertyName = prop.getName();
   const editor = useEditor();
 
-  // 1. PLUG AND PLAY HOOK
-  const { isDataBound, bindData, clearBinding } =
-    useStyleDataBinding(propertyName);
+  const {
+    isDataBound,
+    boundPath,
+    boundKey,
+    boundData,
+    repeats,
+    bindData,
+    bindInRepeat,
+    clearBinding,
+  } = useStyleDataBinding(propertyName);
 
   /**
    * ## The value, split into the two things it was conflated with
@@ -136,11 +155,32 @@ export default function StylePropertyField({
   };
 
   const renderField = () => {
-    // if (isDataBound) {
-    //   return <FieldDataBound path={boundData.path} onClear={handleClear} />;
-    // }
-    // console.log(label, isVisible, prop);
-    // if (!isVisible) return null;
+    /**
+     * ⚠️ A bound property renders as a **binding**, not as its own input.
+     *
+     * This was commented out, and the consequence was silent: a style-bound `color`
+     * still rendered the ordinary colour input, so the first click on it wrote a
+     * plain hex string over the resolver and the binding was gone — with the canvas
+     * looking exactly as intended. `FieldDataBound` shows what it is bound to and
+     * offers the one action that makes sense on it.
+     */
+    if (isDataBound && boundPath) {
+      /**
+       * A column binding's `path` is the bare column name, so on its own it reads
+       * as `colour` with no clue which repeat it came from. Prefixed with the
+       * repeat's label when there is one.
+       */
+      const scope = repeats.find(
+        (repeat) => repeat.collectionId === boundData?.collectionId,
+      );
+      return (
+        <FieldDataBound
+          path={scope ? `${scope.label} · ${boundPath}` : boundPath}
+          onClear={handleClear}
+        />
+      );
+    }
+
     switch (propertyName) {
       case "font-family":
         return (
@@ -204,7 +244,15 @@ export default function StylePropertyField({
 
         {/* 3. ISOLATED BUTTON COMPONENT */}
         {canRef && (
-          <DataBindingButton isDataBound={isDataBound} onBind={bindData} />
+          <DataBindingButton
+            isDataBound={isDataBound}
+            boundPath={boundPath}
+            boundKey={boundKey}
+            repeats={repeats}
+            onBind={bindData}
+            onBindInRepeat={bindInRepeat}
+            onClear={handleClear}
+          />
         )}
 
         {type === "stack" && (

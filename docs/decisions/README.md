@@ -65,3 +65,6 @@ An ADR is distinct from the other docs:
 | [0033](./0033-a-bound-field-writes-on-two-cadences.md) | A bound field writes on two cadences, and never serialises the project to read one key | Accepted |
 | [0034](./0034-a-format-lives-on-the-binding-and-reaches-displayed-text-only.md) | A format lives on the binding, and reaches displayed text only | Accepted |
 | [0035](./0035-panel-elements-opt-out-of-the-keymap-gate.md) | Focusable panel elements opt out of the keymap gate; `isInputFocused` is not overridden | Accepted |
+| [0036](./0036-a-per-row-value-that-paints-travels-as-a-presentation-attribute.md) | A per-row value that has to *paint* travels as an SVG presentation attribute, never as a style | Superseded by [0038](./0038-a-bound-style-is-an-attribute-the-render-path-hoists.md) |
+| [0037](./0037-a-per-row-colour-is-a-prop-a-type-turns-into-a-background.md) | A per-row colour lives in a prop, and a registered type turns it into a `background-color` | Superseded by [0038](./0038-a-bound-style-is-an-attribute-the-render-path-hoists.md) |
+| [0038](./0038-a-bound-style-is-an-attribute-the-render-path-hoists.md) | A bound style is an attribute the render path hoists, and the Style panel offers the repeat's columns | Accepted |

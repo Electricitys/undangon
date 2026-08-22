@@ -276,4 +276,92 @@ describe("a data-variable resolver on a custom attribute", () => {
       expect(html).toContain(`data-agenda-at="${entry.startAt}"`);
     }
   });
+
+  /**
+   * ⚠️ Why a per-row colour cannot go through a **style**, pinned as behaviour.
+   *
+   * `avoidInlineStyle` is on, so a style write lands in an `#id` CSS rule — and a
+   * `CssRule` has no `collectionsStateMap`, so a `currentItem` resolver in one cannot
+   * be per-row. The rows share the template's id, so there is exactly one rule and it
+   * holds whichever row resolved last.
+   *
+   * This is the measurement the whole bound-style design rests on: it is why a
+   * repeat-column binding travels as a `data-srg-style-*` **attribute** resolver that
+   * `render/bound-styles.ts` hoists, rather than in the style the Style Manager
+   * writes for a root binding ([ADR 0038]). If a library change ever made a rule
+   * row-aware, this is what would tell us.
+   */
+  it("⚠️ collapses a per-row resolver in `style` to a single id rule", () => {
+    const PALETTE = [{ colour: "#8a9a5b" }, { colour: "#c9a227" }];
+
+    const { html, css } = renderProjectData(
+      {
+        dataSources: [
+          {
+            id: "content",
+            records: [{ id: "values" }],
+            schema: {
+              dresscode: {
+                type: "json",
+                control: "repeater",
+                label: "Dresscode",
+                fields: [
+                  { name: "colour", type: "string", control: "color", label: "Warna" },
+                ],
+              },
+            },
+          },
+        ],
+        pages: [
+          {
+            frames: [
+              {
+                component: {
+                  type: "wrapper",
+                  components: [
+                    {
+                      type: "data-collection",
+                      dataResolver: {
+                        collectionId: "dresscode",
+                        dataSource: {
+                          type: "data-variable",
+                          path: "content.values.dresscode",
+                        },
+                      },
+                      components: [
+                        {
+                          type: "data-collection-item",
+                          components: [
+                            {
+                              tagName: "span",
+                              style: {
+                                "background-color": {
+                                  type: "data-variable",
+                                  collectionId: "dresscode",
+                                  variableType: "currentItem",
+                                  path: "colour",
+                                  defaultValue: "",
+                                },
+                              },
+                            },
+                          ],
+                        },
+                      ],
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+      } as never,
+      { plugins: [], env: "production", contentValues: { dresscode: PALETTE } },
+    );
+
+    // At most one of the two colours can be in the stylesheet, and no row carries
+    // its own — which is the definition of "not per row".
+    const painted = PALETTE.filter((row) => css.includes(row.colour));
+    expect(painted.length).toBeLessThanOrEqual(1);
+    expect(html).not.toContain("#8a9a5b");
+  });
 });

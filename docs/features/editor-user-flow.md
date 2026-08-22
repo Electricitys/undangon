@@ -61,6 +61,7 @@ canvas has focus and nothing is being edited.
 | `Escape` (renaming) | Cancel the rename | as above |
 | Everything above, **from a selected Layers row** | Works. A focused row used to silence every keymap: GrapesJS gates them on `Canvas.isInputFocused()`, which exempts buttons but not a `<div tabindex>` — so clicking a row's label killed Delete and ⌘D while clicking its gutter (focus stays on `<body>`) did not. The row now opts out via `data-keymap-transparent`, **only while it is the selection**, since the shortcuts act on the selection and not on the focused row ([ADR 0035](../decisions/0035-panel-elements-opt-out-of-the-keymap-gate.md)) | `hotkeys.ts`, `layer-item.tsx` |
 | Everything above, **while renaming** | Dead, deliberately. The name box is a real `<input>` and the gate tests the focused element itself, so Backspace edits the name instead of deleting the component | as above |
+| ← / → **on the panel edge** | Resize the left panel by 16px. `Home`/`End` jump to the limits (240–560px). The edge is a focusable `role="separator"`; the canvas resizer has no keyboard path, this one does | `Layout/sidebar-resizer.tsx` |
 | `Tab` **in the Layers tree** | Steps through each row and its rename / lock / visibility buttons — those three were mouse-only `<div>`s until [ADR 0035]. ⚠️ The expand caret still is: the tree cannot be *expanded* from the keyboard → [RISKS](../RISKS.md#layer-gutter-dead-zone) | `layer-item.tsx` |
 | `Shift` (while rotating) | Snap to 15° | `plugins/SelectionHandle` |
 | ↑ / ↓ **in a style field** | Step the value; **Shift** ×10, **Alt** ÷10 | `StyleManager/fields/field-value.tsx` |
@@ -80,6 +81,8 @@ canvas has focus and nothing is being edited.
 | Drag the element | Reorder in flow; move freely in Designer mode. **Only if it is already selected** — dragging something unselected moves nothing |
 | Drag the handle's move grip | Move freely — **Designer mode only** |
 | Drag the handle's rotate grip | Rotate — **Designer mode only** |
+| Drag the left panel's edge | Resize it, 240–560px. The width is remembered per browser and applies to whichever panel the rail has open; collapsing the rail still closes it completely |
+| Scroll the Layers tree sideways | A deep row keeps its full name rather than being clipped — the one panel in the editor with a horizontal scrollbar |
 | Drag a style field's glyph | Scrub the value. Step comes from the unit — 1 for `px`/`%`, 0.1 for `rem`, 0.01 for a 0–1 range |
 | Scroll over a **focused** style field | Same as ↑/↓. Deliberately focus-only: on hover it would hijack the panel's scrolling |
 | Type `100/2` or `48+8` in a style field | Evaluated on commit |
@@ -88,6 +91,7 @@ canvas has focus and nothing is being edited.
 | Type in a **content field** (Sample tab, or a repeater cell) | The canvas follows as you type. The value becomes the field's shipped `default` on **blur or Enter** — see the trap below |
 | `Escape` in a content field | Nothing. Deliberately not a revert: the value is already on the canvas, so undo is the way back |
 | Pick a font | Registers it for the whole template, so it moves to **Used in this template** at the top of the picker — newest first — while the rest stay grouped by category ([`fonts.md`](./fonts.md)) |
+| Bind a **style** | Any colour property in the Style panel has a bind button — `color`, `background-color`, and the colour parts of border, shadow and background. Inside a repeat it also offers *This repeat → column*, so one binding paints each row its own value ([ADR 0038]). ⚠️ A repeat-bound style applies at every breakpoint and carries no `:hover`, and the designer can no longer override that property on the element |
 | Bind a **date** field to text | A *Format…* row appears under the binding. Every preset previews the real value; **Custom…** takes a dayjs pattern (`DD`, `dddd, D MMMM YYYY`, `[pukul] HH.mm`) |
 
 Every keymap is guarded by GrapesJS with `!isEditing() && !Canvas.isInputFocused()`,

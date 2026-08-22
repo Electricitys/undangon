@@ -47,7 +47,7 @@
  * free and nothing rewrites it.
  */
 
-import type { Component, Editor } from "grapesjs";
+import type { Editor } from "grapesjs";
 import {
   CONTENT_DS_ID,
   CONTENT_RECORD_ID,
@@ -66,6 +66,11 @@ import {
   GALLERY_ITEM_CLASS,
   gallerySectionComponents,
 } from "../Gallery/definitions";
+import {
+  DRESSCODE_ITEM_CLASS,
+  dresscodeSection,
+} from "../Dresscode/definitions";
+import { boundStyleAttr } from "../../render/bound-styles";
 // The one builder every collection item goes through, so the three props that keep a
 // template from being deleted cannot be forgotten by one call site. In `blocks/` rather
 // than in a plugin, because all three repeaters need it and two of them must not import
@@ -75,6 +80,7 @@ import {
   DATA_COLLECTION_TYPE,
   repeatItemDefinition,
 } from "../../blocks/collection-item";
+import { CUSTOM_NAME_PROP } from "../Layers/layer-manager/rename";
 
 export { DATA_COLLECTION_TYPE, DATA_COLLECTION_ITEM_TYPE };
 const DATA_VARIABLE_TYPE = "data-variable";
@@ -111,6 +117,46 @@ export const contentFieldNameFromPath = (path: unknown): string | undefined => {
     ? parts[2]
     : undefined;
 };
+
+/** The class every colour swatch carries, for the same reason as `REPEAT_ITEM_CLASS`. */
+export const SWATCH_CLASS = "srg-swatch";
+
+/**
+ * A colour column, as a painted swatch.
+ *
+ * A plain `<div>` whose `background-color` is bound to the row — the same thing a
+ * designer gets by selecting any element and binding `background-color` in the Style
+ * panel, which is the point: one mechanism, not a bespoke type for the one case the
+ * product happens to ship.
+ *
+ * The declaration cannot go where a style normally goes. `avoidInlineStyle` sends it
+ * to an `#id` CSS rule, a `CssRule` has no `collectionsStateMap`, and every row of a
+ * repeat shares the template's id — measured, one rule holding whichever row
+ * resolved last. So it travels as a `data-srg-style-*` attribute resolver, which is
+ * per row *and* re-renders the DOM when it re-resolves, and is hoisted back into a
+ * real declaration by `render/bound-styles.ts` on the page and
+ * `plugins/BoundStyles` on the canvas ([ADR 0038]).
+ *
+ * An empty colour needs no fallback: no value, no declaration, so the swatch is
+ * transparent and its border is what reads as "not chosen yet". `DEFAULT_COLOR_VALUE`
+ * separately seeds a *new* row with a real grey.
+ */
+const swatchDefinition = (
+  collectionId: string,
+  sub: ContentSubFieldDef,
+): Record<string, unknown> => ({
+  tagName: "div",
+  // `custom-name`, not `name`: `Component.getName` reads that prop first.
+  [CUSTOM_NAME_PROP]: sub.label || "Warna",
+  droppable: false,
+  // ⚠️ `classes`, never `attributes.class`. This node carries an attribute resolver,
+  // and `initClasses` lifts `class` out of already-evaluated attributes — which drops
+  // the resolver from the *saved* document. `render/attribute-resolver.test.ts`.
+  classes: [SWATCH_CLASS, "size-5", "shrink-0", "rounded-full", "border", "border-black/10"],
+  attributes: {
+    [boundStyleAttr("background-color")]: repeatVariable(collectionId, sub.name),
+  },
+});
 
 /**
  * A starter element for one column, bound to it.
@@ -156,6 +202,8 @@ const columnDefinition = (
     return { type: "image", src: repeatVariable(collectionId, sub.name) };
   }
 
+  if (sub.control === "color") return swatchDefinition(collectionId, sub);
+
   return {
     type: "text",
     editable: false,
@@ -189,14 +237,29 @@ export const repeatCollectionDefinition = (
       },
     },
     components: [
-      {
-        type: DATA_COLLECTION_ITEM_TYPE,
-        attributes: { class: [REPEAT_ITEM_CLASS] },
-        // A repeater with no columns yet is legal — a designer mid-edit — and
-        // gets an empty item rather than nothing, so the drop still lands
-        // somewhere they can see and style.
-        components: columns.map((sub) => columnDefinition(collectionId, sub)),
-      },
+      /**
+       * Through `repeatItemDefinition`, like the two composed repeaters — this was
+       * the one that built its item inline, and so the one whose template item was
+       * still `copyable: true`.
+       *
+       * `removable`/`draggable` were covered by `ComponentDataOutput.defaults`, so
+       * nothing looked wrong. `copyable` is not in those defaults and inherits
+       * `true`: the item could be duplicated into a second child, which the
+       * collection ignores past index 0 — a copy that looks placed and renders
+       * nothing. That is the whole reason the builder exists, quoted in its own
+       * docblock, and this call site was bypassing it.
+       */
+      repeatItemDefinition(
+        // A repeater with no columns yet is legal — a designer mid-edit — and gets
+        // an empty item rather than nothing, so the drop still lands somewhere they
+        // can see and style.
+        columns.map((sub) => columnDefinition(collectionId, sub)),
+        // `attributes.class`, the shape the gallery's item uses. Safe because the
+        // fence in `render/attribute-resolver.test.ts` is per *node*: this item
+        // carries no resolver of its own. A colour column's resolver sits on a
+        // `<rect>` two levels down, which has no `class` at all.
+        { attributes: { class: [REPEAT_ITEM_CLASS] } },
+      ),
     ],
   };
 };
@@ -284,6 +347,78 @@ export const galleryRepeatDefinition = (
   };
 };
 
+/** Prefix for the composed dresscode entries, so the sweep below can find them. */
+export const DRESSCODE_BLOCK_PREFIX = "srg-dresscode-repeat-";
+
+export const dresscodeBlockId = (fieldName: string): string =>
+  `${DRESSCODE_BLOCK_PREFIX}${fieldName}`;
+
+/** A repeater is dresscode-shaped when it has at least one colour column. */
+export const colorColumn = (
+  field: ContentFieldDef,
+): ContentSubFieldDef | undefined =>
+  (field.fields ?? []).find((sub) => sub.control === "color");
+
+/**
+ * The collection that goes in a dresscode section's row slot.
+ *
+ * The gallery's shape exactly, and here for the same reason: this module owns
+ * `repeatVariable` and the content-field imports, and `plugins/Dresscode` exports a
+ * builder that takes children. Importing the other way would be a cycle.
+ *
+ * Columns map to slots explicitly — the first colour column paints the swatch, the
+ * first text column names it, everything else is ignored. Which is why the panel
+ * entry is offered only for a field that has a colour column: a repeater of
+ * `{title, startAt}` is an agenda, not a palette.
+ */
+export const dresscodeRepeatDefinition = (
+  field: ContentFieldDef,
+): Record<string, unknown> => {
+  const collectionId = field.name;
+  const colour = colorColumn(field);
+  const label = captionColumn(field);
+
+  return {
+    type: DATA_COLLECTION_TYPE,
+    name: `Dresscode: ${field.label}`,
+    attributes: { class: [REPEAT_CLASS] },
+    dataResolver: {
+      collectionId,
+      dataSource: {
+        type: DATA_VARIABLE_TYPE,
+        path: contentFieldPath(field.name),
+      },
+    },
+    components: [
+      repeatItemDefinition(
+        [
+          ...(colour ? [swatchDefinition(collectionId, colour)] : []),
+          ...(label
+            ? [
+                {
+                  type: "text",
+                  editable: false,
+                  attributes: { "data-dresscode": "name" },
+                  classes: ["text-xs", "opacity-70"],
+                  content: repeatVariable(collectionId, label.name),
+                },
+              ]
+            : []),
+        ],
+        {
+          name: field.itemLabel || "Warna",
+          // `classes` rather than `attributes.class`. Not because this node needs
+          // it — the fence is per node and the resolver is on a `<rect>` two levels
+          // down — but because this file keeps one convention, so nobody has to
+          // remember which nodes are the dangerous ones.
+          classes: [REPEAT_ITEM_CLASS, DRESSCODE_ITEM_CLASS],
+          attributes: { "data-dresscode": "item" },
+        },
+      ),
+    ],
+  };
+};
+
 /**
  * Brings the Blocks panel in line with the current field list.
  *
@@ -309,7 +444,8 @@ export const syncRepeatBlocks = (
     const id = String(block.getId());
     if (
       id.startsWith(REPEAT_BLOCK_PREFIX) ||
-      id.startsWith(GALLERY_BLOCK_PREFIX)
+      id.startsWith(GALLERY_BLOCK_PREFIX) ||
+      id.startsWith(DRESSCODE_BLOCK_PREFIX)
     ) {
       blocks.remove(id);
     }
@@ -339,6 +475,24 @@ export const syncRepeatBlocks = (
      * editor alone — so the entry does not exist in the block editor, where saving
      * happens.
      */
+    /**
+     * And a third for a repeater that is dresscode-shaped: the same section the
+     * Dresscode block drops, with this field's collection in its row slot.
+     *
+     * Unlike the gallery's there is no component type to reference — a dresscode
+     * needs no script, so the section is plain markup with `SRG_GROUP_PROP`. That
+     * is the payoff of painting through an SVG `fill`: nothing has to be
+     * registered anywhere for this to publish.
+     */
+    if (colorColumn(field)) {
+      blocks.add(dresscodeBlockId(field.name), {
+        label: `Dresscode: ${field.label}`,
+        category: BLOCK_CATEGORY_SECTIONS,
+        select: true,
+        content: dresscodeSection([dresscodeRepeatDefinition(field)]) as never,
+      });
+    }
+
     if (!imageColumn(field)) continue;
 
     blocks.add(galleryBlockId(field.name), {

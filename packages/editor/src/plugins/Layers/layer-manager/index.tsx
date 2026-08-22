@@ -190,7 +190,10 @@ export default function LayerManager({
         Layers
       </h2>
       <div
-        className="gjs-custom-layer-manager h-full overflow-y-auto overflow-x-hidden text-sm text-left select-none relative"
+        // No overflow of its own: the panel's `ScrollArea` owns both axes ("scroll at
+        // the viewport" in `Layers/content.tsx`). It used to carry `overflow-y-auto`
+        // as well, which made a second vertical scroller nested inside the first.
+        className="gjs-custom-layer-manager h-full text-sm text-left select-none relative"
         style={wrapGridStyle}
         onPointerDown={onDragStart}
         onPointerMove={onDragMove}

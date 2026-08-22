@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import grapesjs, { type Editor } from "grapesjs";
 import { readContentFields, type ContentFieldDef } from "../../content-fields";
+import { boundStyleAttr } from "../../render/bound-styles";
 import {
+  colorColumn,
   contentFieldNameFromPath,
+  dresscodeBlockId,
   repeatBlockId,
   repeatCollectionDefinition,
   syncRepeatBlocks,
@@ -98,6 +101,157 @@ describe("repeatCollectionDefinition", () => {
 
     expect(definition.components[0]!.components).toEqual([]);
   });
+
+  /**
+   * ⚠️ The template item goes through `repeatItemDefinition`, and all three props
+   * matter.
+   *
+   * A `data-collection` holds **exactly one** `data-collection-item`; every rendered
+   * row is a throwaway clone of it, and `toJSON` serializes only that first child.
+   * Lose it and the block is dead permanently — `rebuildChildrenFromCollection`
+   * early-returns when `totalItems === children.length`, so zero of both never
+   * self-heals and a save in that state emits `components: [undefined]`.
+   *
+   * `removable` and `draggable` restate a GrapesJS default, which is exactly why
+   * this drifted: **`copyable` is not in those defaults and inherits `true`**, so
+   * nothing looked wrong while the item could be duplicated into a second child the
+   * collection ignores past index 0 — a copy that looks placed and renders nothing.
+   * This block built its item inline and was the one repeater still in that state,
+   * while the two composed ones went through the builder.
+   */
+  it("protects the template item from being deleted, dragged out or copied", () => {
+    const item = (
+      repeatCollectionDefinition(field("gallery")) as never as {
+        components: Record<string, unknown>[];
+      }
+    ).components[0]!;
+
+    expect(item.type).toBe("data-collection-item");
+    expect(item.removable).toBe(false);
+    expect(item.draggable).toBe(false);
+    expect(item.copyable).toBe(false);
+    // And still carries the class the repeat rule is written against — styled by
+    // class, never by id and never `selectorsAdd`.
+    expect(item.attributes).toEqual({ class: ["srg-repeat-item"] });
+  });
+
+  it("protects it for a field with no columns, too", () => {
+    // The mid-edit state, where an unprotected item is easiest to lose: there is
+    // nothing inside it to click, so the item itself is what gets selected.
+    const item = (
+      repeatCollectionDefinition(field("gallery", { fields: [] })) as never as {
+        components: Record<string, unknown>[];
+      }
+    ).components[0]!;
+
+    expect(item.copyable).toBe(false);
+    expect(item.removable).toBe(false);
+    expect(item.draggable).toBe(false);
+  });
+});
+
+/** A palette repeater: one colour column and one text column naming it. */
+const palette = (): ContentFieldDef =>
+  readContentFields({
+    dataSources: [
+      {
+        id: "content",
+        records: [],
+        schema: {
+          dresscode: {
+            type: "json",
+            control: "repeater",
+            label: "Dresscode",
+            fields: [
+              { name: "colour", type: "string", control: "color", label: "Warna" },
+              { name: "name", type: "string", control: "text", label: "Nama" },
+            ],
+          },
+        },
+      },
+    ],
+  })[0]!;
+
+describe("a colour column", () => {
+  const columns = (definition: unknown) =>
+    (
+      definition as {
+        components: { components: Record<string, never>[] }[];
+      }
+    ).components[0]!.components;
+
+  /**
+   * The whole feature in one assertion. A colour has to *paint*, and a style cannot:
+   * `avoidInlineStyle` sends it to an `#id` rule, a `CssRule` has no
+   * `collectionsStateMap`, and every row shares the template's id — measured, one
+   * rule holding whichever row resolved last. An **attribute** resolver is per row
+   * *and* re-renders the DOM when it re-resolves, so the declaration travels as one
+   * and is hoisted back by `render/bound-styles.ts`. See [ADR 0038].
+   */
+  it("binds background-color to the row, through the bound-style attribute", () => {
+    const [swatch] = columns(repeatCollectionDefinition(palette())) as never as [
+      { tagName: string; attributes: Record<string, unknown> },
+    ];
+
+    expect(swatch.tagName).toBe("div");
+    expect(swatch.attributes[boundStyleAttr("background-color")]).toMatchObject({
+      type: "data-variable",
+      collectionId: "dresscode",
+      variableType: "currentItem",
+      path: "colour",
+    });
+    // ⚠️ Never a `style` attribute: `attrUpdated` harvests one into `setStyle`,
+    // which under `avoidInlineStyle` is the shared `#id` rule — the exact collapse
+    // this design exists to avoid.
+    expect(swatch.attributes.style).toBeUndefined();
+  });
+
+  /**
+   * An empty colour needs no fallback: no value means no declaration, so the swatch
+   * is transparent and its border reads as "not chosen yet". `defaultValue` would not
+   * have helped — it fires only for a *missing* key, and `repeaterRowDefaults` seeds
+   * a blank column as `""`.
+   */
+  it("carries a border, so a row with no colour still reads as a swatch", () => {
+    const [swatch] = columns(repeatCollectionDefinition(palette())) as never as [
+      { classes: string[] },
+    ];
+
+    expect(swatch.classes).toContain("border");
+  });
+
+  /**
+   * One convention across the file: classes in `classes`, never `attributes.class`.
+   * The swatch's resolver is in a prop rather than in `attributes`, so this node
+   * would survive either way — the point is that nobody has to work out which nodes
+   * are the dangerous ones. See `render/attribute-resolver.test.ts`.
+   */
+  it("declares classes in `classes`, never in attributes", () => {
+    const [swatch] = columns(repeatCollectionDefinition(palette())) as never as [
+      { classes: string[]; attributes?: Record<string, unknown> },
+    ];
+
+    expect(swatch.classes).toContain("srg-swatch");
+    // The swatch now carries no `attributes` at all — which is the strongest form
+    // of the same guarantee.
+    expect(swatch.attributes?.class).toBeUndefined();
+  });
+
+  it("leaves a text column exactly as it was", () => {
+    const [, label] = columns(repeatCollectionDefinition(palette())) as never as [
+      unknown,
+      { type: string; editable: boolean; content: Record<string, unknown> },
+    ];
+
+    expect(label.type).toBe("text");
+    expect(label.editable).toBe(false);
+    expect(label.content).toMatchObject({ path: "name" });
+  });
+
+  it("finds the colour column, and only in a field that has one", () => {
+    expect(colorColumn(palette())?.name).toBe("colour");
+    expect(colorColumn(field("gallery"))).toBeUndefined();
+  });
 });
 
 describe("syncRepeatBlocks", () => {
@@ -164,6 +318,26 @@ describe("syncRepeatBlocks", () => {
     syncRepeatBlocks(ed, []);
 
     expect(blockIds(ed)).toContain("srg-comp-cover-1");
+  });
+});
+
+describe("the dresscode section entry", () => {
+  it("is offered for a field with a colour column, and not otherwise", () => {
+    const ed = editor();
+
+    syncRepeatBlocks(ed, [palette(), field("agenda", { fields: [] })]);
+
+    expect(blockIds(ed)).toContain(dresscodeBlockId("dresscode"));
+    expect(blockIds(ed)).not.toContain(dresscodeBlockId("agenda"));
+  });
+
+  it("is swept on the next sync, like every other generated entry", () => {
+    const ed = editor();
+
+    syncRepeatBlocks(ed, [palette()]);
+    syncRepeatBlocks(ed, []);
+
+    expect(blockIds(ed)).not.toContain(dresscodeBlockId("dresscode"));
   });
 });
 

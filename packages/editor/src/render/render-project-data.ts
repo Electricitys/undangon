@@ -1,6 +1,7 @@
 import grapesjs, { ProjectData } from "grapesjs";
 import { Plugin } from "../types/plugin";
 import { pluginsForEnv } from "../helper/plugins-for-env";
+import { hoistBoundStyles } from "./bound-styles";
 import { withContentValues } from "../content-fields";
 import { withGuestValues, type GuestValues } from "../guest-fields";
 import { withRepeatCounts } from "../data-sources/repeat-counts";
@@ -77,6 +78,22 @@ export function renderProjectData(
     asDocument: false,
     tag: "div",
     keepInlineStyle: true,
+    /**
+     * Turns every `data-srg-style-*` marker into a real declaration — the whole
+     * published-page half of a bound style ([ADR 0038]).
+     *
+     * `opts.attributes` is a GrapesJS seam nothing here used before: `__attrToString`
+     * runs it for **every** component of every type, after `getAttrToHTML`, and the
+     * options propagate to children. So one function covers a bound `div`, `text` and
+     * `image` alike, with no component type to register and no string transform.
+     *
+     * ⚠️ **After `getAttrToHTML`** is load-bearing. `ComponentImage` and
+     * `ComponentVideo` override that method and call `_super` without `opts`, so the
+     * `keepInlineStyle: true` above is silently dropped and an image's own inline
+     * style is deleted — see RISKS. A style added here is added after that deletion,
+     * which is why a bound image publishes correctly anyway.
+     */
+    attributes: (_component, attributes) => hoistBoundStyles(attributes),
   });
 
   // A repeat renders N clones of one stored item, so every row emits the

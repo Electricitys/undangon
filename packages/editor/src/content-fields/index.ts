@@ -576,6 +576,18 @@ export function groupContentFields(
   );
 }
 
+/**
+ * A neutral colour for a colour column that has not been filled in.
+ *
+ * ⚠️ Not cosmetic. A colour column renders as an SVG swatch whose `fill` is the
+ * row's value, and `defaultValue` on a resolver only fires for a **missing** key —
+ * a blank row seeds the key as `""`, which is an invalid presentation-attribute
+ * value, gets dropped, and inherits. Without a real seed here the swatch falls
+ * back to whatever it inherits, and as *text* the column renders as nothing at
+ * all. A visible grey says "not chosen yet" in both places.
+ */
+export const DEFAULT_COLOR_VALUE = "#d4d4d8";
+
 /** A blank row: every declared column at its own default. */
 export function repeaterRowDefaults(
   field: ContentFieldDef,
@@ -587,7 +599,9 @@ export function repeaterRowDefaults(
         ? sub.default
         : sub.control === "boolean"
           ? false
-          : "";
+          : sub.control === "color"
+            ? DEFAULT_COLOR_VALUE
+            : "";
   }
   return row;
 }

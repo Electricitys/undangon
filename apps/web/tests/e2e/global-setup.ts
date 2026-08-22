@@ -5,6 +5,13 @@ import { request, type APIRequestContext } from "@playwright/test";
 import { assembleTemplate, EDITOR_SPEC } from "@repo/editor/spec";
 // The specific module, never the `@repo/editor/plugins` barrel.
 import { gallerySectionComponents, photoCard } from "@repo/editor/plugins/Gallery";
+import {
+  DRESSCODE_FIELD,
+  DRESSCODE_FIELD_NAME,
+  dresscodeRepeatDefinition,
+  dresscodeSection,
+} from "@repo/editor/plugins/Dresscode";
+import { contentFieldToSchemaEntry } from "@repo/editor/content-fields";
 
 // `apps/web` is an ESM package (`"type": "module"` upstream), so `__dirname`
 // does not exist here. Derived rather than hardcoded so the path survives the
@@ -114,6 +121,16 @@ export type E2EFixtures = {
   gallery: {
     invitationId: number;
     slug: string;
+  };
+  /**
+   * The **dresscode** palette, whose swatches are painted by an SVG `fill` and
+   * therefore have to survive with JavaScript switched off.
+   */
+  dresscode: {
+    invitationId: number;
+    slug: string;
+    /** The colours seeded into the field, so a spec asserts against real values. */
+    colours: string[];
   };
   /** A published invitation styled with classes the Tailwind scanner cannot see. */
   utilities: {
@@ -421,6 +438,51 @@ const projectWithGallery = () =>
       ]),
     },
   ]);
+
+/** The palette the dresscode fixture publishes, in row order. */
+export const DRESSCODE_COLOURS = ["#8a9a5b", "#c9a227", "#7d5a5a"];
+
+/**
+ * The dresscode section, on its own invitation.
+ *
+ * Built through the block's **own** builders — `dresscodeSection` plus
+ * `dresscodeRepeatDefinition` — for the reason the gallery fixture gives: a
+ * hand-rolled copy drifts from the shipped shape and the spec then asserts against
+ * markup no real block has.
+ *
+ * The point of the fixture is narrow and unusual: this block declares
+ * `environments: ["editor"]`, so **nothing of it is loaded at render time**. If a
+ * swatch ever needed a script or a registered type, this page would publish grey
+ * boxes and only a browser would notice.
+ */
+const projectWithDresscode = () =>
+  projectWith(
+    [
+      dresscodeSection([
+        dresscodeRepeatDefinition(DRESSCODE_FIELD),
+      ]) as unknown as Record<string, unknown>,
+    ],
+    [
+      {
+        id: "content",
+        records: [
+          {
+            id: "values",
+            [DRESSCODE_FIELD_NAME]: DRESSCODE_COLOURS.map((colour, index) => ({
+              colour,
+              name: ["Sage", "Emas", "Dusty rose"][index],
+            })),
+          },
+        ],
+        // Derived from the block's own field definition rather than retyped, so a
+        // column rename cannot leave the fixture declaring a shape the block does
+        // not bind to.
+        schema: {
+          [DRESSCODE_FIELD_NAME]: contentFieldToSchemaEntry(DRESSCODE_FIELD),
+        },
+      },
+    ],
+  );
 
 /**
  * The digital gift section, placed by component type with no children — so the
@@ -1037,6 +1099,13 @@ async function globalSetup() {
     projectWithGallery(),
   );
 
+  // --- The dresscode palette, whose whole claim is that it needs no script ---
+  const dresscodeInvitation = await seedInvitation(
+    paid.ctx,
+    `E2E Dresscode ${stamp()}`,
+    projectWithDresscode(),
+  );
+
   // --- The kado digital section, on its own page ----------------------------
   const giftInvitation = await seedInvitation(
     paid.ctx,
@@ -1143,6 +1212,11 @@ async function globalSetup() {
     gallery: {
       invitationId: galleryInvitation.id,
       slug: galleryInvitation.slug,
+    },
+    dresscode: {
+      invitationId: dresscodeInvitation.id,
+      slug: dresscodeInvitation.slug,
+      colours: DRESSCODE_COLOURS,
     },
     utilities: {
       invitationId: utilitiesInvitation.id,

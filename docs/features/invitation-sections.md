@@ -32,7 +32,7 @@ by a designer where a plugin is neither.
 
 ## Where they live, and why not beside the other four
 
-`packages/editor/src/plugins/{Countdown,Agenda,Gallery,Location,Share}/`.
+`packages/editor/src/plugins/{Countdown,Agenda,Dresscode,Gallery,Location,Share}/`.
 
 The four existing section blocks live in `apps/web`, and **`apps/web` has no vitest** — only
 Playwright. That is why cover/rsvp/wishes/gift have zero unit tests, and it is how the
@@ -43,6 +43,29 @@ pinned them to `apps/web`.
 Headless tests are worth more here than anywhere else: `grapesjs.init({ headless: true })` is the
 same environment `renderProjectData` uses, so anything reaching for `DOMParser` throws in the test
 instead of 500ing a published page.
+
+## Dresscode — a palette the customer picks
+
+`plugins/Dresscode/` shows the colours the couple asks guests to wear: one swatch per row of a
+repeatable content field, with the colour's name under it.
+
+A swatch is a plain `<div>` whose `background-color` is bound to the row — the ordinary bound-style
+channel, nothing bespoke ([ADR 0038]). So the plugin registers **no component type and no script**:
+`environments: ["editor"]`, and a published dresscode works with a plugin list of `[]` and with
+JavaScript switched off. All it contributes is a Blocks entry and the `block:drag:stop` listener that
+declares the field.
+
+Two modes, exactly like the gallery's:
+
+- the **Dresscode** block declares its own field on drop, agenda-style, so it works with no setup;
+- `syncRepeatBlocks` registers a **`Dresscode: <label>`** entry for any repeater field that has a
+  colour column, gated by `colorColumn` the way the gallery's is by `imageColumn`.
+
+`apps/web/tests/e2e/dresscode.e2e.spec.ts` covers what a unit test cannot: that the browser *paints*
+the computed style rather than merely carrying it, that it survives with scripting disabled, that the
+canvas keeps the editor's own `id` on the element, and the authoring journey itself — unbind from the
+Style panel, watch all three rows go transparent, re-bind from *This repeat → Warna*, and watch each
+row come back in **its own** colour.
 
 ## The trap that changed the block template
 

@@ -19,6 +19,15 @@ import {
   COLLECTION_SOURCE_TRAIT,
   isCollection,
 } from "../../../../blocks/collection-item";
+import {
+  bindKey,
+  collectEnclosingRepeats,
+  collectSources,
+  sameList,
+  type BindableField,
+  type BindableSource,
+  type RepeatScope,
+} from "./bindable-sources";
 
 /**
  * Traits that can carry a binding, and how each is written.
@@ -37,63 +46,20 @@ export type BindableTrait = "content" | "src" | "href" | "collection";
 const DATA_VARIABLE = "data-variable";
 
 /** One selectable field on one record of one data source. */
-export type BindableField = {
-  /**
-   * Full resolver path `sourceId.recordId.fieldName` — or, inside a repeat, the
-   * bare column name, which resolves against the row rather than the root.
-   */
-  path: string;
-  name: string;
-  label: string;
-  /** Set only for a column of an enclosing repeat. */
-  collectionId?: string;
-  variableType?: "currentItem";
-  /** Identity, for comparing a picker entry against the current binding. */
-  key: string;
-  /**
-   * The declared control, where one is known.
-   *
-   * Present for a **repeat column**, because a column's definition is not
-   * reachable any other way once a binding is only `{collectionId, path}` — and
-   * `describeBinding` needs it to decide whether to offer a date format. Absent
-   * for a plain data-source field, whose `records` carry no schema at all.
-   */
-  control?: ContentFieldControl;
-};
+
+export type {
+  BindableField,
+  BindableSource,
+  RepeatScope,
+} from "./bindable-sources";
 
 /**
- * A repeat the selected component sits inside, and the columns it offers.
+ * What the picker shows as the current binding.
  *
- * One entry per enclosing `data-collection`, innermost first — which is the
- * order a designer means when they say "this row".
+ * Not just the path: a repeat column's binding is `{collectionId, path}` with no
+ * source or record in it, so `key` is what distinguishes `caption` on one repeat
+ * from `caption` on another.
  */
-export type RepeatScope = {
-  collectionId: string;
-  /** The repeatable field's label, or the raw id if it is not one of ours. */
-  label: string;
-  fields: BindableField[];
-};
-
-/**
- * How a binding is identified for display purposes. A column binding has no
- * source or record in its path, so `path` alone cannot tell `caption` on one
- * repeat from `caption` on another.
- */
-const bindKey = (r: {
-  collectionId?: string;
-  variableType?: string;
-  path?: string;
-}): string => `${r.collectionId ?? ""}::${r.variableType ?? ""}::${r.path ?? ""}`;
-
-/** A data source, grouped for the picker. */
-export type BindableSource = {
-  id: string;
-  label: string;
-  /** True for the reserved `content` source, which gets a flat field list. */
-  isContent: boolean;
-  records: { id: string; label: string; fields: BindableField[] }[];
-};
-
 type BoundState = {
   path: string;
   label: string;
@@ -101,137 +67,14 @@ type BoundState = {
   collectionId?: string;
   variableType?: string;
   /**
-   * The bound field's `control`, resolved from the schema rather than guessed
-   * from the value.
-   *
-   * The picker needs it to know whether to offer a *format* at all: only a `date`
-   * or `datetime` field has a stored form that differs from what a guest should
-   * read. Nothing else in the hook needed it before, which is why `BoundState`
-   * carried only the path.
+   * The bound field's `control`, resolved from the schema rather than guessed from
+   * the value — the picker needs it to know whether to offer a *format* at all,
+   * since only a `date` or `datetime` reads differently from how it is stored.
    */
   control?: ContentFieldControl;
   /** The display format on this binding, if the designer has chosen one. */
   format?: ValueFormatSpec;
 } | null;
-
-const RESERVED_KEYS = ["id", "__p"];
-
-/**
- * Every field across every data source, grouped source → record → field.
- *
- * The picker previously offered only the reserved `content` source, so a designer
- * could not bind text or an image to any other data source they had created —
- * even though the style binding (`color`, `background-color`) had always walked
- * all of them.
- *
- * Fields come from the union of each record's own keys and the source's declared
- * schema, so a field that is declared but not yet filled on any record is still
- * offerable — that is the normal state of a fresh content field.
- */
-const collectSources = (editor: ReturnType<typeof useEditor>): BindableSource[] =>
-  editor.DataSources.getAll().map((ds) => {
-    const id = String(ds.id);
-    const rawSchema = (ds.get("schema") ?? {}) as Record<
-      string,
-      Record<string, unknown>
-    >;
-    const schemaKeys = Object.keys(rawSchema).filter(
-      (k) => !RESERVED_KEYS.includes(k),
-    );
-
-    return {
-      id,
-      label: (ds.get("label") as string) || id,
-      isContent: id === CONTENT_DS_ID,
-      records: ds.getRecords().map((record) => {
-        const recordId = String(record.id);
-        const names = Array.from(
-          new Set([
-            ...schemaKeys,
-            ...Object.keys(record.attributes ?? {}).filter(
-              (k) => !RESERVED_KEYS.includes(k),
-            ),
-          ]),
-        );
-
-        return {
-          id: recordId,
-          label: recordId,
-          fields: names.map((name) => {
-            const path = `${id}.${recordId}.${name}`;
-            return {
-              path,
-              name,
-              label: (rawSchema[name]?.label as string) || name,
-              key: bindKey({ path }),
-            };
-          }),
-        };
-      }),
-    };
-  });
-
-/**
- * The repeats the selection sits inside, innermost first.
- *
- * Walks **ancestors** rather than a collection's children, because the selected
- * component can be nested arbitrarily deep inside the row template — a caption
- * inside a figure inside the item is the normal case, not the exotic one.
- *
- * A `collectionId` already seen higher up is skipped: GrapesJS refuses a nested
- * duplicate id and logs an error, so offering it would only produce a binding
- * that never resolves. A collection pointing at something other than a content
- * field yields no columns rather than a guess — v1 stays narrow.
- */
-const collectEnclosingRepeats = (
-  selected: Component | undefined,
-  contentFields: ContentFieldDef[],
-): RepeatScope[] => {
-  const scopes: RepeatScope[] = [];
-
-  for (let node = selected?.parent(); node; node = node.parent()) {
-    // `isCollection`, not `type === DATA_COLLECTION_TYPE`: the plain Repeat block
-    // *extends* that type, so an equality check skipped it entirely — a designer who
-    // pointed one at a content field was offered no columns to bind to, with nothing to
-    // say why. See `blocks/collection-item.ts`.
-    if (!isCollection(node)) continue;
-
-    const resolver = node.get("dataResolver") as
-      | { collectionId?: string; dataSource?: { path?: string } }
-      | undefined;
-    const collectionId = resolver?.collectionId;
-    if (!collectionId) continue;
-    if (scopes.some((scope) => scope.collectionId === collectionId)) continue;
-
-    const fieldName = contentFieldNameFromPath(resolver?.dataSource?.path);
-    const field = contentFields.find(
-      (candidate) =>
-        candidate.name === fieldName && candidate.control === "repeater",
-    );
-
-    scopes.push({
-      collectionId,
-      label: field?.label ?? collectionId,
-      fields: (field?.fields ?? []).map((sub) => ({
-        path: sub.name,
-        name: sub.name,
-        label: sub.label,
-        // Carried so a bound column can be traced back to its declaration — the
-        // format picker asks "is this a date?" and a bare column name cannot say.
-        control: sub.control,
-        collectionId,
-        variableType: "currentItem" as const,
-        key: bindKey({
-          collectionId,
-          variableType: "currentItem",
-          path: sub.name,
-        }),
-      })),
-    });
-  }
-
-  return scopes;
-};
 
 /**
  * Binds a component's visible content to a data-source value.
@@ -641,8 +484,6 @@ export function useContentBinding(traitName: string) {
  * different element types, and merging them would mean a type parameter for no
  * behavioural gain.
  */
-const sameList = <T,>(a: T[], b: T[]): boolean =>
-  a.length === b.length && JSON.stringify(a) === JSON.stringify(b);
 
 /**
  * The two things a bound state needs beyond its path: what kind of field it is,

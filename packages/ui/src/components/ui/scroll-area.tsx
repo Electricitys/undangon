@@ -3,11 +3,25 @@ import * as ScrollAreaPrimitive from "@radix-ui/react-scroll-area"
 
 import { cn } from "@repo/ui/lib/utils"
 
+/**
+ * Which scrollbars to mount.
+ *
+ * Not cosmetic: Radix sets the viewport's `overflow-x` to `scroll` **only** when a
+ * horizontal scrollbar is actually mounted, and leaves it `hidden` otherwise. So a
+ * panel whose content is wider than its viewport clips rather than scrolls until
+ * this says `"horizontal"` or `"both"`.
+ */
+type ScrollAreaOrientation = "vertical" | "horizontal" | "both";
+
 function ScrollArea({
   className,
   children,
+  orientation = "vertical",
   ...props
-}: React.ComponentProps<typeof ScrollAreaPrimitive.Root>) {
+}: React.ComponentProps<typeof ScrollAreaPrimitive.Root> & {
+  /** Defaults to `"vertical"`, which is what every caller had before this existed. */
+  orientation?: ScrollAreaOrientation
+}) {
   return (
     <ScrollAreaPrimitive.Root
       data-slot="scroll-area"
@@ -20,7 +34,8 @@ function ScrollArea({
       >
         {children}
       </ScrollAreaPrimitive.Viewport>
-      <ScrollBar />
+      {orientation !== "horizontal" && <ScrollBar />}
+      {orientation !== "vertical" && <ScrollBar orientation="horizontal" />}
       <ScrollAreaPrimitive.Corner />
     </ScrollAreaPrimitive.Root>
   )
@@ -54,3 +69,4 @@ function ScrollBar({
 }
 
 export { ScrollArea, ScrollBar }
+export type { ScrollAreaOrientation }

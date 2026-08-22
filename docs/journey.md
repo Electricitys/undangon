@@ -2165,3 +2165,191 @@ Two findings recorded rather than fixed: the expand caret is the one tree contro
 path at all, and it sits outside `[data-layer-item]`, so the left ~10% of every row also silently
 refuses to drag-reorder. And hiding a layer still selects it, because the eye is the one control
 without `stopPropagation`.
+
+## 2026-08-22 · The colour that could not be a style
+
+Two asks in one message: *binding a variable on a style property does not offer content fields*, and
+*I want a dresscode block showing several colours from a repeatable content field*. They read as one
+feature. They are not, and the reason is the interesting part.
+
+**A style binding cannot be per-row, and it fails plausibly rather than visibly.** A style write
+lands in a CSS rule — `avoidInlineStyle` is on, so `setStyle` delegates to `cc.setIdRule` — and a
+`CssRule` has no `collectionsStateMap`. The rows of a repeat share the template item's id, so there
+is exactly one rule, and it holds whichever row resolved last. Measured over three rows: one
+declaration, `#00ff00`, on all three swatches. Not "all identical by accident" — all painted a colour
+that *is* in the data, which is what makes it look like a rendering bug rather than a category error.
+
+So the swatch went looking for another channel, and three of the four candidates fail silently. A
+literal `style` attribute is lifted into an `#id` rule exactly as `class` is lifted by `initClasses`.
+A resolver in `attributes.style` vanishes — no attribute, no rule, no error. A `data-*` attribute plus
+a script is defeated three separate ways: the repeat has no root to hang a script on,
+`PluginContentFields` has no `plugin` function so nothing would ship, and
+`ComponentView.updateAttributes` begins with `__clearAttributes()` while `renderAttributes` never
+re-runs the script, so the canvas would go stale on every keystroke.
+
+What works is an **SVG presentation attribute**: `svg > rect` with the row's colour in the rect's
+`fill`. Not CSS, not `style`, so it rides the ordinary attribute-resolver channel — and `svg`/`svg-in`
+are GrapesJS core, which means a published dresscode needs **no plugin and no JavaScript at all**. It
+is now the one section block on the platform declaring `environments: ["editor"]`, asserted headlessly
+with `plugins: []` and again in a browser with scripting switched off. Core also marks `svg-in`
+unselectable, so the designer cannot reach the `<rect>` and cannot unbind it — the protection
+`editable: false` gives a bound text node, for free.
+
+Getting there corrected something the repo had written down twice. Both `plugins/DataSources` and
+ADR 0015 say a repeat's rows *share* their `attributes`. They share **literal** attributes:
+`updateSymbolOverride` pushes `'attributes'` onto the per-instance list as soon as one key inside it
+holds a collection resolver. Which reframes the old bound-image bug — the resolver was in the `src`
+*prop*, so `attributes` was never marked per-instance, and the view's write hit a genuinely shared
+object. It was never "views must not write attributes"; it was "do not write into a key this component
+has not marked per-instance".
+
+The reported bug turned out to be a two-line cause with a four-fault tail. The style picker enumerated
+each record's own `attributes` keys, and content fields live in the reserved source's **`schema`** — a
+record created empty that only gains keys for fields with a `default` or a typed sample value. So a
+field declared a second ago showed as `content → values → ∅` while the trait picker listed it
+immediately. The fix was to delete the bespoke menu and render the trait picker, which already had
+labels, the current binding highlighted and a *Remove binding* item — minus the repeat tier, whose
+absence is now the guard that makes a per-row style binding unreachable. Alongside it: a bound style
+property was rendering the **ordinary colour input**, whose next click wrote a plain hex over the
+resolver and destroyed the binding with the canvas looking perfectly correct; the bound check read the
+base breakpoint, so a binding made on Mobile never lit the button; and `clearBinding` deleted from
+`__data_values` behind Backbone's back, leaving the resolver subscribed to re-apply on the next record
+change. The whole path had no tests. It has eleven now.
+
+One thing cost nothing: `control: "color"` already existed at every layer — the designer's dialog, the
+Sample form, the record editor, and the customer's repeater row. The gap was only that a colour column
+rendered as *bound text*, printing `#8a9a5b` where a swatch belonged.
+
+And one bug this would have shipped. `defaultValue` fires only for a **missing** key, but
+`repeaterRowDefaults` seeds a blank row's column as `""` — so an empty colour is the *normal* state of
+a new row. An empty presentation attribute is invalid, gets dropped, and then inherits, which without
+a guard means **black**: a colour nobody chose, reading as one they did. Closed twice over, from the
+markup (`fill="none"` on the parent) and from the data (`DEFAULT_COLOR_VALUE`).
+
+## 2026-08-22 · The swatch that should have been a background all along
+
+Follow-up in one sentence: *"i mean it is just background color that will be bind from content
+[field], so user can freely add or remove the color and manipulate it."*
+
+Fair, and the previous answer had optimised for the wrong thing. The SVG `fill` was correct about
+every measurement — a literal `style` attribute is lifted into an `#id` rule, a resolver in
+`attributes.style` vanishes, the Style Manager's own binding paints the last row's colour on every
+row, and an attribute-plus-script goes stale on the canvas — and then drew the wrong conclusion from
+them: that a real `background-color` was unreachable. It was reachable the whole time, just not
+through the stylesheet.
+
+A resolver in a **prop** is per-row on its own. That is the same fact the earlier work had already
+dug up and written into an ADR — `updateSymbolOverride` marks a prop holding a collection resolver as
+a per-instance override — and it is exactly how a bound image's `src` works. So the colour goes in a
+`color` prop and a registered type turns it into an inline declaration: `getAttrToHTML` for the page,
+which is what `getHtml()` calls, and the view for the canvas. A swatch is now a plain `<div>` with a
+plain `background-color`, which is what was asked for and what a designer can style without thinking
+about it.
+
+The honest cost is stated rather than traded away quietly: the render path now depends on the plugin.
+An unregistered type does not error, it degrades to a bare div — and for a swatch that means an
+*invisible* one, with the names still reading correctly and the layout intact. So the plugin declares
+all three environments, the type is in the generator allowlist, and a test renders with `plugins: []`
+to reproduce the failure deliberately. The property the SVG had and this does not, on the record.
+
+Two things I got wrong on the way and had to measure rather than argue. Passing the plugin's raw init
+function where `renderProjectData` wanted a plugin *descriptor* registered nothing — and the symptom
+was the markup rendering perfectly with no colour, which is precisely the failure mode above wearing a
+different hat. And the docblock I wrote for `extendFnView: ["updateAttributes"]` claimed it protected
+the element's classes and id. Removing the flag proved that wrong: the colour and the classes both
+survive (classes come from `updateClasses`, a different method). What is lost is `id`,
+`data-gjs-type`, `data-gjs-highlightable` and `draggable` — and the `id` is the one that bites, because
+`avoidInlineStyle` puts every Style Manager edit in an `#id` rule, so a designer's styling would have
+stopped applying **on the canvas only** while publishing correctly. The e2e now asserts the id for
+that reason rather than asserting the colour twice.
+
+One thing got simpler. The SVG needed a literal `fill="none"` on the parent because an empty
+presentation attribute inherits, and an unset colour would otherwise have published black. A
+background has no such trap: no colour means no declaration, so an empty swatch is transparent and its
+border is what reads as "not chosen yet".
+
+
+## 2026-08-22 · Asked three times, answered on the third
+
+*"I mean I can select the color from background-color on style-field just like in trait field, user
+can select the field inside the repeat item."*
+
+Two previous attempts had shipped a working per-row colour and neither was reachable from the Style
+panel, which was the entire request. Both rested on a true measurement — a `CssRule` has no
+`collectionsStateMap`, so a rule cannot be per row — and one false inference drawn from it: that a
+per-row *style* was therefore impossible. Only a per-row *rule* is.
+
+Two findings turned that around. GrapesJS has a seam for exactly this and nothing here used it:
+`getHtml({ attributes })` runs a callback for **every** component of **every** type, after
+`getAttrToHTML`, and the product has exactly one `getHtml` call. So the published-page half is one
+argument — no prototype patch, no per-type registration, no string transform. And the value has to
+live in `attributes` rather than a prop: both are per-row, but only an attribute re-renders the DOM
+when the resolver re-resolves. Measured on the swatch type I had shipped an hour earlier — a record
+change fired `component:update:color` and **zero** `change:attributes`, so a customer editing a colour
+left the canvas showing the old one. The thing I was about to build on was already quietly broken.
+
+So a bound style is a `data-srg-style-<property>` attribute holding the resolver, hoisted into a real
+declaration by the render path and by a small canvas plugin; the Style panel offers the repeat's
+columns; and `canRef` comes from the property's *type* rather than a flag, which lights up every
+colour input including the ones inside `border`, `box-shadow` and `background` — those recurse
+through the same component, so they came free.
+
+Two measurements changed the implementation rather than confirming it. **A synchronous canvas write
+is erased**: one re-resolve fires six `change:attributes`, two of them *after* the event you would
+naturally listen to, each running `__clearAttributes()`. Deferring one microtask survives the whole
+cascade. And **a write on a rendered row does not reach its siblings** — the flip side of the whole
+mechanism, since `attributes` is per-instance precisely *because* it holds a resolver. Clearing a
+binding from the first swatch left rows two and three still painted; the fix fans every write out to
+the symbol main and every instance. Neither was in the plan I wrote; both came out of driving the
+real editor and watching it fail.
+
+Three smaller ones worth keeping. The callback fires for the page wrapper and the collection node too,
+with an empty attribute bag — the first version painted the whole page. A test I wrote failed because
+Radix keeps dismissing a menu for a beat after a choice, so the next click opens nothing at all, with
+no error; waiting for the menu to be *gone* is deterministic where a sleep is not. And two bugs that
+were already there: `ComponentImage`/`ComponentVideo` drop their options in `getAttrToHTML`, so an
+image's inline style is silently deleted on the published page, and the trait picker offers repeat
+columns for a `collection` trait where a bare column name cannot resolve.
+
+`srg-swatch-1` is gone. A colour column is now a plain `<div>` with a bound `background-color` — the
+same thing a designer gets by hand, which was the point all along.
+
+## 2026-08-22 · The row that folded under itself
+
+A screenshot: a Layers row seven levels deep with its label sitting *below* its own gutter. Three
+faults behind one symptom, and only the first is visible.
+
+**The row wrapped.** `Item`'s shared base variant carries `flex-wrap`, and the label could not
+shrink. That last part is the interesting half: `truncate` is `white-space: nowrap`, so the label's
+*min-content* width is the entire string, and a flex child's `min-width: auto` resolves to exactly
+that — so with no `min-w-0` anywhere between the row and the label, nothing in the chain was allowed
+to give and the line broke instead. `maxWidth: 100%` was already there and had never helped, because
+it caps the used width and says nothing about the min-content contribution. The override is local:
+`asset-grid.tsx` *depends* on the base wrapping to stack a header over a footer inside one row.
+
+**Nothing could scroll sideways.** `ScrollArea` hardcoded a single vertical `ScrollBar` with no props,
+and Radix only sets the viewport's `overflow-x` to `scroll` when a horizontal bar is actually mounted
+— so the panel physically could not scroll to a deep row, at either of its two nested scrollers. The
+mechanism was already written down here: `block-details.tsx` documents that Radix's viewport wrapper
+is `display: table` and therefore sizes to max-content, "so one child that will not shrink makes the
+whole panel wider than its viewport, and the viewport's `overflow-x: hidden` then clips it instead of
+scrolling to it". The right panel suppresses that. The Layers panel now wants it, and mounting the
+horizontal bar turns "clips it" into "scrolls to it". That docblock also claimed a deliberately
+horizontal ScrollArea existed elsewhere; it did not, and now it does.
+
+**The width was 300px, fixed.** It drags now, 240–560, persisted, with arrow keys and `Home`/`End` on
+the edge — a keyboard path the canvas resizer it is modelled on does not have. The trap worth naming:
+an inline `style={{ width }}` beats `data-[selected=false]:w-0`, so a resized panel would have refused
+to collapse. The width applies only while a panel is open.
+
+Two things the tests caught that reasoning had not. The clamp's first version used `Number(value)`,
+and `null`, `""` and `[]` all coerce to **0** — finite, so they clamped to the *minimum* rather than
+falling back to the default: a cleared storage key would have reopened the panel at its narrowest.
+And my first "it did not wrap" e2e **passed without the fix**, because this fixture's tree is only
+five levels deep with short names and fits 300px comfortably; it needed the long name to become a
+real test, which I verified by reverting the fix and watching it fail.
+
+Three drafts of that spec also failed on the same mistake in three disguises — measuring the panel
+mid-animation as it expands from `w-0`, once at 52px, once at 251px, and once reporting a correct
+`-16` result as a mismatch because the *baseline* was the intermediate. Waiting for a named width
+rather than a plausible one is what made it deterministic.

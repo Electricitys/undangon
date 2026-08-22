@@ -19,6 +19,26 @@ shortcuts the way the focusable row itself did
 ([ADR 0035](../decisions/0035-panel-elements-opt-out-of-the-keymap-gate.md)). ⚠️ The expand caret is
 still neither — see [RISKS](../RISKS.md#layer-gutter-dead-zone).
 
+### A row is always one line
+
+⚠️ **`flex-nowrap` and two `min-w-0`s, and all three are load-bearing.** A row's indent is
+`level * 10px` with no cap, so a deep one is genuinely wider than the panel — and `Item`'s shared base
+variant carries `flex-wrap`, so it *folded*: the label dropped underneath its own gutter, which also
+shrank the drag target, since `data-layer-item` is on the content half.
+
+`truncate` on the label alone cannot save it. `truncate` means `white-space: nowrap`, so the label's
+**min-content** width is the whole string, and a flex child's `min-width: auto` resolves to exactly
+that — nothing in the chain could shrink. `min-w-0` on `ItemContent` *and* on the inner row div is
+what finally lets the ellipsis happen; one unshrinkable link is enough to break the line.
+
+The `flex-wrap` override is local rather than a change to `itemVariants`, because
+`asset-library/asset-grid.tsx` **depends** on the base wrapping to stack an `ItemHeader` over an
+`ItemFooter` inside one row-direction `Item`.
+
+Whatever still overflows after that scrolls: the Layers panel is the only one in the editor with a
+horizontal scrollbar, and `plugins/Layers/content.tsx` explains why the scrolling has to happen at
+the `ScrollArea` viewport rather than on the tree div inside it.
+
 All four render **one descriptor list**. `components/ComponentMenu/` owns it:
 
 - `component-actions.ts` — `componentActions(editor, component)`, the availability rules

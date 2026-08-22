@@ -1135,6 +1135,19 @@ The fix, when this matters, is to emit faces for the weights and styles the proj
 name, the way `blocks/serialize.ts` already narrows fonts to the ones a saved block declares.
 Pinned by nothing — measure the published `<style>` on a font-heavy template before deciding.
 
+### The drag indicator's indent is a different number from the row's {#drag-indicator-indent}
+
+`layer-manager/index.tsx` positions the drop line at `marginLeft: dragLevel * 10 + 20`, where
+`dragLevel` is `cmpPointerOver.parents().length` — a count of **GrapesJS parents**. A row's own indent
+is `level * 10`, where `level` counts **rendered rows**. Those two agree only while every ancestor is
+rendered, and the block-summary collapsing in `layer-item.tsx` exists precisely to render fewer rows
+than there are components.
+
+So on a collapsed block the line sits at an indent that does not correspond to any row. It has always
+been approximate; found while fixing the row wrap, and left alone because the fix is to derive the
+indicator's indent from the row it is drawn against rather than to re-count parents, which is a
+change to the drag rather than to the indent.
+
 ### The Layers row's gutter is a dead zone twice over {#layer-gutter-dead-zone}
 
 The caret-and-icon column (`ItemMedia`, `layer-item.tsx`) is a plain `<div onClick>`
@@ -1149,11 +1162,85 @@ auditing the keymap gate and deliberately left:
   resolves through `document.elementFromPoint(...).closest(...)`
   (`layer-manager/index.tsx`). A drag begun or hovered over the gutter finds no
   target and returns early, so the left ~10% of every row silently refuses to
-  reorder.
+  reorder. (Until the row-wrap fix this was worse than it sounds: a deep row folded
+  its content onto a second line, so the *whole first line* was gutter and therefore
+  dead. That half is gone; the gutter column itself is still dead.)
 
 Also unchanged, and a behaviour question rather than a bug: the eye toggle does not
 `stopPropagation` while the pencil and padlock do, so **hiding a layer also selects
 it** — the canvas selection jumps to whatever you just hid.
+
+### A style binding inside a repeat resolves the last row, silently {#style-binding-in-a-repeat}
+
+**Handled, and the mechanism is worth knowing.** A style write lands in a CSS rule,
+a `CssRule` has no `collectionsStateMap`, and every row of a repeat shares the
+template item's id — so a `currentItem` resolver in a rule cannot be per-row.
+Measured over three rows:
+
+```
+CSS : #i8n8{background-color:#00ff00;}   ← one rule, holding the LAST row's value
+```
+
+Every swatch paints the same colour, and it is a colour from the data, which is what
+makes it plausible rather than obviously broken.
+
+The Style panel now offers repeat columns and routes them to a **`data-srg-style-*`
+attribute** instead of a rule, hoisted into a declaration by
+`render/bound-styles.ts` and `plugins/BoundStyles`
+([ADR 0038](./decisions/0038-a-bound-style-is-an-attribute-the-render-path-hoists.md)).
+A hand-authored resolver in `styles` still behaves as above;
+`render/attribute-resolver.test.ts` keeps that as a pin.
+
+⚠️ Two live traps come with the attribute channel, both measured, both easy to
+reintroduce:
+
+- **A write on a rendered row does not reach its siblings.** `attributes` is a
+  per-instance symbol override *because* it holds a resolver — the same fact that
+  makes it per-row. Clearing a binding from the first swatch left rows two and three
+  marked and painted. Every write goes through `bindTargets`, which fans out to the
+  symbol main and every instance.
+- **A synchronous canvas write is erased.** One re-resolve fires six
+  `change:attributes`, two of them *after* `component:update:attributes`, each
+  running `__clearAttributes()`. The paint is deferred a microtask for that reason,
+  and must never hang off `component:update:attributes:<key>`, which fires before
+  the clear.
+
+### `getAttrToHTML` drops its options on images and videos {#image-attr-opts}
+
+`ComponentImage.getAttrToHTML` and `ComponentVideo.getAttrToHTML` call `_super`
+**with no arguments** (`grapes.mjs:34773`, `:35807`), so the base sees
+`opts?.keepInlineStyle !== true` and deletes `attrs.style`. `render-project-data.ts`
+passes `keepInlineStyle: true`, and it is silently ignored for those two types —
+measured: a `span` publishes its inline style, an otherwise identical `img` does not.
+
+Nothing in the product relies on an inline style on an image today, and bound styles
+are unaffected (the `attributes` callback runs *after* `getAttrToHTML`). Left alone
+because the fix belongs upstream, and recorded so the next person to lose an image's
+inline style does not spend the afternoon on it.
+
+### The trait picker offers repeat columns for a `collection` trait {#collection-column-binding}
+
+`TraitManager/trait-property-field.tsx` passes `repeats` and `onBindInRepeat`
+unconditionally, including when the bindable trait is `collection` — a nested
+repeater's `source`. Picking a column there routes to `applyCollectionBinding`, where
+`contentFieldNameFromPath` returns `undefined` for a bare column name and the raw
+column name is used as `dataSource.path`, which is not a resolvable root path.
+
+Nothing refuses the combination and nothing reports it: the inner repeat simply
+renders no rows. Pre-existing, found while mapping the trait side for [ADR 0038],
+and left alone because nested repeaters are one level only and the fix belongs with
+whoever next touches that panel.
+
+### An RTE round-trip may drop a bound style on a text's child {#rte-marker-reparse}
+
+Exiting the RTE re-parses a text component's inner HTML into fresh child components.
+Whether a `data-srg-style-*` marker on such a child survives that parse is
+**untested**: every bound text the product ships is `editable: false`, so the case is
+not reachable today, and a designer would have to add their own editable text inside
+a repeat row and bind a style on it.
+
+Recorded rather than assumed. The children do get fresh `component:mount` events, so
+the canvas would repaint *if* the attribute survives — which is the thing to check.
 
 ### Dead scaffolding {#dead-scaffolding}
 
