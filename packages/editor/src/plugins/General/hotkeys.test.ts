@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   CLAIMED_COMBOS,
-  focusedElement,
+  KEYMAP_TRANSPARENT_ATTR,
+  NOT_TEXTABLE,
   isClaimedCombo,
+  keymapTransparent,
   isTextEntry,
   matchesCombo,
 } from "./hotkeys";
@@ -75,31 +77,35 @@ describe("is the user typing?", () => {
   });
 });
 
-describe("which document owns the focus", () => {
+describe("the keymap-transparent marker", () => {
   /**
-   * The canvas is a real iframe, so when it has focus the *top* document reports
-   * the `<iframe>` element and the interesting answer is one level in. This is the
-   * part GrapesJS gets right, preserved rather than reinvented.
+   * A condition rather than a flag, because "not a text box" is rarely the whole
+   * question. A Layers row is transparent only while it *is* the selection —
+   * shortcuts act on the selected component, so a focused row that is not the
+   * selected one would leave Backspace deleting something else on screen.
    */
-  const frame = { tagName: "iframe" };
-
-  it("looks inside the frame when the frame is focused", () => {
-    const inner = el("input");
-    expect(
-      focusedElement({ activeElement: frame }, frame, { activeElement: inner }),
-    ).toBe(inner);
+  it("spreads the attribute only when the condition holds", () => {
+    expect(keymapTransparent(true)).toEqual({ [KEYMAP_TRANSPARENT_ATTR]: "" });
+    expect(keymapTransparent()).toEqual({ [KEYMAP_TRANSPARENT_ATTR]: "" });
+    expect(keymapTransparent(false)).toEqual({});
   });
 
-  it("stays in the top document otherwise", () => {
-    const button = el("button");
-    expect(
-      focusedElement({ activeElement: button }, frame, { activeElement: el("input") }),
-    ).toBe(button);
+  it("is an attribute selector, so it can go in notTextable as-is", () => {
+    expect(NOT_TEXTABLE).toContain(`[${KEYMAP_TRANSPARENT_ATTR}]`);
   });
 
-  it("does not throw before the canvas exists", () => {
-    expect(focusedElement(undefined, undefined, undefined)).toBeUndefined();
-    expect(focusedElement({ activeElement: undefined }, null, undefined)).toBeUndefined();
+  /**
+   * ⚠️ The list replaces GrapesJS' own — see `default-options.test.ts`. Pinned
+   * from this side too, because this is the file a reader edits.
+   */
+  it("re-lists every default GrapesJS would have applied", () => {
+    expect(NOT_TEXTABLE).toEqual([
+      "button",
+      "a",
+      "input[type=checkbox]",
+      "input[type=radio]",
+      `[${KEYMAP_TRANSPARENT_ATTR}]`,
+    ]);
   });
 });
 

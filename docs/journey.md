@@ -2118,3 +2118,50 @@ Left alone deliberately: category filter chips, and sticky headers — the scrol
 dance, and the pinned section already answers "where am I". Also recorded rather than fixed: one
 click still emits an `@font-face` for every weight × style × subset the family declares, whether the
 document uses it or not.
+
+## 2026-08-22 · The row that swallowed the keyboard
+
+"Delete and Duplicate don't work when I click on the layer *label* — they work when I click beside
+the icon." Both halves of that are true, and the reason is one line of GrapesJS.
+
+Every editor shortcut is gated on `Canvas.isInputFocused()`, which exempts
+`['body', ...notTextable]` — and `notTextable` defaults to buttons, links, checkboxes and radios. A
+focusable `<div>` is not on that list. The Layers row is a `<div tabIndex={0}>` because `F2`/`Enter`
+need somewhere to land, so **the change that made the tree keyboard-navigable is the change that
+silenced the keyboard**: clicking the label put focus on that div and undo, redo, copy, paste, delete
+and ⌘D all went quiet until focus moved. Clicking the gutter left focus on `<body>`, which is why the
+left edge of every row kept working — by accident, not by design.
+
+⌘D was the misleading one. The capture-phase claim added last week means Chrome never bookmarks, so
+the only symptom of the gate refusing it was *nothing happening at all*.
+
+None of this was a discovery. `general.test.ts` had already written down "a `<div tabindex>`, a
+`[role=menuitem]`, a Layers row are all outside `notTextable`" and then fixed only ⌘D's
+`preventDefault`. This is the rest of it.
+
+The decision worth recording is the one I did **not** take. `hotkeys.ts` still advertised an
+override of `Canvas.isInputFocused` — with a dead helper and its own tests sitting there unused —
+and it is the wrong default rather than merely abandoned: it turns *deny unless known safe* into
+*allow unless known text entry*, which makes Backspace delete the selection whenever a Radix menu
+item, a focusable card or a slider has focus. So the gate stays GrapesJS' and elements opt **in**,
+through one attribute in `notTextable`. ⚠️ Supplying that option *replaces* GrapesJS' list instead of
+extending it, so ours re-lists the four defaults — omitting `button` would have silenced every
+shortcut after a click on any button in the editor, silently. Two tests now say so from both sides.
+
+The marker is conditional, which is the other half of the design: a row is transparent **only while
+it is the selection**. Shortcuts act on the selection, not on the focused row, and the row is
+tabbable — so an unconditional marker would let `Tab` leave Backspace deleting something highlighted
+elsewhere on screen.
+
+The eye, pencil and padlock became real `<button>`s in the same pass, and that fixed a live fault
+rather than only an accessibility one: a click on a non-focusable child delegates focus to its
+focusable ancestor, so clicking the eye broke the shortcuts exactly like clicking the label.
+Measured, both before and after — and each claim in the new e2e was checked by disabling the fix and
+watching it fail: the two label tests fail without the marker, the eye test fails with the eye back
+as a `<div>`. The one place shortcuts must stay dead — typing a layer's name — needs no special case,
+because the gate tests the focused element with `matches` and the rename box is a different element.
+
+Two findings recorded rather than fixed: the expand caret is the one tree control with no keyboard
+path at all, and it sits outside `[data-layer-item]`, so the left ~10% of every row also silently
+refuses to drag-reorder. And hiding a layer still selects it, because the eye is the one control
+without `stopPropagation`.

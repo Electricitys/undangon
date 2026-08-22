@@ -138,7 +138,7 @@
     <div class="grid stats">
       <div class="stat"><div class="n">4</div><div class="l">apps in the monorepo</div></div>
       <div class="stat"><div class="n">400</div><div class="l">API integration tests</div></div>
-      <div class="stat"><div class="n">1,268</div><div class="l">unit tests, now in a gate</div></div>
+      <div class="stat"><div class="n">1,274</div><div class="l">unit tests, now in a gate</div></div>
       <div class="stat"><div class="n">104</div><div class="l">Playwright journeys</div></div>
     </div>
     <div class="card" style="margin-top:16px">
@@ -292,7 +292,8 @@
         <li><span class="date">2026-08-21</span><b>A link you can wrap around anything</b><p><i>Wrap in link</i> makes any element tappable, and <code>href</code> became the fourth bindable field, checked against an allowlist on the render path.</p></li>
         <li><span class="date">2026-08-21</span><b>The unit that would not stick</b><p>Style fields gained a value lifecycle: emptying one really clears it at this breakpoint, and an inherited value shows as placeholder rather than text.</p></li>
         <li><span class="date">2026-08-22</span><b>The font you already used, one click away</b><p>The font picker groups by Fontsource category and pins the fonts already on the template &mdash; no service and no schema changed.</p></li>
-      </ul>
+              <li><span class="date">2026-08-22</span><b>The row that swallowed the keyboard</b><p>Delete and Duplicate stopped working after a click on a layer&rsquo;s <i>label</i>, and kept working after a click beside its icon &mdash; both halves true, and the cause one line of GrapesJS. Every shortcut is gated on a focus test that exempts buttons and links but <b>not a focusable <code>&lt;div&gt;</code></b>, and the Layers row is one so that F2 has somewhere to land: the change that made the tree keyboard-navigable is the change that silenced the keyboard. The gutter kept working only because it takes no focus at all. ⌘D was the misleading one &mdash; last week&rsquo;s capture-phase claim means the browser never bookmarks, so the only symptom of the gate refusing it was nothing happening. <b>The decision was the one not taken:</b> the file still advertised an override of that focus test, with dead code and its own tests sitting unused, and it is the wrong default rather than merely abandoned &mdash; it turns <i>deny unless known safe</i> into <i>allow unless known text entry</i>, which makes Backspace delete the selection whenever a menu item or a slider has focus. So elements opt <i>in</i> instead, and only while a row <i>is</i> the selection, because the shortcuts act on the selection and not on the focused row. The eye, pencil and padlock became real buttons in the same pass, which fixed a live fault and not just accessibility: a click on a non-focusable child hands focus to its focusable ancestor. Every claim in the new browser test was checked by disabling the fix and watching it fail.</p></li>
+</ul>
     </div>
     <p class="muted">Full milestone log with links: <code>docs/journey.md</code>.</p>
   </section>

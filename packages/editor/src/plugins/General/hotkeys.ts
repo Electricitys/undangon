@@ -1,7 +1,7 @@
 /**
  * When a keyboard shortcut is allowed to fire, and when the person is typing.
  *
- * ## The bug this exists to fix
+ * ## The gate is GrapesJS', and it asks a narrower question than it looks
  *
  * GrapesJS gates **every** keymap — its own and ours — on
  * `Canvas.isInputFocused()`, which is:
@@ -13,34 +13,52 @@
  * return focused && !toIgnore.some((item) => focused.matches(item));
  * ```
  *
- * So it answers **"is anything at all focused, other than `<body>`?"** — not
- * "is the user typing?". Measured in the real editor:
+ * Three things about that, each of which has cost a bug:
  *
- * | state | `document.activeElement` | verdict |
+ * 1. It is `matches`, not `closest` — **only the focused element's own selectors
+ *    count**, so a marker on an ancestor exempts nothing and a text input nested
+ *    inside an exempt element is still, correctly, not exempt.
+ * 2. `notTextable` defaults to `['button', 'a', 'input[type=checkbox]',
+ *    'input[type=radio]']`, so a focused **button is already exempt** — but a
+ *    `<div tabindex>` is not, and neither is a `[role=menuitem]`.
+ * 3. It reads the **top** document unless the `<iframe>` itself is what is
+ *    focused, so what a click in a *panel* focuses decides whether a shortcut in
+ *    the *canvas* fires.
+ *
+ * Measured in the running editor, top-document `document.activeElement` after:
+ *
+ * | click | active element | shortcuts |
  * |---|---|---|
- * | just loaded | `BODY` | shortcuts work |
- * | after clicking in the canvas | `IFRAME` → inner `BODY` | shortcuts work |
- * | **after clicking any panel button** | that `BUTTON` | **everything dead** |
+ * | just loaded, or in the canvas | `BODY`, or `IFRAME` → inner `BODY` | work |
+ * | a panel `<button>` (rail, viewport, indicator name) | that `BUTTON` | work |
+ * | a Layers row's label strip | `div[data-slot=item-content][tabindex=0]` | **all dead** |
+ * | a Layers row's eye toggle | the same `div` — focus delegates to the ancestor | **all dead** |
+ * | a rename box, or a Style Manager field | that `INPUT` | dead, correctly |
  *
- * The third row is the state a designer is in almost all the time — they click
- * the viewport switcher, a Layers row, the Designer-mode toggle, a menu item, and
- * then reach for a shortcut. Undo, redo, copy, paste, delete and ⌘D were all
- * inert, and the *worst* part is where `prevent` sits in `Keymaps.add`:
+ * ## `NOT_TEXTABLE` extends the list; nothing overrides the gate
+ *
+ * An earlier attempt replaced `Canvas.isInputFocused` with `isTextEntry` applied
+ * to the focused element. That is the wrong default: it flips *deny unless known
+ * safe* into *allow unless known text entry*, which makes Backspace delete the
+ * selection while a Radix menu item, a focusable card or a slider has focus.
+ *
+ * So the gate stays GrapesJS' and elements opt **in** to being transparent, via
+ * `KEYMAP_TRANSPARENT_ATTR` in {@link NOT_TEXTABLE}. One focus test, and the
+ * element that knows it is not a text box is the thing that says so.
+ * See [ADR 0035](../../../../../docs/decisions/0035-panel-elements-opt-out-of-the-keymap-gate.md).
+ *
+ * ## Where `prevent` sits, and why ⌘D is claimed separately
  *
  * ```js
  * if (ableTorun || opts.force) {
  *   opts.prevent && canvasView?.preventDefault(e);
  * ```
  *
- * Inside the same conditional. So a skipped shortcut also skips its
+ * Inside the same conditional. So a refused shortcut also skips its
  * `preventDefault` — which is why **Ctrl+D opened the browser's bookmark dialog**
  * instead of duplicating. Not a missing `prevent`; a `prevent` that never ran.
- *
- * ## Why the fix is here and not a wrapper
- *
- * Overriding `Canvas.isInputFocused` fixes every keymap at once, including the
- * ones GrapesJS registers itself and which we cannot reach any other way. A
- * per-shortcut wrapper would have left undo and delete broken.
+ * {@link CLAIMED_COMBOS} therefore claims that one combo in the capture phase,
+ * unconditionally except for real text entry, on both documents.
  */
 
 /** `input` types that hold text a keystroke belongs to. */
@@ -106,22 +124,51 @@ export const isTextEntry = (target: unknown): boolean => {
 };
 
 /**
- * The two documents a shortcut can be typed into, and the element focused in
- * whichever one owns the focus.
+ * Marks a focusable element that is **not** text entry, so GrapesJS' keymap gate
+ * lets shortcuts through while it has focus.
  *
- * The canvas is a real iframe, so when it has focus the *top* document reports
- * the `<iframe>` element as active and the interesting answer is one level in.
- * That indirection is the part GrapesJS gets right and is preserved here.
+ * Needed because the editor's panels contain exactly one kind of element the
+ * default `notTextable` list does not cover: a `<div tabindex>`. The Layers row is
+ * focusable so `F2`/`Enter` have somewhere to land, and that focus silently killed
+ * undo, redo, copy, paste, delete and ⌘D for as long as it lasted.
+ *
+ * ⚠️ **It must be on the element that actually receives focus.** The gate uses
+ * `matches`, not `closest`, so putting this on a container exempts nothing — and
+ * that is a feature: a rename `<input>` nested inside a marked row is still not
+ * exempt, which is why typing a name cannot delete the component.
  */
-export const focusedElement = (
-  topDocument: { activeElement?: unknown } | undefined,
-  frameElement: unknown,
-  frameDocument: { activeElement?: unknown } | undefined,
-): unknown => {
-  const active = topDocument?.activeElement;
-  if (frameElement && active === frameElement) return frameDocument?.activeElement;
-  return active;
-};
+export const KEYMAP_TRANSPARENT_ATTR = "data-keymap-transparent";
+
+/**
+ * The `canvas.notTextable` list this editor runs with.
+ *
+ * ⚠️ **The four defaults are re-listed on purpose.** GrapesJS builds its ignore
+ * list as `['body', ...config.notTextable]`, so supplying the option *replaces*
+ * its own list rather than extending it — omitting `button` here would break every
+ * shortcut after a click on any button in the editor.
+ */
+export const NOT_TEXTABLE: readonly string[] = [
+  // GrapesJS' defaults (`grapes.mjs`, `notTextable`).
+  "button",
+  "a",
+  "input[type=checkbox]",
+  "input[type=radio]",
+  // Ours.
+  `[${KEYMAP_TRANSPARENT_ATTR}]`,
+];
+
+/**
+ * Props that make an element transparent to the keymap gate, for spreading into
+ * JSX: `<div {...keymapTransparent(isSelected)} tabIndex={0}>`.
+ *
+ * Takes a condition rather than being unconditional because "this element is not
+ * a text box" is rarely the whole question. A Layers row is only transparent while
+ * it *is* the selection: shortcuts act on the selected component, so a focused row
+ * that is not the selected one would make Backspace delete something else.
+ */
+export const keymapTransparent = (
+  on = true,
+): Record<string, string> => (on ? { [KEYMAP_TRANSPARENT_ATTR]: "" } : {});
 
 /**
  * The combos that must never reach the browser, even when the shortcut itself is

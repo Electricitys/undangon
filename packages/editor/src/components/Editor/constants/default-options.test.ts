@@ -4,6 +4,10 @@ import {
   DEFAULT_EDITOR_OPTIONS,
   HEADLESS_RENDER_OPTIONS,
 } from "./default-options";
+import {
+  KEYMAP_TRANSPARENT_ATTR,
+  NOT_TEXTABLE,
+} from "../../../plugins/General/hotkeys";
 
 /**
  * The canvas-chrome switches, pinned.
@@ -24,6 +28,27 @@ describe("canvas chrome", () => {
     const { customSpots } = DEFAULT_EDITOR_OPTIONS.canvas ?? {};
 
     expect(customSpots).toEqual({ hover: true });
+  });
+
+  /**
+   * ⚠️ Supplying `notTextable` **replaces** GrapesJS' list, it does not extend it
+   * — `toIgnore` is `['body', ...config.notTextable]`. Dropping `button` from ours
+   * would silence every shortcut after a click on any button in the editor, and
+   * nothing would say so. Hence an assertion on the whole list.
+   */
+  it("keeps GrapesJS' own notTextable entries alongside ours", () => {
+    const { notTextable } = DEFAULT_EDITOR_OPTIONS.canvas ?? {};
+
+    expect(notTextable).toEqual([...NOT_TEXTABLE]);
+    expect(notTextable).toEqual(
+      expect.arrayContaining([
+        "button",
+        "a",
+        "input[type=checkbox]",
+        "input[type=radio]",
+        `[${KEYMAP_TRANSPARENT_ATTR}]`,
+      ]),
+    );
   });
 
   it("⚠️ never disables the select spot", () => {

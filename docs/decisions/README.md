@@ -64,3 +64,4 @@ An ADR is distinct from the other docs:
 | [0032](./0032-a-link-is-a-wrapper-and-its-href-is-a-content-field.md) | A link is a wrapper, and its `href` is a content field | Accepted |
 | [0033](./0033-a-bound-field-writes-on-two-cadences.md) | A bound field writes on two cadences, and never serialises the project to read one key | Accepted |
 | [0034](./0034-a-format-lives-on-the-binding-and-reaches-displayed-text-only.md) | A format lives on the binding, and reaches displayed text only | Accepted |
+| [0035](./0035-panel-elements-opt-out-of-the-keymap-gate.md) | Focusable panel elements opt out of the keymap gate; `isInputFocused` is not overridden | Accepted |

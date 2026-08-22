@@ -10,7 +10,14 @@ The decision behind it is [ADR 0028](../decisions/0028-canvas-chrome-is-one-dock
 | **Canvas indicator** | docked above the frame, in the canvas column | icon · name (rename in place) · ancestor breadcrumb · `⋯` actions |
 | **Canvas right-click** | at the pointer, inside the frame | the same actions, plus *Select parent* |
 | **Layers row right-click** | on the row | the same actions, plus *Rename* and *Look inside* |
+| **Layers row, in place** | on the row | rename · lock · visibility, as three real `<button>`s |
 | **Content field row** | `⋯` and right-click | its own four actions, same renderer |
+
+The Layers row's three in-place controls are buttons rather than `<div onClick>`s for two reasons at
+once: they are keyboard-reachable, and a focused `<button>` does not silence the editor's keyboard
+shortcuts the way the focusable row itself did
+([ADR 0035](../decisions/0035-panel-elements-opt-out-of-the-keymap-gate.md)). ⚠️ The expand caret is
+still neither — see [RISKS](../RISKS.md#layer-gutter-dead-zone).
 
 All four render **one descriptor list**. `components/ComponentMenu/` owns it:
 

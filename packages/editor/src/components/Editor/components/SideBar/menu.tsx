@@ -19,6 +19,13 @@ export function SidebarMenu() {
           return (
             <SidebarMenuButton
               key={name}
+              /**
+               * The rail is icon-only, and the tooltip is a Radix popup that
+               * exists only while hovered — so without this the button had no
+               * accessible name at all: nothing to announce, and nothing a test
+               * could address it by.
+               */
+              aria-label={label || name}
               tooltip={{
                 children: label || name,
               }}

@@ -13,6 +13,7 @@ import { FRAME_CANVAS_CSS } from "../../../layout/frame-canvas-css";
 import { VIDEO_CANVAS_CSS } from "../../../plugins/VideoEmbed/video-canvas-css";
 import { FREE_POSITION_CANVAS_CSS } from "../../../plugins/FreePosition/free-position-canvas-css";
 import { CANVAS_HOVER_CSS } from "../canvas-hover-css";
+import { NOT_TEXTABLE } from "../../../plugins/General/hotkeys";
 import { buildLottieCss } from "../../../lottie/lottie-css";
 import { DEFAULT_UNDANGON_STYLE_MANAGER_CONFIG } from "./default-undangon-style-manager-config";
 import { DEFAULT_DEVICE_ID, EDITOR_DEVICES } from "./devices";
@@ -109,6 +110,15 @@ export const DEFAULT_EDITOR_OPTIONS: EditorConfig = {
      * is why `default-options.test.ts` asserts the key is absent.
      */
     customSpots: { hover: true },
+    /**
+     * The selectors that do **not** silence a keyboard shortcut while focused.
+     *
+     * ⚠️ Supplying this option *replaces* GrapesJS' own list rather than adding to
+     * it — `NOT_TEXTABLE` re-lists the four defaults for exactly that reason. It
+     * exists so a focusable panel element can opt out of the keymap gate; see
+     * `plugins/General/hotkeys.ts` and [ADR 0035].
+     */
+    notTextable: [...NOT_TEXTABLE],
     styles: ["/editor-style.css"],
     scripts: [
       // "/tailwind_browser@4.1.18.js",

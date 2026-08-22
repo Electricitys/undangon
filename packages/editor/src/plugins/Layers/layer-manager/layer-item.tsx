@@ -14,6 +14,7 @@ import { useDrillState } from "./use-drill-state";
 import { useBlockLock } from "./use-block-lock";
 import { LAYER_NAME_MAX, renameLayer } from "./rename";
 import { LayerContextMenu } from "./layer-menu";
+import { keymapTransparent } from "../../General/hotkeys";
 import {
   Item,
   ItemContent,
@@ -374,6 +375,29 @@ export default function LayerItem({
             data-layer-item
             // Focusable so F2/Enter have somewhere to land — see `keyDown`.
             tabIndex={0}
+            /**
+             * ⚠️ The reason Delete and ⌘D used to die on a click in this row.
+             *
+             * Every GrapesJS keymap is gated on `Canvas.isInputFocused()`, which
+             * exempts only `['body', ...notTextable]` — and `notTextable`'s
+             * defaults cover `button`/`a`/checkbox/radio, **not a
+             * `<div tabindex>`**. Measured: clicking the label (or the eye, whose
+             * focus delegates to this ancestor) left `document.activeElement` on
+             * this div, and undo, redo, copy, paste, delete and ⌘D all went quiet
+             * until focus moved. Clicking the gutter left focus on `<body>`, which
+             * is why the row's left edge "worked" and the rest did not.
+             *
+             * **Gated on `selected`, not unconditional.** The shortcuts act on the
+             * selection, not on the focused row, and the row is tabbable — so a
+             * row that has focus without being selected would make Backspace
+             * delete whatever is highlighted elsewhere. Clicking selects, so the
+             * user's case is covered and keyboard focus alone is not.
+             *
+             * The rename `<Input>` below is unaffected: the gate uses `matches`,
+             * not `closest`, so a focused name box is judged on its own and stays
+             * correctly opaque. [ADR 0035]
+             */
+            {...keymapTransparent(selected)}
             ref={layerRef}
           >
             <div className={"flex p-1 pr-2 gap-1 items-center"}>
@@ -413,20 +437,33 @@ export default function LayerItem({
                 </ItemTitle>
               )}
               {!renaming && (
-                <div
+                /**
+                 * ⚠️ A `<button>`, not a `<div>`, and for two reasons at once.
+                 *
+                 * A click on a non-focusable `<div>` in here delegates focus to
+                 * the row — the `tabIndex={0}` ancestor above — which silences
+                 * every keymap. A focused `<button>` is exempt from that gate in
+                 * stock GrapesJS, so making these real buttons fixes the shortcuts
+                 * *and* makes the controls keyboard-reachable, which they were
+                 * not. Same for the padlock and the eye below. [ADR 0035]
+                 */
+                <button
+                  type="button"
                   data-hover={selected || hovered}
                   className="opacity-0 data-[hover=true]:opacity-100 cursor-pointer"
                   onClick={(event) => {
                     event.stopPropagation();
                     startRename();
                   }}
+                  aria-label="Rename layer"
                   title="Rename layer"
                 >
                   <PencilIcon size={14} />
-                </div>
+                </button>
               )}
               {isBlock && !renaming && (
-                <div
+                <button
+                  type="button"
                   data-hover={selected || hovered}
                   className={cn(
                     "data-[hover=true]:opacity-100 cursor-pointer",
@@ -438,6 +475,9 @@ export default function LayerItem({
                     event.stopPropagation();
                     toggleLock();
                   }}
+                  aria-label={
+                    locked ? "Unlock block structure" : "Lock block structure"
+                  }
                   title={
                     locked
                       ? drilled
@@ -456,9 +496,13 @@ export default function LayerItem({
                   ) : (
                     <LockOpenIcon size={14} />
                   )}
-                </div>
+                </button>
               )}
-              <div
+              {/* No `stopPropagation`, unlike the two above: hiding a layer
+                  also selects it. Left as it was — that is a behaviour change
+                  and it deserves its own decision, not a ride on this one. */}
+              <button
+                type="button"
                 data-hover={selected || hovered}
                 className={cn(
                   "data-[hover=true]:opacity-100 cursor-pointer",
@@ -466,9 +510,11 @@ export default function LayerItem({
                   renaming && "hidden",
                 )}
                 onClick={toggleVisibility}
+                aria-label={visible ? "Hide layer" : "Show layer"}
+                title={visible ? "Hide layer" : "Show layer"}
               >
                 {visible ? <EyeIcon size={14} /> : <EyeOffIcon size={14} />}
-              </div>
+              </button>
             </div>
           </ItemContent>
         </Item>

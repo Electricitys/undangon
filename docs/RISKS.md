@@ -1058,15 +1058,26 @@ bookmarks the editor.
 `isInputFocused()` is more forgiving than it first looks: `notTextable` defaults to
 `['button', 'a', 'input[type=checkbox]', 'input[type=radio]']`, so focused buttons
 and links are exempt, and it was measured returning `false` after load, after a
-canvas click and after a panel-button click. **A `<div tabindex>`, a
-`[role=menuitem]` and a Layers row are not exempt**, and in those states every
-keymap — undo, redo, copy, paste, delete — goes quiet along with its prevent.
+canvas click and after a panel-button click. **A `<div tabindex>` and a
+`[role=menuitem]` are not exempt**, and in those states every keymap — undo, redo,
+copy, paste, delete — goes quiet along with its prevent.
 
-`plugins/General` therefore claims Ctrl/⌘+D in the **capture** phase on both
-documents, unconditionally except for real text entry (`hotkeys.ts`). That covers
-the one combo whose failure mode is the browser acting; the rest are left on
-GrapesJS' gate, because two disagreeing focus tests would be worse than one strict
-one.
+The Layers row **was** the live instance of that and no longer is: it is a focusable
+`<div>` so `F2`/`Enter` have somewhere to land, and clicking its label silenced
+every shortcut while clicking its gutter (focus stays on `<body>`) did not. It now
+carries `data-keymap-transparent` while it is the selection, which is in
+`canvas.notTextable` — [ADR 0035](./decisions/0035-panel-elements-opt-out-of-the-keymap-gate.md).
+⚠️ **Supplying that option replaces GrapesJS' own list rather than extending it**, so
+`NOT_TEXTABLE` re-lists the four defaults; dropping `button` from it would silence
+every shortcut after a click on any button in the editor.
+
+`plugins/General` also claims Ctrl/⌘+D in the **capture** phase on both documents,
+unconditionally except for real text entry (`hotkeys.ts`). That covers the one combo
+whose failure mode is the browser acting; the rest are left on GrapesJS' gate,
+because two disagreeing focus tests would be worse than one strict one — which is
+also why the marker is opt-**in** and the abandoned `isInputFocused` override stayed
+abandoned. **Anything else focusable added to a panel has to opt in**, and nothing
+lints for it.
 
 Not covered, and worth knowing: no test can assert "the browser did not act".
 Playwright's `keyboard.press` goes through CDP and never fires Chrome's own
@@ -1123,6 +1134,26 @@ invitation shows a fallback and swaps (`font-display: swap`).
 The fix, when this matters, is to emit faces for the weights and styles the project's own rules
 name, the way `blocks/serialize.ts` already narrows fonts to the ones a saved block declares.
 Pinned by nothing — measure the published `<style>` on a font-heavy template before deciding.
+
+### The Layers row's gutter is a dead zone twice over {#layer-gutter-dead-zone}
+
+The caret-and-icon column (`ItemMedia`, `layer-item.tsx`) is a plain `<div onClick>`
+outside the focusable part of the row, and two things follow that were found while
+auditing the keymap gate and deliberately left:
+
+- **It cannot be reached by keyboard.** The tree can be focused, navigated and
+  renamed from the keyboard, but not *expanded* — the only expand/collapse
+  affordance is this click target, and it takes no focus (which is exactly why
+  shortcuts kept working when a designer clicked there).
+- **It is outside `[data-layer-item]`**, which is what the drag-reorder hit test
+  resolves through `document.elementFromPoint(...).closest(...)`
+  (`layer-manager/index.tsx`). A drag begun or hovered over the gutter finds no
+  target and returns early, so the left ~10% of every row silently refuses to
+  reorder.
+
+Also unchanged, and a behaviour question rather than a bug: the eye toggle does not
+`stopPropagation` while the pencil and padlock do, so **hiding a layer also selects
+it** — the canvas selection jumps to whatever you just hid.
 
 ### Dead scaffolding {#dead-scaffolding}
 
