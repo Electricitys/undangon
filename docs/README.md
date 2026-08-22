@@ -85,6 +85,10 @@ AI-assistant guidance is in [`../CLAUDE.md`](../CLAUDE.md). This index routes th
 - [features/editor-specification.md](./features/editor-specification.md) — **a plan, not an
   implementation.** Generating `editor-spec.json` from the registries the editor already reads.
   Prerequisite for AI seeding.
+- [features/editor-layout-model.md](./features/editor-layout-model.md) — **a plan, not an
+  implementation.** Figma/Wix-class free movement, resize, per-axis constraints, and a second
+  style-panel arrangement — with the inventory of what already exists and the questions that must be
+  measured first.
 
 ## Subsystem deep-dives
 
