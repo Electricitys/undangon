@@ -1,0 +1,121 @@
+name: Release
+
+# Builds and pushes the three production images on a version tag.
+#
+# Building in CI rather than on the VPS is the default for a reason: the api
+# build asks for an 8 GB Node heap (`--max-old-space-size=8000`), which a small
+# VPS cannot give it. ops/deploy.sh can still build on-box, but refuses below
+# 4 GB and warns below 8 GB.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag to build and push'
+        required: true
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Resolve tags
+        id: tags
+        run: |
+          VERSION="${{ github.event.inputs.tag || github.ref_name }}"
+          OWNER="$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "sha=${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
+          echo "prefix=${{ env.REGISTRY }}/${OWNER}/undangon" >> "$GITHUB_OUTPUT"
+
+      # The web image is the only environment-specific one: Next inlines every
+      # NEXT_PUBLIC_* value into the bundle at build time, so these values are
+      # baked in and cannot be changed by a container env var afterwards. A
+      # staging deployment needs its own build with its own values.
+      #
+      # Set these as repository *variables* (Settings → Secrets and variables →
+      # Actions → Variables), not secrets — they are public by construction,
+      # they end up in JavaScript the browser downloads.
+      #
+      # apps/web's `prebuild` runs scripts/check-env.mjs, which fails this step
+      # with a message naming any required variable that is missing.
+      - name: Build and push web
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./apps/web/Dockerfile
+          push: true
+          tags: |
+            ${{ steps.tags.outputs.prefix }}-web:${{ steps.tags.outputs.version }}
+            ${{ steps.tags.outputs.prefix }}-web:${{ steps.tags.outputs.sha }}
+          build-args: |
+            NEXT_PUBLIC_SERVER_URL=${{ vars.NEXT_PUBLIC_SERVER_URL }}
+            NEXT_PUBLIC_SITE_URL=${{ vars.NEXT_PUBLIC_SITE_URL }}
+            NEXT_PUBLIC_APP_NAME=${{ vars.NEXT_PUBLIC_APP_NAME }}
+            NEXT_PUBLIC_APP_DESCRIPTION=${{ vars.NEXT_PUBLIC_APP_DESCRIPTION }}
+            NEXT_PUBLIC_PAYLOAD_ADMIN_URL=${{ vars.NEXT_PUBLIC_PAYLOAD_ADMIN_URL }}
+            NEXT_PUBLIC_FONT_SOURCE_URL=${{ vars.NEXT_PUBLIC_FONT_SOURCE_URL }}
+            NEXT_PUBLIC_MARKETPLACE_PAID_ITEMS=${{ vars.NEXT_PUBLIC_MARKETPLACE_PAID_ITEMS }}
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,scope=web,mode=max
+
+      - name: Build and push api
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./apps/api/Dockerfile
+          target: runner
+          push: true
+          tags: |
+            ${{ steps.tags.outputs.prefix }}-api:${{ steps.tags.outputs.version }}
+            ${{ steps.tags.outputs.prefix }}-api:${{ steps.tags.outputs.sha }}
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,scope=api,mode=max
+
+      # Same Dockerfile, `migrator` stage. Tagged identically to the api image
+      # so a deploy can never migrate with one commit's schema and then serve
+      # another commit's code.
+      - name: Build and push migrator
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./apps/api/Dockerfile
+          target: migrator
+          push: true
+          tags: |
+            ${{ steps.tags.outputs.prefix }}-migrator:${{ steps.tags.outputs.version }}
+            ${{ steps.tags.outputs.prefix }}-migrator:${{ steps.tags.outputs.sha }}
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,scope=migrator,mode=max
+
+      - name: Summary
+        run: |
+          {
+            echo "### Images pushed"
+            echo
+            for image in web api migrator; do
+              echo "- \`${{ steps.tags.outputs.prefix }}-${image}:${{ steps.tags.outputs.version }}\`"
+            done
+            echo
+            echo "Deploy with:"
+            echo '```bash'
+            echo "IMAGE_TAG=${{ steps.tags.outputs.version }} ./ops/deploy.sh"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

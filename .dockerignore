@@ -1,9 +1,35 @@
 .git
+.gitignore
+.vscode
+node_modules
 *Dockerfile*
 *docker-compose*
-node_modules
-.vscode
 .dockerignore
-.git
-.gitignore
+
+# Runtime state. `postgres` is PGDATA and `apps/api/media` is the uploads
+# volume — both are bind-mounted at run time, and `media` is ~200 MB, so
+# copying either into the build context is pure waste.
 postgres
+apps/api/media
+
+# Never let a .env into the build context.
+#
+# `COPY . .` in the deps stage used to sweep apps/web/.env in, which meant a
+# live SERVER_API_KEY ended up in an image layer *and* the build silently
+# inlined localhost values for every NEXT_PUBLIC_*. Production values now
+# arrive as build args (see apps/web/Dockerfile); anything a .env could supply
+# here would only shadow them.
+.env
+.env.*
+!.env.example
+apps/*/.env
+apps/*/.env.*
+!apps/*/.env.example
+
+# Build output and test artifacts.
+.next
+.turbo
+dist
+coverage
+test-results
+playwright-report

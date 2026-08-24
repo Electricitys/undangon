@@ -1,0 +1,186 @@
+# Production overlay. Always used together with the base file:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml <cmd>
+#
+# ops/deploy.sh does that for you and is the supported way to run this.
+#
+# What this overlay changes, and why:
+#
+#   - **No published ports.** Cloudflare Tunnel dials *out* from `cloudflared`
+#     and reaches the other services over this network, so the VPS needs no
+#     inbound port open at all. `ports:` entries in the base file are for local
+#     development only; `!reset []` removes them rather than merging.
+#   - **Images, not builds.** Pulled from a registry by immutable tag so a
+#     rollback is a tag change, not a rebuild.
+#   - **Secrets from files**, never from this file — see /etc/undangon/.
+#   - **Health-gated startup**, because the API runs its whole seed in `onInit`
+#     and is not ready when its port opens.
+#   - **No `user: ${UID}:${GID}`** on `api`. The base file's value breaks any
+#     plain `docker compose up` (only start.sh exports those vars) and does not
+#     match the image's own uid 1001 anyway.
+
+services:
+  web:
+    image: ${REGISTRY:-ghcr.io/ilomon10}/undangon-web:${IMAGE_TAG}
+    build: !reset null
+    restart: unless-stopped
+    ports: !reset []
+    env_file:
+      # `required: false` so `docker compose config` works on a machine without
+      # the secrets file. Absence is not silently tolerated: deploy.sh's
+      # preflight names every missing variable, and the `:?` guards below stop
+      # the stack outright.
+      - path: /etc/undangon/app.env
+        required: false
+    # `!override` replaces the base list instead of merging into it. Compose
+    # gives `environment:` HIGHER precedence than `env_file:`, so any base entry
+    # left standing here — SERVER_API_KEY, and on `api` also PAYLOAD_SECRET,
+    # SERVER_URL and ALLOWED_ORIGINS — would silently shadow the value in
+    # /etc/undangon/app.env with a development default. Everything not listed
+    # below therefore comes from the secrets file.
+    environment: !override
+      # Internal address of the API on this network. Read at request time by
+      # proxy.ts, so unlike NEXT_PUBLIC_* this genuinely is runtime config.
+      - SERVER_URL=http://api:3001/api
+      - NODE_ENV=production
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    logging: &logging
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+
+  api:
+    image: ${REGISTRY:-ghcr.io/ilomon10}/undangon-api:${IMAGE_TAG}
+    build: !reset null
+    user: !reset null
+    restart: unless-stopped
+    ports: !reset []
+    env_file:
+      # `required: false` so `docker compose config` works on a machine without
+      # the secrets file. Absence is not silently tolerated: deploy.sh's
+      # preflight names every missing variable, and the `:?` guards below stop
+      # the stack outright.
+      - path: /etc/undangon/app.env
+        required: false
+    # See the note on `web` above — this is the service where it matters most:
+    # the base file defaults PAYLOAD_SECRET, SERVER_URL and ALLOWED_ORIGINS.
+    environment: !override
+      - NODE_ENV=production
+      - DATABASE_TYPE=postgres
+      # deploy.sh sources /etc/undangon/app.env before invoking compose, so the
+      # same file supplies both `env_file` values and `${...}` interpolation.
+      - POSTGRES_URI=postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@db/${POSTGRES_DB:-undangon-db}
+      # Inert in production regardless — payload.config.ts gates push on
+      # NODE_ENV === 'development' — but stated explicitly so nobody has to
+      # go and check that before a deploy.
+      - POSTGRES_PUSH=false
+    volumes:
+      # Moved out of the git checkout: these used to live at ./apps/api/media
+      # and ./postgres, where `git clean -xdf` or a fresh clone would delete
+      # production data.
+      - /srv/undangon/media:/app/apps/api/media
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      # Hits /health, which performs a real query — see src/app/health/route.ts
+      # for why liveness alone is not enough here.
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3001/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      # Generous: the boot seed runs before the first request can be served.
+      start_period: 90s
+    logging: *logging
+
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    ports: !reset []
+    environment:
+      - POSTGRES_DB=${POSTGRES_DB:-undangon-db}
+      - POSTGRES_USER=${POSTGRES_USER:-postgres}
+      # No default. An unset password here must fail the deploy, not silently
+      # stand up a database with a known one — deploy.sh checks this first.
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required; see /etc/undangon/app.env}
+      - PGDATA=/data/postgres
+    volumes:
+      - /srv/undangon/postgres:/data/postgres
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-undangon-db}']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    logging: *logging
+
+  # Run-to-completion, never started by `up`. deploy.sh invokes it explicitly
+  # with `run --rm migrator` between the database becoming healthy and the app
+  # being released.
+  migrator:
+    image: ${REGISTRY:-ghcr.io/ilomon10}/undangon-migrator:${IMAGE_TAG}
+    profiles: ['tools']
+    env_file:
+      # `required: false` so `docker compose config` works on a machine without
+      # the secrets file. Absence is not silently tolerated: deploy.sh's
+      # preflight names every missing variable, and the `:?` guards below stop
+      # the stack outright.
+      - path: /etc/undangon/app.env
+        required: false
+    environment:
+      - NODE_ENV=production
+      - DATABASE_TYPE=postgres
+      - POSTGRES_URI=postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@db/${POSTGRES_DB:-undangon-db}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: 'no'
+    logging: *logging
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      - TUNNEL_TOKEN=${TUNNEL_TOKEN:?TUNNEL_TOKEN is required; see /etc/undangon/app.env}
+    depends_on:
+      web:
+        condition: service_healthy
+    logging: *logging
+
+  backup:
+    build:
+      context: ./ops/backup
+    image: undangon-backup:local
+    restart: unless-stopped
+    env_file:
+      - path: /etc/undangon/backup.env
+        required: false
+    environment:
+      - POSTGRES_HOST=db
+      - POSTGRES_USER=${POSTGRES_USER:-postgres}
+      - POSTGRES_DB=${POSTGRES_DB:-undangon-db}
+      - PGPASSWORD=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+    volumes:
+      # Read-only on purpose: the backup job must never be able to mutate the
+      # thing it is backing up.
+      - /srv/undangon/media:/backup/media:ro
+      # Without a persistent cache restic re-reads repository metadata from S3
+      # on every run, which is slow and costs egress.
+      - restic-cache:/root/.cache/restic
+    depends_on:
+      db:
+        condition: service_healthy
+    logging: *logging
+
+volumes:
+  restic-cache:

@@ -72,9 +72,10 @@ export const Layout: FC<PropsWithChildren> = () => {
                   <CanvasIndicator />
                   <Canvas />
                 </div>
-                <BlockDetailsSidebar
-                  className={"gjs-column-r max-w-70 w-full border-l"}
-                />
+                {/* No width here any more — the panel owns it, for the same
+                    reason the left one does: it is drag-resizable and persisted.
+                    See `SideBar/block-details.tsx`. */}
+                <BlockDetailsSidebar className={"gjs-column-r border-l"} />
                 <EditorOverlayTarget className="absolute z-50 inset-0 pointer-events-none" />
               </div>
             </div>

@@ -1,5 +1,14 @@
 # Runbook — pre-deploy checklist
 
+> **How to deploy** is now written down: [`deployment.md`](./deployment.md) (topology, first
+> deploy, rollback, the environment-variable reference), [`backups.md`](./backups.md) (RPO/RTO,
+> restore procedure) and [`troubleshooting.md`](./troubleshooting.md). This file stays the *gate* —
+> what must be true before you run `ops/deploy.sh` at all.
+>
+> Several items below are now enforced in code rather than by memory: `ops/deploy.sh` refuses to
+> deploy with `PAYLOAD_SECRET`, `POSTGRES_PASSWORD` or `ALLOWED_ORIGINS` still at their development
+> values, and takes a verified backup before it runs migrations.
+
 > Gate before any public deploy. Each item links to the risk it closes in
 > [`../RISKS.md`](../RISKS.md). Do not skip the legal and secret rows — a policy naming a
 > placeholder entity, or a leaked signing key, is worse than a missing feature.

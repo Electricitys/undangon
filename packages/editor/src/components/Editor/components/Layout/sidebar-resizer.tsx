@@ -1,11 +1,6 @@
 import { FC, KeyboardEvent, PointerEvent as ReactPointerEvent, useRef, useState } from "react";
 import { cn } from "@repo/ui/lib/utils";
-import {
-  PANEL_WIDTH_MAX,
-  PANEL_WIDTH_MIN,
-  PANEL_WIDTH_STEP,
-  clampPanelWidth,
-} from "./panel-width";
+import { LEFT_PANEL, clampWidth, type PanelWidthSpec } from "./panel-width";
 
 /**
  * The drag handle on the left panel's edge.
@@ -23,15 +18,36 @@ import {
  *   `role="separator"` with a `tabIndex`, so arrow keys move it a step and
  *   `Home`/`End` jump to the limits — which is the whole accessible pattern for a
  *   window splitter, and four lines on an element that already carries the role.
+ *
+ * ## `side` inverts two things, and forgetting either is a bug you can feel
+ *
+ * A left panel's handle is on its **right** edge, so dragging right widens it. The
+ * right panel's handle is on its **left** edge, so dragging right *narrows* it —
+ * the delta is negated. And the arrow keys follow the **separator**, not the width:
+ * `ArrowLeft` always moves the divider left, which grows a right-hand panel and
+ * shrinks a left-hand one. That is what the ARIA separator pattern means by moving
+ * the splitter, and it is what makes the two handles feel like the same control.
  */
 export const SidebarResizer: FC<{
   width: number;
   onWidth: (width: number) => void;
   /** Set while dragging, so the panel can suspend its width transition. */
   onDraggingChange?: (dragging: boolean) => void;
-}> = ({ width, onWidth, onDraggingChange }) => {
+  /** Which panel's bounds and stored key apply. Defaults to the left panel. */
+  spec?: PanelWidthSpec;
+  /** Which edge the handle sits on. `left` = a panel on the left of the window. */
+  side?: "left" | "right";
+}> = ({
+  width,
+  onWidth,
+  onDraggingChange,
+  spec = LEFT_PANEL,
+  side = "left",
+}) => {
   const [dragging, setDragging] = useState(false);
   const start = useRef({ x: 0, width });
+  /** +1 when dragging right widens the panel, -1 when it narrows it. */
+  const grow = side === "left" ? 1 : -1;
 
   const setDrag = (next: boolean) => {
     setDragging(next);
@@ -51,7 +67,7 @@ export const SidebarResizer: FC<{
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (!dragging) return;
     const { x, width: from } = start.current;
-    onWidth(clampPanelWidth(from + (event.clientX - x)));
+    onWidth(clampWidth(spec, from + (event.clientX - x) * grow));
   };
 
   const onPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -60,20 +76,21 @@ export const SidebarResizer: FC<{
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    // The separator moves in the key's direction; the width follows from `grow`.
     const next =
       event.key === "ArrowLeft"
-        ? width - PANEL_WIDTH_STEP
+        ? width - spec.step * grow
         : event.key === "ArrowRight"
-          ? width + PANEL_WIDTH_STEP
+          ? width + spec.step * grow
           : event.key === "Home"
-            ? PANEL_WIDTH_MIN
+            ? spec.min
             : event.key === "End"
-              ? PANEL_WIDTH_MAX
+              ? spec.max
               : undefined;
 
     if (next === undefined) return;
     event.preventDefault();
-    onWidth(clampPanelWidth(next));
+    onWidth(clampWidth(spec, next));
   };
 
   return (
@@ -82,8 +99,8 @@ export const SidebarResizer: FC<{
       aria-orientation="vertical"
       aria-label="Resize the panel"
       aria-valuenow={width}
-      aria-valuemin={PANEL_WIDTH_MIN}
-      aria-valuemax={PANEL_WIDTH_MAX}
+      aria-valuemin={spec.min}
+      aria-valuemax={spec.max}
       tabIndex={0}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
@@ -91,9 +108,10 @@ export const SidebarResizer: FC<{
       onPointerCancel={onPointerUp}
       onKeyDown={onKeyDown}
       className={cn(
-        // Sits on top of the panel's own `border-r`, half in and half out, so the
+        // Sits on top of the panel's own border, half in and half out, so the
         // grabbable strip is wider than the border it is nominally dragging.
-        "absolute top-0 -right-1 z-10 h-full w-2 cursor-ew-resize touch-none",
+        "absolute top-0 z-10 h-full w-2 cursor-ew-resize touch-none",
+        side === "left" ? "-right-1" : "-left-1",
         "flex items-center justify-center group outline-none",
       )}
     >

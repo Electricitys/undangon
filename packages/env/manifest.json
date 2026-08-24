@@ -1,0 +1,414 @@
+{
+  "$comment": [
+    "Single source of truth for environment variables across every deploy layer.",
+    "",
+    "Read by three consumers, so the layers cannot drift apart:",
+    "  1. ops/lib/env-check.mjs       — shared validator + error renderer",
+    "  2. ops/deploy.sh               — preflight, via `stage: infra`",
+    "  3. apps/web/scripts/check-env.mjs — build gate, via `stage: build`",
+    "  4. ops/gen-env-docs.mjs        — regenerates the table in docs/ops/deployment.md",
+    "",
+    "This is an ARRAY, not a name-keyed object, on purpose: SERVER_URL exists twice",
+    "with genuinely different values (web points at the internal API over the compose",
+    "network; api states its own public origin). A name-keyed map cannot express that.",
+    "",
+    "Fields:",
+    "  name          the variable",
+    "  stage         build | runtime-web | runtime-api | infra",
+    "  required      environments where absence is a hard error: production, development",
+    "  requiredWhen  conditional requirement, e.g. {\"DATABASE_TYPE\": \"postgres\"}",
+    "  setIn         WHICH FILE the operator should edit — this is the whole point",
+    "  description   what it does",
+    "  example       a legal value (never a real secret)",
+    "  default       what the code falls back to when unset",
+    "  whenUnset     consequence, printed in the OPTIONAL warning",
+    "  secret        true => never print the value, only `set`/`missing`",
+    "  reject        values that are hard errors in production (known dev defaults)",
+    "  pattern       optional regex the value must match",
+    "  enum          optional exact set of legal values"
+  ],
+
+  "vars": [
+    {
+      "name": "IMAGE_SOURCE",
+      "stage": "infra",
+      "default": "registry",
+      "enum": ["registry", "build"],
+      "setIn": ".env (beside docker-compose.yml)",
+      "description": "Where deploy.sh gets images. `registry` pulls from ghcr.io; `build` compiles on the VPS and is gated by a RAM check.",
+      "example": "registry"
+    },
+    {
+      "name": "REGISTRY",
+      "stage": "infra",
+      "default": "ghcr.io",
+      "setIn": ".env",
+      "description": "Container registry host and namespace, without the image name.",
+      "example": "ghcr.io/ilomon10"
+    },
+    {
+      "name": "IMAGE_TAG",
+      "stage": "infra",
+      "required": ["production"],
+      "setIn": ".env",
+      "description": "Immutable tag to deploy. Rolling back is changing this and re-running deploy.sh, so never use a floating tag like `latest`.",
+      "example": "v0.4.1",
+      "reject": ["latest"]
+    },
+    {
+      "name": "GHCR_USER",
+      "stage": "infra",
+      "requiredWhen": { "IMAGE_SOURCE": "registry" },
+      "setIn": "/etc/undangon/app.env",
+      "description": "GitHub username for `docker login ghcr.io`.",
+      "example": "ilomon10"
+    },
+    {
+      "name": "GHCR_TOKEN",
+      "stage": "infra",
+      "requiredWhen": { "IMAGE_SOURCE": "registry" },
+      "secret": true,
+      "setIn": "/etc/undangon/app.env",
+      "description": "GitHub PAT with `read:packages`. Piped to docker login via --password-stdin so it never lands in the process list.",
+      "example": "ghp_xxxxxxxxxxxxxxxxxxxx"
+    },
+    {
+      "name": "POSTGRES_DB",
+      "stage": "infra",
+      "default": "undangon-db",
+      "setIn": "/etc/undangon/app.env",
+      "description": "Database name. The backup job reads this too, so it must match what POSTGRES_URI points at.",
+      "example": "undangon-db"
+    },
+    {
+      "name": "POSTGRES_USER",
+      "stage": "infra",
+      "default": "postgres",
+      "setIn": "/etc/undangon/app.env",
+      "description": "Database superuser. Used by the app, and by pg_dump in the backup container.",
+      "example": "postgres"
+    },
+    {
+      "name": "POSTGRES_PASSWORD",
+      "stage": "infra",
+      "required": ["production"],
+      "secret": true,
+      "setIn": "/etc/undangon/app.env",
+      "description": "Database password. Must match the credentials embedded in POSTGRES_URI.",
+      "example": "openssl rand -base64 24",
+      "reject": ["changeme", "postgres", "password"]
+    },
+    {
+      "name": "TUNNEL_TOKEN",
+      "stage": "infra",
+      "required": ["production"],
+      "secret": true,
+      "setIn": "/etc/undangon/app.env",
+      "description": "Cloudflare Tunnel connector token, from the Zero Trust dashboard. This is what makes the stack reachable without opening any inbound port.",
+      "example": "eyJhIjoiXXXX..."
+    },
+    {
+      "name": "WEB_PORT",
+      "stage": "infra",
+      "default": "3000",
+      "setIn": ".env (development only)",
+      "description": "Host port for the web app in local development. Unused in production — the prod compose file publishes no ports at all.",
+      "example": "3000"
+    },
+    {
+      "name": "API_PORT",
+      "stage": "infra",
+      "default": "3001",
+      "setIn": ".env (development only)",
+      "description": "Loopback-bound host port for the Payload admin UI in development. Unused in production; reach admin over `ssh -L` instead.",
+      "example": "3001"
+    },
+    {
+      "name": "DB_PORT",
+      "stage": "infra",
+      "default": "5432",
+      "setIn": ".env (development only)",
+      "description": "Loopback-bound host port for psql/GUI clients in development. Unused in production.",
+      "example": "5433"
+    },
+    {
+      "name": "RESTIC_REPOSITORY",
+      "stage": "infra",
+      "required": ["production"],
+      "setIn": "/etc/undangon/backup.env",
+      "description": "restic repository URL. Must be off-box object storage — a backup on the same disk is not a backup.",
+      "example": "s3:s3.us-west-000.backblazeb2.com/undangon-backups"
+    },
+    {
+      "name": "RESTIC_PASSWORD",
+      "stage": "infra",
+      "required": ["production"],
+      "secret": true,
+      "setIn": "/etc/undangon/backup.env",
+      "description": "Encryption key for the restic repository. SINGLE POINT OF TOTAL LOSS — lose it and every backup is unrecoverable ciphertext. Store it in a password manager AND offline before the first run.",
+      "example": "openssl rand -base64 32"
+    },
+    {
+      "name": "AWS_ACCESS_KEY_ID",
+      "stage": "infra",
+      "required": ["production"],
+      "setIn": "/etc/undangon/backup.env",
+      "description": "S3-compatible access key for the backup bucket. Scope it to this one bucket; never use a root key.",
+      "example": "000000000000000000000000"
+    },
+    {
+      "name": "AWS_SECRET_ACCESS_KEY",
+      "stage": "infra",
+      "required": ["production"],
+      "secret": true,
+      "setIn": "/etc/undangon/backup.env",
+      "description": "Secret for AWS_ACCESS_KEY_ID.",
+      "example": "K000xxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    {
+      "name": "HEALTHCHECK_URL",
+      "stage": "infra",
+      "secret": true,
+      "setIn": "/etc/undangon/backup.env",
+      "whenUnset": "backup dead-man's switch disabled — a silently failing backup will look exactly like a working one",
+      "description": "Pinged only after a fully successful backup. An external monitor (healthchecks.io, Uptime Kuma) alerts on ABSENCE, which also catches the stack being down.",
+      "example": "https://hc-ping.com/uuid-here"
+    },
+
+    {
+      "name": "NEXT_PUBLIC_SERVER_URL",
+      "stage": "build",
+      "required": ["production", "development"],
+      "setIn": "CI build-arg (.github/workflows/release.yml) — repo variable",
+      "description": "API base URL the BROWSER calls. Next inlines this at build time, so it is baked into the image and no runtime env var can change it.",
+      "example": "https://undangon.com/api"
+    },
+    {
+      "name": "NEXT_PUBLIC_SITE_URL",
+      "stage": "build",
+      "required": ["production"],
+      "default": "https://undangon.com",
+      "setIn": "CI build-arg (.github/workflows/release.yml) — repo variable",
+      "description": "Canonical public origin. Drives canonical URLs and the sitemap on the legal pages, so a wrong value is publicly visible.",
+      "example": "https://undangon.com"
+    },
+    {
+      "name": "NEXT_PUBLIC_APP_NAME",
+      "stage": "build",
+      "default": "Undangon",
+      "setIn": "CI build-arg",
+      "whenUnset": "product name falls back to \"Undangon\"",
+      "description": "Product name shown throughout the UI.",
+      "example": "Undangon"
+    },
+    {
+      "name": "NEXT_PUBLIC_APP_DESCRIPTION",
+      "stage": "build",
+      "setIn": "CI build-arg",
+      "whenUnset": "meta description renders empty",
+      "description": "Meta description for public pages.",
+      "example": "Undangan digital untuk hari bahagia Anda."
+    },
+    {
+      "name": "NEXT_PUBLIC_PAYLOAD_ADMIN_URL",
+      "stage": "build",
+      "setIn": "CI build-arg",
+      "whenUnset": "the admin panel omits its \"Edit plans\" link (this is the documented, intended behaviour)",
+      "description": "Origin of the Payload admin UI, no /api suffix. Deliberately optional and deliberately NOT derived from NEXT_PUBLIC_SERVER_URL, which is the proxied /api path — deriving it produces a dead .../api/admin link.",
+      "example": "https://admin.undangon.com"
+    },
+    {
+      "name": "NEXT_PUBLIC_FONT_SOURCE_URL",
+      "stage": "build",
+      "setIn": "CI build-arg",
+      "whenUnset": "font-picker preview thumbnails disabled — the picker renders family names instead (expected while font-source is not deployed)",
+      "description": "Public origin of the font-source service. Loaded as an <img src> by the browser, so it needs its own public HTTPS hostname — not an internal compose address.",
+      "example": "https://fonts.undangon.com/api"
+    },
+    {
+      "name": "NEXT_PUBLIC_MARKETPLACE_PAID_ITEMS",
+      "stage": "build",
+      "default": "off",
+      "enum": ["on", "off"],
+      "setIn": "CI build-arg",
+      "whenUnset": "per-item sales UI hidden (correct until payouts exist)",
+      "description": "Shows the \"Buy once\" sale model to designers. UI only — set together with the API's MARKETPLACE_PAID_ITEMS or neither. Changing it needs a web REBUILD, not a restart. See docs/decisions/0016-per-item-sales-closed-until-payouts.md.",
+      "example": "off"
+    },
+
+    {
+      "name": "SERVER_URL",
+      "stage": "runtime-web",
+      "required": ["production", "development"],
+      "setIn": "docker-compose.prod.yml (web service)",
+      "description": "Internal API address the web server proxies to over the compose network. Read at request time by apps/web/proxy.ts, so it IS settable at runtime. Missing it fails soft — requests 404 rather than erroring — which is why it is validated at boot instead.",
+      "example": "http://api:3001/api"
+    },
+    {
+      "name": "SERVER_API_KEY",
+      "stage": "runtime-web",
+      "secret": true,
+      "setIn": "/etc/undangon/app.env",
+      "whenUnset": "server-side calls that ask for service-key auth throw a clear error instead of sending `API-Key undefined` and failing as an opaque 403",
+      "description": "Payload API key for server-side calls made outside a user session. Public pages do not need it — they use the credential-free /public/:slug endpoints.",
+      "example": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+    },
+    {
+      "name": "PAYLOAD_TOKEN_KEY",
+      "stage": "runtime-web",
+      "default": "payload-token",
+      "setIn": "docker-compose.prod.yml (web service)",
+      "whenUnset": "defaults to `payload-token`, which matches Payload's own cookie name",
+      "description": "Name of the auth cookie the web app reads.",
+      "example": "payload-token"
+    },
+
+    {
+      "name": "PAYLOAD_SECRET",
+      "stage": "runtime-api",
+      "required": ["production", "development"],
+      "secret": true,
+      "setIn": "/etc/undangon/app.env",
+      "description": "JWT signing key. Rotating it invalidates every existing session.",
+      "example": "openssl rand -base64 32",
+      "reject": ["YOUR_SECRET_HERE", "super-secure-jwt-payload-key-32"]
+    },
+    {
+      "name": "SERVER_URL",
+      "stage": "runtime-api",
+      "required": ["production", "development"],
+      "setIn": "/etc/undangon/app.env",
+      "description": "The API's own public origin. NOTE: this is a DIFFERENT value from the web service's SERVER_URL — same name, opposite direction.",
+      "example": "https://undangon.com/api"
+    },
+    {
+      "name": "DATABASE_TYPE",
+      "stage": "runtime-api",
+      "default": "postgres",
+      "enum": ["postgres", "sqlite"],
+      "setIn": "/etc/undangon/app.env",
+      "description": "Selects the Payload DB adapter in apps/api/src/payload.config.ts. Production is always postgres.",
+      "example": "postgres"
+    },
+    {
+      "name": "POSTGRES_URI",
+      "stage": "runtime-api",
+      "requiredWhen": { "DATABASE_TYPE": "postgres" },
+      "secret": true,
+      "setIn": "/etc/undangon/app.env",
+      "description": "Postgres connection string. Host is the compose service name `db`.",
+      "example": "postgres://postgres:PASSWORD@db/undangon-db",
+      "reject": ["postgres://postgres:changeme@db/undangon-db"]
+    },
+    {
+      "name": "POSTGRES_PUSH",
+      "stage": "runtime-api",
+      "default": "false",
+      "enum": ["true", "false"],
+      "setIn": "/etc/undangon/app.env",
+      "description": "Drizzle schema push. Inert in production regardless — payload.config.ts gates it on NODE_ENV === 'development' — so production must use migrations.",
+      "example": "false"
+    },
+    {
+      "name": "SQLITE_URI",
+      "stage": "runtime-api",
+      "requiredWhen": { "DATABASE_TYPE": "sqlite" },
+      "setIn": "apps/api/.env.local (development only)",
+      "description": "SQLite file path. Development fallback only.",
+      "example": "file:./databases/undangon.sql"
+    },
+    {
+      "name": "SQLITE_PUSH",
+      "stage": "runtime-api",
+      "default": "false",
+      "enum": ["true", "false"],
+      "setIn": "apps/api/.env.local (development only)",
+      "description": "Drizzle schema push for the SQLite adapter.",
+      "example": "true"
+    },
+    {
+      "name": "ALLOWED_ORIGINS",
+      "stage": "runtime-api",
+      "required": ["production"],
+      "setIn": "/etc/undangon/app.env",
+      "description": "Comma-separated CORS + CSRF allowlist for cookie-authenticated requests. In production this must be the real public origin, never a localhost default.",
+      "example": "https://undangon.com",
+      "reject": ["http://localhost:3000"]
+    },
+    {
+      "name": "MARKETPLACE_PAID_ITEMS",
+      "stage": "runtime-api",
+      "default": "off",
+      "enum": ["on", "off"],
+      "setIn": "/etc/undangon/app.env",
+      "whenUnset": "per-item sales closed (correct until payouts exist)",
+      "description": "Whether designers may sell a single template/block/pack at their own price. Deliberately read at CALL time, not boot — do not freeze it into a parsed constant. See docs/decisions/0016-per-item-sales-closed-until-payouts.md.",
+      "example": "off"
+    },
+    {
+      "name": "SEED_ADMIN_PASSWORD",
+      "stage": "runtime-api",
+      "secret": true,
+      "setIn": "/etc/undangon/app.env",
+      "whenUnset": "the `admin` account is NOT provisioned in production — the seed refuses to create a known-password superuser. On a fresh database that means no admin login exists.",
+      "description": "Password for the seeded `admin` account. Required in practice on a first production deploy.",
+      "example": "openssl rand -base64 24",
+      "reject": ["changeme"]
+    },
+    {
+      "name": "SEED_SYSADMIN_PASSWORD",
+      "stage": "runtime-api",
+      "secret": true,
+      "setIn": "/etc/undangon/app.env",
+      "whenUnset": "the `sys-admin` platform-operator account is NOT provisioned in production",
+      "description": "Password for the seeded `sys-admin` account, which owns AI-generated templates.",
+      "example": "openssl rand -base64 24",
+      "reject": ["changeme"]
+    },
+    {
+      "name": "SEED_ADMIN_USERNAME",
+      "stage": "runtime-api",
+      "default": "admin",
+      "setIn": "/etc/undangon/app.env",
+      "whenUnset": "defaults to `admin`",
+      "description": "Username of the seeded product-admin account.",
+      "example": "admin"
+    },
+    {
+      "name": "SEED_ADMIN_EMAIL",
+      "stage": "runtime-api",
+      "default": "admin@undangon.com",
+      "setIn": "/etc/undangon/app.env",
+      "whenUnset": "defaults to admin@undangon.com, which the deploy checklist requires you to change",
+      "description": "Email of the seeded product-admin account.",
+      "example": "ops@yourdomain.com"
+    },
+    {
+      "name": "SEED_SYSADMIN_USERNAME",
+      "stage": "runtime-api",
+      "default": "sys-admin",
+      "setIn": "/etc/undangon/app.env",
+      "whenUnset": "defaults to `sys-admin`",
+      "description": "Username of the seeded platform-operator account. Also the owner the generator API key resolves to.",
+      "example": "sys-admin"
+    },
+    {
+      "name": "SEED_SYSADMIN_EMAIL",
+      "stage": "runtime-api",
+      "default": "sys-admin@undangon.com",
+      "setIn": "/etc/undangon/app.env",
+      "whenUnset": "defaults to sys-admin@undangon.com",
+      "description": "Email of the seeded platform-operator account.",
+      "example": "sysadmin@yourdomain.com"
+    },
+    {
+      "name": "SEED_GENERATOR_API_KEY",
+      "stage": "runtime-api",
+      "secret": true,
+      "setIn": "/etc/undangon/app.env",
+      "whenUnset": "the AI template generator's service credential is not provisioned outside development — `gen:template --persist` cannot write",
+      "description": "Service key seeded into the `keys` collection, owned by sys-admin so generated templates are attributed to the platform, never a designer.",
+      "example": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+    }
+  ]
+}

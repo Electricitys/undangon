@@ -95,17 +95,55 @@ export const DEFAULT_UNDANGON_STYLE_MANAGER_CONFIG = {
         },
       ],
     },
+    /**
+     * ## Every property here declares `requires: undefined`, and that is the only
+     * reason the sector is reachable at all
+     *
+     * GrapesJS' `PropertyFactory` gives its flex properties
+     * `requires: { display: ['flex'] }` (and `flex-basis` a `requiresParent`), and
+     * `Property.isVisible` resolves that by scanning the sectors for a property
+     * whose `id` is `display` and comparing **`model.get('value')`** — the value
+     * stored in the element's own `#id` rule. Never computed style.
+     *
+     * In this codebase that check can essentially never pass. Layout comes from
+     * Tailwind utility classes (`flex`, `grid`), so the `display` *Property* holds
+     * `''` while the element is laid out as a flex container perfectly well. The
+     * measured result before this override: the Flex sector never rendered — not
+     * for a default element, and not after authoring `display: flex` either. Ten
+     * declared properties, none of them reachable, on the one sector a designer
+     * needs most.
+     *
+     * `Sector` merges an object carrying `extend` *over* the built-in definition
+     * (see the header), so `requires: undefined` is the supported way to drop the
+     * condition. The sector is now always available; whether flex properties do
+     * anything is the designer's business, exactly as it is for `order` or
+     * `align-self` — neither of which the factory gated in the first place.
+     *
+     * `gap` is declared in full rather than extended because `PropertyFactory` has
+     * no definition for it at all — the same reason `z-index` and `rotate` are
+     * spelled out in General. A bare `"gap"` string would land as `type: ''` and
+     * render as an untyped text box.
+     */
     {
       name: "Flex",
       open: false,
       properties: [
-        "flex-direction",
-        "flex-wrap",
-        "justify-content",
-        "align-items",
-        "align-content",
+        { extend: "flex-direction", requires: undefined },
+        { extend: "flex-wrap", requires: undefined },
+        { extend: "justify-content", requires: undefined },
+        { extend: "align-items", requires: undefined },
+        { extend: "align-content", requires: undefined },
+        {
+          property: "gap",
+          type: "number",
+          units: ["px", "rem", "em", "%"],
+          default: "0",
+          // `normal` is the initial value for `column-gap` in a multi-column
+          // context; it is legal here and would otherwise be thrown away.
+          fixedValues: ["normal", ...CSS_WIDE],
+        },
         "order",
-        "flex-basis",
+        { extend: "flex-basis", requires: undefined, requiresParent: undefined },
         "flex-grow",
         "flex-shrink",
         "align-self",

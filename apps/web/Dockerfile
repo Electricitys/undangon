@@ -23,6 +23,34 @@ COPY ./apps/api/src/payload-types.ts ./apps/api/src/payload-types.ts
 RUN corepack enable pnpm 
 RUN pnpm install
 COPY --from=deps /app/out/full/ .
+# --- Build-time environment -------------------------------------------------
+# Next *inlines* every NEXT_PUBLIC_* value into the JavaScript during
+# `next build`. They are therefore properties of the IMAGE, not of the
+# container: setting them in compose or in an env_file at run time changes
+# nothing. That is why they arrive as build args, and why the same web image
+# cannot be reused across environments — staging needs its own build.
+#
+# `prebuild` runs scripts/check-env.mjs, which fails the build with a message
+# naming any required var that is missing. Do not add defaults here: a default
+# would let a wrong-but-plausible value ship silently, which is the exact
+# failure this is meant to prevent.
+ARG NEXT_PUBLIC_SERVER_URL
+ARG NEXT_PUBLIC_SITE_URL
+ARG NEXT_PUBLIC_APP_NAME
+ARG NEXT_PUBLIC_APP_DESCRIPTION
+ARG NEXT_PUBLIC_PAYLOAD_ADMIN_URL
+ARG NEXT_PUBLIC_FONT_SOURCE_URL
+ARG NEXT_PUBLIC_MARKETPLACE_PAID_ITEMS
+
+ENV NEXT_PUBLIC_SERVER_URL=$NEXT_PUBLIC_SERVER_URL
+ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL
+ENV NEXT_PUBLIC_APP_NAME=$NEXT_PUBLIC_APP_NAME
+ENV NEXT_PUBLIC_APP_DESCRIPTION=$NEXT_PUBLIC_APP_DESCRIPTION
+ENV NEXT_PUBLIC_PAYLOAD_ADMIN_URL=$NEXT_PUBLIC_PAYLOAD_ADMIN_URL
+ENV NEXT_PUBLIC_FONT_SOURCE_URL=$NEXT_PUBLIC_FONT_SOURCE_URL
+ENV NEXT_PUBLIC_MARKETPLACE_PAID_ITEMS=$NEXT_PUBLIC_MARKETPLACE_PAID_ITEMS
+ENV NODE_ENV=production
+
 RUN pnpm turbo build
 
 # Production image, copy all the files and run next

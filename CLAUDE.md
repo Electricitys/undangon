@@ -17,7 +17,7 @@ points to; go to the one that matches your task:
 | Known gaps & traps before scaling | [`docs/RISKS.md`](./docs/RISKS.md) |
 | Deep wiring + the Key Files map | [`docs/architecture.md`](./docs/architecture.md) |
 | How money works (source of truth) | [`docs/business/monetization.md`](./docs/business/monetization.md) |
-| Deploying, migrations | [`docs/ops/`](./docs/ops/) |
+| Deploying, backups, migrations | [`docs/ops/`](./docs/ops/) |
 
 `PROJECT_BRIEF.html` is a hand-authored **dashboard of highlights** (summary · status · roadmap ·
 journey), not a full mirror — re-sync only those four sections when they change materially.
@@ -54,6 +54,14 @@ Refine 5**. It's a **Turborepo monorepo** (pnpm).
   section — cover, gallery, RSVP), and `block-packs` (a matching set of blocks). All three carry
   the same `listing` group, the same three sale models (`free` / `included` / `exclusive`), and
   resolve to one entitlement question each (`utils/template-access.ts`, `utils/block-access.ts`).
+- **`NEXT_PUBLIC_*` is baked into the web image at build time.** Next inlines it during
+  `next build`, so it belongs to the *image*, not the container — setting one in compose or an
+  env_file does nothing, and changing one needs a rebuild and a new tag. Add any new one to
+  `packages/env/manifest.json` **and** `turbo.json`'s `build.env`, or a cached build will replay
+  with the old value inlined.
+- **Every environment variable is declared once**, in `packages/env/manifest.json`. The deploy
+  preflight, the build gate and container boot all read it. Add variables there rather than to a
+  single app's schema, and give each a `setIn` — naming the file to edit is the whole point.
 - **A block's `components` must be definition objects, never an HTML string.** GrapesJS parses a
   string through `DOMParser`, which does not exist in Node — so an HTML-string block renders in
   the editor and **500s the published page**. Enforced in `@repo/editor/blocks`'s validator, the

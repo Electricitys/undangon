@@ -13,12 +13,32 @@
     "GEN_API_KEY",
     "SERVER_URL",
     "SEED_GENERATOR_API_KEY",
-    "SEED_SYSADMIN_USERNAME"
+    "SEED_SYSADMIN_USERNAME",
+    // Runtime-only, like SERVER_URL above: the web server reads it per request
+    // to find the auth cookie. Pass-through rather than `build.env` because it
+    // does not change the built output — only NEXT_PUBLIC_* is inlined.
+    "PAYLOAD_TOKEN_KEY"
   ],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
+      // Next *inlines* every NEXT_PUBLIC_* value into the bundle, so each one is
+      // part of the build output, not an input the runtime can override later.
+      // `inputs: [".env*"]` alone only covers values that came from a file — CI
+      // passes these as build args, which is not a file. Without them in the cache
+      // key, flipping a var in CI replays a cached build carrying the *old* inlined
+      // value: the env check passes, and the artifact is still wrong. That is the
+      // one failure this whole validation layer cannot otherwise see.
+      "env": [
+        "NEXT_PUBLIC_SERVER_URL",
+        "NEXT_PUBLIC_SITE_URL",
+        "NEXT_PUBLIC_APP_NAME",
+        "NEXT_PUBLIC_APP_DESCRIPTION",
+        "NEXT_PUBLIC_PAYLOAD_ADMIN_URL",
+        "NEXT_PUBLIC_FONT_SOURCE_URL",
+        "NEXT_PUBLIC_MARKETPLACE_PAID_ITEMS"
+      ],
       "outputs": [".next/**", "!.next/cache/**"]
     },
     "lint": {

@@ -1,0 +1,10 @@
+# Container timezone is UTC. WIB (Asia/Jakarta) is UTC+7.
+#
+# Nightly backup at 18:15 UTC = 01:15 WIB — past midnight locally, so the
+# snapshot lands after the day's activity has stopped.
+15 18 * * * /usr/local/bin/backup.sh >/proc/1/fd/1 2>/proc/1/fd/2
+
+# Weekly integrity check, Sunday 20:00 UTC = Monday 03:00 WIB. Deliberately
+# offset from the backup window so the two never contend for the repository
+# lock.
+0 20 * * 0 /usr/local/bin/check.sh >/proc/1/fd/1 2>/proc/1/fd/2

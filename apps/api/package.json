@@ -23,6 +23,7 @@
     "@payloadcms/richtext-lexical": "^3.85.0",
     "@payloadcms/ui": "^3.85.0",
     "@repo/editor": "workspace:*",
+    "@repo/env": "workspace:*",
     "cross-env": "^10.1.0",
     "dotenv": "^17.4.2",
     "fflate": "^0.8.3",

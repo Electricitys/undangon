@@ -1036,6 +1036,55 @@ relationship a client writes.
 
 ## Ops
 
+### `NEXT_PUBLIC_*` is baked into the web image, so the image is environment-specific {#next-public-baked}
+
+Next **inlines** every `NEXT_PUBLIC_*` value into the JavaScript bundle during `next build`. They
+are properties of the *image*, not the container: setting one in compose, in `env_file`, or on the
+host changes nothing, and correcting one requires a rebuild and a new tag rather than a restart.
+
+Three consequences that keep catching people:
+
+- **The same web image cannot be promoted between environments.** A staging deploy is a second CI
+  build with a second set of build args, not a redeploy of the tested artifact. That is a real
+  weakness in the release story — the thing tested is not byte-identical to the thing shipped.
+- **A wrong value ships silently.** Before this was fixed, `COPY . .` swept `apps/web/.env` into
+  the build context and the image happily baked `http://localhost:3000/api`. The root
+  `.dockerignore` now excludes every `.env`, and `apps/web/scripts/check-env.mjs` fails the build
+  on a missing required var.
+- **Turbo can replay a stale build.** `.env*` is in the `build` task's `inputs`, but CI passes
+  these as build args, which is not a file. They are now listed under `build.env` in `turbo.json`
+  so they are part of the cache key. Without that the env check passes while the artifact is
+  wrong — validation that cannot see the thing it is validating.
+
+Full detail: [`ops/deployment.md`](./ops/deployment.md#the-one-that-bites).
+
+### A streamed `pg_dump` can store a snapshot of a failed dump {#backup-stream-trap}
+
+`pg_dump | restic backup --stdin` is the obvious way to write a database backup and it is wrong.
+restic commits the snapshot when the stream ends, so a `pg_dump` that dies partway — or
+immediately, on a bad password — still produces a **stored snapshot** containing a truncated or
+empty dump. `set -o pipefail` makes the script exit non-zero, but the junk is already in the
+repository, where it counts towards `--keep-daily` and can push a real backup out of the retention
+window.
+
+Verified, not theorised: the streaming form left a **0-byte snapshot tagged `db`** behind when
+`pg_dump` failed. `ops/backup/backup.sh` now dumps to a file, checks its size, and only then hands
+it to restic, which makes the failure mode structurally impossible.
+
+### Backup retention is pinned by two public pages {#backup-retention-promise}
+
+`KEEP_DAILY=7`, `KEEP_WEEKLY=5`, `KEEP_MONTHLY=0` — max age ~35 days. Not a tuning choice: the
+privacy policy's retention table and the security page both state a **35-day** rolling window, and
+the privacy policy tells users *"a deletion reaches backups as they age out."* The common default
+of six monthly snapshots would retain deleted personal data for roughly six months while the page
+promises 35 days. Change the flags and the pages together, never one alone.
+
+### `api` cannot be scaled horizontally {#api-single-instance}
+
+Rate limiting is per-process, so a second API instance silently multiplies every limit by the
+instance count. The compose topology runs exactly one on purpose. Revisit before adding a second —
+see the known gaps in [`ops/deploy-checklist.md`](./ops/deploy-checklist.md).
+
 ### Migration / push drift — ten migrations deep and biting {#migration-drift}
 
 Dev syncs the schema via `POSTGRES_PUSH`, so committed migrations show as *not run* while their
@@ -1261,3 +1310,54 @@ roadmap, journey), sourced from `STATUS.md` / `ROADMAP.md` / `journey.md`. It no
 mirror the whole brief, which is what made the old full-mirror sync expensive. Re-sync its four
 source sections by hand after a material change; it will never need to track the domain model or
 this register.
+
+### GrapesJS' resizer mis-measures `vh` and silently drops `rem` {#resizer-units}
+
+Two upstream faults in `CommandResize.convertPxToUnit`, both measured on a live canvas at the Mobile
+viewport (frame 390×844, editor window 1280×720):
+
+- **`vh`, `vmin` and `vmax` divide by bare `window.innerHeight`** — the *editor* window — while `vw`
+  correctly uses `el.ownerDocument.defaultView`. A 100px resize became `13.889vh` (÷720) instead of
+  `11.848vh` (÷844). The error is not a fixed factor: it moves with the editor window size, so the
+  same gesture writes a different value on a different screen.
+- **`rem`, `em` and `ch` have no case at all** and fall through to a `default` branch that rewrites
+  the unit to `px`. The number is not mislabelled, but a `rem`-authored size silently becomes
+  px-authored after one resize — and this is a Tailwind codebase, where rem is the common unit.
+
+Only `Columns` rows and cells carry resize handles today, so the blast radius is small *now*. It
+grows the moment `resizable` is extended to more types. GrapesJS passes an `updateStyle(customStyle)`
+callback in its `component:resize` event props, which is the intended override point. Planned in
+[`features/editor-layout-model-build.md`](./features/editor-layout-model-build.md) §3.
+
+### Panel visibility is invisible to headless tests {#visibility-needs-e2e}
+
+`Property.isVisible` skips its `requires` branch entirely when called without a `sectors` argument,
+which is what happens when there is no Style Manager *view*. So a **headless editor reports every
+sector visible regardless of configuration**, and a vitest assertion about what the panel shows
+passes whether the panel is right or broken.
+
+This is not hypothetical: the Flex sector never rendered in the shipped editor for months, and the
+first attempt at a vitest guard for the fix passed against the *unfixed* config. Anything asserting
+what a designer actually sees in the Style panel belongs in Playwright, not vitest.
+
+### Persisted geometry is silently ignored on first paint {#persisted-geometry-hydration}
+
+`useLocalStorage`'s default `initializeWithValue: true` reads storage inside a `useState`
+initializer. Under SSR the *server* cannot, so it renders the default into the HTML; during
+hydration the client initializer **can**, and returns the stored value — so the hook's own mount
+effect then calls `setStoredValue` with a value **identical** to the one already in state. React
+bails out of that re-render, and the DOM keeps the server-rendered default forever. State and screen
+disagree, with no error anywhere.
+
+It bites any component that persists geometry and renders it unconditionally. The right-hand
+inspector did exactly that: `localStorage` said 420, the panel sat at 280. Pass
+`{ initializeWithValue: false }` so both environments start at the default and the mount effect is a
+real state change — accepting one frame at the default, which is why that panel has no width
+transition.
+
+The **left** panel escapes it by accident, not by design: it applies its width only while a plugin is
+selected, and selecting one is itself a state change. Do not read that as the pattern being safe.
+
+⚠️ Also note this is invisible to a unit test — it needs a server render and a hydration, so the
+guard is a Playwright assertion after `page.reload()`. See
+`apps/web/tests/e2e/style-panel-sectors.e2e.spec.ts`.

@@ -2,6 +2,7 @@ import type { Component, Editor, Plugin } from "grapesjs";
 import { isCollection, isCollectionItem } from "../../blocks/collection-item";
 import { RESPONSIVE_DEVICE_ID } from "../../components/Editor/constants/devices";
 import { getDeviceMedias } from "../../helper/device-medias";
+import { specifiedStyles as readSpecifiedStyles } from "../../helper/specified-styles";
 import { LOADER_ATTR } from "../../loader/vocabulary";
 import {
   DRAG_ATTR,
@@ -221,12 +222,10 @@ export const GjsPluginFreePosition: Plugin = (editor: Editor) => {
    * about the same *specified* values, which computed style cannot answer because
    * it resolves both `left` and `right`, and both `px` and `%`, to used pixels.
    */
+  // Lifted to `helper/specified-styles.ts` once it had four callers — the two
+  // below, plus the constraint reader and the constraint pad.
   const specifiedStyles = (component: Component): Record<string, unknown>[] =>
-    getDeviceMedias(editor).map(
-      ({ mediaText }) =>
-        (editor.Css.getIdRule(component.getId(), { mediaText })?.getStyle() ??
-          {}) as Record<string, unknown>,
-    );
+    readSpecifiedStyles(editor, component);
 
   const competingAnchor = (component: Component, axis: "x" | "y"): boolean =>
     hasCompetingAnchor(

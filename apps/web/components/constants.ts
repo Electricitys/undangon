@@ -1,10 +1,27 @@
-export const PAYLOAD_TOKEN_KEY =
-  (process.env.PAYLOAD_TOKEN_KEY as string) || "payload-token";
+/**
+ * Environment reads for the browser bundle.
+ *
+ * These stay as literal `process.env.NEXT_PUBLIC_*` references on purpose: Next
+ * substitutes them textually at build time, so a computed lookup
+ * (`env[name]`) would compile to `undefined` in the browser. That rules out
+ * validating them through `@repo/env` here — the manifest gate runs during
+ * `next build` instead (`scripts/check-env.mjs`), and this file's job is only
+ * to type the results honestly.
+ *
+ * The previous `as string` casts were the load-bearing bug they look like: they
+ * told the type system a value was present when the variable might be unset, so
+ * `undefined` flowed into string positions with no complaint anywhere.
+ */
+export const PAYLOAD_TOKEN_KEY = process.env.PAYLOAD_TOKEN_KEY || "payload-token";
 
 /** Cookie holding the active space (team id) the user is currently working in. */
 export const ACTIVE_SPACE_KEY = "undangon-space";
 
-export const SERVER_URL = process.env.NEXT_PUBLIC_SERVER_URL as string;
+/**
+ * Required — the build fails without it, so the non-null assertion is backed by
+ * a check rather than a hope. See `scripts/check-env.mjs`.
+ */
+export const SERVER_URL = process.env.NEXT_PUBLIC_SERVER_URL!;
 
 /**
  * Origin of the Payload admin UI, for the handful of operator surfaces the panel
@@ -17,14 +34,16 @@ export const SERVER_URL = process.env.NEXT_PUBLIC_SERVER_URL as string;
  * the same class of defect as the hand-listed footer that shipped
  * `/temrs-of-service`.
  */
-export const PAYLOAD_ADMIN_URL = process.env
-  .NEXT_PUBLIC_PAYLOAD_ADMIN_URL as string | undefined;
-export const FONT_SOURCE_URL = process.env
-  .NEXT_PUBLIC_FONT_SOURCE_URL as string;
-export const APP_NAME =
-  (process.env.NEXT_PUBLIC_APP_NAME as string) || "Undangon";
-export const APP_DESCRIPTION = process.env
-  .NEXT_PUBLIC_APP_DESCRIPTION as string;
+export const PAYLOAD_ADMIN_URL = process.env.NEXT_PUBLIC_PAYLOAD_ADMIN_URL;
+
+/**
+ * Optional. Unset means the font picker renders family names instead of preview
+ * thumbnails, which is the expected state while `font-source` is not deployed —
+ * so this is `string | undefined` and callers must handle the gap.
+ */
+export const FONT_SOURCE_URL = process.env.NEXT_PUBLIC_FONT_SOURCE_URL;
+export const APP_NAME = process.env.NEXT_PUBLIC_APP_NAME || "Undangon";
+export const APP_DESCRIPTION = process.env.NEXT_PUBLIC_APP_DESCRIPTION;
 
 export const ROLE_OPTIONS = [
   { label: "SysAdmin", value: "system-admin" },

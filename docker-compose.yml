@@ -22,7 +22,10 @@ services:
   api:
     # container_name: api
     image: undangon-api:latest
-    user: ${UID}:${GID}
+    # Defaults so plain `docker compose up` works without start.sh exporting
+    # these; without them compose interpolates `user: ":"` and errors. The prod
+    # overlay drops this entirely — it does not match the image's own uid 1001.
+    user: ${UID:-1000}:${GID:-1000}
     build:
       context: .
       dockerfile: ./apps/api/Dockerfile

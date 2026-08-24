@@ -2353,3 +2353,168 @@ Three drafts of that spec also failed on the same mistake in three disguises —
 mid-animation as it expands from `w-0`, once at 52px, once at 251px, and once reporting a correct
 `-16` result as a mismatch because the *baseline* was the intermediate. Waiting for a named width
 rather than a plausible one is what made it deterministic.
+
+## 2026-08-23 · A deployment, and backups that have been restored
+
+The repo had no way to reach a server: `start.sh` was three lines, and nothing was backed up. Now
+`ops/deploy.sh` runs preflight → pull → **backup** → migrate → release → verify against images CI
+built and pushed to ghcr.io, behind a Cloudflare Tunnel that publishes no port at all.
+→ [ADR 0039](./decisions/0039-deploy-prebuilt-images-behind-a-tunnel-with-one-env-manifest.md)
+
+*Worth remembering:* three things that only look like details.
+
+**The web image is environment-specific and there is no way around it.** Next inlines every
+`NEXT_PUBLIC_*` into the bundle at `next build`, so they belong to the image, not the container.
+The build was reading them from `apps/web/.env` — which `COPY . .` swept into the build context —
+so the image baked `http://localhost:3000/api` and carried a live `SERVER_API_KEY` in a layer. They
+are build args now, `.dockerignore` excludes every `.env`, and `turbo.json` lists them under
+`build.env`: without that last part Turbo replays a cached build with the *old* value inlined, and
+the new env check passes against an artifact that is still wrong.
+
+**A streamed `pg_dump` stores a snapshot of its own failure.** `pg_dump | restic backup --stdin`
+is the obvious way to write this. restic commits the snapshot when the stream ends, so a dump that
+dies partway still lands — and then counts towards `--keep-daily`, able to push a real backup out
+of the retention window. This was measured, not reasoned about: the streaming form left a **0-byte
+snapshot tagged `db`** behind when `pg_dump` failed on a bad password. Dumping to a file and
+checking its size makes the whole class impossible. The ordering matters for the same reason —
+database first, media second, so the race leaves a harmless orphan rather than a `media` row with
+no file.
+
+**Retention was a compliance question wearing an ops costume.** The first draft kept six monthly
+snapshots, a perfectly ordinary default. The privacy policy and the security page both promise a
+**35-day** rolling window and tell users a deletion reaches backups as they age out — so those
+monthlies would have held deleted personal data for six months while a public page said otherwise.
+7 daily + 5 weekly + zero monthly.
+
+The restore drill is the part that makes any of this a control rather than a hope: it restores into
+a throwaway Postgres, asserts the core tables are non-empty, and was verified failing on an empty
+restore before being trusted on a passing one. Its measured RTO against production is still to be
+recorded.
+
+## 2026-08-24 · The sector a designer needed most, and never saw
+
+Phase 0 of the editor layout model — the measurement pass before any of it gets built — was meant to
+answer three research questions. It answered them, and then found something nobody had asked about.
+
+**The Flex sector never rendered.** Ten declared properties — direction, wrap, justify, align, basis,
+grow, shrink, self — and a designer had never been able to reach one of them. `PropertyFactory` gives
+its flex properties `requires: { display: ['flex'] }`, and `Property.isVisible` resolves that against
+the `display` *Property's* stored value: the element's own `#id` rule, never computed style. Layout in
+this codebase comes from Tailwind utility classes, so `display` holds `''` on a container that is
+laying out as flex perfectly well, and the condition could essentially never pass. Five sector headers
+where there should have been six. `requires: undefined` on the five gated properties is the supported
+fix, because `Sector` merges an `extend` object over the built-in definition. `gap` was declared in
+the same pass — in full, because the factory has no definition for it at all.
+
+**The guard for it had to be thrown away.** A vitest test asserting the sector is visible passed
+against the *unfixed* config, because `isVisible` skips the `requires` branch when called without a
+`sectors` argument — which is exactly what happens with no panel view. A headless editor reports every
+sector visible whatever the configuration. The test proved nothing and was deleted; what the panel
+*shows* is an e2e claim. `RISKS.md {#visibility-needs-e2e}` records the trap.
+
+**The measurements themselves paid for the pass.** Snapping already works, edges *and* centres, with
+no flag — and `dmode:move` / `dmode:active` carry the full guide geometry unconditionally, so drawing
+real guide lines is an overlay over an existing event rather than the patching job the roadmap
+assumed. All five per-axis constraint states round-trip out of their own declarations, `margin-inline`
+survives into published CSS, and the five are mutually distinguishable — so constraints need **no
+stored vocabulary at all**. And two upstream resizer faults were pinned with numbers: `vh` divides by
+the editor window instead of the frame, and `rem` silently becomes `px`
+(`RISKS.md {#resizer-units}`).
+
+## 2026-08-24 · Two arrangements over one set of properties
+
+The Style panel now opens in **Design** mode: nine groups named the way a design tool names them —
+Position, Size, Auto layout, In its parent, Text, Fill, Stroke, Effects, More — with a one-click
+switch to **CSS**, which is the old sector list unchanged. The modes are called Design and CSS
+because "Designer mode" was already taken by free positioning, and two things under one name is how
+a bug report becomes unanswerable.
+
+**Almost nothing new was authored.** `arrangements.ts` declares group membership by CSS property
+*name* and nothing else — no types, no widgets, no writers. The panel resolves those names against
+the `Property` objects `@grapesjs/react` already hands it and renders them through the same
+`StylePropertyField`, so both modes inherit the bind button and its two channels, `FieldDataBound`,
+the breakpoint indicator and the own-vs-inherited clear for free, and a property added once appears
+in both. A name that resolves to nothing is skipped and a group left empty is dropped, so a config
+edit can only make the panel smaller — never crash the inspector. The one code change to the field
+was a single line: `className` had been arriving inside `{...rest}` where the attribute declared
+after it silently overwrote it, locking every field to whatever `isFull()` picked.
+
+**A persisted width had never actually worked.** The inspector is drag-resizable now, reusing the
+left panel's `role="separator"` machinery with a per-side spec — and building it exposed a hydration
+hole in `useLocalStorage`. Its `useState` initializer reads storage, which the *server* cannot, so
+the HTML ships the default; then the client initializer reads the real value, and the hook's mount
+effect sets state to something it already equals. React bails out of the re-render and the DOM keeps
+the server's number forever. Storage said 420 while the panel sat at 280.
+`{ initializeWithValue: false }` is the fix. The left panel escapes it only by accident, because it
+applies width solely while a plugin is selected — `RISKS.md {#persisted-geometry-hydration}`.
+
+**And a lesson about measuring.** A dozen manual width readings pointed at a constrained element and
+an `!important` rule that did not exist. The browser pane was not compositing, which freezes CSS
+transitions mid-flight, so every `getComputedStyle` returned a paused animation frame. Playwright
+waits for stability; both width tests were then confirmed to fail with their fix reverted, which is
+the only reason to trust them.
+
+## 2026-08-24 · Resize handles, and a prop that could not have varied
+
+Designer mode gained resize handles. GrapesJS already had the resizer — it writes `width`/`height`
+through the Style Manager's own path, into the `#id` rule for the selected breakpoint, preserving the
+authored unit per axis — so the only question was which things get handles and how that answer is
+applied.
+
+**The planned mechanism was impossible, and measuring it is the only reason that is known.** The
+build plan said "derive `resizable` at runtime via a `component:create` listener, never write it to
+the model", which is self-contradicting: that listener *is* a model write. `resizable` is absent from
+`Component.toJSON`'s delete list and `getChangedProps` drops a prop only when it `===` the type's
+default — so a per-instance `set()` serialises straight into `projectData`, gets copied into every
+invitation started from the template, and rides into the marketplace through `serializeBlock`. And
+the one value that *is* dropped is the one equal to the type default, which is precisely the case
+that cannot express "this instance differs". So the prop could not have carried a conditional answer
+at all. Same failure ADR 0027 rejected `setDragMode` over, reached a second time from a different
+direction.
+
+**The real seam is an event.** `CommandSelectComponent.initResize` triggers `component:resize:init`
+with a *mutable* options object and reads `opts.resizable` back out of it afterwards — so the answer
+is given per selection, per mode, and nothing is stored. Nothing to migrate, nothing to strip from a
+thumbnail or a published page. [ADR 0040].
+
+Two things fell out of building it. A type that already declared handles keeps its own answer, which
+is both honest — GrapesJS ships a ratio lock on `image` and `svg`, `plugins/Columns` gives its row
+height and its cell width — and necessary: a Columns cell is a plain `<div>` by type, the same key a
+Box has, so keying on type alone would hand it the bottom handle its plugin deliberately withheld.
+And the policy is an allow-list where `text` gets width but never height, for the reason
+`elementStyleFor` already writes `width` and never `height`: a frozen height clips the longest
+plausible customer value.
+
+**One test was thrown away for being vacuous.** Asserting that a declared value passes through the
+listener untouched passes just as well with the plugin *unregistered*, since the event payload is
+then simply whatever was handed in. Pairing it with the gated case is what made it a claim about this
+listener; eight of the nine now fail without the plugin, which is the only reason to trust them.
+
+## 2026-08-24 · Constraints that store nothing
+
+Per-axis constraints — Figma's *constraints*, Wix Studio's *docking* — with five states per axis:
+pin start, pin end, stretch, centre, scale. The Style panel's Position group grows a two-row control
+for them, one row per axis, and it appears as soon as an element is positioned.
+
+**The question that had blocked this for two roadmap cycles turned out to have a measured answer:
+nothing needs storing.** `ROADMAP.md` assumed a constraint was authorial intent CSS cannot
+round-trip, and therefore an attribute, a schema decision and a rule about whether the render path
+may parse it. A headless probe wrote all five states into a real `#id` rule and read all five back
+distinguishably — `margin-inline` included, which is neither expanded into longhands nor dropped and
+reaches the published CSS intact. So the mode is recovered from the declarations themselves: no
+attribute, no schema change, and nothing on a published page to parse. [ADR 0041].
+
+**One bug got past the unit tests and was caught in a browser.** `stretch` and `scale` are the same
+*shape* — both edges pinned, size derived — and the unit is the only thing separating them. Centring
+writes `left: 0`, which `parseLength` reports as unitless, so the unit resolver answered `%` and the
+next stretch came out proportional, reading back as a scale. The fix is semantic rather than a patch:
+the units *are* the meaning of those two modes, so stretch always writes px and scale always writes
+`%`, whatever was asked for. The round-trip test had pinned `px` and never produced the collision; it
+now runs every mode in both units.
+
+Two smaller course corrections while building it. `UndoManager.stop()` around a single write does not
+coalesce anything — it *suppresses* the entry, making the change un-undoable; that pattern exists in
+`FREE_POSITION_ELEMENT_COMMAND` only because it writes to two components. And the planned GrapesJS
+plugin was deleted before it existed: the logic is pure and the control is rendered by the panel, so
+there was nothing to initialise. `src/constraints/` is a domain module beside `layout/` and
+`animation/`; the pad sits under `StyleManager/controls/`.

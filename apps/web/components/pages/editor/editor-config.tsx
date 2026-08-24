@@ -4,6 +4,7 @@ import {
   contentFieldsPlugin,
   PluginFreePosition,
   PluginLayout,
+  PluginResize,
 } from "@repo/editor/plugins";
 import { loadContentFieldPresets } from "@/components/pages/editor/content-field-presets";
 import { FieldFontPicker } from "@/components/pages/editor/fields/field-font-picker";
@@ -64,6 +65,10 @@ export const templateEditorPlugins = (category?: string | null): Plugin[] => [
   // Designer mode: free dragging for positioned elements. Designers position;
   // customers fill in. See the note on the invitation set below.
   PluginFreePosition,
+  // Resize handles, gated on that same mode and for the same reason: a resize
+  // writes `width`/`height` into the `#id` rule, which outranks `size-full` and
+  // every `md:` override permanently — on the published page too.
+  PluginResize,
 ];
 
 /**
@@ -106,6 +111,7 @@ export const UNDANGON_BLOCK_EDITOR_PLUGINS: Plugin[] = [
   // A block is exactly where free positioning pays off: a cover or a hero is a
   // stack of a few elements whose arrangement *is* the design.
   PluginFreePosition,
+  PluginResize,
 ];
 
 export const UNDANGON_STYLE_MANAGER = {

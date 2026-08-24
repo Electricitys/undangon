@@ -25,6 +25,70 @@ export const PANEL_WIDTH_KEY = "undangon:editor:left-panel-width";
 export const PANEL_WIDTH_STEP = 16;
 
 /**
+ * What one resizable panel is allowed to be.
+ *
+ * Two panels now, with different limits and their own stored keys, so the bounds
+ * travel together as a value rather than as four constants a caller has to pair up
+ * correctly. `SidebarResizer` takes one of these and needs to know nothing else.
+ */
+export type PanelWidthSpec = {
+  min: number;
+  max: number;
+  default: number;
+  key: string;
+  step: number;
+};
+
+export const LEFT_PANEL: PanelWidthSpec = {
+  min: PANEL_WIDTH_MIN,
+  max: PANEL_WIDTH_MAX,
+  default: PANEL_WIDTH_DEFAULT,
+  key: PANEL_WIDTH_KEY,
+  step: PANEL_WIDTH_STEP,
+};
+
+/**
+ * The inspector. Wider floor than the left panel because its content is *rows of
+ * paired fields* rather than a tree: below about 260px the two-column field grid
+ * has no column, and design mode's grouped rows are the reason this panel had to
+ * become resizable at all — it was a hard-coded 280px (`max-w-70`).
+ *
+ * The ceiling is lower than the left panel's. This one sits between the canvas and
+ * the window edge, so every pixel it takes comes off the thing being designed.
+ */
+export const RIGHT_PANEL: PanelWidthSpec = {
+  min: 260,
+  max: 480,
+  /** `max-w-70` in pixels, so nothing moves for anyone who never drags it. */
+  default: 280,
+  key: "undangon:editor:right-panel-width",
+  step: PANEL_WIDTH_STEP,
+};
+
+/**
+ * A usable pixel width for a given panel, from anything at all.
+ *
+ * Rounds, because a fractional width leaves the panel's border straddling a device
+ * pixel and every row in it looking faintly blurred.
+ */
+export const clampWidth = (spec: PanelWidthSpec, value: unknown): number => {
+  /**
+   * ⚠️ Not a bare `Number(value)` — see `clampPanelWidth` below for why. `null`,
+   * `""` and `[]` all coerce to a perfectly finite **0**, which would clamp to the
+   * *minimum* rather than falling back to the default.
+   */
+  const numeric =
+    typeof value === "number"
+      ? value
+      : typeof value === "string" && value.trim() !== ""
+        ? Number(value)
+        : Number.NaN;
+
+  if (!Number.isFinite(numeric)) return spec.default;
+  return Math.round(Math.min(spec.max, Math.max(spec.min, numeric)));
+};
+
+/**
  * A usable pixel width, from anything at all.
  *
  * Rounds, because a fractional width leaves the panel's border straddling a device

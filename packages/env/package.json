@@ -1,0 +1,19 @@
+{
+  "name": "@repo/env",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./src/index.mjs"
+    },
+    "./manifest": "./manifest.json"
+  },
+  "files": [
+    "src",
+    "manifest.json",
+    "index.d.ts"
+  ]
+}

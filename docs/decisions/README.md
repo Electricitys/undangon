@@ -68,3 +68,6 @@ An ADR is distinct from the other docs:
 | [0036](./0036-a-per-row-value-that-paints-travels-as-a-presentation-attribute.md) | A per-row value that has to *paint* travels as an SVG presentation attribute, never as a style | Superseded by [0038](./0038-a-bound-style-is-an-attribute-the-render-path-hoists.md) |
 | [0037](./0037-a-per-row-colour-is-a-prop-a-type-turns-into-a-background.md) | A per-row colour lives in a prop, and a registered type turns it into a `background-color` | Superseded by [0038](./0038-a-bound-style-is-an-attribute-the-render-path-hoists.md) |
 | [0038](./0038-a-bound-style-is-an-attribute-the-render-path-hoists.md) | A bound style is an attribute the render path hoists, and the Style panel offers the repeat's columns | Accepted |
+| [0039](./0039-deploy-prebuilt-images-behind-a-tunnel-with-one-env-manifest.md) | Deploy prebuilt images behind a tunnel, and declare every environment variable once | Accepted |
+| [0040](./0040-a-resize-is-answered-on-an-event-never-stored-on-the-component.md) | A resize is answered on an event, never stored on the component | Accepted |
+| [0041](./0041-a-constraint-is-recovered-from-its-own-declarations.md) | A constraint is recovered from its own declarations, and stores nothing | Accepted |

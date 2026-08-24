@@ -23,4 +23,16 @@ export default [
   {
     ignores: ["public/vendor/**", "public/tailwind_browser*.js"],
   },
+  {
+    /**
+     * `scripts/**` are plain Node programs run by `prebuild`/`predev`, not app
+     * code. Without Node globals declared, every `process.exit` in them is a
+     * `no-undef` warning — the same avoidable noise the block above exists to
+     * keep out of the count.
+     */
+    files: ["scripts/**/*.mjs"],
+    languageOptions: {
+      globals: { process: "readonly", console: "readonly" },
+    },
+  },
 ];

@@ -5,6 +5,10 @@
 > matters most — **what must still be measured before anyone writes code**. Every claim about this
 > repository carries a file or ADR citation; every claim about Figma or Wix carries a source link.
 > Where something is unknown, it says so.
+>
+> **The build breakdown lives in [`editor-layout-model-build.md`](./editor-layout-model-build.md)** —
+> every file to create or change, each module's exported contract, and the phasing. Read this one
+> first for the decisions; go there for the components.
 
 Prompted by a comparison with [viding.co](https://viding.co) and, behind it, the two editors
 designers actually arrive expecting: **Figma** and **Wix Studio**. The ask, in three parts:
@@ -30,13 +34,16 @@ depends entirely on which rows are empty.
 |---|---|---|
 | Free drag of a positioned element | **Built** | [ADR 0027](../decisions/0027-free-drag-is-a-gesture-not-a-component-property.md); `plugins/FreePosition/` |
 | A drag preserves the authored unit, per axis | **Built** | [ADR 0030](../decisions/0030-an-authored-unit-wins-over-the-seeded-percentage.md); `dragUnitFor` |
-| Snap guides + distance labels during a drag | **Built** (GrapesJS `core:component-drag`) | `plugins/FreePosition/grapesjs-plugin.ts` |
-| Snap **lines** drawn | **Not built** — GrapesJS only draws them under an undocumented `debug` flag | see [§7](#7-the-research-agenda) |
+| Snap **to** guides during a drag, edges **and centres** | **Built** (GrapesJS `Dragger`, unconditional) | measured — [§7](#7-phase-0-results--the-agenda-answered) |
+| Snap **lines** drawn | **Not built** — `debug`-only, and that renderer is unusable scaffolding | measured — the geometry is on `dmode:move` / `dmode:active` |
+| Distance **labels** | **Not built** — needs `guidesInfo`, which this repo never sets | measured |
 | Rotate grip on the selection | **Built** | [ADR 0029](../decisions/0029-a-handle-on-the-selection-and-a-drag-that-waits.md) |
 | Resize handles | **Built, on two types only** | `plugins/Columns/` — row (height), cell (width) |
 | Resize preserves the authored unit | **Built** — on by default upstream | GrapesJS `Resizer` `defOpts.currentUnit: true` |
 | Per-breakpoint style rules | **Built** — four viewports, mobile-first `min-width` | [ADR 0023](../decisions/0023-a-design-declares-how-wide-it-wants-to-be.md) |
 | Flex container authoring ("Stack") | **Partly** — a plain grouping `<div>` plus the Flex sector, not a first-class stack | `plugins/Box/`; the **Flex** sector |
+| The Flex sector actually reaching the panel | **Fixed in Phase 0** — it never rendered at all before | [§7](#7-phase-0-results--the-agenda-answered) |
+| `gap` | **Added in Phase 0** | `constants/default-undangon-style-manager-config.ts` |
 | Any style value as free text, unit included | **Built** | [ADR 0031](../decisions/0031-a-style-value-is-free-text-and-the-unit-is-part-of-it.md) |
 | Per-axis constraints / docking | **Not built** | [§4](#4-constraints-and-docking) |
 | A second style-panel arrangement | **Not built** | [§5](#5-two-panel-modes-one-property-model-two-arrangements) |
@@ -96,7 +103,8 @@ It was never extended to **size** for a simple reason: ADR 0027's drag writes no
 at all, so there was no size value to preserve a unit on.
 
 **What GrapesJS's own resizer already does.** Read from `node_modules/grapesjs/dist/grapes.mjs`
-(`CommandResize`), because this determines whether "resize keeps the unit" is a subsystem or a flag:
+(`CommandResize`) and since **confirmed on a live canvas** ([§7](#7-phase-0-results--the-agenda-answered)),
+because this determines whether "resize keeps the unit" is a subsystem or a flag:
 
 - On `onStart` it reads the current `width`/`height` **from the model style**
   (`em.Styles.getModelToStyle(component).getStyle()`), falling back to computed style when the rule
@@ -112,9 +120,9 @@ at all, so there was no size value to preserve a unit on.
   does *not* mislabel the number, but a `rem`-authored element silently becomes px-authored after
   one resize. That is the one real gap in the upstream unit story.
 - ⚠️ `vh`, `vmin` and `vmax` divide by bare **`window.innerHeight`** — the *editor* window — while
-  `vw` correctly uses `el.ownerDocument.defaultView`. The canvas is a phone-sized iframe, so a
-  `vh` resize computes against the wrong height. Upstream bug; needs confirming against a live
-  canvas before it is worked around.
+  `vw` correctly uses `el.ownerDocument.defaultView`. **Confirmed live:** at the Mobile viewport a
+  100px resize became `13.889vh` (÷720, the editor window) instead of `11.848vh` (÷844, the frame).
+  The error is not a fixed factor — it moves with the editor window size.
 - The write goes through `modelToStyle.addStyle(...)`, i.e. the Style Manager's own target
   resolver — so it lands in the `#id` rule for the **currently selected device**, exactly like a
   panel edit, and `__emitCmpStyleUpdate` keeps the panel in sync.
@@ -167,7 +175,9 @@ Three things about it are **already settled** and must not be re-litigated:
   attribute route the safe one — though whether Payload enforces this schema on write at all, as
   opposed to using it only for the admin JSON editor, is question 3 below.
 
-The open part is narrower than it looks and is stated as a question in [§7](#7-the-research-agenda).
+The open part turned out to be **closed**: Phase 0 measured that all five states round-trip out of
+the declarations, so no storage is needed at all — see
+[§7](#7-phase-0-results--the-agenda-answered).
 
 ---
 
@@ -213,7 +223,7 @@ Every field a Figma-style panel would show is **already a declared property**:
 | Figma group | Properties, all already declared |
 |---|---|
 | Position & size | `position`, `left`, `top`, `right`, `bottom`, `width`, `height`, `max-width`, `min-height`, `z-index`, `rotate` |
-| Auto layout | the whole **Flex** sector — `flex-direction`, `flex-wrap`, `justify-content`, `align-items`, `align-content`, `order`, `flex-basis`, `flex-grow`, `flex-shrink`, `align-self` — plus `padding` ⚠️ **`gap` is missing entirely** |
+| Auto layout | the whole **Flex** sector — `flex-direction`, `flex-wrap`, `justify-content`, `align-items`, `align-content`, `gap`, `order`, `flex-basis`, `flex-grow`, `flex-shrink`, `align-self` — plus `padding` |
 | Fill | `background-color` (`canRef`), `background` |
 | Stroke | `border`, `border-radius` |
 | Effects | `box-shadow`, `opacity` |
@@ -245,62 +255,135 @@ for the rest — see question 4 below.
 
 ---
 
-## 7. The research agenda
+## 7. Phase 0 results — the agenda, answered
 
-Each is a question with a **method**. None is a task; none should be answered by assumption.
+Measured on 2026-08-23. Questions 1–3, 7 and 8 are **closed**; 4–6 remain open and are still
+questions with a method. Where a measurement contradicted an earlier claim in this document, the
+claim has been corrected in place rather than left standing.
 
-1. **Do the snap guides already work, and how well?**
-   `plugins/FreePosition/grapesjs-plugin.ts` documents `core:component-drag` as *"free pixel dragging
-   with snap guides"*. GrapesJS computes snap targets and distance labels but only draws the
-   **lines** under an undocumented `debug` flag that leaks DOM into the global tools element.
-   *Method:* drive the real canvas in the e2e harness and observe what is drawn and what is only
-   computed. This decides the cost of every visual affordance downstream.
+The live measurements ran on `/testing-editor?fixture=template` — the one editor route that needs no
+session, no record and no database.
 
-2. **Confirm the resizer findings against a live canvas.**
-   §3 is read from GrapesJS source, not measured. *Method:* put a bare `resizable: true` on a
-   scratch type, author a `%` width, resize, and read back `Css.getIdRule(id, {mediaText})`. Confirm
-   (a) the unit survives, (b) the write lands on the **selected breakpoint's** rule and not the base
-   one, (c) the `vh`-against-`window.innerHeight` bug reproduces inside the iframe, and (d) a
-   `rem`-authored element really does become px.
+### 1. The snap guides — ✅ answered, and better than assumed
 
-3. **Can docking intent be recovered from the declarations alone — and if not, does an attribute
-   survive a save?**
-   Two halves. If `left`+`right` both set is unambiguously "stretch", one-sided is "dock to that
-   edge", and `left:0;right:0;margin-inline:auto` is unambiguously "centred", the model needs **no
-   new storage** at all and §4's attribute question disappears. *Method:* enumerate the five
-   constraint states, write each by hand, and check each round-trips to exactly one state.
-   If storage is needed, establish whether Payload's `jsonSchema` on the `data` field is **enforced
-   on write** or is only an admin-editor hint. *Method:* POST a document with an unknown top-level
-   key and read it back. Per-component attributes should be unaffected either way (§4), but that is
-   worth confirming in the same test rather than inferring.
+- **Snapping is unconditional.** `Dragger.snapGuides` runs whenever `guidesTarget.length`, with no
+  flag, and `getElementGuides` computes six guide points per element: `t`, `b`, `l`, `r`, plus
+  **`x` = horizontal centre and `y` = vertical centre**. So **centre snapping already works today**.
+- **Guide lines** are drawn only under `opts.debug`, and `renderGuide` is debug scaffolding, not an
+  affordance: hard-coded `green`/`red`, a nested label div, `width: 100%`, appended to
+  `guidesContainer`. Unusable as shipped.
+- **Distance labels** need `opts.guidesInfo`, which this repo does **not** set. ⚠️ This corrects the
+  earlier claim (inherited from `ROADMAP.md`) that GrapesJS "shows the distance labels" — today it
+  shows none.
+- **The clean path, which changes Workstream D's cost.** `dmode:move` fires every frame carrying
+  `{ guidesTarget, guidesStatic, guidesMatched }`, unconditionally. And `renderGuideInfo` triggers
+  **`dmode:active` per matched guide** with full geometry (`posFirst`, `posSecond`, `size`,
+  `sizeRaw`) — with the `skipGuidesRender` check guarding only the *rendering*, not the trigger. So
+  `{ guidesInfo: true, skipGuidesRender: true }` yields every number with **zero GrapesJS DOM**.
+  Drawing proper guide lines is therefore a `renderToCanvas` overlay over an existing event payload —
+  no patching, no `debug`, no DOM leak.
 
-4. **Which types resize, and why each?**
-   Needs a list with a reason per entry, not a blanket default. An image and a spacer plainly should;
-   a text node bound to a content field probably should not, because its height is the customer's
-   content and a frozen height clips it. *Method:* walk the type registry, and for each ask what a
-   frozen `width`/`height` does to the longest plausible customer value.
+### 2. The resizer — ✅ answered, with numbers
 
-5. **How does resize interact with the aspect-ratio frame?**
-   *Free position* gives the parent an `aspect-ratio` so vertical percentages mean the same at every
-   width (ADR 0027). Writing `width`/`height` into that frame is unexplored — including whether a
-   `%` height inside it is measured against the ratio-derived height or collapses.
+Measured against a live canvas at the Mobile viewport (frame 390×844, editor window 1280×720).
 
-6. **What happens to documents already saved?**
-   Free-positioned elements exist in the wild. Any change to what a drag writes needs either a
-   migration or an explicit "documents saved before this keep the old behaviour" rule, stated in the
-   ADR. Note the precedent: the `h-20` on old Columns cells was left in place rather than migrated.
+- **`getModelToStyle` resolves the selected breakpoint's id rule.** It returned a `CssRule` with
+  selector `#inow`; at Tablet its `mediaText` was `(min-width: 768px)`, at Mobile the base. An
+  `addStyle` at Tablet wrote there and **did not leak to base**. §1's "one writer, three surfaces"
+  invariant holds.
+- **`convertPxToUnit(100px)`** →
 
-7. **Should `gap` join the Flex sector, and where does `padding` show up in Figma mode?**
-   `gap` is absent from the config today and is half of what Figma calls auto layout. `padding` is
-   declared in **Dimension** but belongs to the auto-layout group visually — which is precisely the
-   kind of re-grouping the arrangement layer exists to do, and a good first test of it.
+  | unit | result | verdict |
+  |---|---|---|
+  | `px` | `100px` | ✓ |
+  | `%` | `25.641%` | ✓ against the **frame** width (390) |
+  | `vw` | `25.641vw` | ✓ against the frame width |
+  | `vh` | `13.889vh` | ✗ **wrong** — divides by the editor window's 720, not the frame's 844; should be `11.848vh` |
+  | `pt` | `75pt` | ✓ |
+  | `rem`, `em`, `ch` | `100px` | ✗ unit rewritten to px |
 
-8. **Does anything break when one `Property` is rendered in two places at once?**
-   The arrangement layer may show one property under two groups (e.g. `padding`). *Method:* render
-   the same `Property` twice and check the draft state in `StylePropertyField` and the bind button
-   do not fight. If they do, the arrangement must be constrained to a partition.
+  So the `vh`/`vmin`/`vmax` bug is **confirmed live**, and it varies with the editor window size
+  rather than being a fixed factor. `rem`/`em` silently become px, confirming the one real gap in
+  the upstream unit story.
 
----
+### 3. Constraints — ✅ answered: **no storage needed**
+
+A headless probe wrote each of the five constraint states into an `#id` rule and read it back:
+
+- All five round-trip with **every declaration intact**.
+- **`margin-inline` survives** — it is neither expanded to `margin-left`/`margin-right` nor dropped,
+  and it **reaches the published CSS**. So the settled centring recipe is safe to emit.
+- The five states are **mutually distinguishable by declaration shape alone**, keyed on
+  `(unit of left, unit of right, unit of width, whether margin-inline is auto)` — five signatures,
+  no collisions.
+
+**Therefore `readConstraint` can recover intent from the declarations, and Workstream C needs no
+attribute, no schema change, no render-path parsing and no storage ADR.** One caveat to carry into
+the implementation: the reader is unambiguous for the states *this feature writes*, because
+`constraintStyleFor` always writes the counterpart explicitly. Hand-authored CSS could still be
+ambiguous, so the reader needs a defined fallback rather than a throw.
+
+**On the storage question anyway:** Payload **does** enforce the `data` field's `jsonSchema` on
+write — `fields/validations.js` runs `ajv.validate(schema, value)` and returns `ajv.errorsText()`.
+⚠️ This corrects the earlier "silently strips" phrasing: an unknown **top-level** key is *rejected*
+with a validation error. Per-component attributes are unaffected, because `pages` is
+`items: { type: 'object' }` with nothing inside it constrained.
+
+### 7. `gap`, and the Flex sector that never rendered — ✅ done, and it uncovered a live defect
+
+`gap` is now declared in the Flex sector (in full, because `PropertyFactory` has no definition for
+it). But measuring it surfaced something bigger.
+
+**The Flex sector never rendered in the shipped panel.** With an `<h1>` selected on a freshly loaded
+editor, the Style panel showed five sector headers — *General, Dimension, Typography, Decorations,
+Extra* — and **Flex was not among them**. Ten declared properties, none reachable, on the sector a
+designer needs most for layout.
+
+The mechanism: `PropertyFactory` gives its flex properties `requires: { display: ['flex'] }`, and
+`Property.isVisible` resolves that by scanning the sectors for the `display` property and comparing
+**`model.get('value')`** — the value stored in the element's own `#id` rule. **Never computed
+style.** In this codebase layout comes from Tailwind utility classes, so `display` holds `''` while
+the element is laid out as a flex container perfectly well.
+
+Fixed by declaring `requires: undefined` on the five gated properties (and `requiresParent: undefined`
+on `flex-basis`), which is supported because `Sector` merges an `extend` object over the built-in
+definition. **Verified in the browser:** the same page, the same click, now renders all six sectors
+and all eleven Flex fields including `Gap`.
+
+⚠️ **A testing lesson worth more than the fix.** This defect is **invisible to headless vitest**: a
+headless editor reports all six sectors visible with *both* the old and the new config, because
+`isVisible` skips the `requires` branch entirely when called without a `sectors` argument — which is
+what happens with no panel view. A vitest guard here passes before and after the fix and is therefore
+worthless. **The regression guard for sector visibility must be e2e.** (A first attempt at a vitest
+guard was written, measured against the committed config, found to pass without the fix, and
+deleted.)
+
+### 4. Which types resize, and why each? — ⛔ still open
+
+Needs a list with a reason per entry, not a blanket default. An image and a spacer plainly should; a
+text node bound to a content field probably should not, because its height is the customer's content
+and a frozen height clips the longest plausible value — which is exactly why `elementStyleFor`
+writes `width` but never `height`. *Method:* walk the type registry and, for each, ask what a frozen
+`width`/`height` does to the longest plausible customer value.
+
+### 5. How does resize interact with the aspect-ratio frame? — ⛔ still open
+
+*Free position* gives the parent an `aspect-ratio` so vertical percentages mean the same at every
+width (ADR 0027). Writing `width`/`height` into that frame is unexplored — including whether a `%`
+height inside it resolves against the ratio-derived height or collapses.
+
+### 6. What happens to documents already saved? — ⛔ still open
+
+Free-positioned elements exist in the wild. Any change to what a drag writes needs either a
+migration or an explicit "documents saved before this keep the old behaviour" rule, stated in the
+ADR. Precedent: the `h-20` on old Columns cells was left in place rather than migrated.
+
+### 8. One `Property` rendered in two places at once — ⛔ still open
+
+The arrangement layer may show one property under two groups (`padding` under both Auto layout and
+Size). *Method:* render the same `Property` twice and check the draft state in `StylePropertyField`
+and the bind button do not fight. If they do, arrangements must be constrained to a partition.
+
 
 ## 8. What this deliberately does not propose
 

@@ -16,8 +16,9 @@ AI-assistant guidance is in [`../CLAUDE.md`](../CLAUDE.md). This index routes th
 
 - [architecture.md](./architecture.md) — the deep wiring (editor internals, subsystems) and the
   Key Files map.
-- [ops/](./ops/) — runbooks: [migrations](./ops/migrations.md), the
-  [pre-deploy checklist](./ops/deploy-checklist.md).
+- [ops/](./ops/) — runbooks: [deployment](./ops/deployment.md),
+  [backups & restore](./ops/backups.md), [troubleshooting](./ops/troubleshooting.md),
+  [migrations](./ops/migrations.md), the [pre-deploy checklist](./ops/deploy-checklist.md).
 
 ## Business
 
@@ -89,6 +90,9 @@ AI-assistant guidance is in [`../CLAUDE.md`](../CLAUDE.md). This index routes th
   implementation.** Figma/Wix-class free movement, resize, per-axis constraints, and a second
   style-panel arrangement — with the inventory of what already exists and the questions that must be
   measured first.
+- [features/editor-layout-model-build.md](./features/editor-layout-model-build.md) — **a plan, not
+  an implementation.** The component-by-component build breakdown for the above: every file to create
+  or change, each module's contract, the overlay/gesture rules, and five phases.
 
 ## Subsystem deep-dives
 

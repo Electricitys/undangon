@@ -42,6 +42,7 @@ export type StylePropertyCustomField = {
 
 export default function StylePropertyField({
   prop,
+  className,
   ...rest
 }: StylePropertyFieldProps) {
   const label = prop.getLabel();
@@ -222,7 +223,20 @@ export default function StylePropertyField({
   return (
     <div
       {...rest}
-      className={cn("mb-3 px-2", prop.isFull() ? "w-full" : "w-1/2")}
+      /**
+       * `className` is destructured out of `rest` on purpose. It used to ride
+       * along in the spread, where this attribute — declared *after* it —
+       * overwrote it, so a caller-supplied class was silently dropped and every
+       * field was locked to whatever `isFull()` picked. Passing it as `cn`'s last
+       * argument is what lets an arrangement widen one field: `cn` is
+       * tailwind-merge, so a `w-full` from a caller displaces the `w-1/2` here
+       * rather than fighting it for specificity.
+       */
+      className={cn(
+        "mb-3 px-2",
+        prop.isFull() ? "w-full" : "w-1/2",
+        className,
+      )}
     >
       <div
         className={cn(
