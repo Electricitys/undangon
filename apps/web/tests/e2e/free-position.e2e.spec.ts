@@ -197,6 +197,80 @@ test.describe("Designer mode", () => {
   });
 
   /**
+   * The *Free position* switch — the `position` radio's replacement in the Design
+   * arrangement ([ADR 0045]). ON runs the same measured conversion as the drag and
+   * the menu action; OFF writes an explicit `position: static`, which is the part
+   * that must hold even when the position came from a class.
+   */
+  test.describe("the Free position switch", () => {
+    const toggle = (page: Page) =>
+      page.locator("[data-free-position-toggle]").getByRole("switch");
+
+    test("replaces the position radio in the Design panel", async ({ page }) => {
+      await openTemplate(page);
+      await canvas(page).locator("#e2e-heading").click();
+
+      await expect(toggle(page)).toBeVisible();
+      // The four-value radio is gone from Design mode…
+      const panel = page.locator(".gjs-custom-style-manager");
+      await expect(panel.getByRole("tab", { name: "static" })).toHaveCount(0);
+      // …and the property survives in the CSS tab for whoever thinks in keywords.
+      await panel.getByRole("tab", { name: "CSS" }).click();
+      await panel
+        .locator('[data-slot="accordion-trigger"]')
+        .filter({ hasText: "General" })
+        .click();
+      await expect(panel.getByRole("tab", { name: "static" })).toBeVisible();
+    });
+
+    test("frees in place when switched on, and one undo restores", async ({
+      page,
+    }) => {
+      await openTemplate(page);
+      const before = await boxOf(page, "#e2e-heading");
+      expect(before.position).toBe("static");
+
+      await canvas(page).locator("#e2e-heading").click();
+      await toggle(page).click();
+
+      const after = await boxOf(page, "#e2e-heading");
+      expect(after.position).toBe("absolute");
+      // Freeing must not move it — the same claim the menu action pins.
+      expect(Math.abs(after.left - before.left)).toBeLessThan(2);
+      expect(Math.abs(after.top - before.top)).toBeLessThan(2);
+      await expect(toggle(page)).toBeChecked();
+
+      await page.keyboard.press("ControlOrMeta+z");
+      await expect
+        .poll(async () => (await boxOf(page, "#e2e-heading")).position)
+        .toBe("static");
+    });
+
+    /**
+     * ⚠️ The OFF write is an explicit `static`, not a deletion — asserted through
+     * `rulesFor` because a deletion and an override *compute* the same here, and
+     * only the authored rule can tell them apart.
+     */
+    test("returns to flow when switched off, by explicit static", async ({
+      page,
+    }) => {
+      await openTemplate(page);
+      await canvas(page).locator("#e2e-px").click();
+      // `#e2e-px` arrives absolute from the fixture, so the switch starts ON.
+      await expect(toggle(page)).toBeChecked();
+
+      await toggle(page).click();
+
+      await expect
+        .poll(async () => (await boxOf(page, "#e2e-px")).position)
+        .toBe("static");
+      const rules = await rulesFor(page, "e2e-px");
+      expect(rules).toMatch(/position:\s*static/);
+      expect(rules).not.toMatch(/left:\s*\d/);
+    });
+  });
+
+  /**
    * ⚠️ The Figma entry ([ADR 0045]): no *Free position* action, no panel edit —
    * select and drag. Hook A converts the one `not-positioned` refusal on the way
    * (the same measured conversion the menu action runs) and the drag proceeds.

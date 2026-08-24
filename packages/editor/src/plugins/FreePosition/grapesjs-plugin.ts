@@ -91,10 +91,11 @@ import {
   canFreePositionNow as gateCanFreePositionNow,
   DENY_SELECTOR,
   FREE_POSITION_COMMAND,
+  FREE_POSITION_ELEMENT_COMMAND,
 } from "./free-position-gate";
 
 /** Makes the selected component free, preparing its parent if it has to. */
-export const FREE_POSITION_ELEMENT_COMMAND = "designer:free-position-element";
+export { FREE_POSITION_ELEMENT_COMMAND };
 
 /** Inline SVG, because a GrapesJS toolbar item's `label` is an HTML string. */
 const FREE_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M12 2v20M2 12h20M5 5l2 2M19 5l-2 2M5 19l2-2M19 19l-2-2"/></svg>`;

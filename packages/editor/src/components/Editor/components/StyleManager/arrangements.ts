@@ -46,7 +46,7 @@ export type PropertySource<P extends NamedProperty> = {
  * nothing else, which is why declaring a slot early costs nothing — `size-mode`
  * (Figma's Fixed/Hug/Fill) is still in that state.
  */
-export type ArrangementControl = "constraint-pad" | "size-mode";
+export type ArrangementControl = "position-controls" | "size-mode";
 
 export type ArrangementGroup = {
   /** Stable across renames — it is the section's `data-style-group` handle. */
@@ -89,11 +89,15 @@ export const DESIGN_GROUPS: readonly ArrangementGroup[] = [
   {
     id: "position",
     label: "Position",
-    // The pad writes the same four offsets the fields below it do, in whole-axis
-    // sets. It renders nothing unless the element is positioned.
-    control: "constraint-pad",
-    properties: ["position", "left", "top", "right", "bottom", "z-index", "rotate"],
-    widths: { position: "w-full" },
+    /*
+     * The switch and the pad together ([ADR 0045]). `position` is deliberately
+     * absent from the properties: its four-value radio is a CSS concept no design
+     * tool shows — the switch answers the one question a designer asks of it
+     * ("does this move freely?"), and `relative`/`fixed` stay reachable in the
+     * CSS tab, where the property is still declared.
+     */
+    control: "position-controls",
+    properties: ["left", "top", "right", "bottom", "z-index", "rotate"],
   },
   {
     id: "size",

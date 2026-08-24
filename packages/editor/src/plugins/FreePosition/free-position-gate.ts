@@ -17,6 +17,13 @@ import { DRAG_ATTR } from "./free-position-canvas-css";
 export const FREE_POSITION_COMMAND = "designer:free-position";
 
 /**
+ * The one-shot conversion's command id, here for the same reason as the mode's:
+ * the *Free position* switch in the Style panel reads it without importing the
+ * plugin, and the plugin imports it back and re-exports it.
+ */
+export const FREE_POSITION_ELEMENT_COMMAND = "designer:free-position-element";
+
+/**
  * The loading screen is refused **by name**: `loader-canvas-css.ts` asserts its
  * position with `!important` while the published sheet does not, so a drag would
  * appear to do nothing in the editor and quietly stop the splash being an overlay

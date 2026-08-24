@@ -26,6 +26,7 @@ import {
   dragUnitFor,
   pxToPercent,
   AUTO_FREE_LABEL,
+  freePositionOffStyleFor,
   REFUSAL_LABEL,
 } from "./free-position";
 
@@ -144,6 +145,36 @@ describe("the free-drag verdict", () => {
   it("keeps the auto-free hint apart from the refusals", () => {
     expect(AUTO_FREE_LABEL).toBeTruthy();
     expect(Object.values(REFUSAL_LABEL)).not.toContain(AUTO_FREE_LABEL);
+  });
+});
+
+describe("what the Free-position switch writes when turned off", () => {
+  /**
+   * ⚠️ `static` is written, never cleared ([ADR 0045]): a cleared declaration
+   * cannot beat a Tailwind `absolute` class or a rule on another breakpoint, and
+   * either would leave the switch visibly stuck ON.
+   */
+  it("writes an explicit static, not a deletion", () => {
+    expect(freePositionOffStyleFor().position).toBe("static");
+  });
+
+  it("clears the insets and the axis margins", () => {
+    const style = freePositionOffStyleFor();
+    for (const key of ["left", "top", "right", "bottom", "margin-inline", "margin-block"]) {
+      expect(style[key]).toBe("");
+    }
+  });
+
+  /**
+   * The seeded width is a real declaration in the Size group, and the parent
+   * frame's `relative`/`aspect-ratio` may be holding *other* children — one
+   * child's toggle must not reach either.
+   */
+  it("never touches the width or the parent's frame styles", () => {
+    const style = freePositionOffStyleFor();
+    expect(style).not.toHaveProperty("width");
+    expect(style).not.toHaveProperty("height");
+    expect(style).not.toHaveProperty("aspect-ratio");
   });
 });
 

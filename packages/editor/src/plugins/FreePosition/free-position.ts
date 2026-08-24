@@ -82,6 +82,40 @@ export const REFUSAL_LABEL: Record<DragRefusal, string> = {
 export const AUTO_FREE_LABEL = "Drag to place it freely";
 
 /**
+ * What the *Free position* switch writes when turned **off** ([ADR 0045]).
+ *
+ * ## `static` is written, never cleared
+ *
+ * Clearing the declaration (an empty value deletes it) cannot beat a Tailwind
+ * class (`absolute inset-0` on a cover) and cannot reach a declaration sitting in
+ * another breakpoint's rule — either would leave the switch visibly stuck ON after
+ * being toggled off, which reads as broken. An explicit `static` in the unlayered
+ * `#id` rule wins the cascade ([ADR 0022]), shows in the CSS tab, and is one undo
+ * away from gone.
+ *
+ * ## What is deliberately left alone
+ *
+ * - **The seeded `width`** — a real declaration in the Size group; deleting it
+ *   behind the designer's back is the [ADR 0022] failure, and in flow a `%` width
+ *   is just percent-of-parent: visible, editable, fine.
+ * - **The parent frame's `position: relative` / `aspect-ratio`** — other children
+ *   may be positioned against that frame, and one child's toggle must not reach
+ *   across to a second component.
+ *
+ * The insets and the axis margins *are* cleared: on `static` they are ignored
+ * anyway, so leaving them is only a surprise waiting for the next toggle-on.
+ */
+export const freePositionOffStyleFor = (): Record<string, string> => ({
+  position: "static",
+  left: "",
+  top: "",
+  right: "",
+  bottom: "",
+  "margin-inline": "",
+  "margin-block": "",
+});
+
+/**
  * Whether this component may be dragged freely right now.
  *
  * The order matters only for which label wins, and it runs cheapest-first. Two of

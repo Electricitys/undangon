@@ -20,6 +20,7 @@ import {
   type ArrangementControl,
 } from "./arrangements";
 import { ConstraintPad } from "./controls/constraint-pad";
+import { FreePositionToggle } from "./controls/free-position-toggle";
 import {
   PANEL_MODE_DEFAULT,
   PANEL_MODE_KEY,
@@ -172,7 +173,12 @@ const DesignSection: React.FC<{
 
       {/* `min-w-0`: see the note on `SectorGroup`. Same ScrollArea trap. */}
       <div className="flex flex-wrap min-w-0">
-        {control === "constraint-pad" && <ConstraintPad />}
+        {control === "position-controls" && (
+          <>
+            <FreePositionToggle />
+            <ConstraintPad />
+          </>
+        )}
         {properties.map((prop) => (
           <StylePropertyField
             key={prop.getId()}
