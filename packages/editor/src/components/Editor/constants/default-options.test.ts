@@ -76,3 +76,52 @@ describe("canvas chrome", () => {
     expect(HEADLESS_RENDER_OPTIONS).not.toHaveProperty("canvasCss");
   });
 });
+
+describe("snap guide suppression", () => {
+  const dragRun = () =>
+    DEFAULT_EDITOR_OPTIONS.commands?.defaultOptions?.["core:component-drag"]
+      ?.run;
+
+  /**
+   * ⚠️ The **shape** matters and is easy to get wrong: `Commands.run` does
+   * `options = defaultOptions[id].run(options)`, so this is a transform rather than
+   * a merged object. Written as `{ skipGuidesRender: true }` it would silently
+   * replace every option the caller passed — including `target`, without which the
+   * drag does nothing at all.
+   */
+  it("transforms the options rather than replacing them", () => {
+    const run = dragRun();
+    expect(typeof run).toBe("function");
+
+    const target = { id: "keep-me" } as never;
+    const result = run!({ target, mode: "absolute" } as never) as unknown as
+      Record<string, unknown>;
+
+    expect(result.skipGuidesRender).toBe(true);
+    expect(result.target).toBe(target);
+    expect(result.mode).toBe("absolute");
+  });
+
+  /** `ComponentDragOpts.target` is required, so a `{}` fallback would widen it. */
+  it("passes an absent options object straight through", () => {
+    expect(dragRun()!(undefined)).toBeUndefined();
+  });
+
+  /**
+   * This turns GrapesJS' own labels **off**; it never turns anything on. Core's
+   * `tlb-move` passes `guidesInfo: 1` itself, which is what makes `dmode:active`
+   * fire for `plugins/SnapGuides` with nothing configured here.
+   */
+  it("declares nothing about guidesInfo, which core sets itself", () => {
+    const result = dragRun()!({ target: {} } as never) as unknown as Record<
+      string,
+      unknown
+    >;
+    expect(result).not.toHaveProperty("guidesInfo");
+  });
+
+  /** Editor-only: the headless render path runs no commands and drags nothing. */
+  it("is absent from the headless options", () => {
+    expect(HEADLESS_RENDER_OPTIONS).not.toHaveProperty("commands");
+  });
+});

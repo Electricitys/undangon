@@ -3,6 +3,7 @@ import { DEFAULT_EDITOR_PLUGINS } from "@repo/editor/components/Editor/index";
 import {
   contentFieldsPlugin,
   PluginFreePosition,
+  PluginSnapGuides,
   PluginLayout,
   PluginResize,
 } from "@repo/editor/plugins";
@@ -65,6 +66,10 @@ export const templateEditorPlugins = (category?: string | null): Plugin[] => [
   // Designer mode: free dragging for positioned elements. Designers position;
   // customers fill in. See the note on the invitation set below.
   PluginFreePosition,
+  // Alignment rules and distance labels while dragging. Registered beside free
+  // positioning because it is the only gesture whose snapped position survives —
+  // a flow drop discards the coordinates, so a guide there would promise nothing.
+  PluginSnapGuides,
   // Resize handles, gated on that same mode and for the same reason: a resize
   // writes `width`/`height` into the `#id` rule, which outranks `size-full` and
   // every `md:` override permanently — on the published page too.
@@ -111,6 +116,7 @@ export const UNDANGON_BLOCK_EDITOR_PLUGINS: Plugin[] = [
   // A block is exactly where free positioning pays off: a cover or a hero is a
   // stack of a few elements whose arrangement *is* the design.
   PluginFreePosition,
+  PluginSnapGuides,
   PluginResize,
 ];
 

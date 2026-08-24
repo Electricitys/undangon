@@ -463,6 +463,101 @@ test.describe("Designer mode", () => {
      * `avoidStore: partial` is what collapses a whole gesture into one entry, and
      * nothing tested it before this change touched the write it guards.
      */
+    /**
+     * ⚠️ Guides exist **only while the mouse is down**, which is the whole reason
+     * this is here: `snap-guides.test.ts` pins the geometry, but that every number
+     * arrives at all depends on GrapesJS firing `dmode:active` — which it does only
+     * because core's own `tlb-move` passes `guidesInfo: 1`. Nothing headless can
+     * check that, and if a future GrapesJS stops doing it the overlay goes silently
+     * blank with every unit test still green.
+     */
+    test("draws an alignment rule while a drag is snapped, and clears it after", async ({
+      page,
+    }) => {
+      await openTemplate(page);
+      await designerToggle(page).click();
+      await freePosition(page);
+
+      // Both boxes in the same screen space, so aligning their left edges here
+      // aligns them in the frame too — a uniform scale cancels.
+      const heading = (await canvas(page).locator("#e2e-heading").boundingBox())!;
+      const other = (await canvas(page).locator("#e2e-px").boundingBox())!;
+
+      const from = {
+        x: heading.x + heading.width / 2,
+        y: heading.y + heading.height / 2,
+      };
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
+      // Land the left edges together: within the dragger's 5px snap offset.
+      await page.mouse.move(from.x + (other.x - heading.x), from.y, {
+        steps: 12,
+      });
+
+      const rules = page.locator("[data-snap-line]");
+      await expect(rules.first()).toBeVisible({ timeout: 5_000 });
+
+      await page.mouse.up();
+
+      // And nothing is left behind: a rule that outlives its gesture is a leak.
+      await expect(page.locator("[data-snap-guides]")).toHaveCount(0);
+    });
+
+    /**
+     * ⚠️ **Sampled across the whole drag, and that is not belt-and-braces.**
+     *
+     * A single reading proves nothing here: GrapesJS matches on alternating frames,
+     * so on any given frame `renderGuideInfo` may have run with nothing matched, and
+     * its `hideGuidesInfo()` leaves the labels hidden whether or not we suppressed
+     * anything. Written as one assertion this passed against the *unfixed* config —
+     * confirmed by reverting it. Sampling every frame of the drag is what makes the
+     * claim real: across a snapped gesture, at least one frame would have shown
+     * GrapesJS' own label if `skipGuidesRender` were not set.
+     */
+    test("draws our own rules and never GrapesJS' debug labels", async ({
+      page,
+    }) => {
+      await openTemplate(page);
+      await designerToggle(page).click();
+      await freePosition(page);
+
+      const heading = (await canvas(page).locator("#e2e-heading").boundingBox())!;
+      const other = (await canvas(page).locator("#e2e-px").boundingBox())!;
+      const aligned = other.x - heading.x;
+      const from = {
+        x: heading.x + heading.width / 2,
+        y: heading.y + heading.height / 2,
+      };
+
+      const sample = () =>
+        page.evaluate(() => ({
+          ours: document.querySelectorAll("[data-snap-line]").length,
+          // `skipGuidesRender` leaves core's elements in the DOM and never un-hides
+          // them, so this asks what is *shown*, not what exists.
+          theirs: [
+            ...document.querySelectorAll(".gjs-guide-info__x, .gjs-guide-info__y"),
+          ].filter((el) => (el as HTMLElement).style.display !== "none").length,
+        }));
+
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
+
+      let sawOurs = 0;
+      let sawTheirs = 0;
+      // Creep across the alignment a pixel at a time, sampling every frame.
+      for (let dx = aligned - 4; dx <= aligned + 4; dx += 1) {
+        await page.mouse.move(from.x + dx, from.y);
+        const seen = await sample();
+        sawOurs += seen.ours ? 1 : 0;
+        sawTheirs += seen.theirs;
+      }
+
+      await page.mouse.up();
+
+      expect(sawOurs).toBeGreaterThan(0);
+      expect(sawTheirs).toBe(0);
+    });
+
     test("a whole drag is one undo entry", async ({ page }) => {
       await openTemplate(page);
       await designerToggle(page).click();

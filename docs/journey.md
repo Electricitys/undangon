@@ -2624,3 +2624,38 @@ puts Position first, so it now finds the `Left` box and reads empty.
 Both are the same mistake in different clothes — reaching into the panel by position or by an exact
 string it never promised to keep. The locators moved to `tests/e2e/style-panel.ts` with the three
 traps written on them, so the next arrangement change is one edit rather than a hunt.
+
+## 2026-08-24 · Guides that were already being computed, and already being drawn badly
+
+Snap guides ship. The surprise was how little of the work was the feature: snapping has always
+worked — `Dragger.snapGuides` is unconditional, and `getElementGuides` emits six points per element
+including both centre axes — and GrapesJS was **already drawing distance labels on every designer
+drag**, because its own `tlb-move` passes `guidesInfo: 1`. The research doc had recorded the
+opposite. So most of this was turning something off.
+
+`skipGuidesRender` guards `renderSingleGuideInfo` and *not* the `dmode:active` trigger beside it,
+which is the whole mechanism: GrapesJS computes every matched guide and publishes the full geometry
+while rendering nothing. Declared once under `commands.defaultOptions` so it covers block drops too
+— and it has to be a function that *transforms* options, because `Commands.run` calls it rather than
+merging it; written as a plain object it would discard `target` and the drag would do nothing.
+
+The overlay portals into the **global** tools element, which is already in the same canvas space
+`getElementPos` reports guides in — so it does no coordinate maths at all. `size` draws, `sizeRaw`
+labels, because a designer measures the design and not the viewport's zoom.
+
+**And one measurement changed the design.** GrapesJS reports a match on *alternating* frames:
+`[0,0,0,0,0,0,1,0,1,0,1,0,0,0,1,0]` over one snapped drag. It acquires the lock, the next frame
+finds the pointer has moved on and releases it, and the frame after re-acquires. Mirrored literally
+that draws a rule that strobes — which is part of why GrapesJS' own labels look like debug output.
+A match now publishes at once and a miss only starts a 200ms timer.
+
+Guides are designer-mode only, and that is correctness rather than taste: `dmode:*` fires for block
+drops too, but those go through the flow Sorter, which inserts by tree position and throws the
+dragged coordinates away. A rule there would promise a placement the layout will not keep.
+
+**A third test caught claiming too much, in the same session as the other two.** "Does not leave
+GrapesJS' own labels showing" passed against the *unfixed* config, because on any frame with nothing
+matched `hideGuidesInfo()` leaves them hidden regardless. Asserted at one instant it was a coin
+flip. It now samples every frame of a drag across the alignment, and fails with the suppression
+reverted. The pattern across all three is identical: **a single reading of a system that alternates
+proves nothing.**

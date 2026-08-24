@@ -125,6 +125,31 @@ export const DEFAULT_EDITOR_OPTIONS: EditorConfig = {
       "https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"
     ],
   },
+  /**
+   * Suppress GrapesJS' own snap-guide labels, on both drag paths.
+   *
+   * ⚠️ **This turns something off, not on.** Core passes `guidesInfo: 1` itself —
+   * `tlb-move` does, and so does `Droppable.handleDragEnter` — so its
+   * `.gjs-guide-info` labels have been rendering on every drag all along, styled by
+   * the CDN stylesheet the provider loads. `skipGuidesRender` guards
+   * `renderSingleGuideInfo` and **not** the `dmode:active` trigger, which is what
+   * lets `plugins/SnapGuides` take every number and draw its own.
+   *
+   * Declared here rather than in `FreePosition`'s hook so it covers the block-drop
+   * path too: two visual languages for one behaviour is worse than either. Note the
+   * value must be a **function that transforms options** — `Commands.run` does
+   * `options = defaultOptions[id].run(options)`, not a merge.
+   */
+  commands: {
+    defaultOptions: {
+      "core:component-drag": {
+        // Passed through untouched when absent: `ComponentDragOpts.target` is
+        // required, so spreading a `{}` fallback would widen it to optional.
+        run: (options) =>
+          options ? { ...options, skipGuidesRender: true } : options,
+      },
+    },
+  },
   // See `constants/devices.ts` — the mobile-first rationale lives with the list.
   mediaCondition: "min-width",
   deviceManager: {

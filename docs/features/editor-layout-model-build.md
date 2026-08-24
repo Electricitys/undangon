@@ -547,6 +547,15 @@ So guide lines and distance labels become **one `renderToCanvas` overlay subscri
 following §6's contract. No `debug` flag, no patching, no DOM leak. Do not use GrapesJS's
 `renderGuide` — it is debug scaffolding (hard-coded `green`/`red`, `width: 100%`).
 
+> ✅ **The drawing is built** — `plugins/SnapGuides`, and
+> [ADR 0043](../decisions/0043-snap-guides-are-drawn-from-an-event-not-from-grapesjs-dom.md).
+> One thing the plan did not anticipate, and it is the load-bearing detail:
+> **GrapesJS reports a match on alternating frames.** Measured over one snapped drag,
+> `guidesMatched.length` per frame came out `[0,0,0,0,0,0,1,0,1,0,1,0,0,0,1,0]` — `snapGuides`
+> acquires the lock, the next frame's `isPointIn` finds the pointer has moved on and releases it,
+> and the frame after re-acquires. Drawn literally that strobes, which is part of why GrapesJS' own
+> labels read as debug output. So a miss starts a 200ms timer rather than clearing.
+
 Still blocked, with the blocker each:
 - **Multi-select drag.** `tlb-move` moves `targets[targets.length - 1]` and ignores the rest, which
   is why `freeDragVerdict` returns `no("multi-select")` outright today.
@@ -668,7 +677,7 @@ Five phases, each shippable and reversible on its own.
 | **1** | ✅ **Done.** Arrangements, the Design/CSS switcher, the resizable inspector, the A5 one-liner | Delivered the "minutes" win from properties that already existed | Found and fixed a hydration hole that made *any* persisted panel width silently ignored |
 | **2** | ✅ **Done.** The policy, the `resize:init` listener, designer-mode gating, `Columns` left owning its own answer, and both inherited unit bugs corrected | Small, and unit preservation is already upstream | Answered "which types resize" with a reason per row — and found that per-instance application through the model was *impossible*, not merely untidy |
 | **3** | ✅ **Done.** The pure module, the pad, the panel wiring, and the drag integration — [ADR 0041](../decisions/0041-a-constraint-is-recovered-from-its-own-declarations.md) and [ADR 0042](../decisions/0042-a-drag-moves-a-constraints-numbers-and-never-its-mode.md) | The genuinely new vocabulary | Storage decided by evidence: **none needed**. A stretch/scale unit collision caught in a browser that the unit tests had missed — and the second writer that had been quietly undoing the first is gone |
-| **4** | Workstream D — canvas feel | Gated on measurement 1 and the `tlb-move` fix | — |
+| **4** | 🟡 **Partly done.** Snap guide rules and distance labels ([ADR 0043](../decisions/0043-snap-guides-are-drawn-from-an-event-not-from-grapesjs-dom.md)). **Not** nudging; multi-select and align/distribute stay blocked on `tlb-move` | Snapping already worked — only the drawing was missing, and the geometry was already on an event | Found that GrapesJS' own distance labels had been rendering on every drag all along, and that a match is reported on alternating frames |
 
 Phase 1 is worth doing even if 2–4 never happen: it is the largest usability gain per unit of risk in
 the whole plan, and it does not change a single declaration the editor writes.

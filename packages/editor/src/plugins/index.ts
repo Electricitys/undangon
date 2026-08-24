@@ -37,4 +37,5 @@ export {
   FREE_POSITION_ELEMENT_COMMAND,
 } from "./FreePosition";
 export { PluginSelectionHandle, SelectionHandle } from "./SelectionHandle";
+export { PluginSnapGuides, SnapGuides } from "./SnapGuides";
 export { PluginResize, RESIZE_POLICY, resizeVerdict } from "./Resize";
