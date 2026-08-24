@@ -5,8 +5,8 @@
 
 **Stage:** Working MVP · **Branch of record:** `overhaul` · **Last reconciled:** 2026-08-24
 
-**Tests, last run:** 400 API integration (29 specs, vitest) · 1492 editor unit (90 specs) ·
-**159 Playwright journeys in 27 specs — all green.** Re-run before trusting:
+**Tests, last run:** 400 API integration (29 specs, vitest) · 1510 editor unit (91 specs) ·
+**169 Playwright journeys in 27 specs — all green.** Re-run before trusting:
 `pnpm --filter api test:int` · `pnpm --filter @repo/editor exec vitest run` ·
 `pnpm --filter web test:e2e` (run the last one alone — it shares one Postgres with the integration
 suite).
@@ -67,7 +67,7 @@ shipped default ([ADR 0010](./decisions/0010-sample-content-is-the-default.md)).
 | Style panel — Design arrangement | Nine always-open sections over one property model, with the text label dropped from any field whose control already carries a glyph (`L`, `T`, `W`, `H`) and one row height across every control — two of the five it replaced were defects whose stated intent never took effect. The inputs gained accessible names, which none of them had ([ADR 0044](./decisions/0044-a-control-that-names-itself-needs-no-label.md)) |
 | Snap guides | Alignment rules and distance labels while dragging in designer mode, drawn from GrapesJS' `dmode:*` geometry rather than its DOM — its own guide rendering is debug scaffolding and was suppressed, having been visible on every drag until now ([ADR 0043](./decisions/0043-snap-guides-are-drawn-from-an-event-not-from-grapesjs-dom.md)) |
 | Editor specification | `EDITOR_SPEC` — enumerations interpolated from live registries, worked example tested twice |
-| Automated tests | 400 API integration (29 specs) · 1492 editor unit (90 specs) · 159 Playwright (27 specs) — all suites green |
+| Automated tests | 400 API integration (29 specs) · 1510 editor unit (91 specs) · 169 Playwright (27 specs) — all suites green |
 | Deployment | `ops/deploy.sh` — preflight → pull → backup → migrate → release → verify, against CI-built ghcr.io images pulled by immutable tag, behind a Cloudflare Tunnel that publishes **no port**. Rollback is a tag change. On-box builds are RAM-gated (the api build wants an 8 GB heap). Health probes on `web`, `api` and `db` gate startup, which matters because the API runs its whole seed in `onInit` ([ADR 0039](./decisions/0039-deploy-prebuilt-images-behind-a-tunnel-with-one-env-manifest.md), [`ops/deployment.md`](./ops/deployment.md)) |
 | Environment validation | One manifest (`packages/env/manifest.json`) read by three layers — deploy preflight, `next build` gate, container boot. Every failure names the variable, what it does and **which file to set it in**; secrets report `<set, hidden>`, never their value. Optional vars warn with the feature they disable. `turbo.json`'s `build.env` lists every `NEXT_PUBLIC_*` so a cached build cannot replay a stale inlined value |
 
