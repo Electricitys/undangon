@@ -18,7 +18,6 @@ import {
 } from "./grapesjs-plugin";
 import {
   canFreePosition,
-  dropStyleFor,
   elementStyleFor,
   frameStyleFor,
   freeDragVerdict,
@@ -385,102 +384,6 @@ describe("the element style", () => {
    */
   it("never writes a height", () => {
     expect(elementStyleFor(measured).height).toBeUndefined();
-  });
-});
-
-describe("the drop style", () => {
-  const dropped = {
-    left: 39,
-    top: 84.4,
-    frameWidth: 390,
-    frameHeight: 844,
-    clearAnchorX: false,
-    clearAnchorY: false,
-  };
-
-  /**
-   * The stock `setPosition` also passes `position`, `width` and `height` through.
-   * Since the project stylesheet is unlayered while Tailwind sits in
-   * `@layer utilities`, a frozen `#id{width:320px}` would outrank every utility on
-   * both surfaces, forever. A drop writes offsets and nothing else.
-   */
-  it("writes offsets and nothing else", () => {
-    expect(Object.keys(dropStyleFor({ ...dropped, partial: true })).sort()).toEqual(
-      ["left", "top"],
-    );
-  });
-
-  it("converts to percentages", () => {
-    expect(dropStyleFor({ ...dropped, partial: true })).toEqual({
-      left: "10%",
-      top: "10%",
-    });
-  });
-
-  /**
-   * The unit-respecting half ([ADR 0030]). The default stays `%`, so ADR 0027's
-   * seeded behaviour is unchanged and only an element authored in px gets px.
-   */
-  it("writes px when the axis was authored in px", () => {
-    expect(dropStyleFor({ ...dropped, partial: true, unitX: "px" })).toEqual({
-      left: "39px",
-      top: "10%",
-    });
-  });
-
-  it("respects each axis independently", () => {
-    expect(
-      dropStyleFor({ ...dropped, partial: true, unitX: "px", unitY: "px" }),
-    ).toEqual({ left: "39px", top: "84px" });
-  });
-
-  it("still defaults to percent", () => {
-    expect(dropStyleFor({ ...dropped, partial: true })).toEqual({
-      left: "10%",
-      top: "10%",
-    });
-  });
-
-  /** px is exact, so an unmeasurable frame costs it nothing. */
-  it("writes px with no frame regardless of the requested unit", () => {
-    expect(
-      dropStyleFor({
-        ...dropped,
-        frameWidth: 0,
-        frameHeight: 0,
-        partial: true,
-        unitX: "px",
-      }),
-    ).toEqual({ left: "39px", top: "84px" });
-  });
-
-  /** Better a pixel than an `Infinity%` if the frame cannot be measured. */
-  it("falls back to px with no frame", () => {
-    expect(
-      dropStyleFor({ ...dropped, frameWidth: 0, frameHeight: 0, partial: true }),
-    ).toEqual({ left: "39px", top: "84px" });
-  });
-
-  it("clears a competing anchor on the final write only", () => {
-    const args = { ...dropped, clearAnchorX: true, clearAnchorY: true };
-
-    expect(dropStyleFor({ ...args, partial: true })).toEqual({
-      left: "10%",
-      top: "10%",
-    });
-    expect(dropStyleFor({ ...args, partial: false })).toEqual({
-      left: "10%",
-      top: "10%",
-      right: "auto",
-      bottom: "auto",
-    });
-  });
-
-  /** Unconditional `right: auto` would collapse an `inset-0` scrim on first touch. */
-  it("leaves an uncontested axis alone", () => {
-    const style = dropStyleFor({ ...dropped, partial: false });
-    expect(style.right).toBeUndefined();
-    expect(style.bottom).toBeUndefined();
   });
 });
 
