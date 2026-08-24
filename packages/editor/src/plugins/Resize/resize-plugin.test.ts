@@ -146,3 +146,64 @@ describe("the resize listener", () => {
     expect(ask(editor, child)).toBe(false);
   });
 });
+
+/**
+ * The unit correction's wiring — and honestly, only its edges.
+ *
+ * ⚠️ **What this file can and cannot prove.** `resize-units.test.ts` covers the
+ * arithmetic exhaustively, including both measured upstream bugs. The listener
+ * around it is measurement plumbing: it reads the authored unit off the live
+ * cascade and takes its basis from the **canvas** document's own window — which is
+ * the entire point, since GrapesJS' bug is using the *top* window. Reading computed
+ * style needs a canvas, and a headless editor has none, so the listener bails early
+ * here and these tests exercise the **bail-outs**, not a correction.
+ *
+ * An earlier version of these two claimed more than that: both passed because the
+ * listener returned before reading any unit, which made "leaves a px-authored width
+ * alone" true for entirely the wrong reason. The correction on a real element is
+ * browser territory.
+ */
+describe("the unit correction's guards", () => {
+  const resize = (
+    editor: Editor,
+    component: Component,
+    style: Record<string, string>,
+    rect: { w: number; h: number },
+  ) => {
+    let calls = 0;
+    editor.trigger("component:resize:update", {
+      component,
+      style,
+      rect,
+      partial: false,
+      updateStyle: () => {
+        calls += 1;
+      },
+    } as never);
+    return calls;
+  };
+
+  it("does not override the write when it cannot measure a basis", () => {
+    const editor = boot();
+    const box = editor.getWrapper()!.append({ tagName: "div" })[0]!;
+    box.addStyle({ width: "10rem" });
+    // No canvas, so no element and no window: the default write must stand rather
+    // than being replaced by something computed from nothing.
+    expect(resize(editor, box, { width: "240px" }, { w: 240, h: 80 })).toBe(0);
+  });
+
+  it("ignores a payload missing any of the pieces it needs", () => {
+    const editor = boot();
+    const box = editor.getWrapper()!.append({ tagName: "div" })[0]!;
+    for (const payload of [
+      { component: box, style: { width: "1px" } },
+      { component: box, rect: { w: 1, h: 1 } },
+      { style: { width: "1px" }, rect: { w: 1, h: 1 } },
+      {},
+    ]) {
+      expect(() =>
+        editor.trigger("component:resize:update", payload as never),
+      ).not.toThrow();
+    }
+  });
+});

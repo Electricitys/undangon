@@ -6,7 +6,9 @@ import {
   designerModeIsOn,
   elementOf,
 } from "../FreePosition/free-position-gate";
+import { specifiedStyles } from "../../helper/specified-styles";
 import { RESIZE_POLICY, resizableFor, resizeVerdict } from "./resize-policy";
+import { correctResizeStyle } from "./resize-units";
 
 /**
  * Resize handles, decided per selection and stored nowhere.
@@ -91,6 +93,59 @@ export const GjsPluginResize: Plugin = (editor: Editor) => {
         }),
         declaredValue,
       );
+    },
+  );
+
+  /**
+   * Write the resize back in the unit it was authored in.
+   *
+   * `updateTarget` triggers this and then does `!styleUpdated && updateStyle()`, so
+   * calling `updateStyle(custom)` **replaces** GrapesJS' write rather than racing
+   * it. Two upstream conversions need replacing — `rem`/`em` rewritten to px, and
+   * `vh`/`vmin`/`vmax` divided by the *editor* window instead of the frame. See
+   * `resize-units.ts` and `RISKS.md {#resizer-units}`.
+   *
+   * The basis measurements come from the **canvas** document and its own window,
+   * never the top one — which is the whole bug being fixed, so taking them from
+   * anywhere else would reproduce it.
+   */
+  editor.on(
+    "component:resize:update",
+    (opts: {
+      component?: Component;
+      style?: Record<string, unknown>;
+      rect?: { w?: number; h?: number };
+      // GrapesJS types this `(styles?: StyleProps) => void`; the corrections are a
+      // plain declaration bag, which `StyleProps` accepts by value but not by its
+      // index signature.
+      updateStyle?: (style: never) => void;
+    }) => {
+      const { component, style, rect, updateStyle } = opts;
+      if (!component || !style || !rect || !updateStyle) return;
+
+      const el = elementOf(component);
+      const view = el?.ownerDocument?.defaultView;
+      if (!el || !view) return;
+
+      const corrections = correctResizeStyle({
+        style,
+        pixels: { width: rect.w ?? Number.NaN, height: rect.h ?? Number.NaN },
+        specified: specifiedStyles(editor, component),
+        basis: {
+          rootFontSize:
+            parseFloat(
+              view.getComputedStyle(el.ownerDocument.documentElement).fontSize,
+            ) || 16,
+          fontSize: parseFloat(view.getComputedStyle(el).fontSize) || 16,
+          viewportWidth: view.innerWidth,
+          viewportHeight: view.innerHeight,
+        },
+      });
+
+      // Nothing to improve: let the default write stand rather than duplicating it.
+      if (!Object.keys(corrections).length) return;
+
+      updateStyle({ ...style, ...corrections } as never);
     },
   );
 

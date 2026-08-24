@@ -5,7 +5,7 @@
 
 **Stage:** Working MVP · **Branch of record:** `overhaul` · **Last reconciled:** 2026-08-21
 
-**Tests, last run:** 400 API integration (29 specs, vitest) · 1411 editor unit (87 specs) ·
+**Tests, last run:** 400 API integration (29 specs, vitest) · 1436 editor unit (88 specs) ·
 110 Playwright journeys (`apps/web`). Re-run before trusting: `pnpm --filter api test:int` ·
 `pnpm --filter @repo/editor exec vitest run` · `pnpm --filter web test:e2e` (run the last one
 alone — it shares one Postgres with the integration suite).
@@ -58,7 +58,7 @@ shipped default ([ADR 0010](./decisions/0010-sample-content-is-the-default.md)).
 | Loading screen | A splash that covers the invitation until `window` load **and** `document.fonts.ready`, clamped by a minimum and a timeout. The overlay is markup and the reveal is a CSS animation, so a page whose script never runs still becomes readable; it carries `.srg-dialog` + `data-open`, so the animation cover gate holds entrances behind it and releases them as it lifts, with no change to that runtime ([ADR 0018](./decisions/0018-the-loading-screen-is-markup-and-the-reveal-is-css.md)). A per-block **Preview: pin overlay on canvas** trait pins it where it will actually be, so a scrim or a translucency can be designed against the page it covers; the stamp is DOM-only and never reaches the saved document ([ADR 0024](./decisions/0024-the-loading-screen-gets-a-canvas-overlay-preview.md)) |
 | Lottie animation block | An **Animation** block in the Blocks panel's *Basic* category, playing a curated Lottie. An admin uploads a `.lottie` or `.json` to the platform library; the API unpacks the archive, refuses anything not shaped like a Lottie, strips After Effects expressions and pins the stored mime type. Anyone can then place one and set loop, speed, direction, start trigger and fit. A still poster captured at upload ships in the markup and is what a guest sees if the player is blocked or slow; `prefers-reduced-motion` skips the 46 KB download entirely. The player is `lottie_light` (**no expression evaluator**), self-hosted, fetched once per page and only by pages that use one ([ADR 0019](./decisions/0019-lottie-is-a-curated-asset-and-a-light-player.md)) |
 | Editor specification | `EDITOR_SPEC` — enumerations interpolated from live registries, worked example tested twice |
-| Automated tests | 400 API integration (29 specs) · 1411 editor unit (87 specs) · 122 Playwright (22 specs) |
+| Automated tests | 400 API integration (29 specs) · 1436 editor unit (88 specs) · 122 Playwright (22 specs) |
 | Deployment | `ops/deploy.sh` — preflight → pull → backup → migrate → release → verify, against CI-built ghcr.io images pulled by immutable tag, behind a Cloudflare Tunnel that publishes **no port**. Rollback is a tag change. On-box builds are RAM-gated (the api build wants an 8 GB heap). Health probes on `web`, `api` and `db` gate startup, which matters because the API runs its whole seed in `onInit` ([ADR 0039](./decisions/0039-deploy-prebuilt-images-behind-a-tunnel-with-one-env-manifest.md), [`ops/deployment.md`](./ops/deployment.md)) |
 | Environment validation | One manifest (`packages/env/manifest.json`) read by three layers — deploy preflight, `next build` gate, container boot. Every failure names the variable, what it does and **which file to set it in**; secrets report `<set, hidden>`, never their value. Optional vars warn with the feature they disable. `turbo.json`'s `build.env` lists every `NEXT_PUBLIC_*` so a cached build cannot replay a stale inlined value |
 

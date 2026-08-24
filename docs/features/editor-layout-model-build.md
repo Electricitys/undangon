@@ -625,7 +625,7 @@ Five phases, each shippable and reversible on its own.
 |---|---|---|---|
 | **0** | ✅ **Done.** Measurements 1–3 answered; `gap` declared; the Flex sector made reachable | Measurements, not code | All three answers landed: Workstream C needs **no storage**, Workstream D got cheaper, and a live panel defect was found and fixed |
 | **1** | ✅ **Done.** Arrangements, the Design/CSS switcher, the resizable inspector, the A5 one-liner | Delivered the "minutes" win from properties that already existed | Found and fixed a hydration hole that made *any* persisted panel width silently ignored |
-| **2** | Workstream B — the resize policy, `Columns` folded into it | Small, and unit preservation is already upstream | Answers "which types resize" with reasons instead of a default |
+| **2** | ✅ **Done.** The policy, the `resize:init` listener, designer-mode gating, `Columns` left owning its own answer, and both inherited unit bugs corrected | Small, and unit preservation is already upstream | Answered "which types resize" with a reason per row — and found that per-instance application through the model was *impossible*, not merely untidy |
 | **3** | ✅ **Mostly done.** The pure module, the pad, the panel wiring, [ADR 0041](../decisions/0041-a-constraint-is-recovered-from-its-own-declarations.md). **Not** the drag integration (C3) | The genuinely new vocabulary | Storage decided by evidence: **none needed**. A stretch/scale unit collision caught in a browser that the unit tests had missed |
 | **4** | Workstream D — canvas feel | Gated on measurement 1 and the `tlb-move` fix | — |
 

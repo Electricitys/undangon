@@ -1324,10 +1324,17 @@ viewport (frame 390×844, editor window 1280×720):
   the unit to `px`. The number is not mislabelled, but a `rem`-authored size silently becomes
   px-authored after one resize — and this is a Tailwind codebase, where rem is the common unit.
 
-Only `Columns` rows and cells carry resize handles today, so the blast radius is small *now*. It
-grows the moment `resizable` is extended to more types. GrapesJS passes an `updateStyle(customStyle)`
-callback in its `component:resize` event props, which is the intended override point. Planned in
-[`features/editor-layout-model-build.md`](./features/editor-layout-model-build.md) §3.
+**Corrected** in `plugins/Resize/resize-units.ts`. `CommandResize`'s `updateTarget` triggers
+`component:resize:update` and then does `!styleUpdated && updateStyle()`, so a listener calling
+`updateStyle(custom)` **replaces** the write rather than racing it — and the event carries `rect`, the
+pixel dimensions, which is what makes even `vh` recoverable after GrapesJS has already miscomputed it.
+The listener recomputes against the **canvas** document's own window and root font size.
+
+Two limits remain, both deliberate. **`ch` is still left as px**: its basis is the advance width of a
+digit zero, which cannot be measured without laying out text, and a guess would be worse than the
+honest fallback. And the correction itself is covered by unit tests over pure arithmetic plus the
+listener's bail-outs — a resize gesture on a real element needs designer mode on a compositing canvas,
+which the one database-free editor route does not carry, so **that last hop is unverified**.
 
 ### Panel visibility is invisible to headless tests {#visibility-needs-e2e}
 

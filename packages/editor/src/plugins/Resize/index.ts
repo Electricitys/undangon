@@ -3,6 +3,7 @@ import type { Plugin } from "../../types/plugin";
 import { GjsPluginResize } from "./grapesjs-plugin";
 
 export * from "./resize-policy";
+export * from "./resize-units";
 export { GjsPluginResize };
 
 /**

@@ -306,6 +306,7 @@
         <li><span class="date">2026-08-24</span><b>Two arrangements over one set of properties</b><p>The Style panel gained a grouped <b>Design</b> mode beside the CSS sector list, built almost entirely from properties that already existed &mdash; and a resizable inspector whose remembered width had never applied.</p></li>
         <li><span class="date">2026-08-24</span><b>Resize handles, and a prop that could not have varied</b><p>Designer mode gained resize handles, answered on a GrapesJS event because the <code>resizable</code> prop turned out to be incapable of carrying a per-instance answer without leaking into every saved copy.</p></li>
         <li><span class="date">2026-08-24</span><b>Constraints that store nothing</b><p>Per-axis docking with five states, whose mode is recovered from its own CSS declarations &mdash; so the attribute and schema change the roadmap assumed it needed turned out to be unnecessary.</p></li>
+        <li><span class="date">2026-08-24</span><b>Two resizer units, corrected on the way out</b><p>GrapesJS rewrote <code>rem</code> to px and measured <code>vh</code> against the editor window instead of the canvas frame; both are now recomputed on the event that writes them.</p></li>
 </ul>
     </div>
     <p class="muted">Full milestone log with links: <code>docs/journey.md</code>.</p>

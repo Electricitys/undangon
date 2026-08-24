@@ -2518,3 +2518,30 @@ coalesce anything — it *suppresses* the entry, making the change un-undoable; 
 plugin was deleted before it existed: the logic is pure and the control is rendered by the panel, so
 there was nothing to initialise. `src/constraints/` is a domain module beside `layout/` and
 `animation/`; the pad sits under `StyleManager/controls/`.
+
+## 2026-08-24 · Two resizer units, corrected on the way out
+
+The resizer's two inherited unit faults are fixed. GrapesJS' `convertPxToUnit` has no `rem`/`em` case
+at all — they fall through to a branch that rewrites the unit to px, so a rem-authored size silently
+became px-authored after one resize, in a Tailwind codebase where rem is the common unit. And `vh`,
+`vmin` and `vmax` divide by bare `window.innerHeight`, the *editor* window, while `vw` correctly uses
+the frame's: a 100px resize wrote `13.889vh` instead of `11.848vh`, an error that moves with the
+editor window size rather than being a fixed factor.
+
+Both were correctable on the same event family that decides resizability in the first place.
+`updateTarget` triggers `component:resize:update` and then does `!styleUpdated && updateStyle()`, so a
+listener calling `updateStyle(custom)` **replaces** the write rather than racing it — and the payload
+carries `rect`, the pixel dimensions, which is what makes even `vh` recoverable after GrapesJS has
+already miscomputed it. The correction recomputes against the canvas document's own window and root
+font size, which is the entire point.
+
+`ch` is deliberately left as px: its basis is the advance width of a digit zero, unmeasurable without
+laying out text, and a guess would be worse than the honest fallback. `auto` is passed over untouched
+— `keepAutoWidth` preserving `auto` rather than freezing it is Figma's *Hug contents* arriving free
+from upstream, and converting it to a length is the one thing this must never do.
+
+**Two of the new tests had to be rewritten for claiming too much.** Both passed, and both passed for
+the wrong reason: a headless editor has no canvas element, so the listener bails before reading any
+unit — which made "leaves a px-authored width alone" true without exercising a single conversion. They
+now assert the bail-outs and say so, and the docblock states plainly that a correction on a real
+element is browser territory the database-free route cannot reach.

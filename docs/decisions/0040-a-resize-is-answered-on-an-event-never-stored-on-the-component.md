@@ -98,11 +98,12 @@ business. Two systems writing `left` in one gesture is how they come to disagree
   toggling it while something is selected re-selects nothing. The plugin re-selects the current
   component on `command:run`/`command:stop`, the same subscription `SelectionHandle` makes and for
   the same reason.
-- **`rem` still degrades to `px`.** `convertPxToUnit` has no `rem`/`em` case and its `default` branch
-  rewrites the unit, so a rem-authored size becomes px-authored after one resize
-  (`RISKS.md {#resizer-units}`). GrapesJS passes an `updateStyle` callback on
-  `component:resize:update` for exactly this override; it is **not** done here, because verifying it
-  needs a real drag in an environment that has designer mode, and the one editor route that runs
-  without a database does not carry the plugin.
-- **`vh` is still measured against the editor window.** Same register entry. Neither is made worse by
-  this decision; both are inherited.
+- **The two inherited unit bugs are corrected on the same event family.** `convertPxToUnit` rewrites
+  `rem`/`em` to px and divides `vh`/`vmin`/`vmax` by the *editor* window;
+  `plugins/Resize/resize-units.ts` recomputes both from the `rect` the event carries, against the
+  canvas document's own window and root font size, and calls `updateStyle` only when the result
+  differs. `ch` is deliberately left alone — its basis cannot be measured without laying out text.
+  `RISKS.md {#resizer-units}` records what remains.
+- **The correction's last hop is unverified.** The arithmetic and the listener's bail-outs have tests;
+  a resize gesture on a real element needs designer mode on a compositing canvas, and the one editor
+  route that runs without a database does not carry the plugin.
