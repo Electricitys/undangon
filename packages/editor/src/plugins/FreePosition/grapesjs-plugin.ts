@@ -7,6 +7,12 @@ import {
   dragConstraintStyleFor,
   readConstraint,
 } from "../../constraints/constraints";
+import {
+  nudgeAxis,
+  nudgeDelta,
+  nudgeStyleFor,
+  type NudgeDirection,
+} from "./nudge";
 import { specifiedStyles as readSpecifiedStyles } from "../../helper/specified-styles";
 import { LOADER_ATTR } from "../../loader/vocabulary";
 import {
@@ -623,6 +629,85 @@ export const GjsPluginFreePosition: Plugin = (editor: Editor) => {
       clearAll();
     },
   });
+
+  /**
+   * Arrow-key nudging — a 1px drag from the keyboard ([ADR 0045]).
+   *
+   * Registered here rather than in `General`, because the handler needs this
+   * closure's gates — the mode, the verdict, the anchor check — and because
+   * registering in the plugin auto-scopes the bindings to the editors that have
+   * designer mode at all.
+   *
+   * What the gate refuses, the keypress leaves alone: **no auto-free on a nudge.**
+   * A drag converting a static element is a visible gesture; a keypress doing it
+   * would be an invisible surprise, so only `verdict.ok` elements move. Text-entry
+   * gating comes free from the keymap gate ([ADR 0035]) — arrows inside a Style
+   * panel field keep stepping the field, never the canvas.
+   *
+   * Each press is one undo entry (`nudge.ts` says why coalescing was deferred).
+   * `prevent: true` so a nudge does not also scroll the canvas; the honest cost —
+   * arrows never scroll the canvas while a non-text element has focus in a
+   * designer editor — is recorded in `RISKS.md {#arrow-keys-claimed-in-designer-mode}`.
+   */
+  const nudge = (direction: NudgeDirection, big: boolean): void => {
+    if (!isOn()) return;
+    const target = editor.getSelected();
+    if (!target || editor.getSelectedAll().length > 1) return;
+    if (!verdictFor(target).ok) return;
+
+    const el = elementOf(target);
+    const win = el?.ownerDocument?.defaultView;
+    const frame = el?.offsetParent as HTMLElement | null;
+    if (!el || !win || !frame) return;
+
+    const inset = (prop: "left" | "top" | "right" | "bottom"): number => {
+      const value = parseFloat(win.getComputedStyle(el)[prop] ?? "");
+      return Number.isFinite(value) ? value : Number.NaN;
+    };
+
+    const axis = nudgeAxis(direction);
+    const specified = specifiedStyles(target);
+    const mode = readConstraint(axis, specified);
+    const frameRect = frame.getBoundingClientRect();
+
+    const style = nudgeStyleFor({
+      axis,
+      delta: nudgeDelta(direction, big),
+      mode,
+      origin:
+        axis === "x"
+          ? { start: inset("left"), end: inset("right") }
+          : { start: inset("top"), end: inset("bottom") },
+      frameSize: axis === "x" ? frameRect.width : frameRect.height,
+      unit: constraintUnitFor(axis, mode, specified),
+      clearAnchor: mode === "start" && competingAnchor(target, axis),
+    });
+
+    // A centred axis, or a far edge that could not be measured: nothing honest
+    // to write, and an empty `addStyle` would still mint an undo entry.
+    if (!Object.keys(style).length) return;
+
+    target.addStyle(style);
+    editor.trigger("component:styleUpdate", target, { style });
+  };
+
+  const NUDGE_DIRECTIONS: NudgeDirection[] = ["left", "right", "up", "down"];
+  for (const direction of NUDGE_DIRECTIONS) {
+    // ⚠️ `srg:` prefixed — `Keymaps.add` under a core id silently removes the
+    // core one at `onLoad`, the trap `General/grapesjs-plugin.tsx` documents.
+    editor.Keymaps.add(
+      `srg:nudge-${direction}`,
+      direction,
+      () => nudge(direction, false),
+      { prevent: true },
+    );
+    editor.Keymaps.add(
+      `srg:nudge-${direction}-big`,
+      `shift+${direction}`,
+      () => nudge(direction, true),
+      { prevent: true },
+    );
+  }
 
   /**
    * Designer mode is the **default** ([ADR 0045]).

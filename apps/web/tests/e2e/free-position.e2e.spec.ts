@@ -308,6 +308,87 @@ test.describe("Designer mode", () => {
   });
 
   /**
+   * Arrow-key nudging — a 1px drag from the keyboard ([ADR 0045]), written through
+   * the same constraint-preserving path as the pointer ([ADR 0042]). What only a
+   * browser can prove: the keymap gate routes arrows to the canvas when a canvas
+   * element has focus, and to a Style panel field when the field does.
+   */
+  test.describe("arrow-key nudge", () => {
+    test("moves a free element 1px, and 10px with shift", async ({ page }) => {
+      await openTemplate(page);
+      await canvas(page).locator("#e2e-px").click();
+
+      // Authored `left: 40px` by the fixture — the deltas are exact in px.
+      await page.keyboard.press("ArrowRight");
+      await expect
+        .poll(async () => rulesFor(page, "e2e-px"))
+        .toMatch(/left:\s*41px/);
+
+      await page.keyboard.press("Shift+ArrowRight");
+      await expect
+        .poll(async () => rulesFor(page, "e2e-px"))
+        .toMatch(/left:\s*51px/);
+
+      await page.keyboard.press("ArrowDown");
+      await expect
+        .poll(async () => rulesFor(page, "e2e-px"))
+        .toMatch(/top:\s*41px/);
+    });
+
+    /** The dock survives: the nudge moves `right`, and `left` never appears. */
+    test("a right-docked element keeps its dock across a nudge", async ({
+      page,
+    }) => {
+      await openTemplate(page);
+      await canvas(page).locator("#e2e-docked").click();
+
+      await page.keyboard.press("ArrowRight");
+
+      await expect
+        .poll(async () => rulesFor(page, "e2e-docked"))
+        .toMatch(/right:\s*39px/);
+      expect(await rulesFor(page, "e2e-docked")).not.toMatch(/left:\s*\d/);
+    });
+
+    /**
+     * ⚠️ The keymap gate's half of the contract ([ADR 0035]): focus in a text
+     * entry silences every canvas keymap, so arrows step the field's own value
+     * and the element does not move.
+     */
+    test("arrows inside a style field never nudge the canvas", async ({
+      page,
+    }) => {
+      await openTemplate(page);
+      await canvas(page).locator("#e2e-px").click();
+
+      const field = page
+        .locator(".gjs-custom-style-manager")
+        .getByLabel("Left", { exact: true });
+      await field.click();
+      await page.keyboard.press("ArrowUp");
+
+      // The field stepped…
+      await expect(field).toHaveValue("41px");
+      // …and the element's own `top` was never written.
+      expect(await rulesFor(page, "e2e-px")).not.toMatch(/top:\s*41px/);
+    });
+
+    test("a static element does not move from the keyboard", async ({
+      page,
+    }) => {
+      await openTemplate(page);
+      const before = await boxOf(page, "#e2e-heading");
+      await canvas(page).locator("#e2e-heading").click();
+
+      await page.keyboard.press("ArrowRight");
+      // Deliberate: no auto-free on a keypress — that is the drag's gesture.
+      const after = await boxOf(page, "#e2e-heading");
+      expect(after.left).toBe(before.left);
+      expect(after.position).toBe("static");
+    });
+  });
+
+  /**
    * ⚠️ The Figma entry ([ADR 0045]): no *Free position* action, no panel edit —
    * select and drag. Hook A converts the one `not-positioned` refusal on the way
    * (the same measured conversion the menu action runs) and the drag proceeds.

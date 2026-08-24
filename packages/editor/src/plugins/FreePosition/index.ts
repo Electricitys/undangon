@@ -14,6 +14,7 @@ export {
   DRAG_LABEL_ATTR,
 } from "./free-position-canvas-css";
 export * from "./free-position";
+export * from "./nudge";
 
 /**
  * Designer mode — free dragging for elements the designer has positioned.
