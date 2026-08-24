@@ -1,6 +1,9 @@
 import type { PropertySlider } from "grapesjs";
 import { Slider } from "@repo/ui/components/ui/slider";
 import { BaseFieldProps } from "@repo/editor/types/base-field";
+import { cn } from "@repo/ui/lib/utils";
+
+import { FIELD_H } from "../field-kind";
 
 /**
  * The slider — `opacity` is the only property that reaches it today.
@@ -43,17 +46,21 @@ export default function FieldSlider({
     .find((parsed) => Number.isFinite(parsed));
 
   return (
-    <Slider
-      value={[position ?? min ?? 0]}
-      min={min}
-      max={max}
-      step={step}
-      // A string, so the property's own parser sees what it expects rather than
-      // a number that `handleChange`'s empty check can never match.
-      onValueChange={(next) =>
-        prop.upValue(String(next[0]), { partial: true })
-      }
-      onValueCommit={(next) => prop.upValue(String(next[0]))}
-    />
+    // A bare `Slider` is a 16px thumb in a panel of 32px rows, which is what made
+    // the column read as broken rhythm rather than as a lighter control.
+    <div className={cn("flex w-full items-center", FIELD_H)}>
+      <Slider
+        value={[position ?? min ?? 0]}
+        min={min}
+        max={max}
+        step={step}
+        // A string, so the property's own parser sees what it expects rather than
+        // a number that `handleChange`'s empty check can never match.
+        onValueChange={(next) =>
+          prop.upValue(String(next[0]), { partial: true })
+        }
+        onValueCommit={(next) => prop.upValue(String(next[0]))}
+      />
+    </div>
   );
 }

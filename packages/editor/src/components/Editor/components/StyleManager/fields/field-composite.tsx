@@ -10,6 +10,7 @@ import { Button } from "@repo/ui/components/ui/button";
 import { SquareDashedBottomIcon, SquareIcon } from "lucide-react";
 import { useDisclosure } from "@repo/editor/hooks/use-disclosure";
 import { joinComposite } from "../value-input";
+import { FIELD_H } from "../field-kind";
 
 export default function FieldComposite({
   prop,
@@ -92,7 +93,7 @@ export default function FieldComposite({
     <>
       <div className="grid grid-cols-2 gap-2 mb-2">
         <Input
-          size={"sm" as any}
+          className={FIELD_H}
           readOnly={isOpen}
           value={isOpen ? "" : localValue}
           placeholder={isOpen ? "custom" : valueWithDef}

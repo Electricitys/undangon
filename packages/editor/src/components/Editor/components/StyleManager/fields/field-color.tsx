@@ -2,6 +2,8 @@ import type { Property } from "grapesjs";
 import { useState, useEffect } from "react";
 import { BaseFieldProps } from "@repo/editor/types/base-field";
 import { InputColor } from "@repo/ui/components/ui/seragam/input-color";
+
+import { FIELD_H } from "../field-kind";
 import { useDebouncedCallback } from "@repo/editor/hooks/use-debounced-callback";
 
 export default function FieldColor({
@@ -26,7 +28,7 @@ export default function FieldColor({
 
   return (
     <InputColor
-      className="h-8"
+      className={FIELD_H}
       placeholder={valueWithDef}
       value={internalValue} // Bind to the real-time local state
       onChange={(value) => handleChange(value as string)}

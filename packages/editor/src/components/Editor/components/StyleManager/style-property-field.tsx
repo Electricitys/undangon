@@ -30,6 +30,7 @@ import FieldComposite from "./fields/field-composite";
 import FieldStack from "./fields/field-stack";
 import FieldColor from "./fields/field-color";
 import FieldFontPicker from "./fields/field-font-picker";
+import { fieldKindFor } from "./field-kind";
 
 interface StylePropertyFieldProps extends HTMLProps<HTMLDivElement> {
   prop: Property;
@@ -142,6 +143,12 @@ export default function StylePropertyField({
     prop.clear(); // Wipes standard value
   };
 
+  /** One answer, read by the renderer below and by the label rule above it. */
+  const kind = fieldKindFor(
+    { name: propertyName, type },
+    { isDataBound: isDataBound && !!boundPath },
+  );
+
   const sharedProps = {
     prop,
     value: effectiveValue,
@@ -165,7 +172,7 @@ export default function StylePropertyField({
      * looking exactly as intended. `FieldDataBound` shows what it is bound to and
      * offers the one action that makes sense on it.
      */
-    if (isDataBound && boundPath) {
+    if (kind === "bound" && boundPath) {
       /**
        * A column binding's `path` is the bare column name, so on its own it reads
        * as `colour` with no clue which repeat it came from. Prefixed with the
@@ -182,16 +189,23 @@ export default function StylePropertyField({
       );
     }
 
-    switch (propertyName) {
+    /**
+     * ⚠️ Routed by `fieldKindFor`, not by a `switch` here.
+     *
+     * The compact arrangement drops the text label above a field whose control
+     * already carries a glyph, and "which fields those are" is exactly "which
+     * render through `FieldValue`". Deciding that in two places is how a field ends
+     * up with a glyph *and* a redundant label, or with neither. See `field-kind.ts`.
+     *
+     * `z-index` and `rotate` land on `value` through the fallback: `PropertyFactory`
+     * has no definition for either, so their type is `''`, and they are exactly the
+     * two a designer reaches for after free positioning.
+     */
+    switch (kind) {
       case "font-family":
         return (
           <FieldFontPicker {...sharedProps} prop={prop as PropertySelect} />
         );
-    }
-
-    switch (type) {
-      case "number":
-        return <FieldValue {...sharedProps} prop={prop} />;
       case "radio":
         return <FieldRadio {...sharedProps} prop={prop as PropertyRadio} />;
       case "select":
@@ -208,13 +222,6 @@ export default function StylePropertyField({
         );
       case "stack":
         return <FieldStack {...sharedProps} prop={prop as PropertyStack} />;
-      /**
-       * Everything GrapesJS has no definition for — `z-index` and `rotate` today,
-       * which are exactly the two a designer reaches for after free positioning.
-       * `PropertyFactory` falls back to `{ property: prop }`, so their type is
-       * `''`. With the value as free text there is nothing left for a separate
-       * plain-text branch to do differently.
-       */
       default:
         return <FieldValue {...sharedProps} prop={prop} />;
     }

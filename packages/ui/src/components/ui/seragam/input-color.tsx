@@ -29,6 +29,7 @@ type InputColorProps = ColorPickerProps & {
 export const InputColor: FC<InputColorProps> = ({
   onChange,
   value,
+  className,
   ...colorPickerProps
 }) => {
   const v = useMemo(() => {
@@ -38,7 +39,14 @@ export const InputColor: FC<InputColorProps> = ({
   return (
     <ColorPicker onChange={onChange} defaultValue={value} {...colorPickerProps}>
       <Popover>
-        <InputGroup>
+        {/*
+          ⚠️ `className` styles the **input group**, not `ColorPicker`'s root.
+          It used to ride along in the spread onto `ColorPicker`, whose root is a
+          `flex size-full flex-col` wrapper — so a caller passing `h-8` sized the
+          wrapper and the visible field stayed at the group's own `h-9`. The one
+          caller that passed a height was silently getting none of it.
+        */}
+        <InputGroup className={className}>
           <InputGroupInput
             onChange={(e) => onChange?.(e.target.value)}
             value={v}

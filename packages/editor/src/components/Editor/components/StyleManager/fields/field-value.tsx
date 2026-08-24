@@ -10,6 +10,7 @@ import {
 import { cn } from "@repo/ui/lib/utils";
 import type { BaseFieldProps } from "@repo/editor/types/base-field";
 
+import { FIELD_H } from "../field-kind";
 import { glyphFor } from "../property-glyphs";
 import {
   formatValue,
@@ -280,7 +281,7 @@ export default function FieldValue({
   };
 
   return (
-    <InputGroup>
+    <InputGroup className={FIELD_H}>
       <InputGroupAddon align="inline-start">
         <span
           role="presentation"
@@ -312,7 +313,7 @@ export default function FieldValue({
         onBlur={commit}
         onKeyDown={onKeyDown}
         onWheel={onWheel}
-        className="h-8"
+        className="h-full"
       />
     </InputGroup>
   );
