@@ -18,6 +18,7 @@
 // root, where `@repo/env` is not a declared dependency and so would not
 // resolve — and the package is ESM-only, so `createRequire` would not help.
 import { checkEnv, formatReport } from '../packages/env/src/index.mjs'
+import { stderrColor } from '../packages/env/src/tty.mjs'
 
 const arg = (name, fallback) => {
   const i = process.argv.indexOf(`--${name}`)
@@ -27,12 +28,13 @@ const arg = (name, fallback) => {
 const stage = arg('stage', 'infra')
 const nodeEnv = arg('node-env', process.env.NODE_ENV || 'production')
 
+const color = stderrColor()
 const { problems, warnings } = checkEnv({ stage, nodeEnv })
 
-if (warnings.length > 0) process.stderr.write(formatReport({ stage, warnings }))
+if (warnings.length > 0) process.stderr.write(formatReport({ stage, warnings, color }))
 
 if (problems.length > 0) {
-  process.stderr.write(formatReport({ stage, problems }))
+  process.stderr.write(formatReport({ stage, problems, color }))
   process.exit(1)
 }
 

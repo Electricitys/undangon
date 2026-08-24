@@ -1,5 +1,8 @@
 import { config as loadEnvFile } from 'dotenv'
 import { checkEnv, formatReport } from '@repo/env'
+// Separate entry point on purpose: it reads `process.stderr`, which only a raw
+// `node` process like this one may do. See packages/env/src/tty.mjs.
+import { stderrColor } from '@repo/env/tty'
 
 /**
  * Build gate for the variables Next inlines into the bundle.
@@ -33,14 +36,15 @@ for (const file of [`.env.${mode}.local`, '.env.local', `.env.${mode}`, '.env'])
   loadEnvFile({ path: file, quiet: true })
 }
 
+const color = stderrColor()
 const { problems, warnings } = checkEnv({ stage: 'build', nodeEnv: mode })
 
 if (warnings.length > 0) {
-  process.stderr.write(formatReport({ stage: 'build', warnings }))
+  process.stderr.write(formatReport({ stage: 'build', warnings, color }))
 }
 
 if (problems.length > 0) {
-  process.stderr.write(formatReport({ stage: 'build', problems }))
+  process.stderr.write(formatReport({ stage: 'build', problems, color }))
   process.stderr.write(
     'These are inlined into the bundle at build time. Set them as build args and rebuild —\n' +
       'setting them on the container later will not change the built output.\n\n',
