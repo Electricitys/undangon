@@ -117,8 +117,9 @@ empty.
   some mode — usually `start` — because the reader is total over ordinary CSS. Nothing to migrate.
 - **`specifiedStyles` moved out of `FreePosition`** into `helper/specified-styles.ts` once it had four
   callers: the drag's unit resolution, the competing-anchor check, this reader, and the pad.
-- **The drag does not yet route through `constraintStyleFor`.** A drag on a right-docked element still
-  writes `left`, converting it to a start pin. That is the remaining piece of this workstream, and it
-  needs the drag's own measurement path rather than the pad's.
+- **The drag now routes through this module too**, on its own measurement path rather than the pad's:
+  a drag moves a constraint's numbers and never its mode
+  ([ADR 0042](./0042-a-drag-moves-a-constraints-numbers-and-never-its-mode.md)). Until that landed, a
+  drag on a right-docked element wrote `left` and converted it to a start pin.
 - **Multi-axis intent is per axis, always.** There is no combined nine-way state, and no plan for
   one: the axes are independent in CSS and independent here.

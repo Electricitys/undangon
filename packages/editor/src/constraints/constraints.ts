@@ -1,4 +1,5 @@
 import {
+  dragUnitFor,
   parseLength,
   pxToPercent,
   type DragUnit,
@@ -159,7 +160,7 @@ export const readConstraint = (
  * is the size and the margin. Writing only what changed would leave the previous
  * mode's declaration behind: switch from `end` to `start` and a stale `right`
  * silently turns the box into a stretch, changing its width. That is the same
- * failure `dropStyleFor`'s `clearAnchorX`/`clearAnchorY` exist to prevent, and the
+ * failure the drag's old `clearAnchorX`/`clearAnchorY` reset existed to prevent, and the
  * reason `hasCompetingAnchor` documents its asymmetry — a false positive there
  * writes `right: auto` and quietly changes width.
  *
@@ -265,6 +266,140 @@ export const constraintStyleFor = (args: {
     style[props.size] = length(args.size);
   } else if (args.axis === "x" && sizeIsKnown) {
     style[props.size] = length(args.size);
+  }
+
+  return style;
+};
+
+/**
+ * The unit already on the edge this mode actually pins.
+ *
+ * The authored unit wins ([ADR 0030]) — but *which* declaration carries it depends
+ * on the mode. A right-docked element's unit lives on `right`, and reading `left`
+ * finds nothing there and falls back to `%`, quietly converting a px dock into a
+ * proportional one on the first write. `AXIS_PROPERTIES[axis].start | .end` are
+ * exactly `dragUnitFor`'s key union, so this needs no cast.
+ */
+export const constraintUnitFor = (
+  axis: Axis,
+  mode: ConstraintMode,
+  specified: Record<string, unknown>[],
+): DragUnit =>
+  dragUnitFor(
+    specified,
+    mode === "end" ? AXIS_PROPERTIES[axis].end : AXIS_PROPERTIES[axis].start,
+  );
+
+/**
+ * What a **drag** writes on one axis — the numbers, never the mode.
+ *
+ * Figma's rule, and the one this follows: dragging a constrained element moves it
+ * and recomputes the constraint's numbers while *keeping* the mode. So a
+ * right-docked element stays right-docked and a scaled one keeps both edges
+ * proportional, where before the canvas silently converted either into a start pin
+ * — the pad and the drag disagreeing about the same document ([ADR 0042]).
+ *
+ * The declarations are **selected out of `constraintStyleFor`** rather than
+ * reimplemented, which is what guarantees that stretch stays px and scale stays `%`
+ * on this path too. Selected *in*, not deleted out, so a property that function
+ * grows later cannot leak onto a drag.
+ *
+ * ## Edges only — never the size, never the margin
+ *
+ * The mode is not changing, so the structural declarations are already correct in
+ * the document and rewriting them is actively destructive:
+ *
+ * - **The size.** `constraintStyleFor` states `width` for a start or end pin on `x`.
+ *   An `#id` rule is unlayered while Tailwind utilities sit in `@layer utilities`
+ *   ([ADR 0022]), so a width frozen by a drag would outrank `w-xs`, `size-full` and
+ *   every `md:` override, at every viewport, permanently. That is the exact failure
+ *   this plugin's `onStart` override already exists to prevent.
+ * - **The margin.** `constraintStyleFor` writes `margin-inline: ""` unconditionally,
+ *   which is right when the designer has just *asked* for a new mode and wrong from
+ *   a gesture: it would delete an author's own `margin-inline` on every drag.
+ *
+ * ## The far edge moves by a delta, and is never re-derived
+ *
+ * `end = origin.end - (start - origin.start)`. Both origin values are *used* values
+ * read from computed style in one coordinate space, so the delta is exact. The
+ * obvious alternative — `frameSize - start - size` — inherits two recorded bugs:
+ * `RISKS.md {#percentage-basis-mismatch}`, because a used `left` is padding-box
+ * relative while `getBoundingClientRect()` is the border box, so a bordered frame
+ * lands the far edge wrong by the border width *as a jump on mouseup*; and
+ * `{#rotated-element-measurement}`, because a rotated element measures as its
+ * inflated bounding box. `frameSize` survives only as the basis for a `%`.
+ */
+export const dragConstraintStyleFor = (args: {
+  axis: Axis;
+  mode: ConstraintMode;
+  /** The dragger's new distance from the frame's start edge, in px. */
+  start: number;
+  /** The element's insets when the gesture began, in px — both *used* values. */
+  origin: { start: number; end: number };
+  /** Basis for a `%`, and only that. */
+  frameSize: number;
+  unit: DragUnit;
+  /** GrapesJS' mid-drag flag — gates the anchor reset, as the old drop writer did. */
+  partial: boolean;
+  /** A far-edge anchor from a **class**, which `readConstraint` cannot see. */
+  clearAnchor: boolean;
+}): Record<string, string> => {
+  const props = AXIS_PROPERTIES[args.axis];
+
+  /**
+   * ⚠️ **A centred axis is immovable, and that is the decision rather than an
+   * omission.** `margin-inline: auto` centres a box; it carries no offset to
+   * recompute, so there is no number a drag could move. Keeping the mode *and*
+   * moving the box would mean encoding the offset as an asymmetric pair of insets,
+   * which `readConstraint` would then read back as a stretch — a different
+   * constraint. Demoting to a start pin moves the box and destroys the intent
+   * silently.
+   *
+   * Decided by `hasCompetingAnchor`'s house rule: a false negative costs a nudge
+   * the designer sees and undoes, a false positive is the failure that does not
+   * announce itself. Recorded in `RISKS.md {#centred-axis-immovable}`, because an
+   * element that will not move under the cursor reads as broken until Workstream D
+   * can label why.
+   */
+  if (args.mode === "centre") return {};
+
+  const movesFarEdge = args.mode !== "start";
+
+  // Nothing honest to write: the far edge is a delta from a number we never read.
+  if (movesFarEdge && !Number.isFinite(args.origin.end)) return {};
+  if (!Number.isFinite(args.start) || !Number.isFinite(args.origin.start)) {
+    return {};
+  }
+
+  const whole = constraintStyleFor({
+    axis: args.axis,
+    mode: args.mode,
+    start: args.start,
+    end: args.origin.end - (args.start - args.origin.start),
+    frameSize: args.frameSize,
+    unit: args.unit,
+    // A drag never states a size, and `0` is what makes `constraintStyleFor` omit
+    // it. The key selection below makes that belt-and-braces rather than a trust.
+    size: 0,
+  });
+
+  const style: Record<string, string> = {};
+  if (args.mode !== "end") style[props.start] = whole[props.start]!;
+  if (movesFarEdge) style[props.end] = whole[props.end]!;
+
+  /**
+   * The one question `constraintStyleFor` cannot answer.
+   *
+   * `readConstraint` sees `#id` declarations; `hasCompetingAnchor` also sees
+   * **classes**. So an `inset-0` scrim reads as `start` here and genuinely does
+   * still need `right: auto` on the drop. This is not dead code left over from
+   * the drop writer this replaced — it is the class-shaped half of the same question, and it
+   * survives on the `start` path only, where no other declaration touches that edge.
+   *
+   * Final write only: mid-drag it would collapse the scrim under the cursor.
+   */
+  if (args.mode === "start" && !args.partial && args.clearAnchor) {
+    style[props.end] = "auto";
   }
 
   return style;

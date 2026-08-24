@@ -4,6 +4,8 @@ import {
   AXIS_PROPERTIES,
   CONSTRAINT_MODES,
   constraintStyleFor,
+  constraintUnitFor,
+  dragConstraintStyleFor,
   readConstraint,
   type Axis,
   type ConstraintMode,
@@ -110,7 +112,7 @@ describe("readConstraint", () => {
 describe("constraintStyleFor", () => {
   it("⚠️ always writes the counterpart edge, so no mode leaves a stale one", () => {
     // Switching end → start with a stale `right` silently becomes a stretch and
-    // changes the box's width. Same failure `dropStyleFor`'s anchor reset prevents.
+    // changes the box's width. Same failure the drag's anchor reset prevents.
     for (const mode of CONSTRAINT_MODES) {
       for (const axis of ["x", "y"] as Axis[]) {
         const props = AXIS_PROPERTIES[axis];
@@ -242,5 +244,231 @@ describe("a written constraint reads back as the mode that wrote it", () => {
       Object.entries(written).filter(([, value]) => value !== ""),
     );
     expect(readConstraint("x", [stored])).toBe("stretch");
+  });
+});
+
+describe("constraintUnitFor", () => {
+  /**
+   * The reason this exists rather than a bare `dragUnitFor(specified, "left")`:
+   * a right-docked element's authored unit lives on `right`, and there is no
+   * `left` to read.
+   */
+  it("reads the unit off the edge the mode actually pins", () => {
+    const docked = at({ right: "40px", left: "auto" });
+    expect(constraintUnitFor("x", "end", docked)).toBe("px");
+    expect(constraintUnitFor("y", "end", at({ bottom: "8px" }))).toBe("px");
+  });
+
+  it("reads the near edge for every other mode", () => {
+    expect(constraintUnitFor("x", "start", at({ left: "40px" }))).toBe("px");
+    expect(constraintUnitFor("x", "stretch", at({ left: "10%" }))).toBe("%");
+  });
+
+  it("defaults to percent when nothing is authored", () => {
+    expect(constraintUnitFor("x", "start", at({}))).toBe("%");
+  });
+});
+
+describe("what a drag writes", () => {
+  const dragged = {
+    origin: { start: 40, end: 60 },
+    frameSize: 400,
+    unit: "px" as const,
+    partial: true,
+    clearAnchor: false,
+  };
+
+  const drag = (
+    mode: ConstraintMode,
+    axis: Axis = "x",
+    over: Partial<Parameters<typeof dragConstraintStyleFor>[0]> = {},
+  ) =>
+    dragConstraintStyleFor({ axis, mode, start: 65, ...dragged, ...over });
+
+  it("moves a start pin's own edge and nothing else", () => {
+    expect(drag("start")).toEqual({ left: "65px" });
+    expect(drag("start", "y")).toEqual({ top: "65px" });
+  });
+
+  it("moves an end pin's far edge and leaves the near one alone", () => {
+    expect(drag("end")).toEqual({ right: "35px" });
+    expect(drag("end", "y")).toEqual({ bottom: "35px" });
+  });
+
+  /**
+   * The core derivation, isolated. Dragged 25px right from `left: 40`, so the far
+   * edge closes by exactly 25 — never re-derived from a size and a frame width,
+   * which would inherit `{#percentage-basis-mismatch}` and
+   * `{#rotated-element-measurement}`.
+   */
+  it("moves the far edge by exactly the distance dragged", () => {
+    expect(drag("end")).toEqual({ right: "35px" });
+    expect(drag("end", "x", { start: 20 })).toEqual({ right: "80px" });
+  });
+
+  it("moves both edges of a stretch and keeps its width", () => {
+    const style = drag("stretch");
+    expect(style).toEqual({ left: "65px", right: "35px" });
+    // 40 + 60 before, 65 + 35 after: the derived width is unchanged.
+    expect(parseFloat(style.left!) + parseFloat(style.right!)).toBe(100);
+  });
+
+  it("moves both edges of a scale as percentages", () => {
+    expect(drag("scale")).toEqual({ left: "16.25%", right: "8.75%" });
+  });
+
+  /**
+   * ⚠️ The collision that reached a browser, on the new path. The units *are* the
+   * meaning of these two modes, so neither may honour the requested one — a stretch
+   * written in `%` reads back as a scale.
+   */
+  it("keeps a stretch in px and a scale in percent whatever unit is asked for", () => {
+    expect(drag("stretch", "x", { unit: "%" })).toEqual({
+      left: "65px",
+      right: "35px",
+    });
+    expect(drag("scale", "x", { unit: "px" })).toEqual({
+      left: "16.25%",
+      right: "8.75%",
+    });
+  });
+
+  /**
+   * ⚠️ The whole reason this is not just `constraintStyleFor`. An `#id` rule is
+   * unlayered while Tailwind sits in `@layer utilities`, so a width frozen by a drag
+   * would outrank every utility at every viewport, permanently.
+   */
+  it("never writes a size, on any mode or axis", () => {
+    for (const axis of ["x", "y"] as Axis[]) {
+      for (const mode of CONSTRAINT_MODES) {
+        const style = drag(mode, axis, { partial: false, clearAnchor: true });
+        expect(style[AXIS_PROPERTIES[axis].size]).toBeUndefined();
+      }
+    }
+  });
+
+  /** Clearing it would delete an author's own margin on every drag. */
+  it("never writes the axis margin, on any mode or axis", () => {
+    for (const axis of ["x", "y"] as Axis[]) {
+      for (const mode of CONSTRAINT_MODES) {
+        const style = drag(mode, axis, { partial: false, clearAnchor: true });
+        expect(style[AXIS_PROPERTIES[axis].margin]).toBeUndefined();
+      }
+    }
+  });
+
+  /**
+   * ⚠️ `margin-inline: auto` carries no offset to recompute, so there is no number
+   * a drag could move. Immovable is the decision, not an omission —
+   * `RISKS.md {#centred-axis-immovable}`.
+   */
+  it("writes nothing for a centred axis", () => {
+    expect(drag("centre")).toEqual({});
+    expect(drag("centre", "y")).toEqual({});
+    expect(drag("centre", "x", { partial: false, clearAnchor: true })).toEqual({});
+  });
+
+  it("lets the other axis move while one is centred", () => {
+    expect({ ...drag("centre"), ...drag("start", "y") }).toEqual({ top: "65px" });
+  });
+
+  /** Ported from the drop writer: unconditional would collapse an `inset-0` scrim. */
+  it("clears a competing class anchor on the final write only", () => {
+    expect(drag("start", "x", { clearAnchor: true, partial: true })).toEqual({
+      left: "65px",
+    });
+    expect(drag("start", "x", { clearAnchor: true, partial: false })).toEqual({
+      left: "65px",
+      right: "auto",
+    });
+  });
+
+  /** The anchor reset must never overwrite an edge the mode itself is writing. */
+  it("never clears an anchor on a mode that writes the far edge itself", () => {
+    for (const mode of ["end", "stretch", "scale"] as ConstraintMode[]) {
+      const style = drag(mode, "x", { clearAnchor: true, partial: false });
+      expect(style.right).not.toBe("auto");
+    }
+  });
+
+  /** Ported: the default stays `%`, so ADR 0027's seeded behaviour is unchanged. */
+  it("honours the authored unit for a start or end pin", () => {
+    expect(drag("start", "x", { unit: "%" })).toEqual({ left: "16.25%" });
+    expect(drag("end", "x", { unit: "%" })).toEqual({ right: "8.75%" });
+  });
+
+  /** Ported: better a pixel than an `Infinity%` when the frame is unmeasurable. */
+  it("falls back to px when the frame cannot be measured", () => {
+    expect(drag("start", "x", { unit: "%", frameSize: 0 })).toEqual({
+      left: "65px",
+    });
+  });
+
+  /** Ported: no edge straddles a device pixel. */
+  it("rounds px", () => {
+    expect(drag("start", "x", { start: 64.6 })).toEqual({ left: "65px" });
+  });
+
+  it("writes nothing when the origin's far edge is unmeasurable", () => {
+    const blind = { origin: { start: 40, end: Number.NaN } };
+    expect(drag("end", "x", blind)).toEqual({});
+    expect(drag("stretch", "x", blind)).toEqual({});
+    expect(drag("scale", "x", blind)).toEqual({});
+    // A start pin never touches the far edge, so it is unaffected.
+    expect(drag("start", "x", blind)).toEqual({ left: "65px" });
+  });
+
+  it("writes nothing when the drag position itself is unmeasurable", () => {
+    expect(drag("start", "x", { start: Number.NaN })).toEqual({});
+  });
+
+  /**
+   * ⚠️ **This test is the feature.** Every mode, both axes, both authored units:
+   * seed a document with what the pad would write, apply what a drag writes over
+   * it, and assert the mode still reads back the same. A drag moves a constraint's
+   * numbers and never its mode ([ADR 0042]).
+   */
+  describe("preserves the mode it read", () => {
+    /** Empties delete a declaration, exactly as `addStyle` treats them. */
+    const stored = (style: Record<string, string>) =>
+      Object.fromEntries(
+        Object.entries(style).filter(([, value]) => value !== ""),
+      );
+
+    for (const axis of ["x", "y"] as Axis[]) {
+      for (const mode of CONSTRAINT_MODES) {
+        for (const unit of ["px", "%"] as const) {
+          it(`${axis} · ${mode} · authored in ${unit}`, () => {
+            const seeded = stored(style(mode, axis, { unit }));
+            expect(readConstraint(axis, [seeded])).toBe(mode);
+
+            const props = AXIS_PROPERTIES[axis];
+            const after = {
+              ...seeded,
+              ...stored(
+                dragConstraintStyleFor({
+                  axis,
+                  mode,
+                  start: 65,
+                  origin: { start: 40, end: 60 },
+                  frameSize: 400,
+                  unit: constraintUnitFor(axis, mode, [seeded]),
+                  partial: false,
+                  clearAnchor: false,
+                }),
+              ),
+            };
+
+            expect(readConstraint(axis, [after])).toBe(mode);
+            // And the box actually moved, except where the axis is locked.
+            if (mode !== "centre") {
+              expect(after[mode === "end" ? props.end : props.start]).not.toBe(
+                seeded[mode === "end" ? props.end : props.start],
+              );
+            }
+          });
+        }
+      }
+    }
   });
 });

@@ -16,11 +16,10 @@ import { cn } from "@repo/ui/lib/utils";
 import { Tabs, TabsList, TabsTrigger } from "@repo/ui/components/ui/tabs";
 
 import { specifiedStyles } from "../../../../../helper/specified-styles";
-import { dragUnitFor } from "../../../../../plugins/FreePosition/free-position";
 import {
-  AXIS_PROPERTIES,
   CONSTRAINT_MODES,
   constraintStyleFor,
+  constraintUnitFor,
   readConstraint,
   type Axis,
   type ConstraintMode,
@@ -182,13 +181,12 @@ export const ConstraintPad: FC<{ className?: string }> = ({ className }) => {
       const measured = measure(component, axis);
       if (!measured) return;
 
-      const specified = specifiedStyles(editor, component);
-      const props = AXIS_PROPERTIES[axis];
-      // The unit already on the axis wins, per axis — ADR 0030, whose `dragUnitFor`
-      // already accepts `right` and `bottom` as keys.
-      const unit = dragUnitFor(
-        specified,
-        mode === "end" ? props.end : props.start,
+      // The unit already on the edge this mode pins wins — ADR 0030. Shared with
+      // the drag, which has to answer the identical question.
+      const unit = constraintUnitFor(
+        axis,
+        mode,
+        specifiedStyles(editor, component),
       );
 
       const style = constraintStyleFor({ axis, mode, ...measured, unit });

@@ -2,6 +2,11 @@ import type { Component, Editor, Plugin } from "grapesjs";
 import { isCollection, isCollectionItem } from "../../blocks/collection-item";
 import { RESPONSIVE_DEVICE_ID } from "../../components/Editor/constants/devices";
 import { getDeviceMedias } from "../../helper/device-medias";
+import {
+  constraintUnitFor,
+  dragConstraintStyleFor,
+  readConstraint,
+} from "../../constraints/constraints";
 import { specifiedStyles as readSpecifiedStyles } from "../../helper/specified-styles";
 import { LOADER_ATTR } from "../../loader/vocabulary";
 import {
@@ -12,8 +17,6 @@ import {
 } from "./free-position-canvas-css";
 import {
   canFreePosition,
-  dragUnitFor,
-  dropStyleFor,
   elementStyleFor,
   frameStyleFor,
   freeDragVerdict,
@@ -334,19 +337,59 @@ export const GjsPluginFreePosition: Plugin = (editor: Editor) => {
       const frame = el.offsetParent as HTMLElement | null;
 
       /**
-       * The unit, resolved **once per gesture** rather than per move.
+       * One reader for an inset, shared with `getPosition` below.
        *
-       * Read off the promoted target's specified declarations, so a designer who
-       * set `left: 40px` keeps px and one who left the seeded `%` keeps `%`. Once
-       * per gesture because the answer cannot change mid-drag — and because the
-       * drag itself is about to overwrite the very declaration it is reading.
+       * Deliberately the same function on both sides: the origin the far edge is
+       * measured from must not disagree with the origin the dragger counts its
+       * delta from, because the whole far-edge derivation is `origin.end - (start -
+       * origin.start)` and rests on those two being the same number.
+       */
+      const insetOf = (prop: "left" | "top" | "right" | "bottom"): number => {
+        const value = parseFloat(win?.getComputedStyle(el)[prop] ?? "");
+        return Number.isFinite(value) ? value : Number.NaN;
+      };
+
+      /**
+       * The constraint and the unit, resolved **once per gesture** rather than per
+       * move.
+       *
+       * Once per gesture because neither answer can change mid-drag — and because
+       * the drag is about to overwrite the very declarations it is reading.
+       *
+       * A drag moves a constraint's *numbers* and never its mode ([ADR 0042]), so
+       * the mode read here is what every write in this gesture will preserve. The
+       * unit comes off the edge that mode actually pins: a right-docked element's
+       * authored unit lives on `right`, and reading `left` would find nothing and
+       * fall back to `%`, converting a px dock into a proportional one.
        *
        * An element positioned only by a Tailwind class has no declaration to read,
-       * so the first drag necessarily invents one and it stays `%`.
+       * so the first drag necessarily invents one: mode `start`, unit `%`.
        */
       const specified = specifiedStyles(target);
-      const unitX = dragUnitFor(specified, "left");
-      const unitY = dragUnitFor(specified, "top");
+      const modeX = readConstraint("x", specified);
+      const modeY = readConstraint("y", specified);
+      const unitX = constraintUnitFor("x", modeX, specified);
+      const unitY = constraintUnitFor("y", modeY, specified);
+
+      /** Used values, both edges, read before anything is written. */
+      const originX = { start: insetOf("left"), end: insetOf("right") };
+      const originY = { start: insetOf("top"), end: insetOf("bottom") };
+
+      /**
+       * Hoisted for the same reason as the unit, and because a stable basis is what
+       * keeps a `%` far edge from drifting frame to frame. An absolutely positioned
+       * child moving inside the frame cannot reflow it, so one read is enough.
+       */
+      const frameRect = frame?.getBoundingClientRect();
+      const frameWidth = frameRect?.width ?? 0;
+      const frameHeight = frameRect?.height ?? 0;
+
+      /**
+       * Only a `start` axis can reach these, and the answer cannot change: a
+       * mid-drag write on that path never touches the far edge.
+       */
+      const clearAnchorX = competingAnchor(target, "x");
+      const clearAnchorY = competingAnchor(target, "y");
 
       const dragger = (options.dragger ?? {}) as Record<string, unknown>;
       dragger.container = canvasBody();
@@ -359,9 +402,8 @@ export const GjsPluginFreePosition: Plugin = (editor: Editor) => {
         });
       };
       dragger.getPosition = () => {
-        const computed = win?.getComputedStyle(el);
-        const left = parseFloat(computed?.left ?? "");
-        const top = parseFloat(computed?.top ?? "");
+        const left = insetOf("left");
+        const top = insetOf("top");
         return {
           x: Number.isFinite(left) ? left : el.offsetLeft,
           y: Number.isFinite(top) ? top : el.offsetTop,
@@ -370,12 +412,22 @@ export const GjsPluginFreePosition: Plugin = (editor: Editor) => {
       options.dragger = dragger;
 
       /**
-       * The normalizer: percentages, and nothing but offsets.
+       * The normalizer: the constraint's numbers, and nothing but edges.
        *
        * `setPosition` hard-codes px and would otherwise pass `position`, `width` and
-       * `height` straight through — see override 1. Converting to a percentage of the
-       * frame is what makes a position survive a viewport change: the frame scales,
-       * and the element holds its place inside it.
+       * `height` straight through — see override 1. What replaces it is
+       * `dragConstraintStyleFor`, so the canvas writes the same declarations the
+       * constraint pad does instead of flattening every mode to a `left`/`top` pin
+       * ([ADR 0042]). Converting to a percentage of the frame is still what makes a
+       * position survive a viewport change, and is still decided by the authored
+       * unit — now read off the edge each mode actually pins.
+       *
+       * Mid-drag and final emit the **same** declarations, deliberately. The cheaper
+       * alternative — write `left` per frame and the whole constraint once on
+       * release — is not available: writing `left` on an element whose rule still
+       * says `right: 40px` leaves it over-constrained with `width: auto`, so the
+       * browser honours both edges and visibly *stretches* the box under the cursor
+       * for the whole gesture.
        *
        * `partial` is GrapesJS's own flag for a mid-drag write, and preserving it is
        * what keeps a whole drag to **one** undo entry: `avoidStore` suppresses
@@ -391,25 +443,41 @@ export const GjsPluginFreePosition: Plugin = (editor: Editor) => {
         styles: Record<string, unknown>;
         partial: boolean;
       }) => {
-        const rect = frame?.getBoundingClientRect();
         const left = parseFloat(String(styles.left ?? ""));
         const top = parseFloat(String(styles.top ?? ""));
         if (!Number.isFinite(left) || !Number.isFinite(top)) return;
 
-        component.addStyle(
-          dropStyleFor({
-            left,
-            top,
-            frameWidth: rect?.width ?? 0,
-            frameHeight: rect?.height ?? 0,
+        // Shallow-merged rather than combined: the two axes share no property name
+        // by construction — x is left/right/margin-inline, y is top/bottom/…block.
+        const style = {
+          ...dragConstraintStyleFor({
+            axis: "x",
+            mode: modeX,
+            start: left,
+            origin: originX,
+            frameSize: frameWidth,
+            unit: unitX,
             partial,
-            unitX,
-            unitY,
-            clearAnchorX: partial ? false : competingAnchor(component, "x"),
-            clearAnchorY: partial ? false : competingAnchor(component, "y"),
+            clearAnchor: clearAnchorX,
           }),
-          { avoidStore: partial },
-        );
+          ...dragConstraintStyleFor({
+            axis: "y",
+            mode: modeY,
+            start: top,
+            origin: originY,
+            frameSize: frameHeight,
+            unit: unitY,
+            partial,
+            clearAnchor: clearAnchorY,
+          }),
+        };
+
+        // A doubly-centred element has nothing to write on either axis. An empty
+        // `addStyle` on the terminal call would still mint an undo entry for a
+        // gesture that changed nothing.
+        if (!Object.keys(style).length) return;
+
+        component.addStyle(style, { avoidStore: partial });
       };
     },
   );

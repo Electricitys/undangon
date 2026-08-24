@@ -282,4 +282,201 @@ test.describe("Designer mode", () => {
     expect(rules).toMatch(/left:\s*[\d.]+px/);
     expect(rules).not.toMatch(/left:\s*[\d.]+%/);
   });
+
+  /**
+   * ⚠️ A drag moves a constraint's numbers and never its mode ([ADR 0042]).
+   *
+   * Before this, the pad and the canvas disagreed about the same document: the pad
+   * wrote a right-docked element correctly and the first drag flattened it to a
+   * `left` pin. Everything below is unreachable from `constraints.test.ts`, which
+   * cannot construct a view — most of all the load-bearing browser assumption that
+   * `getComputedStyle(el).right` reports a *used* px value on an `auto`-right box,
+   * which is what the whole far-edge derivation rests on.
+   *
+   * Each fixture arrives already positioned, so selecting it is the whole
+   * preparation — and the mode under test is the one in its saved rule, recovered
+   * by `readConstraint` rather than set up here.
+   */
+  test.describe("a drag preserves the constraint", () => {
+    /** Drag an already-free element by a delta, and settle. */
+    const dragBy = async (page: Page, id: string, dx: number, dy: number) => {
+      await canvas(page).locator(`#${id}`).click();
+      const box = (await canvas(page).locator(`#${id}`).boundingBox())!;
+      const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
+      await page.mouse.move(from.x + dx, from.y + dy, { steps: 10 });
+      await page.mouse.up();
+    };
+
+    test("a right-docked element stays right-docked, and its far edge moves", async ({
+      page,
+    }) => {
+      await openTemplate(page);
+      await designerToggle(page).click();
+
+      const before = await boxOf(page, "#e2e-docked");
+      const rightBefore = parseFloat(
+        (await rulesFor(page, "e2e-docked")).match(/right:\s*([\d.]+)px/)![1]!,
+      );
+
+      await dragBy(page, "e2e-docked", -60, 0);
+
+      const rules = await rulesFor(page, "e2e-docked");
+      const rightAfter = parseFloat(rules.match(/right:\s*([\d.]+)px/)![1]!);
+
+      // Still docked: the far edge is the declaration, and no near edge appeared.
+      expect(rules).toMatch(/right:\s*[\d.]+px/);
+      expect(rules).not.toMatch(/left:\s*[\d.]+px/);
+      expect(rules).not.toMatch(/left:\s*[\d.]+%/);
+
+      const after = await boxOf(page, "#e2e-docked");
+
+      /**
+       * ⚠️ **The load-bearing assertion**, and the reason it is written against the
+       * box rather than against the mouse delta: the pointer moves in *screen* px
+       * while `right` is an unzoomed frame value, and the canvas is zoomed to fit,
+       * so "dragged 60, expect 60" is only true at 100%. What is true at every zoom
+       * is the derivation itself — the gap to the far edge grows by exactly the
+       * distance the box travelled.
+       *
+       * Nothing in the unit layer can check this. It is the whole reason the origin
+       * is read from computed style: that `getComputedStyle(el).right` reports a
+       * real *used* px value on an `auto`-right box, not the string `"auto"`.
+       */
+      expect(after.left).toBeLessThan(before.left);
+      expect(rightAfter - rightBefore).toBeCloseTo(before.left - after.left, 0);
+
+      // And the same width freeze the whole feature guards against.
+      expect(after.width).toBe(before.width);
+    });
+
+    /**
+     * The mid-drag over-constraint, which is why mid-drag and final writes emit the
+     * *same* declarations rather than the cheaper "move `left` per frame, fix it up
+     * on release".
+     *
+     * ⚠️ Asserted on `#e2e-scaled` specifically, and the choice is load-bearing:
+     * that element has `width: auto` with both edges pinned, so writing one edge
+     * without the other genuinely leaves it over-constrained and the browser
+     * stretches it. `#e2e-docked` cannot show this — it carries an explicit
+     * `width: 120px`, so there is nothing to stretch and the assertion would pass
+     * against the *unfixed* plugin. Confirmed by reverting: on `#e2e-docked` this
+     * passed either way, which is a test that proves nothing.
+     *
+     * Read with the mouse still down; it is gone by mouseup.
+     */
+    test("does not resize while it is being dragged", async ({ page }) => {
+      await openTemplate(page);
+      await designerToggle(page).click();
+
+      const before = await boxOf(page, "#e2e-scaled");
+
+      await canvas(page).locator("#e2e-scaled").click();
+      const box = (await canvas(page).locator("#e2e-scaled").boundingBox())!;
+      const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
+      await page.mouse.move(from.x + 40, from.y, { steps: 8 });
+
+      /**
+       * Within a pixel, not bit-identical: both edges are written as percentages
+       * rounded to two decimals, so the derived width drifts by ~0.02px per drag.
+       * That is the rounding, and it is bounded. The failure this guards against is
+       * two orders of magnitude larger — the box visibly growing by the whole drag
+       * distance because only one of its two edges moved.
+       */
+      const during = await boxOf(page, "#e2e-scaled");
+      expect(parseFloat(during.width)).toBeCloseTo(parseFloat(before.width), 1);
+
+      await page.mouse.up();
+    });
+
+    /**
+     * ⚠️ The stretch/scale collision, in a real cascade. The units *are* what
+     * separates the two modes, so a scale that came back in px would read as a
+     * stretch — a different constraint, not a rounding.
+     */
+    test("a scaled element keeps both edges in percent", async ({ page }) => {
+      await openTemplate(page);
+      await designerToggle(page).click();
+
+      await dragBy(page, "e2e-scaled", 40, 0);
+
+      const rules = await rulesFor(page, "e2e-scaled");
+      expect(rules).toMatch(/left:\s*[\d.]+%/);
+      expect(rules).toMatch(/right:\s*[\d.]+%/);
+      expect(rules).not.toMatch(/left:\s*[\d.]+px/);
+      expect(rules).not.toMatch(/right:\s*[\d.]+px/);
+    });
+
+    /**
+     * ⚠️ A centred axis is immovable, and that is the decision rather than a bug —
+     * `margin-inline: auto` carries no offset a drag could move
+     * (`RISKS.md {#centred-axis-immovable}`). What must never happen is the old
+     * behaviour: silently converting the centring to a `left` pin.
+     */
+    test("a centred element does not lose its centring to a drag", async ({
+      page,
+    }) => {
+      await openTemplate(page);
+      await designerToggle(page).click();
+
+      const before = await boxOf(page, "#e2e-centred");
+
+      await dragBy(page, "e2e-centred", 70, 40);
+
+      const rules = await rulesFor(page, "e2e-centred");
+      expect(rules).toMatch(/margin-inline:\s*auto/);
+      expect(rules).toMatch(/left:\s*0/);
+      expect(rules).toMatch(/right:\s*0/);
+
+      const after = await boxOf(page, "#e2e-centred");
+      // Locked horizontally, free vertically — the axes are independent.
+      expect(after.left).toBe(before.left);
+      expect(after.top).toBeGreaterThan(before.top);
+    });
+
+    /**
+     * The designer-visible proof, and the one assertion that spans both writers:
+     * the pad reads the document back after the canvas has written to it. If the
+     * drag ever flattens a mode again, this is what says so in the designer's own
+     * terms.
+     */
+    test("the pad still shows the constraint after a drag", async ({ page }) => {
+      await openTemplate(page);
+      await designerToggle(page).click();
+
+      await canvas(page).locator("#e2e-docked").click();
+      const pinRight = page
+        .locator("[data-constraint-pad]")
+        .getByRole("tab", { name: "Pin right" });
+      await expect(pinRight).toHaveAttribute("data-state", "active");
+
+      await dragBy(page, "e2e-docked", -50, 0);
+
+      await canvas(page).locator("#e2e-docked").click();
+      await expect(pinRight).toHaveAttribute("data-state", "active");
+    });
+
+    /**
+     * `avoidStore: partial` is what collapses a whole gesture into one entry, and
+     * nothing tested it before this change touched the write it guards.
+     */
+    test("a whole drag is one undo entry", async ({ page }) => {
+      await openTemplate(page);
+      await designerToggle(page).click();
+
+      const before = await boxOf(page, "#e2e-docked");
+      await dragBy(page, "e2e-docked", -60, 0);
+      const after = await boxOf(page, "#e2e-docked");
+      expect(after.left).not.toBe(before.left);
+
+      await page.keyboard.press("ControlOrMeta+z");
+
+      await expect
+        .poll(async () => (await boxOf(page, "#e2e-docked")).left)
+        .toBeCloseTo(before.left, 0);
+    });
+  });
 });

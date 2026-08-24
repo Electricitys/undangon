@@ -445,11 +445,18 @@ features.
 of the *rotated* shape, which is larger than the element and whose corners are not
 its corners. Anything deriving geometry from it is wrong by that difference.
 
-Two places care today. The *Free position* action measures a child against its
+Three places care today. The *Free position* action measures a child against its
 parent to seed `left`/`top`/`width`, and the selection handle derives the rotation
 centre — the handle is fine, because a bounding box and the element share a centre,
 but the action is not. Rotating first and then freeing an element therefore places
-it slightly off.
+it slightly off. The **constraint pad**'s `measure()` reads the same way, so a
+constraint written from the pad on a rotated element inherits the same error.
+
+The **drag** does not, and deliberately: `dragConstraintStyleFor` moves the far edge
+by a delta between two computed insets and never reads a size, so it is immune
+([ADR 0042](./decisions/0042-a-drag-moves-a-constraints-numbers-and-never-its-mode.md)).
+That is the asymmetry to remember — the same element's constraint is right when
+dragged and slightly wrong when set from the pad.
 
 Not yet guarded, because the gesture order that triggers it is unusual (rotation is
 normally the last thing done to an element). The fix is `offsetLeft`/`offsetTop`/
@@ -535,6 +542,56 @@ Not fixed, because the basis is baked into every design already authored against
 would move existing invitations rather than correct them. The fix, if it is ever worth it, is to
 measure `clientWidth`/`clientHeight` minus padding rather than the bounding rect, and to accept a
 one-off shift on bordered frames.
+
+**Narrowed by [ADR 0042](./decisions/0042-a-drag-moves-a-constraints-numbers-and-never-its-mode.md).**
+A constrained drag recomputes the far edge as a delta between two computed insets rather than as
+`frameSize - start - size`, so the mismatch no longer reaches the *offset* — only the `%` conversion,
+which is exactly where it already was. This matters more than it sounds: had the far edge been
+derived from the frame, a bordered frame would have landed it wrong by the border width **as a jump
+on mouseup**, not as a quiet round-trip drift.
+
+### A centred axis cannot be dragged, and nothing on the canvas says so {#centred-axis-immovable}
+
+`margin-inline: auto` centres a box and carries no offset, so there is no number a drag could move.
+`dragConstraintStyleFor` therefore writes nothing on a centred axis
+([ADR 0042](./decisions/0042-a-drag-moves-a-constraints-numbers-and-never-its-mode.md) §5) — which is
+the right call, because the two alternatives are worse: demoting to a start pin destroys the intent
+silently, and encoding the offset as asymmetric insets reads back as a `stretch`.
+
+The cost is that a **doubly** centred element does not move at all under the cursor, and reads as
+broken. A singly centred one moves on its free axis only, which reads as stickiness. Neither is
+explained anywhere the designer can see it. The workaround is one click in the pad; the fix is a
+per-axis label on the drag, which needs Workstream D's canvas chrome
+([`features/editor-layout-model-build.md`](./features/editor-layout-model-build.md) §5).
+
+### A class-anchored element is not a constraint {#class-anchor-not-a-constraint}
+
+`readConstraint` reads `#id` declarations. `hasCompetingAnchor` also reads **classes**. So an element
+anchored by `right-4` or `inset-0` reads as a `start` pin, and the drag clears the anchor with
+`right: auto` on its final write rather than preserving a dock it cannot see.
+
+Deliberate — there is no way to recover an offset from a utility class without resolving the class to
+a value — and the anchor-clearing path is kept for exactly this case. But it means the canvas and the
+pad describe the same element differently: the pad shows *Pin left* for an `inset-0` scrim, and one
+drag makes that true. Only visible on elements positioned by Tailwind rather than by the panel, which
+in this codebase is most of the ones nobody has touched yet.
+
+### A constraint is read across every breakpoint, not the selected one {#constraint-reads-every-breakpoint}
+
+`specifiedStyles` returns one declaration bag **per device media**, and every reader over it takes the
+*last* non-empty value — the mobile-first cascade. That is right for the widest declared rule and
+wrong for the one being edited: an element pinned `right` at Tablet and `left` at base, edited while
+Phone is selected, reads as `end`, so the drag writes `right` into the **phone** rule and the box
+jumps to the other side.
+
+The flaw is inherited, not new — `dragUnitFor` and the constraint pad read the same array the same
+way. What changed with
+[ADR 0042](./decisions/0042-a-drag-moves-a-constraints-numbers-and-never-its-mode.md) is the blast
+radius: in `dragUnitFor` a wrong answer costs a wrong *unit*, and here it costs a wrong *property*.
+
+Not fixed in that change, because the fix is a `specifiedStyles` variant truncated at the selected
+media and it has four callers, each of which has to be re-argued. Anyone touching per-breakpoint
+geometry should do it there rather than patching one reader.
 
 ### A free drag on the fluid viewport would write the phone's position {#free-drag-fluid-viewport}
 

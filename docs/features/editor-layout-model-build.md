@@ -488,9 +488,36 @@ a scale. The unit tests had pinned `px`. Fixed semantically rather than patched:
 meaning of those two modes, so stretch always writes px and scale always `%`. The round-trip test now
 covers both units, which is what would have caught it.
 
-**Still open in this workstream:** the drag does not route through `constraintStyleFor`, so dragging
-a right-docked element still writes `left` and converts it to a start pin. That needs the drag's own
-measurement path rather than the pad's, and is the remaining C3.
+**C3 landed too, and the plan had its shape wrong in three places.** The drag now keeps the
+constraint ([ADR 0042](../decisions/0042-a-drag-moves-a-constraints-numbers-and-never-its-mode.md)).
+
+- **A drag writes edges only** — never the size, never the margin. `constraintStyleFor` states
+  `width` for a start or end pin on `x` and clears the axis margin unconditionally, both right when a
+  designer *picks* a mode and both destructive from a gesture: the width would freeze into an
+  unlayered `#id` rule that outranks every Tailwind utility permanently, and the margin clear would
+  delete an author's own on every drag. `dragConstraintStyleFor` delegates and then selects keys
+  **in**, so a property that function grows later cannot leak onto a drag.
+- **The far edge is a delta, not a derivation.** The plan said capture `size` once and compute
+  `end = frameSize - start - size`. That inherits `RISKS.md {#percentage-basis-mismatch}` and
+  `{#rotated-element-measurement}` — and because a drag *writes* it, the first would surface as a jump
+  on mouseup rather than a quiet drift. `origin.end - (start - origin.start)` over two computed
+  insets reads no size at all.
+- **The mid-drag/final split the plan assumed is not available.** Writing only `left` mid-drag on an
+  element whose rule still says `right: 40px` leaves it over-constrained with `width: auto`, so the
+  browser honours both edges and visibly *stretches* the box under the cursor for the whole gesture.
+  Mid-drag and final therefore emit the same declarations.
+
+**And a centred axis is immovable**, decided rather than overlooked: `margin-inline: auto` carries no
+offset to move, demoting to a pin destroys intent silently, and encoding the offset as asymmetric
+insets reads back as a stretch. `RISKS.md {#centred-axis-immovable}` records that it reads as broken
+until Workstream D can label it.
+
+⚠️ **One new e2e test claimed too much and was retargeted.** "Does not resize while it is being
+dragged" was written against `#e2e-docked` and passed against the *unfixed* plugin — that element
+carries an explicit `width: 120px`, so there is nothing to stretch. It now asserts on `#e2e-scaled`,
+which is `width: auto` with both edges pinned, and was confirmed to fail with the fix reverted. Five
+of the six new assertions do; the sixth covers `avoidStore` undo coalescing, which this change did not
+break, and says so.
 
 ## §5 Workstream D — canvas feel
 
@@ -505,6 +532,16 @@ comparison was asking for is shipped; what is missing is only the *drawing*.
 `posFirst`, `posSecond`, `size`, `sizeRaw`. The `skipGuidesRender` flag guards only GrapesJS's own
 rendering, not the trigger — so `{ guidesInfo: true, skipGuidesRender: true }` hands us every number
 with **zero GrapesJS DOM**.
+
+⚠️ **Corrected while planning C3: `guidesInfo` is already on.** Core's `tlb-move` passes
+`guidesInfo: 1` itself (`grapes.mjs:51477`, 0.23.2), and `Droppable.handleDragEnter` does too. So
+`dmode:active` fires on every designer drag today **and GrapesJS' own distance labels are already
+rendering** — the `.gjs-guide-info` elements it creates unconditionally in `getGuidesContainer`,
+styled by the CDN stylesheet the provider loads. The work is therefore mostly *suppressing* them, not
+enabling anything: pass `skipGuidesRender: true` alongside the existing `options.dragger` mutation in
+`FreePosition`'s hook B, which is the same mutated-options object and keeps the block-drop path
+untouched. Snapping is as described — `Dragger`'s constructor defaults `snapGuides {x:5,y:5}` and
+`snapOffset: 5`, so the `?? 0` fallback inside `isPointIn` is unreachable.
 
 So guide lines and distance labels become **one `renderToCanvas` overlay subscribing to two events**,
 following §6's contract. No `debug` flag, no patching, no DOM leak. Do not use GrapesJS's
@@ -611,6 +648,10 @@ Each item with the failure it prevents. The first three are the ones most likely
   px it computes to, because computed style resolves both. A new `style-panel-modes.e2e.spec.ts`
   follows `layers-panel.e2e.spec.ts`'s discipline of polling for a **settled** geometry, since a
   panel animating open from `w-0` yields meaningless intermediate reads.
+- ⚠️ **e2e fixture trap, the second one.** `projectWithBoxedHeading` is shared by four specs, and
+  `layers-hotkeys` asserts the layer tree has exactly four rows and indexes into it by position.
+  Adding elements to it unconditionally fails all seven of that spec's tests. New shapes go in behind
+  an opt-in flag, applied to the one seed that needs them — not to the shared builder.
 - ⚠️ **e2e fixture trap.** Seeded rules must be written `selectors: [{ name, type: 2 }]`, **not**
   `selectorsAdd: "#id"` — `Css.getIdRule` resolves through the SelectorManager, and a
   `selectorsAdd`-shaped rule is invisible to it. Already documented in `global-setup.ts`.
@@ -626,7 +667,7 @@ Five phases, each shippable and reversible on its own.
 | **0** | ✅ **Done.** Measurements 1–3 answered; `gap` declared; the Flex sector made reachable | Measurements, not code | All three answers landed: Workstream C needs **no storage**, Workstream D got cheaper, and a live panel defect was found and fixed |
 | **1** | ✅ **Done.** Arrangements, the Design/CSS switcher, the resizable inspector, the A5 one-liner | Delivered the "minutes" win from properties that already existed | Found and fixed a hydration hole that made *any* persisted panel width silently ignored |
 | **2** | ✅ **Done.** The policy, the `resize:init` listener, designer-mode gating, `Columns` left owning its own answer, and both inherited unit bugs corrected | Small, and unit preservation is already upstream | Answered "which types resize" with a reason per row — and found that per-instance application through the model was *impossible*, not merely untidy |
-| **3** | ✅ **Mostly done.** The pure module, the pad, the panel wiring, [ADR 0041](../decisions/0041-a-constraint-is-recovered-from-its-own-declarations.md). **Not** the drag integration (C3) | The genuinely new vocabulary | Storage decided by evidence: **none needed**. A stretch/scale unit collision caught in a browser that the unit tests had missed |
+| **3** | ✅ **Done.** The pure module, the pad, the panel wiring, and the drag integration — [ADR 0041](../decisions/0041-a-constraint-is-recovered-from-its-own-declarations.md) and [ADR 0042](../decisions/0042-a-drag-moves-a-constraints-numbers-and-never-its-mode.md) | The genuinely new vocabulary | Storage decided by evidence: **none needed**. A stretch/scale unit collision caught in a browser that the unit tests had missed — and the second writer that had been quietly undoing the first is gone |
 | **4** | Workstream D — canvas feel | Gated on measurement 1 and the `tlb-move` fix | — |
 
 Phase 1 is worth doing even if 2–4 never happen: it is the largest usability gain per unit of risk in

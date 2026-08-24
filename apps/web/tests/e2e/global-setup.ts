@@ -901,7 +901,16 @@ const projectWithLoader = () =>
  * node may carry a `position` of its own — a `relative` here would mean the test
  * passed because the fixture had already done the interesting half.
  */
-const projectWithBoxedHeading = () => ({
+/**
+ * ⚠️ `constrained` is **opt-in**, and adding its elements unconditionally is a
+ * regression waiting to happen: `layers-hotkeys.e2e.spec.ts` asserts the layer tree
+ * has exactly four rows and indexes into it by position. Three more elements in the
+ * shared project broke all seven of its tests. The constrained shapes are therefore
+ * seeded onto the **template** only, which is the one `free-position.e2e.spec.ts`
+ * drives; the invitation built from the same builder stays the four-row tree the
+ * Layers specs describe.
+ */
+const projectWithBoxedHeading = ({ constrained = false } = {}) => ({
   ...projectWith([
     {
       tagName: "div",
@@ -919,6 +928,28 @@ const projectWithBoxedHeading = () => ({
           attributes: { id: "e2e-px" },
           components: [{ type: "textnode", content: "Authored in px" }],
         },
+        ...(constrained
+          ? [
+              {
+                tagName: "h2",
+                type: "text",
+                attributes: { id: "e2e-docked" },
+                components: [{ type: "textnode", content: "Docked right" }],
+              },
+              {
+                tagName: "h2",
+                type: "text",
+                attributes: { id: "e2e-scaled" },
+                components: [{ type: "textnode", content: "Scaled" }],
+              },
+              {
+                tagName: "h2",
+                type: "text",
+                attributes: { id: "e2e-centred" },
+                components: [{ type: "textnode", content: "Centred" }],
+              },
+            ]
+          : []),
       ],
     },
   ]),
@@ -948,6 +979,51 @@ const projectWithBoxedHeading = () => ({
       selectors: [{ name: "e2e-px", type: 2 }],
       style: { position: "absolute", left: "40px", top: "40px" },
     },
+    /**
+     * The three constrained shapes, one per mode a drag has to *preserve*
+     * ([ADR 0042]). Each is exactly what `constraintStyleFor` writes, so
+     * `readConstraint` recovers the mode from the fixture itself rather than from
+     * anything the test sets up — which is the claim under test.
+     *
+     * `left: auto` on the docked one is not decoration: without it the element is
+     * over-constrained and the browser keeps both edges, so it would read as a
+     * stretch and the test would pass for the wrong reason.
+     */
+    ...(constrained
+      ? [
+    {
+      selectors: [{ name: "e2e-docked", type: 2 }],
+      style: {
+        position: "absolute",
+        right: "40px",
+        left: "auto",
+        top: "80px",
+        width: "120px",
+      },
+    },
+    {
+      selectors: [{ name: "e2e-scaled", type: 2 }],
+      style: {
+        position: "absolute",
+        left: "10%",
+        right: "60%",
+        top: "140px",
+        width: "auto",
+      },
+    },
+    {
+      selectors: [{ name: "e2e-centred", type: 2 }],
+      style: {
+        position: "absolute",
+        left: "0",
+        right: "0",
+        "margin-inline": "auto",
+        top: "200px",
+        width: "80px",
+      },
+    },
+        ]
+      : []),
   ],
 });
 
@@ -1167,7 +1243,7 @@ async function globalSetup() {
   const designerTemplate = await seedTemplate(
     designer.ctx,
     `E2E Designer ${stamp()}`,
-    projectWithBoxedHeading(),
+    projectWithBoxedHeading({ constrained: true }),
   );
   const designerInvitation = await seedInvitation(
     designer.ctx,

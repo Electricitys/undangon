@@ -2545,3 +2545,53 @@ the wrong reason: a headless editor has no canvas element, so the listener bails
 unit — which made "leaves a px-authored width alone" true without exercising a single conversion. They
 now assert the bail-outs and say so, and the docblock states plainly that a correction on a real
 element is browser territory the database-free route cannot reach.
+
+## 2026-08-24 · The canvas stops undoing what the panel wrote
+
+Constraints shipped a week's worth of care into a pure module, a pad and five states per axis — and
+then the first drag threw it away. `dropStyleFor` emits `left` and `top`, so a right-docked element
+came back as a start pin, a stretch as a start pin, a centring as a start pin. Two writers of the same
+four declarations, disagreeing about the same document, on the surface a designer uses most.
+
+The fix reads the mode once per gesture and writes only what that mode is made of. What took the
+thinking was working out what *not* to write. `constraintStyleFor` states `width` for a start or end
+pin and clears the axis margin unconditionally — both correct when a designer picks a mode, both
+destructive from a gesture. The width would freeze into an unlayered `#id` rule that outranks every
+Tailwind utility at every viewport permanently, which is the exact failure this plugin's `onStart`
+override already exists to prevent; the margin clear would delete an author's own on every drag. So
+`dragConstraintStyleFor` delegates and then selects keys **in**, never out, so a property that
+function grows later cannot leak onto a drag.
+
+The far edge moves by a delta between two computed insets rather than `frameSize - start - size`. The
+derivation was the plan's, and it would have inherited two recorded measurement bugs — and because a
+drag *writes* the result, a bordered frame would have shown the padding/border-box mismatch as a jump
+on mouseup rather than a quiet round-trip drift. Reading no size at all is what makes it immune, to
+rotation as well.
+
+**The cheap mid-drag write turns out to be unavailable, and the reason is the whole design.** Writing
+only `left` per frame on an element whose rule still says `right: 40px` leaves it over-constrained
+with `width: auto`: the browser honours both edges and visibly *stretches* the box under the cursor
+for the entire gesture. Mid-drag and final therefore emit the same declarations.
+
+A centred axis is immovable, which is the decision rather than an oversight — `margin-inline: auto`
+carries no offset to move, demoting to a pin destroys the intent silently, and encoding the offset as
+asymmetric insets reads back as a stretch. `hasCompetingAnchor`'s house rule settles it: a false
+negative costs a nudge the designer sees, a false positive is the failure that does not announce
+itself. It will still read as broken, so it is written down.
+
+**And one new test claimed too much, again.** "Does not resize while it is being dragged" was written
+against the docked fixture and passed against the *unfixed* plugin: that element carries an explicit
+`width: 120px`, so there was nothing to stretch. Retargeted at the scaled one — `width: auto`, both
+edges pinned — it fails with the fix reverted, as do four of the other five. The sixth covers undo
+coalescing, which this did not touch, and now says so.
+
+**And the new fixtures broke a spec three doors down.** `projectWithBoxedHeading` is shared by four
+e2e specs, and `layers-hotkeys` asserts the layer tree has exactly four rows and indexes into it by
+position — so three more elements in the shared project failed all seven of its tests. The fix is not
+to update its count, which would only re-arm the trap for whoever adds the next fixture element: the
+builder now takes `constrained`, opt-in, and only the **template** takes it. The invitation the Layers
+specs drive is built from the same builder and keeps its four-row tree.
+
+Two claims in the Workstream D plan were checked against the GrapesJS source while here, and one was
+wrong: core's `tlb-move` passes `guidesInfo: 1` itself, so its distance labels are already rendering
+on every designer drag. That phase is mostly *suppression*, not enablement.
