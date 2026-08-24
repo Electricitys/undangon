@@ -132,7 +132,7 @@ test.describe("The Layers panel", () => {
   test.describe("the resizable edge", () => {
     /** Re-reads the handle every time: it moves with the edge it drags. */
     const drag = async (page: Page, dx: number) => {
-      const handle = page.getByRole("separator", { name: "Resize the panel" });
+      const handle = page.getByRole("separator", { name: "Resize the left panel" });
       const box = (await handle.boundingBox())!;
       const y = box.y + Math.min(200, box.height / 2);
       await page.mouse.move(box.x + box.width / 2, y);
@@ -167,7 +167,7 @@ test.describe("The Layers panel", () => {
       const before = await panelWidth(page);
       expect(before).toBe(300);
 
-      const handle = page.getByRole("separator", { name: "Resize the panel" });
+      const handle = page.getByRole("separator", { name: "Resize the left panel" });
       await handle.focus();
       await page.keyboard.press("ArrowLeft");
       await expect.poll(() => panelWidth(page)).toBe(before - 16);

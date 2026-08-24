@@ -1,5 +1,6 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { fixtures } from "./fixtures";
+import { styleGroup, styleGroupBody } from "./style-panel";
 
 /**
  * The dresscode palette on a published page.
@@ -189,7 +190,8 @@ test.describe("Binding background-color to a repeat column", () => {
     await expect(swatches.first()).toBeAttached({ timeout: 60_000 });
 
     await swatches.first().click();
-    await page.getByRole("button", { name: /Decorations/ }).first().click();
+    // ⚠️ **Fill**, not Decorations — see `styleGroup`.
+    await styleGroup(page, "Fill").click();
     return swatches;
   };
 
@@ -206,8 +208,12 @@ test.describe("Binding background-color to a repeat column", () => {
     // first keystroke would write a plain string over the resolver.
     await expect(page.getByTitle("Bound to colour")).toBeVisible();
     // And the field says which repeat, since a bare column name does not.
+    //
+    // ⚠️ Asked for **inside the Fill group**, not as the panel's first input. Design
+    // mode puts Position first, so `.first()` finds its `Left` box and reads empty —
+    // see `style-panel.ts`.
     await expect(
-      page.locator(".gjs-custom-style-manager input").first(),
+      styleGroupBody(page, "Fill").locator("input").first(),
     ).toHaveValue("Dresscode · colour");
   });
 
@@ -280,7 +286,8 @@ test.describe("Binding a text colour to the same column", () => {
     await expect(names.first()).toBeAttached({ timeout: 60_000 });
 
     await names.first().click();
-    await page.getByRole("button", { name: /Typography/ }).first().click();
+    // ⚠️ **Text**, not Typography — `color` lives there. See `styleGroup`.
+    await styleGroup(page, "Text").click();
 
     await expect(page.locator('[role="menu"]')).toHaveCount(0);
     await page.getByTitle("Bind to a data source").first().click();

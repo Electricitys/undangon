@@ -2595,3 +2595,32 @@ specs drive is built from the same builder and keeps its four-row tree.
 Two claims in the Workstream D plan were checked against the GrapesJS source while here, and one was
 wrong: core's `tlb-move` passes `guidesInfo: 1` itself, so its distance labels are already rendering
 on every designer drag. That phase is mostly *suppression*, not enablement.
+
+## 2026-08-24 · Eleven red tests, and none of them was the test's fault
+
+The e2e suite had eleven failures nobody had triaged. All eleven were fallout from Phase 1, and each
+cluster was a different way for a change to break something at a distance.
+
+**Three were a real accessibility bug.** `SidebarResizer` hard-coded
+`aria-label="Resize the panel"` while there was one panel to resize; Phase 1 gave the inspector a
+resizable edge with the same component, and there were suddenly two separators with one name. A
+screen-reader user heard it twice with no way to tell which, and `getByRole("separator", { name })`
+matched both. `label` is now a **required** prop — only the caller knows which panel it is. The shape
+generalises and is recorded in `RISKS.md {#duplicate-aria-label}`: a component that names *itself* is
+correct right up until it has a second instance, and the a11y regression is silent while the test
+failure reads like a selector problem.
+
+**Eight were the Style panel's default arrangement.** Design mode became the default, so *Typography*
+and *Decorations* stopped existing outside the CSS tab — and `font-picker` and `dresscode`, neither of
+which is about the panel, both navigate through it to reach a field. Two further traps surfaced while
+fixing them, and both had the same signature: **green in isolation, red in the run.**
+
+`sectorMark` appends "Set on this breakpoint" to a group header once anything in it is set, so an
+exact name match on `Text` passes against a clean fixture and fails the moment a test picks a font —
+including for every test after it, since the picker's own save persists into the shared invitation.
+And `.gjs-custom-style-manager input` `.first()` used to find a bound `background-color`; Design mode
+puts Position first, so it now finds the `Left` box and reads empty.
+
+Both are the same mistake in different clothes — reaching into the panel by position or by an exact
+string it never promised to keep. The locators moved to `tests/e2e/style-panel.ts` with the three
+traps written on them, so the next arrangement change is one edit rather than a hunt.

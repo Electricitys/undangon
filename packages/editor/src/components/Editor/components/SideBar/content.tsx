@@ -68,6 +68,7 @@ export default function EditorSidebarContent({
           width={width}
           onWidth={setStoredWidth}
           onDraggingChange={setResizing}
+          label="Resize the left panel"
         />
       )}
     </div>

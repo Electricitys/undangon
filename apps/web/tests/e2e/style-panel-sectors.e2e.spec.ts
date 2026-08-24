@@ -201,7 +201,7 @@ test.describe("The Style panel's arrangements", () => {
     await expect(inspector(page)).toHaveCSS("width", "280px");
 
     const separator = inspector(page).getByRole("separator", {
-      name: "Resize the panel",
+      name: "Resize the inspector",
     });
     await separator.focus();
     // ArrowLeft moves the *divider* left, which widens a right-hand panel.
@@ -216,7 +216,7 @@ test.describe("The Style panel's arrangements", () => {
     await openWithHeadingSelected(page);
 
     const separator = inspector(page).getByRole("separator", {
-      name: "Resize the panel",
+      name: "Resize the inspector",
     });
     await separator.focus();
 

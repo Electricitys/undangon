@@ -3,7 +3,7 @@ import { cn } from "@repo/ui/lib/utils";
 import { LEFT_PANEL, clampWidth, type PanelWidthSpec } from "./panel-width";
 
 /**
- * The drag handle on the left panel's edge.
+ * The drag handle on a side panel's edge — the left rail's, and the inspector's.
  *
  * Modelled on `Canvas/canvas-resizer.tsx` rather than written fresh — the pointer
  * capture, the `preventDefault`, the clamp and the handle's affordance are all its
@@ -37,12 +37,24 @@ export const SidebarResizer: FC<{
   spec?: PanelWidthSpec;
   /** Which edge the handle sits on. `left` = a panel on the left of the window. */
   side?: "left" | "right";
+  /**
+   * What this handle is called, and it is **required for a reason**.
+   *
+   * There are two of these in the editor now — the left panel's and the
+   * inspector's — and while the label was hard-coded they shared one accessible
+   * name. A screen-reader user heard "Resize the panel" twice with no way to tell
+   * which, and `getByRole("separator", { name })` matched both, which is how three
+   * e2e tests found it. Naming the panel is the caller's job because only the
+   * caller knows which panel it is.
+   */
+  label: string;
 }> = ({
   width,
   onWidth,
   onDraggingChange,
   spec = LEFT_PANEL,
   side = "left",
+  label,
 }) => {
   const [dragging, setDragging] = useState(false);
   const start = useRef({ x: 0, width });
@@ -97,7 +109,7 @@ export const SidebarResizer: FC<{
     <div
       role="separator"
       aria-orientation="vertical"
-      aria-label="Resize the panel"
+      aria-label={label}
       aria-valuenow={width}
       aria-valuemin={spec.min}
       aria-valuemax={spec.max}

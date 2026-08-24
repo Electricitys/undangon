@@ -272,9 +272,13 @@ session, no record and no database.
 - **Guide lines** are drawn only under `opts.debug`, and `renderGuide` is debug scaffolding, not an
   affordance: hard-coded `green`/`red`, a nested label div, `width: 100%`, appended to
   `guidesContainer`. Unusable as shipped.
-- **Distance labels** need `opts.guidesInfo`, which this repo does **not** set. ⚠️ This corrects the
-  earlier claim (inherited from `ROADMAP.md`) that GrapesJS "shows the distance labels" — today it
-  shows none.
+- **Distance labels** need `opts.guidesInfo`. ⚠️ **Re-measured 2026-08-24, and this bullet used to be
+  wrong in the other direction.** It said the repo does not set it, so no labels show. The repo does
+  not — but **core does**: `tlb-move` passes `guidesInfo: 1` itself (`grapes.mjs:51477`, 0.23.2), as
+  does `Droppable.handleDragEnter`. So `dmode:active` already fires on every designer drag, and
+  GrapesJS' own `.gjs-guide-info` labels — created unconditionally in `getGuidesContainer` and styled
+  by the CDN stylesheet `provider.tsx` loads — **are rendering today**. Workstream D is therefore
+  mostly *suppression* (`skipGuidesRender: true`) plus our own drawing, not enablement.
 - **The clean path, which changes Workstream D's cost.** `dmode:move` fires every frame carrying
   `{ guidesTarget, guidesStatic, guidesMatched }`, unconditionally. And `renderGuideInfo` triggers
   **`dmode:active` per matched guide** with full geometry (`posFirst`, `posSecond`, `size`,

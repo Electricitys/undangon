@@ -88,6 +88,7 @@ export default function BlockDetailsSidebar({
         onWidth={setStoredWidth}
         spec={RIGHT_PANEL}
         side="right"
+        label="Resize the inspector"
       />
       {/*
         Radix gives the scroll viewport an inner wrapper with `display: table`,

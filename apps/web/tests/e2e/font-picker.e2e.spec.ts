@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { DESIGNER_STATE, fixtures } from "./fixtures";
+import { styleGroup } from "./style-panel";
 
 /**
  * Grouping, the pinned "used in this template" section, and the keyboard.
@@ -53,7 +54,8 @@ test.describe("The font picker", () => {
       timeout: 60_000,
     });
     await canvas(page).locator("#e2e-heading").click();
-    await page.getByRole("button", { name: /Typography/ }).click();
+    // ⚠️ **Text**, not Typography — see `styleGroup`.
+    await styleGroup(page, "Text").click();
   };
 
   const openPicker = async (page: Page) => {

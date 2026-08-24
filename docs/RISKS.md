@@ -550,6 +550,19 @@ which is exactly where it already was. This matters more than it sounds: had the
 derived from the frame, a bordered frame would have landed it wrong by the border width **as a jump
 on mouseup**, not as a quiet round-trip drift.
 
+### A second instance of a control inherits the first one's accessible name {#duplicate-aria-label}
+
+`SidebarResizer` hard-coded `aria-label="Resize the panel"` while there was one panel to resize. Phase
+1 gave the inspector a resizable edge with the same component, and there were suddenly two separators
+with one name: a screen-reader user heard "Resize the panel" twice with no way to tell which, and
+`getByRole("separator", { name })` matched both, which failed three Layers tests with a strict-mode
+violation. Fixed by making `label` a **required** prop — only the caller knows which panel it is.
+
+The general shape is worth remembering, because nothing catches it: a component that names *itself*
+is correct until the day it has a second instance, and the a11y regression is silent while the test
+failure looks like a selector problem. When generalising a single-use control, the name moves to the
+caller in the same change.
+
 ### A centred axis cannot be dragged, and nothing on the canvas says so {#centred-axis-immovable}
 
 `margin-inline: auto` centres a box and carries no offset, so there is no number a drag could move.
