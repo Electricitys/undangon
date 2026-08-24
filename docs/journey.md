@@ -2659,3 +2659,59 @@ matched `hideGuidesInfo()` leaves them hidden regardless. Asserted at one instan
 flip. It now samples every frame of a drag across the alignment, and fails with the suppression
 reverted. The pattern across all three is identical: **a single reading of a system that alternates
 proves nothing.**
+
+## 2026-08-24 · The panel was saying everything twice
+
+Design mode now reads like Figma's properties panel, and the change that did the work was not
+spacing. Every value field already drew a glyph in its leading addon — `L`, `T`, `W`, `H`, from
+`property-glyphs.ts` — and a text label sat above it reading "Left", "Top", "Width", "Height". Half
+the panel's height was the second copy. Position was 373px and is 205px; Size was 213px and is 125px.
+
+**Which fields may lose their label is not a new judgement**, and treating it as one is how it would
+have gone wrong: it is exactly "does this render through `FieldValue`", because that is the only
+field with a glyph. Asked in two places those answers drift, and the failure is quiet — a field with
+a glyph *and* a label, or with neither. So the routing moved into a pure `fieldKindFor` and both the
+renderer and the label rule read it.
+
+**The rows did not agree on a height**, which is the part no amount of margin tuning fixes: 36px for
+a value field, 32px for a select, 36px for a colour, **16px** for a slider, a 54px floor for a
+stack. Two of those were defects whose intent had been written down and never took effect —
+`InputColor` spread `className` onto `ColorPicker`'s wrapper, so `field-color`'s `h-8` sized a
+wrapper and the field stayed 36px; and `field-composite` passed `size="sm"` to a bare `<input>`,
+where it became an HTML attribute. The value field's own `h-8` was on the input while the group root
+was hard-coded `h-9`.
+
+**And nothing in this panel had an accessible name.** No `<label>`, no `htmlFor`, no `aria-label`
+anywhere — so removing the visible label cost assistive tech nothing, and it is where that got
+fixed rather than where it got lost. The glyph stays `role="presentation"`, because "L" is not a
+name.
+
+Groups no longer collapse. A designer opens this panel dozens of times a day and the state they want
+is almost always "show me the fields", so every session began by expanding the same ones again — and
+an always-open group needs no animation, no remembered state, and no first-mount `defaultValue`,
+which is the exact thing the accordion had got wrong badly enough to need its own regression test.
+That test is gone with the bug; what replaced it is the property it was really protecting.
+
+The set-here signal moved into type colour: a section header is solid when something in it is set
+here, dimmed when set on another breakpoint, muted when set nowhere. That is why Figma's *Stroke*
+and *Effects* recede while *Position* and *Fill* stay present — the panel says where the work is
+before a word of it is read.
+
+**The DOM-order trap took a third victim, in a spec already carrying a warning about it.** With every
+group open, `dresscode`'s `.first()` bind button started finding Text's `color` rather than Fill's
+`background-color`, and the failure surfaced as unpainted swatches — pointing nowhere near the cause.
+
+**And a fourth test passed in isolation and failed in the suite** — the same signature as the other
+three, from a new cause. Rewriting a spec's setup, I waited on a Design section header before
+clicking through to CSS mode. But the chosen mode lives in `localStorage`, so a run arriving already
+in CSS renders accordion sectors and that header never appears. The wait was coupled to state it did
+not control. It now waits on the mode switcher, which exists in both arrangements and is the thing
+it was about to click anyway.
+
+Four instances this session, and the through-line is sharper than "flaky test": **a single reading
+of something that varies proves nothing**, whether it varies by frame, by fixture, by DOM order, or
+by remembered state.
+
+The honest cost: all nine groups open is ~2470px against 888px with seven collapsed. Figma stays
+short by showing only the sections a selection needs, which this does not do. If the scroll becomes
+the complaint, contextual groups are the answer, not collapse.

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { DESIGNER_STATE, fixtures } from "./fixtures";
-import { styleGroup } from "./style-panel";
+import { styleGroupBody } from "./style-panel";
 
 /**
  * Grouping, the pinned "used in this template" section, and the keyboard.
@@ -54,8 +54,10 @@ test.describe("The font picker", () => {
       timeout: 60_000,
     });
     await canvas(page).locator("#e2e-heading").click();
-    // ⚠️ **Text**, not Typography — see `styleGroup`.
-    await styleGroup(page, "Text").click();
+    // ⚠️ Nothing to click: Design groups are flat sections and every field is on
+    // screen from the first paint. Waiting for the section is the whole
+    // preparation. `font-family` lives in **Text** — see `style-panel.ts`.
+    await expect(styleGroupBody(page, "text")).toBeVisible();
   };
 
   const openPicker = async (page: Page) => {

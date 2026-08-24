@@ -60,7 +60,23 @@ export default function FieldValue({
   inheritedValue = "",
   defValue,
   onRaw,
-}: BaseFieldProps<Property>) {
+  marked = false,
+  trailing,
+}: BaseFieldProps<Property> & {
+  /**
+   * The value is set on this breakpoint, so the glyph brightens.
+   *
+   * In the compact arrangement there is no label left to carry that signal — it
+   * used to be `font-semibold italic` on the label text. The glyph is where the eye
+   * already is, and a colour step is quieter than an italic.
+   */
+  marked?: boolean;
+  /**
+   * What rides in the trailing addon — the breakpoint indicator and the bind
+   * button, when the row has no label row to hold them.
+   */
+  trailing?: React.ReactNode;
+}) {
 
   /**
    * The text being typed, or `null` when the field is showing the stored value.
@@ -296,7 +312,12 @@ export default function FieldValue({
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
           className={cn(
-            "flex size-4 select-none items-center justify-center text-[10px] font-medium tabular-nums text-muted-foreground touch-none",
+            "flex size-4 select-none items-center justify-center text-[10px] font-medium tabular-nums touch-none",
+            // `colors`, not `all`: the glyph is inside a field whose width tracks
+            // the panel's, and transitioning that would lag the resize handle.
+            // 150ms `ease` because a colour settling is not an entrance.
+            "transition-colors duration-150 ease-in-out",
+            marked ? "text-foreground" : "text-muted-foreground",
             scrubbable ? "cursor-ew-resize hover:text-foreground" : "cursor-default",
           )}
         >
@@ -314,7 +335,20 @@ export default function FieldValue({
         onKeyDown={onKeyDown}
         onWheel={onWheel}
         className="h-full"
+        /**
+         * ⚠️ The field's accessible name, and the glyph is **not** it.
+         *
+         * The glyph stays `role="presentation"`: it is a two-character visual mark,
+         * and "L" is not a name. Nothing in this panel had an accessible name before
+         * — no `<label>`, no `htmlFor`, no `aria-label` anywhere — so the compact
+         * arrangement is where that gets fixed rather than where it gets lost.
+         */
+        aria-label={prop.getLabel()}
       />
+
+      {trailing && (
+        <InputGroupAddon align="inline-end">{trailing}</InputGroupAddon>
+      )}
     </InputGroup>
   );
 }

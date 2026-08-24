@@ -1128,6 +1128,27 @@ Three consequences that keep catching people:
 
 Full detail: [`ops/deployment.md`](./ops/deployment.md#the-one-that-bites).
 
+### `@repo/env` is compiled for the Edge runtime, so `process.env` is all it may touch {#env-package-edge-safe}
+
+`apps/web/instrumentation.ts` imports `@repo/env`, and because `apps/web/proxy.ts` exists (Next 16's
+renamed middleware, always Edge), Next compiles instrumentation for the **Edge runtime as well as
+Node**. Everything reachable from the package's main entry — `src/index.mjs` → `src/check.mjs` →
+`src/report.mjs` — is therefore traced into the Edge bundle, where any `process` property other than
+`process.env` is a **build** error, not a runtime one.
+
+Two guards that look sufficient and are not:
+
+- `instrumentation.ts`'s `if (process.env.NEXT_RUNTIME !== 'nodejs') return` is a *runtime* check.
+  The module graph behind the import is traced and compiled regardless.
+- Optional chaining (`process.stderr?.isTTY`) does not help either. Turbopack flags the member
+  expression itself, so guarding the access changes nothing.
+
+`formatReport` used to sniff `process.stderr.isTTY` for colour and broke `turbo dev` on exactly this.
+TTY detection now lives in `packages/env/src/tty.mjs` behind its own `@repo/env/tty` entry point,
+which only the raw `node` CLIs (`ops/preflight.mjs`, `apps/web/scripts/check-env.mjs`) import, and
+`formatReport` takes `color` as a parameter that defaults to off. Keep it that way: a Node-only API
+added anywhere under `src/index.mjs` breaks the web build, not just its own caller.
+
 ### A streamed `pg_dump` can store a snapshot of a failed dump {#backup-stream-trap}
 
 `pg_dump | restic backup --stdin` is the obvious way to write a database backup and it is wrong.

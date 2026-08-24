@@ -9,11 +9,16 @@
       "types": "./index.d.ts",
       "default": "./src/index.mjs"
     },
+    "./tty": {
+      "types": "./tty.d.ts",
+      "default": "./src/tty.mjs"
+    },
     "./manifest": "./manifest.json"
   },
   "files": [
     "src",
     "manifest.json",
-    "index.d.ts"
+    "index.d.ts",
+    "tty.d.ts"
   ]
 }

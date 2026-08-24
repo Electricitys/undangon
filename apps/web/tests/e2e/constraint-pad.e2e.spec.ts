@@ -88,8 +88,10 @@ test.describe("The constraint pad", () => {
     const heading = canvas(page).locator("h1").first();
     await expect(heading).toBeAttached({ timeout: 60_000 });
     await heading.click();
+    // Design groups are flat sections now — there is no accordion trigger to wait
+    // for, and the panel is rendered as soon as a header is.
     await expect(
-      page.locator('.gjs-custom-style-manager [data-slot="accordion-trigger"]').first(),
+      page.locator(".gjs-custom-style-manager [data-style-header]").first(),
     ).toBeVisible();
   };
 

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fixtures } from "./fixtures";
-import { styleGroup, styleGroupBody } from "./style-panel";
+import { styleGroupBody } from "./style-panel";
 
 /**
  * The dresscode palette on a published page.
@@ -190,8 +190,9 @@ test.describe("Binding background-color to a repeat column", () => {
     await expect(swatches.first()).toBeAttached({ timeout: 60_000 });
 
     await swatches.first().click();
-    // ⚠️ **Fill**, not Decorations — see `styleGroup`.
-    await styleGroup(page, "Fill").click();
+    // ⚠️ Nothing to click: Design groups are flat sections. `background-color` is
+    // in **Fill** — see `style-panel.ts`.
+    await expect(styleGroupBody(page, "fill")).toBeVisible();
     return swatches;
   };
 
@@ -213,7 +214,7 @@ test.describe("Binding background-color to a repeat column", () => {
     // mode puts Position first, so `.first()` finds its `Left` box and reads empty —
     // see `style-panel.ts`.
     await expect(
-      styleGroupBody(page, "Fill").locator("input").first(),
+      styleGroupBody(page, "fill").locator("input").first(),
     ).toHaveValue("Dresscode · colour");
   });
 
@@ -239,7 +240,17 @@ test.describe("Binding background-color to a repeat column", () => {
     // Radix keeps dismissing for a beat after the item is chosen, and a click that
     // lands in that window opens nothing at all — measured: no menu, no error.
     await expect(page.locator('[role="menu"]')).toHaveCount(0);
-    await page.getByTitle("Bind to a data source").first().click();
+    /*
+      ⚠️ Scoped to **Fill**, not `.first()` in the page. Every Design group is open
+      now, so the panel shows a bind button for every colour field it has — Text's
+      `color` comes first in the DOM, and `.first()` quietly rebound *that* while
+      the swatches stayed transparent and the failure pointed at the swatches.
+      Third time this exact trap has bitten: never reach into the panel by order.
+    */
+    await styleGroupBody(page, "fill")
+      .getByTitle("Bind to a data source")
+      .first()
+      .click();
 
     // The tier only exists because the selection sits inside a repeat — the menu is
     // built from its **ancestors**, which is why the hook listens to
@@ -286,8 +297,8 @@ test.describe("Binding a text colour to the same column", () => {
     await expect(names.first()).toBeAttached({ timeout: 60_000 });
 
     await names.first().click();
-    // ⚠️ **Text**, not Typography — `color` lives there. See `styleGroup`.
-    await styleGroup(page, "Text").click();
+    // ⚠️ Nothing to click; `color` is in **Text** — see `style-panel.ts`.
+    await expect(styleGroupBody(page, "text")).toBeVisible();
 
     await expect(page.locator('[role="menu"]')).toHaveCount(0);
     await page.getByTitle("Bind to a data source").first().click();

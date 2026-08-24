@@ -49,14 +49,12 @@ export type PropertySource<P extends NamedProperty> = {
 export type ArrangementControl = "constraint-pad" | "size-mode";
 
 export type ArrangementGroup = {
-  /** Stable across renames — it keys the accordion, so a rename must not collapse it. */
+  /** Stable across renames — it is the section's `data-style-group` handle. */
   id: string;
   label: string;
   /** CSS property names, in display order. */
   properties: readonly string[];
   control?: ArrangementControl;
-  /** Open on first paint. Position and Size, because they are what a drag changes. */
-  defaultOpen?: boolean;
   /**
    * Per-property width classes, keyed by property name, merged over the default
    * that `prop.isFull()` picks. Only worth setting where a control genuinely needs
@@ -91,7 +89,6 @@ export const DESIGN_GROUPS: readonly ArrangementGroup[] = [
   {
     id: "position",
     label: "Position",
-    defaultOpen: true,
     // The pad writes the same four offsets the fields below it do, in whole-axis
     // sets. It renders nothing unless the element is positioned.
     control: "constraint-pad",
@@ -101,7 +98,6 @@ export const DESIGN_GROUPS: readonly ArrangementGroup[] = [
   {
     id: "size",
     label: "Size",
-    defaultOpen: true,
     properties: ["width", "height", "max-width", "min-height"],
   },
   {

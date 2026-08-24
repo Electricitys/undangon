@@ -64,29 +64,11 @@ const sectorMark = (properties: Property[]) => {
  * `StylePropertyField`. What differs between the modes is only *which properties
  * are grouped together*, which is exactly what `arrangements.ts` declares.
  */
-/**
- * Which design groups start open.
- *
- * ⚠️ Derived from the **static** group list, never from the resolved groups. Radix
- * reads `defaultValue` once, on the accordion's first mount — and on that first
- * render `StylesProvider` has not supplied its sectors yet, so anything derived
- * from the resolved groups is `[]` and every group opens collapsed. Measured: it
- * did exactly that. Ids with no matching item are simply held in state until one
- * appears, so naming all of them up front is safe.
- */
-const DEFAULT_OPEN_GROUPS = DESIGN_GROUPS.filter(
-  (group) => group.defaultOpen,
-).map((group) => group.id);
-
-const PanelGroup: React.FC<{
+const SectorGroup: React.FC<{
   value: string;
   label: string;
   properties: Property[];
-  /** Per-property width classes from the arrangement, if any. */
-  widths?: Readonly<Record<string, string>>;
-  /** A bespoke control the group renders above its fields. */
-  control?: ArrangementControl;
-}> = ({ value, label, properties, widths, control }) => {
+}> = ({ value, label, properties }) => {
   const { here, elsewhere } = sectorMark(properties);
 
   return (
@@ -115,16 +97,95 @@ const PanelGroup: React.FC<{
         left at `auto`. See the docblock in `SideBar/block-details.tsx`.
       */}
       <AccordionContent className="flex flex-wrap min-w-0">
+        {properties.map((prop) => (
+          <StylePropertyField key={prop.getId()} prop={prop} />
+        ))}
+      </AccordionContent>
+    </AccordionItem>
+  );
+};
+
+/**
+ * One section of the Design arrangement — **always open**, no chevron, no Radix.
+ *
+ * ## Why this is not an accordion
+ *
+ * Collapsing was costing more than it bought. A designer opens this panel dozens of
+ * times a day and the state they want is almost always "show me the fields", so
+ * every session began by expanding the same groups again. An always-open group
+ * needs no animation, no remembered state and no first-mount `defaultValue` — which
+ * is what the accordion got wrong badly enough to need its own regression test:
+ * Radix reads `defaultValue` once, and on that first render `StylesProvider` has no
+ * sectors yet, so every group opened collapsed.
+ *
+ * ## The header carries the set-here signal
+ *
+ * Three type colours rather than a dot: solid when something in the group is set on
+ * this breakpoint, dimmed when it is set on another, muted when it is set nowhere.
+ * That is the read that makes Figma's *Stroke* and *Effects* recede while *Position*
+ * and *Fill* stay present — the panel says where the work is before a word is read.
+ *
+ * A dot survives for **`elsewhere` only**: "set on a breakpoint you are not looking
+ * at" is the surprising state, and a colour step alone cannot separate it from
+ * plain emphasis.
+ */
+const DesignSection: React.FC<{
+  id: string;
+  label: string;
+  properties: Property[];
+  /** Per-property width classes from the arrangement, if any. */
+  widths?: Readonly<Record<string, string>>;
+  /** A bespoke control the group renders above its fields. */
+  control?: ArrangementControl;
+}> = ({ id, label, properties, widths, control }) => {
+  const { here, elsewhere } = sectorMark(properties);
+
+  return (
+    <section
+      data-style-group={id}
+      className="border-b border-border/60 px-1.5 py-2.5 last:border-b-0"
+    >
+      <header
+        data-style-header=""
+        title={
+          here
+            ? "Set on this breakpoint"
+            : elsewhere
+              ? "Set on another breakpoint"
+              : undefined
+        }
+        className={cn(
+          "mb-2 flex items-center gap-1.5 px-1.5 text-xs font-medium",
+          "transition-colors duration-150 ease-in-out",
+          here
+            ? "text-foreground"
+            : elsewhere
+              ? "text-foreground/70"
+              : "text-muted-foreground",
+        )}
+      >
+        {label}
+        {elsewhere && !here && (
+          <span className="size-1.5 rounded-full border border-muted-foreground" />
+        )}
+      </header>
+
+      {/* `min-w-0`: see the note on `SectorGroup`. Same ScrollArea trap. */}
+      <div className="flex flex-wrap min-w-0">
         {control === "constraint-pad" && <ConstraintPad />}
         {properties.map((prop) => (
           <StylePropertyField
             key={prop.getId()}
             prop={prop}
             className={widths?.[prop.getName()]}
+            density="compact"
+            hideLabel={
+              prop.getLabel().toLowerCase() === label.toLowerCase()
+            }
           />
         ))}
-      </AccordionContent>
-    </AccordionItem>
+      </div>
+    </section>
   );
 };
 
@@ -152,22 +213,20 @@ export default function StyleManager({ sectors }: StyleManagerProps) {
         <StylePanelModeSwitcher mode={mode} onMode={setStoredMode} />
 
         {mode === "design" ? (
-          <Accordion type="multiple" defaultValue={DEFAULT_OPEN_GROUPS}>
-            {groups.map(({ group, properties }) => (
-              <PanelGroup
-                key={group.id}
-                value={group.id}
-                label={group.label}
-                properties={properties}
-                widths={group.widths}
-                control={group.control}
-              />
-            ))}
-          </Accordion>
+          groups.map(({ group, properties }) => (
+            <DesignSection
+              key={group.id}
+              id={group.id}
+              label={group.label}
+              properties={properties}
+              widths={group.widths}
+              control={group.control}
+            />
+          ))
         ) : (
           <Accordion type="multiple">
             {sectors.map((sector) => (
-              <PanelGroup
+              <SectorGroup
                 key={sector.getId()}
                 value={sector.getId()}
                 label={sector.getName()}

@@ -47,6 +47,7 @@ export declare function formatReport(options: {
   stage: Stage
   problems?: Problem[]
   warnings?: Array<{ variable: EnvVar }>
+  /** ANSI colour. Defaults to `false` — a Node CLI opts in via `stderrColor()` from `@repo/env/tty`. */
   color?: boolean
 }): string
 export declare class EnvValidationError extends Error {

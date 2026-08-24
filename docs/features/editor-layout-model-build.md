@@ -247,6 +247,13 @@ children. This is the same fault that made the Layers row wrap.
 
 ---
 
+> ⚠️ **A5's one-liner and A4's accordion were both superseded on 2026-08-24.** Design mode now
+> renders **flat, always-open sections** and drops the text label above any field whose control
+> already carries a glyph — see
+> [ADR 0044](../decisions/0044-a-control-that-names-itself-needs-no-label.md). The `widths` map and
+> the `cn` merge below are unchanged and still how a field claims a full row; what changed is the
+> chrome around them. CSS mode is exactly as described here.
+
 ## §2b What Phase 1 actually shipped, and the two surprises
 
 Built as designed: `arrangements.ts` and `panel-mode.ts` (pure, 16 unit tests),

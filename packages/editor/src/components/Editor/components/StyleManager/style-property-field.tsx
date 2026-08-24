@@ -30,11 +30,29 @@ import FieldComposite from "./fields/field-composite";
 import FieldStack from "./fields/field-stack";
 import FieldColor from "./fields/field-color";
 import FieldFontPicker from "./fields/field-font-picker";
-import { fieldKindFor } from "./field-kind";
+import { fieldKindFor, namesItself } from "./field-kind";
+
+/**
+ * How much room a field takes, and whether it says its own name.
+ *
+ * `comfortable` is the CSS sector list, unchanged: a text label above every
+ * control. `compact` is the Design arrangement — a field whose control already
+ * carries a glyph drops the label entirely, because the glyph *is* the label.
+ */
+export type FieldDensity = "comfortable" | "compact";
 
 interface StylePropertyFieldProps extends HTMLProps<HTMLDivElement> {
   prop: Property;
   customField?: StylePropertyCustomField;
+  density?: FieldDensity;
+  /**
+   * Suppress the caption because something above it already said this.
+   *
+   * Set by `DesignSection` when a property's label matches its group's — the
+   * *Position* group leading with a *Position* field read "Position / Position",
+   * which is the panel talking to itself.
+   */
+  hideLabel?: boolean;
 }
 
 export type StylePropertyCustomField = {
@@ -44,6 +62,8 @@ export type StylePropertyCustomField = {
 export default function StylePropertyField({
   prop,
   className,
+  density = "comfortable",
+  hideLabel = false,
   ...rest
 }: StylePropertyFieldProps) {
   const label = prop.getLabel();
@@ -223,9 +243,60 @@ export default function StylePropertyField({
       case "stack":
         return <FieldStack {...sharedProps} prop={prop as PropertyStack} />;
       default:
-        return <FieldValue {...sharedProps} prop={prop} />;
+        return (
+          <FieldValue
+            {...sharedProps}
+            prop={prop}
+            marked={glyphLabelled && canClear}
+            /*
+              Usually nothing: `BreakpointIndicator` returns `null` unless the
+              value also exists on a breakpoint you are not looking at, and
+              `canRef` is false for every numeric property. Rendered as an addon
+              only when there is something to put in it, so an ordinary row is
+              still a glyph, a box, and no chrome.
+            */
+            trailing={
+              glyphLabelled ? (
+                <>
+                  <BreakpointIndicator prop={prop} />
+                  {canRef && (
+                    <DataBindingButton
+                      isDataBound={isDataBound}
+                      boundPath={boundPath}
+                      boundKey={boundKey}
+                      repeats={repeats}
+                      onBind={bindData}
+                      onBindInRepeat={bindInRepeat}
+                      onClear={handleClear}
+                    />
+                  )}
+                </>
+              ) : undefined
+            }
+          />
+        );
     }
   };
+
+  /**
+   * ⚠️ **The label is dropped only where the control already carries one.**
+   *
+   * `namesItself` is true for exactly the value fields, which draw a glyph — `L`,
+   * `T`, `W`, `H` — in their leading addon. A select or a swatch has nothing on it
+   * to say which property it edits, so those keep a caption whatever the density.
+   *
+   * Two things the label row was carrying have to go somewhere:
+   *
+   * - **The clear affordance.** For a value field it is already redundant: emptying
+   *   the box parses to `empty` and calls `prop.clear()`. Every other kind keeps its
+   *   `×`, which is its only way to clear.
+   * - **The set-here signal**, today `font-semibold italic` on the label text. It
+   *   moves onto the glyph, which brightens from `text-muted-foreground` to
+   *   `text-foreground` — quieter than the italic and in the place the eye already is.
+   */
+  const glyphLabelled = density === "compact" && namesItself(kind);
+  /** Nothing left to show in the caption row, so it is not rendered at all. */
+  const labelHidden = glyphLabelled || (density === "compact" && hideLabel);
 
   return (
     <div
@@ -240,18 +311,27 @@ export default function StylePropertyField({
        * rather than fighting it for specificity.
        */
       className={cn(
-        "mb-3 px-2",
+        density === "compact" ? "mb-2 px-1.5" : "mb-3 px-2",
         prop.isFull() ? "w-full" : "w-1/2",
         className,
       )}
     >
       <div
         className={cn(
-          "flex mb-2 items-center",
+          "flex items-center",
+          density === "compact" ? "mb-1" : "mb-2",
           canClear && "font-semibold italic",
+          // The glyph says the name and the affordances ride in the field's own
+          // trailing addon, so there is no row left to render.
+          labelHidden && "hidden",
         )}
       >
-        <div className="flex items-center gap-1 grow capitalize h-6">
+        <div
+          className={cn(
+            "flex items-center gap-1 grow capitalize",
+            density === "compact" ? "text-xs text-muted-foreground" : "h-6",
+          )}
+        >
           {label}
           {(canClear || isDataBound) && (
             <div className="cursor-pointer" onClick={handleClear}>

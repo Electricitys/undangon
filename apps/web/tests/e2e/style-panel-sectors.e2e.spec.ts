@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { styleGroupBody } from "./style-panel";
 
 /**
  * Which sectors the Style panel actually shows.
@@ -51,12 +52,21 @@ test.describe("The Style panel's sectors", () => {
     const heading = canvas(page).locator("h1").first();
     await expect(heading).toBeAttached({ timeout: 60_000 });
     await heading.click();
-    // The panel only renders once something is selected.
-    await expect(sectorHeaders(page).first()).toBeVisible();
-    await page
+    /*
+      ⚠️ Waits on the **mode switcher**, which is the one thing present in both
+      arrangements — and is what this is about to click anyway.
+
+      Waiting on a Design section header instead looked equivalent and was not: the
+      chosen mode is remembered in `localStorage`, so a run that arrives already in
+      CSS mode renders accordion sectors and no Design header ever appears. That
+      passed in isolation and failed in the full suite, which is the signature of a
+      wait coupled to state it does not control.
+    */
+    const cssTab = page
       .locator(".gjs-custom-style-manager")
-      .getByRole("tab", { name: "CSS" })
-      .click();
+      .getByRole("tab", { name: "CSS" });
+    await expect(cssTab).toBeVisible();
+    await cssTab.click();
     await expect(sectorHeaders(page).first()).toHaveText("General");
   };
 
@@ -112,7 +122,10 @@ test.describe("The Style panel's arrangements", () => {
 
   const canvas = (page: Page) => page.frameLocator("iframe.gjs-frame");
   const panel = (page: Page) => page.locator(".gjs-custom-style-manager");
+  /** Design groups are flat sections; CSS sectors are still accordion triggers. */
   const groupHeaders = (page: Page) =>
+    panel(page).locator("[data-style-header]");
+  const sectorHeaders = (page: Page) =>
     panel(page).locator('[data-slot="accordion-trigger"]');
   const inspector = (page: Page) => page.locator(".gjs-right-sidebar");
 
@@ -146,23 +159,53 @@ test.describe("The Style panel's arrangements", () => {
     ]);
   });
 
-  test("opens Position and Size, so a drag has fields to land in", async ({
+  /**
+   * Replaces a guard for a bug that can no longer occur.
+   *
+   * That test asserted `aria-expanded` on Position and Size, because Radix reads
+   * `defaultValue` once and on the accordion's first mount `StylesProvider` had no
+   * sectors yet — so every group opened collapsed. Design mode has no accordion any
+   * more, so the failure mode is gone and the assertion with it. What matters now is
+   * the property it was really protecting: **a drag has fields to land in without
+   * anyone clicking first.**
+   */
+  test("shows every group's fields with no interaction at all", async ({
     page,
   }) => {
     await openWithHeadingSelected(page);
 
-    // Regression guard for a real bug: `defaultValue` derived from the *resolved*
-    // groups is `[]` on the accordion's first mount, because StylesProvider has
-    // not supplied its sectors yet — so every group opened collapsed.
+    for (const id of ["position", "size", "text", "fill"]) {
+      await expect(styleGroupBody(page, id)).toBeVisible();
+    }
+
+    // The two a drag writes, reachable immediately and by name rather than by
+    // position in the panel.
     await expect(
-      groupHeaders(page).filter({ hasText: "Position" }),
-    ).toHaveAttribute("aria-expanded", "true");
+      styleGroupBody(page, "position").getByLabel("Left", { exact: true }),
+    ).toBeVisible();
+    // `exact`, because "Width" is a prefix of "Max width".
     await expect(
-      groupHeaders(page).filter({ hasText: "Size" }),
-    ).toHaveAttribute("aria-expanded", "true");
-    await expect(
-      groupHeaders(page).filter({ hasText: "Text" }),
-    ).toHaveAttribute("aria-expanded", "false");
+      styleGroupBody(page, "size").getByLabel("Width", { exact: true }),
+    ).toBeVisible();
+  });
+
+  /**
+   * ⚠️ The compact arrangement drops the text label above a field whose control
+   * already carries a glyph — so the glyph had better not be the accessible name.
+   * Nothing in this panel had one before; this is the assertion that keeps it.
+   */
+  test("names its glyph-only fields for a screen reader", async ({ page }) => {
+    await openWithHeadingSelected(page);
+
+    const position = styleGroupBody(page, "position");
+    for (const name of ["Left", "Top", "Right", "Bottom"]) {
+      await expect(position.getByLabel(name, { exact: true })).toBeVisible();
+    }
+    // And the glyph itself stays decorative rather than becoming the name.
+    await expect(position.getByText("L", { exact: true })).toHaveAttribute(
+      "role",
+      "presentation",
+    );
   });
 
   test("switches to the CSS sector list and remembers the choice", async ({
@@ -172,7 +215,7 @@ test.describe("The Style panel's arrangements", () => {
 
     await panel(page).getByRole("tab", { name: "CSS" }).click();
 
-    await expect(groupHeaders(page)).toHaveText([
+    await expect(sectorHeaders(page)).toHaveText([
       "General",
       "Flex",
       "Dimension",
@@ -190,7 +233,7 @@ test.describe("The Style panel's arrangements", () => {
       "data-state",
       "active",
     );
-    await expect(groupHeaders(page).first()).toHaveText("General");
+    await expect(sectorHeaders(page).first()).toHaveText("General");
   });
 
   test("remembers the inspector width across a reload", async ({ page }) => {

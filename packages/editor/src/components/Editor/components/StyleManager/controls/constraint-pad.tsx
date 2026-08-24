@@ -16,6 +16,7 @@ import { cn } from "@repo/ui/lib/utils";
 import { Tabs, TabsList, TabsTrigger } from "@repo/ui/components/ui/tabs";
 
 import { specifiedStyles } from "../../../../../helper/specified-styles";
+import { FIELD_H } from "../field-kind";
 import {
   CONSTRAINT_MODES,
   constraintStyleFor,
@@ -130,7 +131,7 @@ const AxisRow: FC<{
         }
       }}
     >
-      <TabsList className="w-full">
+      <TabsList className={cn("w-full", FIELD_H)}>
         {OPTIONS[axis].map(({ mode: value, label, Icon }) => (
           <TabsTrigger
             key={value}
@@ -139,7 +140,13 @@ const AxisRow: FC<{
             // reason `ActionBarButton` sets one unconditionally.
             aria-label={label}
             title={label}
-            className="px-0"
+            /*
+              Press feedback. These are icon-only targets that change the document,
+              and without it a click reads as "did that register?". 150ms `ease-out`
+              — the fast half of the button band — and `transform` only, so a press
+              cannot reflow the row it sits in.
+            */
+            className="px-0 transition-transform duration-150 ease-out active:scale-[0.97]"
           >
             <Icon className="size-3.5" />
           </TabsTrigger>
@@ -211,7 +218,10 @@ export const ConstraintPad: FC<{ className?: string }> = ({ className }) => {
   const specified = specifiedStyles(editor, selected!);
 
   return (
-    <div className={cn("mb-3 w-full px-2 min-w-0", className)} data-constraint-pad>
+    <div
+      className={cn("mb-2 flex w-full flex-col gap-1 px-1.5 min-w-0", className)}
+      data-constraint-pad
+    >
       {(["x", "y"] as Axis[]).map((axis) => (
         <AxisRow
           key={axis}

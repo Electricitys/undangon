@@ -21,7 +21,7 @@ const ANSI = {
   cyan: '\x1b[36m',
 }
 
-/** Colour only when stderr is a terminal; CI logs and `docker build` output stay clean. */
+/** Wraps text in an ANSI code, or does nothing — see `formatReport`'s `color`. */
 const paint = (enabled) => (code, text) => (enabled ? `${code}${text}${ANSI.reset}` : text)
 
 const STAGE_LABELS = {
@@ -84,12 +84,21 @@ const renderWarning = (warning, c) => {
   return `  ${c(ANSI.yellow, '! OPTIONAL')}  ${c(ANSI.bold, variable.name)} unset — ${indent(consequence, 14)}`
 }
 
-export const formatReport = ({ stage, problems = [], warnings = [], color }) => {
-  // Optional chaining, not `process.stderr.isTTY` directly: Next traces this
-  // module into the Edge runtime bundle, where `process.stderr` does not exist
-  // and a bare property access is a build error rather than a runtime one.
-  const enabled = color ?? (process.stderr?.isTTY === true && !process.env.NO_COLOR)
-  const c = paint(enabled)
+/**
+ * Colour is the caller's decision, and off unless asked for.
+ *
+ * This module cannot detect a terminal for itself. Next traces it into apps/web's
+ * *Edge* bundle — `apps/web/instrumentation.ts` imports `@repo/env`, and because
+ * `apps/web/proxy.ts` exists, Next compiles instrumentation for the Edge runtime
+ * as well as Node. There, any `process` property other than `process.env` is a
+ * **build** error, not a runtime one: optional chaining does not help, and neither
+ * does instrumentation's `NEXT_RUNTIME` guard, because the module graph is traced
+ * and compiled either way.
+ *
+ * So TTY detection lives in `./tty.mjs`, which only the raw `node` CLIs import.
+ */
+export const formatReport = ({ stage, problems = [], warnings = [], color = false }) => {
+  const c = paint(color === true)
   const label = STAGE_LABELS[stage] ?? stage
   const out = []
 

@@ -9,8 +9,7 @@ import type { Locator, Page } from "@playwright/test";
  * `dresscode`, neither of which is about the panel at all. One home means the next
  * arrangement change is one edit rather than a hunt.
  *
- * ⚠️ **Three things about the group header, each of which has already cost a red
- * suite.**
+ * ⚠️ **Five traps, each of which has already cost a red suite.**
  *
  * 1. **The names.** The panel opens in Design mode (`PANEL_MODE_DEFAULT`), whose
  *    groups are Position / Size / Auto layout / In its parent / Text / Fill /
@@ -27,6 +26,16 @@ import type { Locator, Page } from "@playwright/test";
  *    find a bound `background-color`; under Design mode it finds Position's *Left*
  *    box, because Position is now the first group. Ask for the group, then for the
  *    field inside it.
+ * 4. **Design groups do not open.** They are flat `<section>`s now, not accordions —
+ *    every field is on screen from the first paint, so there is nothing to click.
+ *    `styleGroup` returns the header for assertions about it; use `styleGroupBody`
+ *    to reach a field. In **CSS** mode the sectors are still accordions and still
+ *    need opening, which is why `cssSector` is separate rather than a flag.
+ * 5. **Never wait on something only one mode renders.** The chosen mode is kept in
+ *    `localStorage`, so a run can arrive in either. A setup that waited on a Design
+ *    section header before switching to CSS passed alone and failed in the suite,
+ *    because in CSS mode that header never appears. Wait on the mode switcher, which
+ *    both arrangements have.
  */
 
 /** The panel root. Everything here is scoped to it. */
@@ -41,16 +50,23 @@ export const stylePanel = (page: Page): Locator =>
  */
 export const styleGroup = (page: Page, name: string): Locator =>
   stylePanel(page)
+    .locator("[data-style-header]")
+    .filter({ hasText: new RegExp(`^${name}`) })
+    .first();
+
+/** A **CSS**-mode sector header, which is still an accordion trigger to click. */
+export const cssSector = (page: Page, name: string): Locator =>
+  stylePanel(page)
     .locator('[data-slot="accordion-trigger"]')
     .filter({ hasText: new RegExp(`^${name}`) })
     .first();
 
 /**
- * A group's contents — the region the trigger discloses.
+ * A Design group's contents. Always present — nothing has to be opened first.
  *
- * Radix labels the content by its trigger, so the region's accessible name is the
- * trigger's and carries the same marker suffix; matched on the prefix for the same
- * reason. Use this to reach a field, rather than indexing into the panel.
+ * Keyed on the section's `data-style-group` id rather than on its visible label,
+ * because the label is what changes when someone renames a group and the id is
+ * explicitly stable for exactly this reason.
  */
-export const styleGroupBody = (page: Page, name: string): Locator =>
-  page.getByRole("region", { name: new RegExp(`^${name}`) }).first();
+export const styleGroupBody = (page: Page, id: string): Locator =>
+  stylePanel(page).locator(`[data-style-group="${id}"]`).first();
