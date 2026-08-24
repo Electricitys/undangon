@@ -12,6 +12,7 @@ import {
   type SlotConfig,
   type SlotId,
 } from "../../../../animation";
+import { canStagger } from "../../../../animation/stagger";
 import {
   ANIM_CLEAR_COMMAND,
   ANIM_REPLAY_COMMAND,
@@ -29,6 +30,8 @@ export type AnimationController = {
   config: AnimationConfig;
   /** Whether the selection is a repeat, so the panel can offer stagger. */
   isCollection: boolean;
+  /** Whether the stagger control is worth showing — see the controller. */
+  offersStagger: boolean;
   /**
    * The nearest ancestor that already animates, if any. Drives the panel's
    * "this plays after it finishes" note and the disabled Loop slot (rule P2).
@@ -181,12 +184,33 @@ export const useAnimation = (): AnimationController => {
 
   const ancestor = animatedAncestorOf(component);
 
+  const isCollection = COLLECTION_TYPES.includes(
+    (component?.get("type") as string) ?? "",
+  );
+
+  /**
+   * Whether a stagger control would do anything here.
+   *
+   * A repeat always qualifies — its rows are generated, so the count is not
+   * knowable from the canvas and the answer is structural. Anything else has to
+   * actually contain two or more animated descendants it would own, which is the
+   * runtime's own membership rule (`animation/stagger.ts`).
+   *
+   * ⚠️ Also true whenever a stagger is already set, whatever the current count.
+   * A container whose children were removed must not hide the control that is
+   * still writing an attribute — that is how a value becomes unreachable.
+   */
+  const el = component?.getEl?.() as Element | undefined;
+  const offersStagger =
+    isCollection ||
+    config.stagger !== null ||
+    (!!el && canStagger(el));
+
   return {
     component,
     config,
-    isCollection: COLLECTION_TYPES.includes(
-      (component?.get("type") as string) ?? "",
-    ),
+    isCollection,
+    offersStagger,
     animatedAncestor: ancestor,
     update,
     setSlot,

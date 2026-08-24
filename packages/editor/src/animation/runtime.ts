@@ -128,10 +128,18 @@ export function srgAnimRuntime(
   var OFF = "data-anim-off";
   var COVER = ".srg-dialog";
   var WILL_CHANGE_BUDGET = 6;
-  /** R3: however many rows there are, the last one starts within this. */
-  var STAGGER_TAIL_CAP = 600;
+  /**
+   * R3: however many rows there are, the last one starts within this.
+   *
+   * Raised from 600ms when stagger stopped being a repeat-row feature. Rows of a
+   * list want to arrive almost together; a hand-authored section wants slower
+   * dominoes, and 600ms across five elements compressed every interval a
+   * designer chose into something indistinguishable from none. The cap still
+   * bounds the absurd — forty items at 300ms would run twelve seconds.
+   */
+  var STAGGER_TAIL_CAP = 8000;
   /** R3: past this, a stagger reads as a loading spinner rather than a flourish. */
-  var STAGGER_ROW_LIMIT = 15;
+  var STAGGER_ROW_LIMIT = 40;
 
   // Direction is the direction of *travel*. An entrance starts opposite it; an
   // exit ends along it.

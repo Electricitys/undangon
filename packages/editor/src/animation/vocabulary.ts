@@ -410,7 +410,7 @@ export const PARAM_RANGE: Record<
   delay: { min: 0, max: 2000, step: 50, unit: "ms" },
   distance: { min: 8, max: 120, step: 4, unit: "px" },
   intensity: { min: 0, max: 100, step: 1, unit: "" },
-  stagger: { min: 0, max: 300, step: 20, unit: "ms" },
+  stagger: { min: 0, max: 600, step: 20, unit: "ms" },
 };
 
 /** What a typed time may be spelled in. Bare numbers mean the first one. */
@@ -730,7 +730,9 @@ export const EMPTY_ANIMATION: AnimationConfig = {
 
 /** Whether anything at all is configured. Drives the panel's dot indicator. */
 export const hasAnimation = (config: AnimationConfig): boolean =>
-  Boolean(config.in || config.loop || config.out || config.stagger !== null);
+  // `config.stagger` is truthiness-tested for the same reason `writeAnimation`
+  // clears it: a stagger of zero moves nothing and is not a configuration.
+  Boolean(config.in || config.loop || config.out || config.stagger);
 
 const attributeString = (
   attributes: Record<string, unknown>,
@@ -769,7 +771,7 @@ export const readAnimationAttributes = (
     stagger:
       stagger === null
         ? null
-        : clampNumber(stagger, PARAM_RANGE.stagger, PARAM_RANGE.stagger.min),
+        : clampTypedNumber(stagger, "stagger", PARAM_RANGE.stagger.min),
   };
 };
 
@@ -840,7 +842,13 @@ export const writeAnimation = (
   const plays = Boolean(config.in || config.out);
   put(ANIM_ATTR.trigger, plays ? config.trigger : null);
   put(ANIM_ATTR.replay, plays && config.replay ? "1" : null);
-  put(ANIM_ATTR.stagger, config.stagger === null ? null : String(config.stagger));
+  /*
+   * ⚠️ Zero is not a stagger, it is the absence of one. `String(0)` is `"0"`,
+   * which `put` sees as a value and writes — so dragging the slider back to its
+   * minimum used to leave an inert `data-anim-stagger="0"` behind, which
+   * `hasAnimation` then counted as a configured animation. Falsy clears.
+   */
+  put(ANIM_ATTR.stagger, config.stagger ? String(config.stagger) : null);
 
   const present = component.getAttributes();
   const toRemove = unset.filter((name) => name in present);

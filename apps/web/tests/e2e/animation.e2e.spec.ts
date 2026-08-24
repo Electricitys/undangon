@@ -42,6 +42,41 @@ test.describe("animation on a published invitation", () => {
     expect(html).not.toContain("srg-anim-kenburns");
   });
 
+  /**
+   * ⚠️ The dominoes, on a **plain container** — not a repeat.
+   *
+   * The runtime has always been able to do this; the panel was the thing that
+   * only offered it on repeats ([ADR 0046]). Read from computed style rather than
+   * from the `--ain-dl` custom property: the property is the mechanism, the
+   * computed delay is the promise, and only one of those is worth pinning.
+   *
+   * The claim is the **ordering**, never the exact milliseconds. `applyStagger`
+   * compresses the interval when the tail would run long, so asserting `0 / 120 /
+   * 240` would pin a cap rather than a behaviour.
+   */
+  test("staggers a plain container's children, one interval apart", async ({
+    page,
+  }) => {
+    await page.goto(`/i/${animation.slug}`);
+    await expect(page.locator("#e2e-stagger-1")).toBeAttached({
+      timeout: 60_000,
+    });
+
+    const delays = await page.evaluate(() =>
+      ["#e2e-stagger-1", "#e2e-stagger-2", "#e2e-stagger-3"].map((id) =>
+        parseFloat(
+          getComputedStyle(document.querySelector(id)!).animationDelay,
+        ),
+      ),
+    );
+
+    expect(delays[0]).toBe(0);
+    expect(delays[1]).toBeGreaterThan(delays[0]!);
+    expect(delays[2]).toBeGreaterThan(delays[1]!);
+    // Evenly spaced: the interval is one number the designer set once.
+    expect(delays[2]! - delays[1]!).toBeCloseTo(delays[1]! - delays[0]!, 3);
+  });
+
   test("emits the runtime before the markup it governs", async ({ request }) => {
     // Prepended on purpose: the runtime stamps each element as the parser
     // produces it, so nothing is ever seen and then hidden. Emitting it at the

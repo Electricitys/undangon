@@ -739,6 +739,53 @@ const projectWithAnimation = () =>
       components: [{ type: "textnode", content: "Scrolled Into View" }],
     },
     { tagName: "div", attributes: { class: "h-[150vh]" } },
+    /**
+     * A plain container that staggers its children — not a repeat.
+     *
+     * The runtime has always staggered any container's animated descendants; only
+     * the panel restricted it to repeat rows ([ADR 0046]). This is the shape that
+     * proves it end to end: three hand-authored siblings, one interval on the
+     * parent, no per-child delay anywhere.
+     *
+     * `load` so the assertion needs no scrolling — the delays are what is under
+     * test, not the IntersectionObserver.
+     */
+    {
+      tagName: "div",
+      attributes: { id: "e2e-anim-stagger", "data-anim-stagger": "120" },
+      components: [
+        {
+          tagName: "div",
+          attributes: {
+            id: "e2e-stagger-1",
+            class: "p-2",
+            "data-anim-trigger": "load",
+            "data-anim-in": "fade",
+          },
+          components: [{ type: "textnode", content: "Domino One" }],
+        },
+        {
+          tagName: "div",
+          attributes: {
+            id: "e2e-stagger-2",
+            class: "p-2",
+            "data-anim-trigger": "load",
+            "data-anim-in": "fade",
+          },
+          components: [{ type: "textnode", content: "Domino Two" }],
+        },
+        {
+          tagName: "div",
+          attributes: {
+            id: "e2e-stagger-3",
+            class: "p-2",
+            "data-anim-trigger": "load",
+            "data-anim-in": "fade",
+          },
+          components: [{ type: "textnode", content: "Domino Three" }],
+        },
+      ],
+    },
   ]);
 
 /**

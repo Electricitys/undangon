@@ -65,6 +65,7 @@ export default function AnimationManager() {
     component,
     config,
     isCollection,
+    offersStagger,
     animatedAncestor,
     update,
     setSlot,
@@ -164,9 +165,9 @@ export default function AnimationManager() {
                 </div>
               )}
 
-              {isCollection && (
+              {offersStagger && (
                 <SliderField
-                  label="Rows apart"
+                  label={isCollection ? "Rows apart" : "Stagger"}
                   value={config.stagger ?? PARAM_RANGE.stagger.min}
                   range={PARAM_RANGE.stagger}
                   onChange={(next) => update({ stagger: next })}
@@ -207,9 +208,15 @@ export default function AnimationManager() {
                 onChange={(next) => update({ replay: next })}
               />
 
-              {isCollection && (
-                <Note>Applies to every row of this repeat.</Note>
-              )}
+              {offersStagger &&
+                (isCollection ? (
+                  <Note>Applies to every row of this repeat.</Note>
+                ) : (
+                  <Note>
+                    Children appear one by one, this far apart. Each starts
+                    before the one before it finishes.
+                  </Note>
+                ))}
 
               {animatedAncestor && (
                 <Note>
