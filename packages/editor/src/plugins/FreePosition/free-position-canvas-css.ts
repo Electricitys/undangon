@@ -108,6 +108,17 @@ export const FREE_POSITION_CANVAS_CSS = `
 }
 
 /*
+ * A static element the drag will free by itself ([ADR 0045]). The cursor is the
+ * affordance — it says "this moves" before anything is clicked — but there is
+ * deliberately no resting outline: that would be the same noise on every static
+ * box that the frame hairline avoids. On selection it inherits the dashed outline
+ * and the hint label from the shared rules below.
+ */
+[${FREEPOS_ATTR}] [${DRAG_ATTR}="auto"] {
+  cursor: move;
+}
+
+/*
  * A refused element, but only while selected — an outline on every static box in
  * the document would be the same noise the frame hairline avoids.
  */

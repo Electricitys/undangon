@@ -21,6 +21,7 @@ import {
   frameStyleFor,
   freeDragVerdict,
   hasCompetingAnchor,
+  AUTO_FREE_LABEL,
   REFUSAL_LABEL,
   type DragVerdict,
 } from "./free-position";
@@ -253,12 +254,30 @@ export const GjsPluginFreePosition: Plugin = (editor: Editor) => {
   let approved: Component | null = null;
 
   /**
-   * Hook A — grant free drag for this gesture.
+   * Hook A — grant free drag for this gesture, converting on the way when the one
+   * convertible refusal is all that stands.
    *
-   * A refusal deliberately falls through to the flow Sorter rather than cancelling.
-   * Re-parenting is still the right gesture for a static element, and taking it away
-   * whenever designer mode happened to be on would make this a mode *switch* rather
-   * than an addition.
+   * ⚠️ **This amends [ADR 0027]'s fall-through, for exactly one refusal.** A static
+   * element used to fall through to the flow Sorter, with *Free position* as a
+   * separate act — Figma's entry inverted. Now `not-positioned` runs the same
+   * measured conversion the menu action runs, re-reads the verdict, and the drag
+   * proceeds ([ADR 0045]). Every *other* refusal still falls through: locked,
+   * in-repeat, fluid-viewport, fixed and multi-select are states a gesture must not
+   * silently change.
+   *
+   * The ordering of `freeDragVerdict` is what makes this safe with no second gate:
+   * every check `canFreePositionNow` would refuse runs **before** `not-positioned`,
+   * so anything that reaches that verdict is convertible. The command still
+   * re-checks internally, and the verdict is re-read after it runs — a conversion
+   * that failed for any reason leaves the gesture with the Sorter, not broken.
+   *
+   * Undo is **two entries**, deliberately: the conversion is one (its own
+   * `um.stop()`/`um.start()` pair), the drag another. Coalescing would mean holding
+   * the undo tracker open across a gesture that can end anywhere — the leak the
+   * constraint pad's docblock warns about. First ⌘Z returns the element to where the
+   * drag picked it up, still free; the second restores flow. And an Escape-cancel
+   * leaves the element freed but unmoved, because `Dragger.stop` restores only
+   * `left`/`top` — one ⌘Z clears it.
    */
   editor.on(
     "command:run:before:tlb-move",
@@ -272,7 +291,16 @@ export const GjsPluginFreePosition: Plugin = (editor: Editor) => {
         Array.isArray(raw) ? raw : raw ? [raw] : editor.getSelectedAll()
       ) as Component[];
       const target = targets[targets.length - 1];
-      if (!target || !verdictFor(target).ok) return;
+      if (!target) return;
+
+      let verdict = verdictFor(target);
+      if (!verdict.ok && verdict.reason === "not-positioned") {
+        editor.runCommand(FREE_POSITION_ELEMENT_COMMAND, { component: target });
+        // Synchronous by construction: the command's writes land through the
+        // CssComposer before it returns, and Hook B's reads are computed style.
+        verdict = verdictFor(target);
+      }
+      if (!verdict.ok) return;
 
       options.mode = "absolute";
       approved = target;
@@ -525,6 +553,15 @@ export const GjsPluginFreePosition: Plugin = (editor: Editor) => {
         el.setAttribute(DRAG_ATTR, "free");
         const frame = el.offsetParent;
         if (frame?.nodeType === 1) frames.add(frame as HTMLElement);
+      } else if (verdict.reason === "not-positioned") {
+        /*
+         * Not a refusal any more — the drag converts this itself ([ADR 0045]).
+         * A distinct value rather than "free", so the canvas never claims an
+         * element is positioned when it is not, and e2e can tell the states apart.
+         * The label is a hint, shown on selection like the refusal labels.
+         */
+        el.setAttribute(DRAG_ATTR, "auto");
+        el.setAttribute(DRAG_LABEL_ATTR, AUTO_FREE_LABEL);
       } else {
         el.setAttribute(DRAG_ATTR, verdict.reason);
         el.setAttribute(DRAG_LABEL_ATTR, REFUSAL_LABEL[verdict.reason]);

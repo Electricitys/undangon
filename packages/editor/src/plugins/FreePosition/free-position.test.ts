@@ -25,6 +25,7 @@ import {
   parseLength,
   dragUnitFor,
   pxToPercent,
+  AUTO_FREE_LABEL,
   REFUSAL_LABEL,
 } from "./free-position";
 
@@ -132,6 +133,17 @@ describe("the free-drag verdict", () => {
     for (const reason of reasons) {
       expect(REFUSAL_LABEL[reason]).toBeTruthy();
     }
+  });
+
+  /**
+   * The auto-free hint is deliberately **not** a refusal label ([ADR 0045]):
+   * `not-positioned` is still the verdict the pure layer returns, but the drag now
+   * converts it rather than refusing it, so the canvas must not tell the designer
+   * to do something the gesture does for them.
+   */
+  it("keeps the auto-free hint apart from the refusals", () => {
+    expect(AUTO_FREE_LABEL).toBeTruthy();
+    expect(Object.values(REFUSAL_LABEL)).not.toContain(AUTO_FREE_LABEL);
   });
 });
 
@@ -464,6 +476,21 @@ describe("the canvas sheet", () => {
   it("styles the frame and the free element separately", () => {
     expect(FREE_POSITION_CANVAS_CSS).toContain(`[${FRAME_ATTR}]`);
     expect(FREE_POSITION_CANVAS_CSS).toContain(`[${DRAG_ATTR}="free"]`);
+  });
+
+  /**
+   * The auto-freeable state gets a cursor and nothing else at rest ([ADR 0045]):
+   * a resting outline on every static box would be the noise the frame hairline
+   * deliberately avoids. On selection it inherits the shared dashed-outline and
+   * label rules, which key on the attribute's presence rather than its value.
+   */
+  it("gives an auto-freeable element a cursor but no resting outline", () => {
+    expect(FREE_POSITION_CANVAS_CSS).toContain(`[${DRAG_ATTR}="auto"]`);
+    const autoRule = declarations()
+      .split(`[${DRAG_ATTR}="auto"]`)[1]!
+      .split("}")[0]!;
+    expect(autoRule).toContain("cursor: move");
+    expect(autoRule).not.toContain("outline");
   });
 });
 

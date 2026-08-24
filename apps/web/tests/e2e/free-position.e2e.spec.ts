@@ -196,6 +196,77 @@ test.describe("Designer mode", () => {
     expect(await rulesFor(page, "e2e-frame")).toMatch(/aspect-ratio/);
   });
 
+  /**
+   * ⚠️ The Figma entry ([ADR 0045]): no *Free position* action, no panel edit —
+   * select and drag. Hook A converts the one `not-positioned` refusal on the way
+   * (the same measured conversion the menu action runs) and the drag proceeds.
+   *
+   * The click first is load-bearing, not setup: the accidental-drag gate aborts a
+   * drag on an unselected element, so "select, then drag" is the real gesture.
+   */
+  test("auto-frees a static element on the first drag", async ({ page }) => {
+    await openTemplate(page);
+    await designerToggle(page).click();
+
+    const before = await boxOf(page, "#e2e-heading");
+    expect(before.position).toBe("static");
+
+    await canvas(page).locator("#e2e-heading").click();
+
+    const box = (await canvas(page).locator("#e2e-heading").boundingBox())!;
+    const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 60, from.y + 80, { steps: 12 });
+    await page.mouse.up();
+
+    const after = await boxOf(page, "#e2e-heading");
+    expect(after.position).toBe("absolute");
+    expect(after.left).toBeGreaterThan(before.left);
+    expect(after.top).toBeGreaterThan(before.top);
+    // The conversion seeds width as a % equal to the measured px, so nothing
+    // visibly resizes — the same width freeze every drag test guards.
+    expect(after.width).toBe(before.width);
+
+    const rules = await rulesFor(page, "e2e-heading");
+    expect(rules).toMatch(/left:\s*[\d.]+%/);
+    expect(rules).toMatch(/position:\s*absolute/);
+  });
+
+  /**
+   * Two entries, deliberately ([ADR 0045]): coalescing would hold the undo tracker
+   * open across a cancellable gesture. First ⌘Z returns the element to where the
+   * drag picked it up — still free — and the second restores flow.
+   */
+  test("undo twice returns an auto-freed element to flow", async ({ page }) => {
+    await openTemplate(page);
+    await designerToggle(page).click();
+
+    const before = await boxOf(page, "#e2e-heading");
+    await canvas(page).locator("#e2e-heading").click();
+
+    const box = (await canvas(page).locator("#e2e-heading").boundingBox())!;
+    const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 60, from.y + 80, { steps: 12 });
+    await page.mouse.up();
+
+    await page.keyboard.press("ControlOrMeta+z");
+    // Back at the pick-up point, still free.
+    await expect
+      .poll(async () => (await boxOf(page, "#e2e-heading")).position)
+      .toBe("absolute");
+    await expect
+      .poll(async () => Math.abs((await boxOf(page, "#e2e-heading")).left - before.left))
+      .toBeLessThan(2);
+
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect
+      .poll(async () => (await boxOf(page, "#e2e-heading")).position)
+      .toBe("static");
+  });
+
   test("drags to where the cursor went, without resizing", async ({ page }) => {
     await openTemplate(page);
     await designerToggle(page).click();

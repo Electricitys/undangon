@@ -71,6 +71,17 @@ export const REFUSAL_LABEL: Record<DragRefusal, string> = {
 };
 
 /**
+ * The hint for an element the drag will free **by itself** ([ADR 0045]).
+ *
+ * Not a `REFUSAL_LABEL` entry, deliberately: `not-positioned` is still the verdict
+ * the pure layer returns — the refusal ordering guarantees everything that reaches
+ * it has already passed the locked/repeat/fluid/fixed checks, so it is exactly the
+ * set the drag can convert. What changed is what the *canvas* says about it: the
+ * old text told the designer to do something the gesture now does for them.
+ */
+export const AUTO_FREE_LABEL = "Drag to place it freely";
+
+/**
  * Whether this component may be dragged freely right now.
  *
  * The order matters only for which label wins, and it runs cheapest-first. Two of

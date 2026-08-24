@@ -123,7 +123,7 @@ export const canFreeDragNow = (
   const el = elementOf(component);
   if (!el || isDenied(el)) return false;
 
-  return freeDragVerdict({
+  const verdict = freeDragVerdict({
     position: effectivePosition(el),
     isWrapper: component.get("type") === "wrapper",
     hasParent: !!component.parent(),
@@ -131,5 +131,10 @@ export const canFreeDragNow = (
     isFluidViewport: isFluidViewport(editor),
     inCollection: inCollection(component),
     selectionCount: editor.getSelectedAll().length,
-  }).ok;
+  });
+
+  // Free, **or freeable by the drag itself**: `not-positioned` is the one refusal
+  // the gesture converts on the way ([ADR 0045]), so a grip that stayed dead on a
+  // static element would deny a drag the canvas is about to allow.
+  return verdict.ok || verdict.reason === "not-positioned";
 };

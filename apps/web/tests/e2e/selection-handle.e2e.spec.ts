@@ -108,6 +108,22 @@ test.describe("The selection handle", () => {
   });
 
   /**
+   * ⚠️ Live **without** freeing first ([ADR 0045]): the drag converts a static
+   * element itself now, so a grip that stayed dead on one would deny a gesture the
+   * canvas is about to allow — `canFreeDragNow` accepts the `not-positioned`
+   * verdict for exactly this reason.
+   */
+  test("the move grip is live on a static element in Designer mode", async ({
+    page,
+  }) => {
+    await openTemplate(page);
+    await designerToggle(page).click();
+    await canvas(page).locator("#e2e-heading").click();
+
+    await expect(moveGrip(page)).toHaveAttribute("data-live", "true");
+  });
+
+  /**
    * The accidental-drag fix, end to end. This is the assertion no unit test can
    * make: it depends on GrapesJS selecting on `click`, which fires *after* the
    * `dragstart` the gate aborts.
@@ -133,7 +149,15 @@ test.describe("The selection handle", () => {
      */
     await canvas(page).locator("#e2e-heading").click();
     await page.keyboard.press("Escape");
-    await expect(moveGrip(page)).toHaveAttribute("data-live", "false");
+    /*
+     * ⚠️ `data-live` used to be `"false"` here and served as the deselection proxy.
+     * Since [ADR 0045] a *static* selected element shows a live grip too — the drag
+     * converts it — so the grip after Escape belongs to the (static, freeable)
+     * parent frame and is live. The claim under test never changed: the grip may be
+     * live for the *frame*, and dragging the unselected *heading* still moves
+     * nothing.
+     */
+    await expect(moveGrip(page)).toHaveAttribute("data-live", "true");
     const before = await styleOf(page, "#e2e-heading");
 
     await dragBy(page, 60, 80);
