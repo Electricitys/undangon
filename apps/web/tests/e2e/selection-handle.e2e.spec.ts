@@ -34,6 +34,14 @@ test.describe("The selection handle", () => {
     await expect(canvas(page).locator("#e2e-heading")).toBeAttached({
       timeout: 60_000,
     });
+    // Designer mode is the default ([ADR 0045]); waiting for its attribute is what
+    // keeps the flow-mode test's OFF click from racing the load runner.
+    await expect(canvas(page).locator("body[data-srg-freepos]")).toBeAttached();
+    // And settled geometry — see `openTemplate` in `free-position.e2e.spec.ts`.
+    const frame = await canvasFrame(page);
+    await expect
+      .poll(() => frame.evaluate(() => document.documentElement.clientWidth))
+      .toBe(390);
   };
 
   const designerToggle = (page: Page) =>
@@ -85,6 +93,9 @@ test.describe("The selection handle", () => {
 
   test("shows a passive badge in flow mode", async ({ page }) => {
     await openTemplate(page);
+    // Flow mode is the escape hatch now, not the default — construct it.
+    await designerToggle(page).click();
+    await expect(canvas(page).locator("body[data-srg-freepos]")).toHaveCount(0);
     await canvas(page).locator("#e2e-heading").click();
 
     // Present — with the toolbar gone there was previously nothing at all saying
@@ -100,7 +111,6 @@ test.describe("The selection handle", () => {
     page,
   }) => {
     await openTemplate(page);
-    await designerToggle(page).click();
     await freePosition(page);
 
     await expect(moveGrip(page)).toHaveAttribute("data-live", "true");
@@ -117,7 +127,6 @@ test.describe("The selection handle", () => {
     page,
   }) => {
     await openTemplate(page);
-    await designerToggle(page).click();
     await canvas(page).locator("#e2e-heading").click();
 
     await expect(moveGrip(page)).toHaveAttribute("data-live", "true");
@@ -132,7 +141,6 @@ test.describe("The selection handle", () => {
     page,
   }) => {
     await openTemplate(page);
-    await designerToggle(page).click();
     await freePosition(page);
 
     /**
@@ -196,7 +204,6 @@ test.describe("The selection handle", () => {
    */
   test("rotating writes the independent rotate property", async ({ page }) => {
     await openTemplate(page);
-    await designerToggle(page).click();
     await freePosition(page);
 
     const before = await styleOf(page, "#e2e-heading");

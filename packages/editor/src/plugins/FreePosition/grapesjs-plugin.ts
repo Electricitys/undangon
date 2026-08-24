@@ -624,6 +624,26 @@ export const GjsPluginFreePosition: Plugin = (editor: Editor) => {
     },
   });
 
+  /**
+   * Designer mode is the **default** ([ADR 0045]).
+   *
+   * On `load`, which is the earliest moment a command can meaningfully run — and
+   * an event a *headless* editor never fires, because `ready` needs `readyCanvas`
+   * and headless renders no canvas. That asymmetry is a feature: the render path
+   * and every headless test are untouched by construction, and the scope is the
+   * editors that carry this plugin (template and block; the invitation set does
+   * not include it).
+   *
+   * No persistence, deliberately: the mode is the editor's identity now, and
+   * toggling it off is a per-session escape hatch for flow work — remembering the
+   * escape would make the default quietly stop being one.
+   */
+  editor.on("load", () => {
+    if (!editor.Commands.isActive(FREE_POSITION_COMMAND)) {
+      editor.runCommand(FREE_POSITION_COMMAND);
+    }
+  });
+
   editor.on("canvas:frame:load", () => {
     if (!isOn()) return;
     canvasBody()?.setAttribute(FREEPOS_ATTR, "");

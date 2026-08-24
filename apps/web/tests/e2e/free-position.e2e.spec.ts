@@ -49,6 +49,25 @@ test.describe("Designer mode", () => {
     await expect(canvas(page).locator("#e2e-heading")).toBeAttached({
       timeout: 60_000,
     });
+    /*
+     * Designer mode is the default ([ADR 0045]), armed on the editor's `load` —
+     * which can land after the heading is attached. Waiting for the canvas-body
+     * attribute is what makes "toggle it off" tests deterministic: a click that
+     * raced the load runner would turn the mode ON instead.
+     */
+    await expect(canvas(page).locator("body[data-srg-freepos]")).toBeAttached();
+    /*
+     * ⚠️ And wait for the frame to reach its device width. The toggle click every
+     * test used to make added round-trips that let layout settle by accident;
+     * without it, a right-anchored element read "before" measurements while the
+     * frame was still resizing toward 390px — `right: 40px` computes a different
+     * `left` at every intermediate width, which is exactly the settled-geometry
+     * discipline `layers-panel.e2e.spec.ts` exists to teach.
+     */
+    const frame = await canvasFrame(page);
+    await expect
+      .poll(() => frame.evaluate(() => document.documentElement.clientWidth))
+      .toBe(390);
   };
 
   const designerToggle = (page: Page) =>
@@ -144,11 +163,31 @@ test.describe("Designer mode", () => {
     await expect(designerToggle(page)).toHaveCount(0);
   });
 
-  /** With the mode off, nothing is offered — the feature is opt-in per session. */
-  test("offers nothing until it is turned on", async ({ page }) => {
+  /** The mode is the default now ([ADR 0045]); off is the per-session escape. */
+  test("is on at load, and toggling it off disables free drag", async ({
+    page,
+  }) => {
     await openTemplate(page);
-    await canvas(page).locator("#e2e-heading").click();
-    await expect(page.locator('[title="Free position"]')).toHaveCount(0);
+    // openTemplate already proved the attribute; the button agrees.
+    const before = await boxOf(page, "#e2e-px");
+
+    await designerToggle(page).click();
+    await expect(
+      canvas(page).locator("body[data-srg-freepos]"),
+    ).toHaveCount(0);
+
+    // With the mode off, a drag on a free element moves nothing.
+    await canvas(page).locator("#e2e-px").click();
+    const box = (await canvas(page).locator("#e2e-px").boundingBox())!;
+    const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 50, from.y + 40, { steps: 10 });
+    await page.mouse.up();
+
+    const after = await boxOf(page, "#e2e-px");
+    expect(Math.abs(after.left - before.left)).toBeLessThan(2);
+    expect(Math.abs(after.top - before.top)).toBeLessThan(2);
   });
 
   test("frees an element in percentages, and leaves its height alone", async ({
@@ -158,7 +197,6 @@ test.describe("Designer mode", () => {
     const before = await boxOf(page, "#e2e-heading");
     expect(before.position).toBe("static");
 
-    await designerToggle(page).click();
     await freePosition(page);
 
     const after = await boxOf(page, "#e2e-heading");
@@ -183,7 +221,6 @@ test.describe("Designer mode", () => {
    */
   test("makes the parent a positioning frame", async ({ page }) => {
     await openTemplate(page);
-    await designerToggle(page).click();
     await freePosition(page);
 
     const frame = await boxOf(page, "#e2e-frame");
@@ -280,7 +317,6 @@ test.describe("Designer mode", () => {
    */
   test("auto-frees a static element on the first drag", async ({ page }) => {
     await openTemplate(page);
-    await designerToggle(page).click();
 
     const before = await boxOf(page, "#e2e-heading");
     expect(before.position).toBe("static");
@@ -314,7 +350,6 @@ test.describe("Designer mode", () => {
    */
   test("undo twice returns an auto-freed element to flow", async ({ page }) => {
     await openTemplate(page);
-    await designerToggle(page).click();
 
     const before = await boxOf(page, "#e2e-heading");
     await canvas(page).locator("#e2e-heading").click();
@@ -343,7 +378,6 @@ test.describe("Designer mode", () => {
 
   test("drags to where the cursor went, without resizing", async ({ page }) => {
     await openTemplate(page);
-    await designerToggle(page).click();
     await freePosition(page);
 
     const before = await boxOf(page, "#e2e-heading");
@@ -404,7 +438,6 @@ test.describe("Designer mode", () => {
     page,
   }) => {
     await openTemplate(page);
-    await designerToggle(page).click();
 
     // Already free, so selecting it is the whole preparation.
     await canvas(page).locator("#e2e-px").click();
@@ -458,7 +491,6 @@ test.describe("Designer mode", () => {
       page,
     }) => {
       await openTemplate(page);
-      await designerToggle(page).click();
 
       const before = await boxOf(page, "#e2e-docked");
       const rightBefore = parseFloat(
@@ -513,7 +545,6 @@ test.describe("Designer mode", () => {
      */
     test("does not resize while it is being dragged", async ({ page }) => {
       await openTemplate(page);
-      await designerToggle(page).click();
 
       const before = await boxOf(page, "#e2e-scaled");
 
@@ -544,7 +575,6 @@ test.describe("Designer mode", () => {
      */
     test("a scaled element keeps both edges in percent", async ({ page }) => {
       await openTemplate(page);
-      await designerToggle(page).click();
 
       await dragBy(page, "e2e-scaled", 40, 0);
 
@@ -565,7 +595,6 @@ test.describe("Designer mode", () => {
       page,
     }) => {
       await openTemplate(page);
-      await designerToggle(page).click();
 
       const before = await boxOf(page, "#e2e-centred");
 
@@ -590,7 +619,6 @@ test.describe("Designer mode", () => {
      */
     test("the pad still shows the constraint after a drag", async ({ page }) => {
       await openTemplate(page);
-      await designerToggle(page).click();
 
       await canvas(page).locator("#e2e-docked").click();
       const pinRight = page
@@ -620,8 +648,7 @@ test.describe("Designer mode", () => {
       page,
     }) => {
       await openTemplate(page);
-      await designerToggle(page).click();
-      await freePosition(page);
+        await freePosition(page);
 
       // Both boxes in the same screen space, so aligning their left edges here
       // aligns them in the frame too — a uniform scale cancels.
@@ -663,8 +690,7 @@ test.describe("Designer mode", () => {
       page,
     }) => {
       await openTemplate(page);
-      await designerToggle(page).click();
-      await freePosition(page);
+        await freePosition(page);
 
       const heading = (await canvas(page).locator("#e2e-heading").boundingBox())!;
       const other = (await canvas(page).locator("#e2e-px").boundingBox())!;
@@ -705,7 +731,6 @@ test.describe("Designer mode", () => {
 
     test("a whole drag is one undo entry", async ({ page }) => {
       await openTemplate(page);
-      await designerToggle(page).click();
 
       const before = await boxOf(page, "#e2e-docked");
       await dragBy(page, "e2e-docked", -60, 0);
