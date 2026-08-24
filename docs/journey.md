@@ -2751,3 +2751,41 @@ Arrows nudge 1px, Shift ×10 — `stepFor`'s own multiplier, so Shift means one 
 the canvas — written through `dragConstraintStyleFor`, so a nudge is a 1px drag and inherits ADR
 0042 whole: docks stay docked, scales stay proportional, centred axes refuse. No auto-free from a
 keypress: a drag converting an element is visible, a keypress doing it would be a surprise.
+
+## 2026-08-25 · Two complaints, and one of them was already built
+
+A designer could not type `1.5s` into an animation duration, and could not exceed `2s` at all —
+the numeric box beside each slider clamped to the slider's own range. And sequencing three elements
+meant computing cumulative delays by hand, then redoing the arithmetic every time a duration changed.
+
+**The second feature turned out to mostly exist.** `applyStagger` has always walked any
+`[data-anim-stagger]` container's animated descendants in document order and offset each one — the
+*panel* was the restriction, gating the control on `isCollection` so it appeared on repeat rows and
+nowhere else. Finding that out was most of the work; the change is an un-gating plus the runtime's
+membership rule extracted into something jsdom-testable, because the runtime is serialized with
+`String(fn)` and its own copy has to stay inline.
+
+The model is Framer's `staggerChildren` — overlapping starts from one interval on the parent —
+rather than PowerPoint's "after previous", which chains to the previous element's *end* and reads as
+a queue. Dominoes, not a conveyor.
+
+**Typed times parse `ms` and `s` and may run past the slider**, up to a ceiling. Storage does not
+change: bare canonical milliseconds, because three consumers each assume it — the runtime appends
+`"ms"` itself (so `1.5s` would resolve to `1.5sms`), `applyStagger` `parseFloat`s the property it
+just wrote (so `0.7s` would read as 0.7ms), and the published e2e pins `d:150`. The unit is an input
+affordance, normalised once at the edge.
+
+**The plan said two existing tests pinned the old bounds. There were four** — the loop-range test
+also asserted that 18s on an entrance clamps to 2s, which is now false and correct. And commit 1
+quietly invalidated a comment in commit 3's neighbourhood: the preview's settle timer was a flat
+4.5s, justified as comfortably exceeding "2s duration plus 2s delay". At 30s that would drop an
+element out of its own animation halfway, so the cap is derived now.
+
+**And an e2e claim had to be abandoned rather than weakened.** The obvious test for the group
+preview — press play, watch each row flip to `entering` in turn — cannot be written: a
+`MutationObserver` on `data-anim-state` inside the canvas fires for the write and reports the
+attribute already gone. It does that for the *existing* single-element play button exactly as much,
+so whatever strips it predates this work. Asserting it would have been asserting the harness. The
+editor tests read `--ain-dl`; the published-page test reads computed `animation-delay`, where the
+whole chain is live. Written down in `RISKS.md` so the next person does not spend the afternoon I
+did discovering it.

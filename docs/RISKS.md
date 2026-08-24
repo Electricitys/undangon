@@ -563,6 +563,33 @@ is correct until the day it has a second instance, and the a11y regression is si
 failure looks like a selector problem. When generalising a single-use control, the name moves to the
 caller in the same change.
 
+### `data-anim-state` cannot be asserted in the editor canvas {#anim-state-unassertable-in-canvas}
+
+The obvious editor test for any animation preview — press play, watch the element flip to
+`entering` — cannot be written. A `MutationObserver` on `data-anim-state` inside the canvas fires
+for the write and reports the attribute **already gone** by the time its callback runs, so polling
+never sees it either. Measured while building the group preview
+([ADR 0046](./decisions/0046-a-typed-time-is-free-and-any-container-can-deal-the-cards.md)), and it
+behaves identically for the *existing* single-element play button, so whatever strips it predates
+that work and is not understood.
+
+The consequence is only for tests, since the preview visibly works. Editor assertions go on
+`--ain-dl` — the property the runtime writes — and `animation.e2e.spec.ts` asserts computed
+`animation-delay` on the published page, where the whole chain is live. Anyone tempted to "fix" an
+editor animation test by asserting the state should read this first.
+
+### A long stagger is silently compressed {#stagger-tail-cap}
+
+`STAGGER_TAIL_CAP` bounds the whole tail: whatever the interval, the last row starts within 8
+seconds of the first. Forty rows at 250ms would want ten and get eight, with every interval
+shortened proportionally and nothing on screen saying so. The cap is deliberate — a stagger that
+runs longer than a guest's patience reads as a broken page rather than a flourish — but it means a
+typed interval is a *request*, not a guarantee, once the group is large.
+
+`STAGGER_ROW_LIMIT` (40) is the harder edge: past it the stagger is skipped entirely and every row
+plays together. Both were raised from repeat-row values (600ms / 15) when stagger became available
+on any container.
+
 ### A centred axis cannot be dragged, and nothing on the canvas says so {#centred-axis-immovable}
 
 `margin-inline: auto` centres a box and carries no offset, so there is no number a drag could move.

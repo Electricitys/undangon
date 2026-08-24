@@ -36,6 +36,16 @@ registers later.
 
 ## The shape
 
+> **Updated 2026-08-25** by
+> [ADR 0046](../decisions/0046-a-typed-time-is-free-and-any-container-can-deal-the-cards.md), in two
+> places. **Time fields accept `ms` and `s`** (`1.5s`, `.5s`, `+200`) and may be typed past the
+> slider up to `TYPED_MAX` — 30s duration and delay, 60s loop, 5s stagger. Storage is unchanged:
+> bare canonical milliseconds, because the runtime appends the unit itself and `applyStagger`
+> `parseFloat`s the property it wrote. **And `data-anim-stagger` is offered on any container** that
+> owns two or more animated descendants, not only on repeats — the runtime always supported it, the
+> panel did not. A stagger of zero now clears the attribute instead of writing an inert `"0"`; the
+> tail cap is 8s and the row limit 40, both raised from repeat-row values.
+
 ### Where the configuration lives
 
 `data` is closed at the top level in three schemas at once and the zod save schemas strip unknown
