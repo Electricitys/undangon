@@ -2,11 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   ANIM_ATTR,
   clampToRange,
+  clampTyped,
   decodeOpts,
   encodeOpts,
   findPreset,
   hasAnimation,
   PARAM_RANGE,
+  parseTimeInput,
+  TYPED_MAX,
   PRESETS,
   readAnimationAttributes,
   slotDefaults,
@@ -84,32 +87,41 @@ describe("decodeOpts", () => {
     expect(decoded.distance).toBe(37);
   });
 
-  it("clamps a typed value to the same bounds the panel does", () => {
-    // `clampToRange` is what the input calls; `decodeOpts` is what storage
-    // calls. They must agree, or a field would accept what storage discards.
-    expect(clampToRange(99_999, PARAM_RANGE.duration)).toBe(
+  it("clamps a typed value to the same bounds the panel's box does", () => {
+    // `clampTyped` is what the input calls; `decodeOpts` is what storage calls.
+    // They must agree, or a field would accept what storage discards.
+    //
+    // ⚠️ The pair is `clampTyped`, **not** `clampToRange`: the box is free to
+    // exceed the slider, so storage has to be too. Clamping a decode to the
+    // slider's 2000 is how a typed `8s` would silently become `2s` the next time
+    // the document was opened.
+    expect(clampTyped(99_999, "duration")).toBe(
       decodeOpts("in", "rise", "d:99999").duration,
     );
-    expect(clampToRange(-5, PARAM_RANGE.distance)).toBe(
+    expect(clampTyped(-5, "distance")).toBe(
       decodeOpts("in", "rise", "dist:-5").distance,
     );
   });
 
   it("clamps a number that is out of range", () => {
     expect(decodeOpts("in", "rise", "d:999999").duration).toBe(
-      PARAM_RANGE.duration.max,
+      TYPED_MAX.duration,
     );
     expect(decodeOpts("in", "rise", "dist:-40").distance).toBe(
+      // The floor is still the slider's — only the ceiling was raised.
       PARAM_RANGE.distance.min,
     );
   });
 
-  it("gives a loop its own, much longer duration range", () => {
+  it("gives a loop its own, much longer duration ceiling", () => {
     expect(decodeOpts("loop", "float", "d:18000").duration).toBe(18000);
-    // The same value on an entrance is far outside what that slider offers.
-    expect(decodeOpts("in", "rise", "d:18000").duration).toBe(
-      PARAM_RANGE.duration.max,
+    // 18s survives on an entrance too now — it is past that slider's end but
+    // well inside what a designer may type. The ceilings are what differ.
+    expect(decodeOpts("in", "rise", "d:18000").duration).toBe(18000);
+    expect(decodeOpts("in", "rise", "d:45000").duration).toBe(
+      TYPED_MAX.duration,
     );
+    expect(decodeOpts("loop", "float", "d:45000").duration).toBe(45000);
   });
 
   it("falls back rather than breaking on nonsense", () => {
@@ -197,5 +209,85 @@ describe("the preset table", () => {
     expect(findPreset("in", "rise")?.label).toBe("Rise");
     expect(findPreset("loop", "rise")).toBeNull();
     expect(findPreset("in", null)).toBeNull();
+  });
+});
+
+describe("reading a typed time", () => {
+  /**
+   * ⚠️ Milliseconds are canonical and `s` never reaches storage. Three consumers
+   * downstream assume a bare ms integer: the runtime appends `"ms"` itself,
+   * `applyStagger` does `parseFloat` on the property it just wrote, and the
+   * published-page e2e pins the literal `d:150`. Normalising here is what keeps
+   * all three true.
+   */
+  it("normalises every spelling to milliseconds", () => {
+    expect(parseTimeInput("700", 0)).toBe(700);
+    expect(parseTimeInput("700ms", 0)).toBe(700);
+    expect(parseTimeInput("1.5s", 0)).toBe(1500);
+    expect(parseTimeInput(".5s", 0)).toBe(500);
+    expect(parseTimeInput("2s", 0)).toBe(2000);
+  });
+
+  it("treats a bare number as milliseconds, because storage always has", () => {
+    expect(parseTimeInput("900", 0)).toBe(900);
+  });
+
+  it("adjusts rather than replaces on a relative value", () => {
+    expect(parseTimeInput("+200", 700)).toBe(900);
+    expect(parseTimeInput("-100", 700)).toBe(600);
+    // …in whichever unit the designer wrote it.
+    expect(parseTimeInput("-0.1s", 700)).toBe(600);
+    expect(parseTimeInput("+1s", 700)).toBe(1700);
+  });
+
+  it("tolerates the whitespace a paste brings with it", () => {
+    expect(parseTimeInput("  1.5s  ", 0)).toBe(1500);
+  });
+
+  /**
+   * `null` rather than a guess. A unit outside `TIME_UNITS` reaches
+   * `parseValueInput` as `raw`, and inventing a number from it would write
+   * something the designer never typed.
+   */
+  it("refuses what it cannot read, instead of guessing", () => {
+    expect(parseTimeInput("2h", 0)).toBeNull();
+    expect(parseTimeInput("2m", 0)).toBeNull();
+    expect(parseTimeInput("abc", 0)).toBeNull();
+    expect(parseTimeInput("", 0)).toBeNull();
+    expect(parseTimeInput("   ", 0)).toBeNull();
+    expect(parseTimeInput("1.5px", 0)).toBeNull();
+  });
+});
+
+describe("how far a typed value may go", () => {
+  it("lets a typed value out of the slider's range", () => {
+    // The complaint that started this: 8s was unreachable because the duration
+    // slider stops at 2s.
+    expect(clampTyped(8000, "duration")).toBe(8000);
+    expect(clampTyped(8000, "delay")).toBe(8000);
+    expect(clampToRange(8000, PARAM_RANGE.duration)).toBe(2000);
+  });
+
+  it("still holds a ceiling, because past it a typo is likelier", () => {
+    expect(clampTyped(99_999, "duration")).toBe(TYPED_MAX.duration);
+    expect(clampTyped(99_999, "stagger")).toBe(TYPED_MAX.stagger);
+    expect(clampTyped(999_999, "loopDuration")).toBe(TYPED_MAX.loopDuration);
+  });
+
+  it("keeps the slider's floor — only the ceiling was raised", () => {
+    expect(clampTyped(-500, "duration")).toBe(PARAM_RANGE.duration.min);
+    expect(clampTyped(-1, "delay")).toBe(PARAM_RANGE.delay.min);
+  });
+
+  /** Storage is whole milliseconds, so `1.5s` lands as 1500 and not 1500.0001. */
+  it("rounds to a whole millisecond", () => {
+    expect(clampTyped(724.6, "duration")).toBe(725);
+    expect(Number.isInteger(clampTyped(parseTimeInput("1.4995s", 0)!, "duration"))).toBe(true);
+  });
+
+  it("survives the round trip through storage at its new reach", () => {
+    const typed = { ...slotDefaults("in", "rise"), duration: 8000 };
+    const decoded = decodeOpts("in", "rise", encodeOpts("in", typed));
+    expect(decoded.duration).toBe(8000);
   });
 });

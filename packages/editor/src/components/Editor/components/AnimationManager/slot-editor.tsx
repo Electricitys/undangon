@@ -15,6 +15,8 @@ import {
   slotDefaults,
   type SlotConfig,
   type SlotId,
+  clampTyped,
+  parseTimeInput,
 } from "../../../../animation";
 import {
   DirectionField,
@@ -137,11 +139,20 @@ export const SlotEditor = ({
         />
       )}
 
+      {/*
+        Time fields take a parser, so `1.5s` and `+200` work and a typed value may
+        run past the slider's end — up to `TYPED_MAX`. Distance and intensity
+        above take neither: they have one unit and the slider spans all of it.
+      */}
       <SliderField
         label={DURATION_LABEL[slot]}
         value={config.duration}
         range={durationRange(slot)}
         onChange={(next) => set("duration", next)}
+        parse={parseTimeInput}
+        clamp={(next) =>
+          clampTyped(next, slot === "loop" ? "loopDuration" : "duration")
+        }
       />
 
       {shows("delay") && (
@@ -150,6 +161,8 @@ export const SlotEditor = ({
           value={config.delay}
           range={PARAM_RANGE.delay}
           onChange={(next) => set("delay", next)}
+          parse={parseTimeInput}
+          clamp={(next) => clampTyped(next, "delay")}
         />
       )}
 

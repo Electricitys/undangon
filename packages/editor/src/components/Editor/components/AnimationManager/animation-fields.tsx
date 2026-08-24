@@ -66,27 +66,47 @@ export const FieldRow = ({
  * immediately snap back to the clamped minimum.
  *
  * The draft is committed on blur and on Enter, discarded on Escape, and clamped
- * with the same `clampToRange` storage uses — a field that accepted a value
- * `decodeOpts` would clamp away would be showing a number that quietly changes
- * when the document is reopened.
+ * with the same bounds storage uses — a field that accepted a value `decodeOpts`
+ * would clamp away would be showing a number that quietly changes when the
+ * document is reopened.
+ *
+ * ## `parse` and `clamp` are how a field says what it accepts
+ *
+ * A time field passes `parseTimeInput`/`clampTyped`, so `1.5s` and `+200` work
+ * and the value may exceed the slider's range up to the typed ceiling. A
+ * distance or an intensity passes nothing and keeps the plain-number,
+ * clamp-to-slider behaviour — `120px` of travel is the whole useful span, and
+ * there is no second unit to spell it in.
  */
 const ValueInput = ({
   value,
   range,
   onChange,
+  parse,
+  clamp,
 }: {
   value: number;
   range: Range;
   onChange: (value: number) => void;
+  /** Reads the typed text into the stored unit. Defaults to a plain number. */
+  parse?: (text: string, current: number) => number | null;
+  /** Holds the result. Defaults to the slider's own range. */
+  clamp?: (value: number) => number;
 }) => {
   const [draft, setDraft] = useState<string | null>(null);
 
+  const read = (text: string, current: number): number | null => {
+    if (parse) return parse(text, current);
+    const parsed = Number(text.trim());
+    return text.trim() !== "" && Number.isFinite(parsed) ? parsed : null;
+  };
+  const hold = (next: number): number =>
+    clamp ? clamp(next) : clampToRange(next, range);
+
   const commit = () => {
     if (draft === null) return;
-    const parsed = Number(draft.trim());
-    if (draft.trim() !== "" && Number.isFinite(parsed)) {
-      onChange(clampToRange(parsed, range));
-    }
+    const parsed = read(draft, value);
+    if (parsed !== null) onChange(hold(parsed));
     setDraft(null);
   };
 
@@ -95,7 +115,9 @@ const ValueInput = ({
       <input
         type="text"
         inputMode="numeric"
-        aria-label={`Value, ${range.min} to ${range.max}`}
+        aria-label={`Value, ${range.min} to ${range.max}${
+          range.unit ? ` ${range.unit}` : ""
+        }`}
         value={draft ?? String(value)}
         onChange={(event) => setDraft(event.target.value)}
         onBlur={commit}
@@ -112,16 +134,11 @@ const ValueInput = ({
           // they should nudge the typed value instead of moving focus.
           if (event.key === "ArrowUp" || event.key === "ArrowDown") {
             event.preventDefault();
-            const base = draft === null ? value : Number(draft);
-            if (!Number.isFinite(base)) return;
+            const base = draft === null ? value : read(draft, value);
+            if (base === null || !Number.isFinite(base)) return;
             const step = event.shiftKey ? range.step * 10 : range.step;
             setDraft(null);
-            onChange(
-              clampToRange(
-                base + (event.key === "ArrowUp" ? step : -step),
-                range,
-              ),
-            );
+            onChange(hold(base + (event.key === "ArrowUp" ? step : -step)));
           }
         }}
         className="w-10 rounded border border-transparent bg-transparent px-1 py-0.5 text-right text-[11px] tabular-nums text-muted-foreground hover:border-input focus:border-input focus:bg-background focus:text-foreground focus:outline-none"
@@ -138,23 +155,40 @@ export const SliderField = ({
   value,
   range,
   onChange,
+  parse,
+  clamp,
 }: {
   label: string;
   value: number;
   range: Range;
   onChange: (value: number) => void;
+  /** Passed to the typed box — see {@link ValueInput}. */
+  parse?: (text: string, current: number) => number | null;
+  clamp?: (value: number) => number;
 }) => (
   <FieldRow label={label}>
     <div className="flex min-w-0 items-center gap-1">
       <Slider
         className="min-w-0 grow"
-        value={[value]}
+        /*
+         * ⚠️ Pegged, not passed through. A typed value may now exceed the
+         * slider's range, and Radix given a value outside `[min, max]` renders
+         * the thumb off its track. Showing it at the end is the honest reading:
+         * "at least this much", with the exact number in the box beside it.
+         */
+        value={[Math.min(range.max, Math.max(range.min, value))]}
         min={range.min}
         max={range.max}
         step={range.step}
         onValueChange={([next]) => onChange(next ?? value)}
       />
-      <ValueInput value={value} range={range} onChange={onChange} />
+      <ValueInput
+        value={value}
+        range={range}
+        onChange={onChange}
+        parse={parse}
+        clamp={clamp}
+      />
     </div>
   </FieldRow>
 );

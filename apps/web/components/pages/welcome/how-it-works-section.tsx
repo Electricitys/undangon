@@ -40,7 +40,7 @@ const steps = [
     title: "Customize & Share",
     description:
       "Fill in the content form — names, date, venue, photos — or open the editor if you want to move things around. Preview it on your phone, publish, and share the link.",
-    image: "https://placehold.co/400x400?text=Editor+UI+image",
+    image: "/editor-1.png",
     href: "/welcome#capabilities",
     hrefLabel: "See what the editor does",
   },

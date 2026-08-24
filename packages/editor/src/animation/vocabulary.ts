@@ -33,6 +33,7 @@
  */
 
 import type { Component } from "grapesjs";
+import { parseValueInput } from "../components/Editor/components/StyleManager/value-input";
 
 /* ------------------------------------------------------------------ *
  * Attributes
@@ -412,6 +413,9 @@ export const PARAM_RANGE: Record<
   stagger: { min: 0, max: 300, step: 20, unit: "ms" },
 };
 
+/** What a typed time may be spelled in. Bare numbers mean the first one. */
+export const TIME_UNITS = ["ms", "s"] as const;
+
 /** The range a slot's duration slider uses — loops run much longer. */
 export const durationRange = (slot: SlotId): Range =>
   slot === "loop" ? PARAM_RANGE.loopDuration : PARAM_RANGE.duration;
@@ -502,9 +506,108 @@ export const clampToRange = (value: number, range: Range): number =>
 
 const clamp = clampToRange;
 
+/**
+ * The ceiling a **typed** value may reach, well past the slider's.
+ *
+ * A slider's range is a suggestion — the span where the useful values live, and
+ * where dragging should feel proportionate. It is not a law, and treating it as
+ * one is what made the numeric box beside it read as broken: a designer typed
+ * `8s` into a duration and watched it become `2s`.
+ *
+ * So the box clamps here instead, and the slider simply pegs at its own end when
+ * the value has outrun it. These are the honest limits — a 30-second entrance is
+ * already absurd, and past that a typo is the likeliest explanation.
+ */
+export const TYPED_MAX: Record<keyof typeof PARAM_RANGE, number> = {
+  duration: 30_000,
+  loopDuration: 60_000,
+  delay: 30_000,
+  distance: 400,
+  intensity: 100,
+  stagger: 5_000,
+};
+
+/** Which range a parameter's slider uses — the floor still comes from here. */
+const RANGE_OF: Record<keyof typeof TYPED_MAX, Range> = PARAM_RANGE;
+
+/**
+ * Clamps a typed value: the slider's floor, but {@link TYPED_MAX}'s ceiling.
+ *
+ * Rounded, because storage is whole milliseconds — see {@link parseTimeInput}.
+ */
+export const clampTyped = (
+  value: number,
+  param: keyof typeof TYPED_MAX,
+): number =>
+  Math.min(
+    TYPED_MAX[param],
+    Math.max(RANGE_OF[param].min, Math.round(value)),
+  );
+
+/**
+ * Reads a typed time into **canonical milliseconds**, or `null` for nonsense.
+ *
+ * Accepts `700`, `700ms`, `1.5s`, `.5s` and the relative forms `+200` / `-0.1s`,
+ * which adjust `current` rather than replacing it. A bare number is milliseconds,
+ * because that is what every stored value has always been.
+ *
+ * ## ⚠️ Milliseconds are canonical, and `s` never reaches storage
+ *
+ * The unit is an *input* affordance and nothing more. Three separate places
+ * downstream assume a bare ms integer and would break quietly on a unit-carrying
+ * string: `runtime.ts` appends the unit itself (`into.d + "ms"`, which would
+ * yield `1.5sms`); `applyStagger` does `parseFloat` on the custom property it
+ * just wrote, so a value of `0.7s` would be read as 0.7 **ms**; and the published
+ * -page e2e pins the literal `d:150`. Normalising here — once, at the edge — is
+ * what keeps all three true.
+ *
+ * Parsing is delegated to the Style panel's `parseValueInput`, which is pure and
+ * imports nothing, so the two typed-number surfaces in the editor agree about
+ * what `+200` and `1.5` mean.
+ */
+export const parseTimeInput = (
+  text: string,
+  current: number,
+): number | null => {
+  const parsed = parseValueInput(text, { units: TIME_UNITS });
+
+  /** `s` is a thousand of the unit we store in; everything else is already it. */
+  const toMs = (value: number, unit: string): number =>
+    unit === "s" ? value * 1000 : value;
+
+  switch (parsed.kind) {
+    case "number":
+      return toMs(parsed.value, parsed.unit);
+    case "relative":
+      return current + toMs(parsed.delta, parsed.unit);
+    default:
+      // `empty`, `keyword` and `raw` — including any unit outside TIME_UNITS,
+      // which `parseValueInput` reports as `raw` rather than guessing.
+      return null;
+  }
+};
+
 const clampNumber = (raw: string, range: Range, fallback: number): number => {
   const value = Number(raw);
   return Number.isFinite(value) ? clamp(value, range) : fallback;
+};
+
+/**
+ * Reads a stored number, clamped to the **typed** ceiling rather than the
+ * slider's.
+ *
+ * ⚠️ Not a nicety. An attribute may legitimately carry `d:8000` now, and clamping
+ * a decode to the slider's 2000 would show the designer a value that silently
+ * changed the moment the document was reopened — the same class of bug as a
+ * switch that will not switch.
+ */
+const clampTypedNumber = (
+  raw: string,
+  param: keyof typeof TYPED_MAX,
+  fallback: number,
+): number => {
+  const value = Number(raw);
+  return Number.isFinite(value) ? clampTyped(value, param) : fallback;
 };
 
 const isEasing = (value: string): value is EasingId =>
@@ -562,22 +665,23 @@ export const decodeOpts = (
     const value = part.slice(separator + 1).trim();
 
     switch (key) {
+      /*
+       * ⚠️ Decoded against the **typed** ceiling, not the slider's. A designer may
+       * have typed `8s`, and a decode that clamped to the slider's 2000 would show
+       * them a different number every time the document reopened.
+       */
       case OPT_KEY.duration:
-        config.duration = clampNumber(
+        config.duration = clampTypedNumber(
           value,
-          durationRange(slot),
+          slot === "loop" ? "loopDuration" : "duration",
           config.duration,
         );
         break;
       case OPT_KEY.delay:
-        config.delay = clampNumber(value, PARAM_RANGE.delay, config.delay);
+        config.delay = clampTypedNumber(value, "delay", config.delay);
         break;
       case OPT_KEY.distance:
-        config.distance = clampNumber(
-          value,
-          PARAM_RANGE.distance,
-          config.distance,
-        );
+        config.distance = clampTypedNumber(value, "distance", config.distance);
         break;
       case OPT_KEY.intensity:
         config.intensity = clampNumber(

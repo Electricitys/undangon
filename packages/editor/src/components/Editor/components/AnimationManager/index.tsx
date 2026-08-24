@@ -31,6 +31,8 @@ import {
   type SlotConfig,
   type SlotId,
   type TriggerId,
+  clampTyped,
+  parseTimeInput,
 } from "../../../../animation";
 import { SliderField, SwitchField } from "./animation-fields";
 import { SLOT_LABEL, SlotEditor, slotSummary } from "./slot-editor";
@@ -168,6 +170,8 @@ export default function AnimationManager() {
                   value={config.stagger ?? PARAM_RANGE.stagger.min}
                   range={PARAM_RANGE.stagger}
                   onChange={(next) => update({ stagger: next })}
+                  parse={parseTimeInput}
+                  clamp={(next) => clampTyped(next, "stagger")}
                 />
               )}
 
