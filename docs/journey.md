@@ -2715,3 +2715,39 @@ by remembered state.
 The honest cost: all nine groups open is ~2470px against 888px with seven collapsed. Figma stays
 short by showing only the sections a selection needs, which this does not do. If the scroll becomes
 the complaint, contextual groups are the answer, not collapse.
+
+## 2026-08-24 · The editor gets Figma's entry, not just its pieces
+
+Free drag, resize, constraints and snap guides all existed — behind three deliberate acts: turn the
+mode on, right-click, *Free position*, then drag. Figma's model is the inversion: free position is
+the default state, drag always moves, flow is the opt-in. Four changes, one ADR.
+
+**A drag converts what it needs.** Hook A now runs the measured conversion on the one refusal that
+is convertible — and the ordering of `freeDragVerdict` is what makes one gate enough, because every
+check `canFreePositionNow` would refuse runs *before* `not-positioned`. Everything else still falls
+through to the Sorter: locked, in-repeat, fluid, fixed, multi-select are states a gesture must not
+silently change. Undo is two entries on purpose; the coalescing alternatives both lose (a suspended
+undo tracker leaks past a cancelled gesture, and the drag's writer emits edges only, so a merged
+entry would strand a half-conversion).
+
+**The `position` radio became the question it was answering.** Four CSS keywords no design tool
+shows are now one *Free position* switch; `relative` and `fixed` live in the CSS tab. OFF writes an
+**explicit `static`** — a cleared declaration cannot beat a Tailwind class, and a switch that
+visibly fails to switch is worse than a spare declaration.
+
+**Default ON, and the premise was checked before the code was written.** The plan assumed headless
+`load` fires and budgeted unit-test churn for it. A probe test said no — `ready` requires
+`readyCanvas`, which headless never sets — so the runner cannot touch the render path or a single
+headless test *by construction*, and the churn evaporated.
+
+**And removing ceremony uncovered a race the ceremony had been hiding.** Every e2e test used to
+click the mode toggle; the click's round-trips let the frame finish resizing to its device width.
+Without them, a right-anchored element measured its "before" geometry at an intermediate width —
+`right: 40px` computes a different `left` at 300px than at 390px — and the failure moved between
+tests from run to run. The fix is the settled-geometry wait `layers-panel` already taught. Fifth
+instance this session of the same law: a single reading of something that varies proves nothing.
+
+Arrows nudge 1px, Shift ×10 — `stepFor`'s own multiplier, so Shift means one thing in a field and on
+the canvas — written through `dragConstraintStyleFor`, so a nudge is a 1px drag and inherits ADR
+0042 whole: docks stay docked, scales stay proportional, centred axes refuse. No auto-free from a
+keypress: a drag converting an element is visible, a keypress doing it would be a surprise.

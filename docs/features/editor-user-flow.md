@@ -55,6 +55,8 @@ canvas has focus and nothing is being edited.
 | `⌘C` / `⌘V` | Copy / paste the selection | GrapesJS default |
 | **`⌘D` / `Ctrl+D`** | **Duplicate the selection** — refused on a locked block's internals and on a repeat's template item | `plugins/General` |
 | **`Escape`** | Select parent | `plugins/General` |
+| **`←` `→` `↑` `↓`** | **Nudge the selected free element 1px**, constraint-preserving — a right-docked element nudges its `right`. Refused on static elements (no auto-free from a keypress), multi-selects and the fluid viewport; a centred axis is immovable, as it is for the drag ([ADR 0045](../decisions/0045-designer-mode-is-the-default-and-a-gesture-converts-what-it-needs.md)) | `plugins/FreePosition` |
+| **`Shift+←/→/↑/↓`** | The same nudge, ×10 — `stepFor`'s big-nudge multiplier, so Shift means one thing in a field and on the canvas | `plugins/FreePosition` |
 | `Backspace` / `Delete` | Delete the selection | GrapesJS default |
 | ~~`a` / `d` / `w` / `s`~~ | **Unbound.** GrapesJS binds these to select parent / first child / previous / next sibling with no modifier. `Canvas.isInputFocused()` was measured returning `false` after both a canvas click and a panel click, so they were live in ordinary use — a stray keystroke moved the selection with nothing on screen to explain it. `plugins/General` removes them **on `load`**, because `KeymapsModule.onLoad` installs the defaults *after* plugins initialise | removed |
 | `F2` or `Enter` | Rename the focused **Layers row** or the indicator's name | `layer-item.tsx`, `canvas-indicator.tsx` |

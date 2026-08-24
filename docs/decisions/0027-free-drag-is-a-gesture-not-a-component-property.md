@@ -123,8 +123,14 @@ labelled". A mode that silently does nothing to most of the page reads as broken
 - **A drag cannot re-parent.** In absolute mode GrapesJS changes `left`/`top` only, so moving an
   element between sections is still a flow drag or a Layer Manager drag. Refusals fall through to
   the flow Sorter rather than cancelling, which is what keeps that gesture available.
+  *Amended by [ADR 0045](./0045-designer-mode-is-the-default-and-a-gesture-converts-what-it-needs.md):
+  the `not-positioned` refusal no longer falls through — the drag converts it and proceeds. Every
+  other refusal still does.*
 - **The mode is off on every open.** It is not persisted anywhere, so a customer cannot inherit
   it and a designer cannot be surprised by it. The cost is a click per session.
+  *Inverted by [ADR 0045](./0045-designer-mode-is-the-default-and-a-gesture-converts-what-it-needs.md):
+  the mode is now **on** at load in the editors that carry the plugin, which is the gate that
+  actually protects customers. Still not persisted — in the other direction.*
 - **Positions are per-viewport, and that is both the feature and the work.** Every write lands in
   `em.getCurrentMedia()`, so a drag on Tablet writes `@media (min-width: 768px)` for free — and a
   design dragged on three viewports has three positions to maintain. The proportional frame is

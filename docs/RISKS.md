@@ -571,11 +571,35 @@ caller in the same change.
 the right call, because the two alternatives are worse: demoting to a start pin destroys the intent
 silently, and encoding the offset as asymmetric insets reads back as a `stretch`.
 
-The cost is that a **doubly** centred element does not move at all under the cursor, and reads as
-broken. A singly centred one moves on its free axis only, which reads as stickiness. Neither is
+The cost is that a **doubly** centred element does not move at all under the cursor — nor from the
+keyboard, since the arrow nudge writes through the same function and inherits the same refusal —
+and reads as broken. A singly centred one moves on its free axis only, which reads as stickiness. Neither is
 explained anywhere the designer can see it. The workaround is one click in the pad; the fix is a
 per-axis label on the drag, which needs Workstream D's canvas chrome
 ([`features/editor-layout-model-build.md`](./features/editor-layout-model-build.md) §5).
+
+### An auto-freed drag takes two undos to fully revert {#auto-free-two-undo-entries}
+
+Dragging a static element in designer mode converts it and moves it in one gesture
+([ADR 0045](./decisions/0045-designer-mode-is-the-default-and-a-gesture-converts-what-it-needs.md)),
+but the undo stack holds **two** entries: the conversion and the drag. First ⌘Z returns the element
+to where the drag picked it up — still free — and only the second restores flow. A designer
+expecting one gesture ↔ one undo will press once and think it half-worked.
+
+Deliberate, twice over: holding the undo tracker open across a gesture that can end anywhere
+(mouseup off-canvas, Escape) leaks a suspended tracker, and folding the conversion into the drag's
+terminal write would let an undone drag strand a half-conversion, since the drag's writer emits
+edges only. Related: an **Escape-cancel** mid-drag leaves the element freed but unmoved, because
+`Dragger.stop` restores `left`/`top` only.
+
+### Arrow keys are claimed by the canvas in designer editors {#arrow-keys-claimed-in-designer-mode}
+
+The nudge keymaps register with `prevent: true`, so arrows never scroll the canvas while a non-text
+element has focus in a template or block editor — even when the handler then refuses (a static
+element selected, the fluid viewport). Wheel and trackpad scrolling are unaffected, and arrows
+inside any text entry still reach the field via the keymap gate ([ADR 0035]). If this ever needs
+softening, GrapesJS hands the raw event to keymap handlers — a conditional `preventDefault` only on
+a successful write is the shape, unverified.
 
 ### A class-anchored element is not a constraint {#class-anchor-not-a-constraint}
 
