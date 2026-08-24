@@ -66,6 +66,7 @@ export default function AnimationManager() {
     config,
     isCollection,
     offersStagger,
+    replayGroup,
     animatedAncestor,
     update,
     setSlot,
@@ -166,14 +167,44 @@ export default function AnimationManager() {
               )}
 
               {offersStagger && (
-                <SliderField
-                  label={isCollection ? "Rows apart" : "Stagger"}
-                  value={config.stagger ?? PARAM_RANGE.stagger.min}
-                  range={PARAM_RANGE.stagger}
-                  onChange={(next) => update({ stagger: next })}
-                  parse={parseTimeInput}
-                  clamp={(next) => clampTyped(next, "stagger")}
-                />
+                <div className="flex min-w-0 items-center">
+                  <div className="min-w-0 grow">
+                    <SliderField
+                      label={isCollection ? "Rows apart" : "Stagger"}
+                      value={config.stagger ?? PARAM_RANGE.stagger.min}
+                      range={PARAM_RANGE.stagger}
+                      onChange={(next) => update({ stagger: next })}
+                      parse={parseTimeInput}
+                      clamp={(next) => clampTyped(next, "stagger")}
+                    />
+                  </div>
+                  {/*
+                    The slot rows each have one of these; without it here a
+                    designer could set a stagger and have no way to see it short
+                    of playing the whole page. Disabled at zero, because there
+                    is nothing to show.
+                  */}
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span className="block shrink-0 pr-1">
+                        <button
+                          type="button"
+                          aria-label="Play the stagger"
+                          disabled={!config.stagger}
+                          onClick={replayGroup}
+                          className="flex size-6 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
+                        >
+                          <PlayIcon className="size-3" />
+                        </button>
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      {config.stagger
+                        ? "Play them in order"
+                        : "Set a stagger to preview it"}
+                    </TooltipContent>
+                  </Tooltip>
+                </div>
               )}
 
               {SLOTS.map((slot) => (

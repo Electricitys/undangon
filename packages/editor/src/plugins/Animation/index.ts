@@ -5,6 +5,7 @@ export {
   ANIM_CLEAR_COMMAND,
   ANIM_PREVIEW_COMMAND,
   ANIM_REPLAY_COMMAND,
+  ANIM_REPLAY_GROUP_COMMAND,
   GjsPluginAnimation,
   type PreviewSlot,
 } from "./grapesjs-plugin";

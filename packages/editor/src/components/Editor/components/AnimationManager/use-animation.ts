@@ -16,6 +16,7 @@ import { canStagger } from "../../../../animation/stagger";
 import {
   ANIM_CLEAR_COMMAND,
   ANIM_REPLAY_COMMAND,
+  ANIM_REPLAY_GROUP_COMMAND,
 } from "../../../../plugins/Animation";
 
 /** How long to sit still before replaying, while a slider is being dragged. */
@@ -32,6 +33,8 @@ export type AnimationController = {
   isCollection: boolean;
   /** Whether the stagger control is worth showing — see the controller. */
   offersStagger: boolean;
+  /** Previews the container's whole staggered group. */
+  replayGroup: () => void;
   /**
    * The nearest ancestor that already animates, if any. Drives the panel's
    * "this plays after it finishes" note and the disabled Loop slot (rule P2).
@@ -206,11 +209,24 @@ export const useAnimation = (): AnimationController => {
     config.stagger !== null ||
     (!!el && canStagger(el));
 
+  /**
+   * Preview the whole staggered group.
+   *
+   * Not debounced like `replay`: this is a button press rather than the tail of
+   * a slider drag, and a group replay is the expensive one — deferring it would
+   * make the button feel broken.
+   */
+  const replayGroup = useCallback(() => {
+    if (!component) return;
+    editor.runCommand(ANIM_REPLAY_GROUP_COMMAND, { component });
+  }, [editor, component]);
+
   return {
     component,
     config,
     isCollection,
     offersStagger,
+    replayGroup,
     animatedAncestor: ancestor,
     update,
     setSlot,

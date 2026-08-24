@@ -43,6 +43,7 @@ import { ANIM_RUNTIME_ATTR } from "../../animation/vocabulary";
 export const ANIM_REPLAY_COMMAND = "anim:replay";
 export const ANIM_CLEAR_COMMAND = "anim:clear";
 export const ANIM_PREVIEW_COMMAND = "anim:preview";
+export const ANIM_REPLAY_GROUP_COMMAND = "anim:replay-group";
 
 /** The lifecycle state each slot's preview puts the element into. */
 const STATE_FOR_SLOT = {
@@ -165,8 +166,13 @@ export const GjsPluginAnimation: GjsPlugin = (editor: Editor) => {
        * cannot afford, so it is not left to an event that is only *usually*
        * delivered.
        *
-       * The cap comfortably exceeds the longest animation the panel can produce
-       * (2s duration plus 2s delay).
+       * ⚠️ The cap is **derived**, not fixed. It used to be a flat 4.5s, on the
+       * reasoning that this "comfortably exceeds the longest animation the panel
+       * can produce (2s duration plus 2s delay)". Typed durations reach 30s
+       * now ([ADR 0046]), so a fixed cap would cut a long preview short and drop
+       * the element out of its own animation halfway. Read back from the
+       * properties `writeVars` just resolved, which is the only place the real
+       * number lives.
        */
       const target = el;
       let timer: ReturnType<typeof setTimeout> | undefined;
@@ -183,12 +189,93 @@ export const GjsPluginAnimation: GjsPlugin = (editor: Editor) => {
       };
 
       target.addEventListener("animationend", settle);
-      timer = setTimeout(settle, 4500);
+      timer = setTimeout(settle, settleAfter(target, slot));
       pendingSettle.set(target, disarm);
     },
   });
 
   /** Stops a running preview — the loop toggle's off switch. */
+  /**
+   * How long to wait before forcing an element out of its preview state.
+   *
+   * Sums the duration and delay the runtime has just resolved onto the element,
+   * plus a margin for the frame the browser takes to notice. Falls back to a
+   * generous fixed value when the properties cannot be read, because the failure
+   * this guards is an element left invisible on the canvas — waiting too long is
+   * survivable, waiting too little is not.
+   */
+  const settleAfter = (el: HTMLElement, slot: PreviewSlot): number => {
+    const read = (name: string): number => {
+      const raw = el.style.getPropertyValue(name);
+      const value = parseFloat(raw);
+      return Number.isFinite(value) ? value : 0;
+    };
+
+    const prefix = slot === "out" ? "--aout" : "--ain";
+    const total = read(`${prefix}-d`) + read(`${prefix}-dl`);
+    // A group's rows carry their own offsets; the container waits for the last.
+    return total > 0 ? total + 750 : 4500;
+  };
+
+  /**
+   * Preview a whole staggered group, the way the published page will play it.
+   *
+   * The slot rows each have a play button; without one here a designer could set
+   * a stagger and have no way to see it short of playing the entire page. The
+   * runtime resolves the group's variables and applies the offsets — see the
+   * `only` branch in `runtime.ts`, which re-resolves every row first so pressing
+   * this twice is identical to pressing it once.
+   */
+  editor.Commands.add(ANIM_REPLAY_GROUP_COMMAND, {
+    run(_editor, _sender, options: { component?: unknown } = {}) {
+      const container = elementOf(options.component);
+      if (!container) return;
+
+      const doc = container.ownerDocument;
+      doc.documentElement.setAttribute(ANIM_RUNTIME_ATTR.ready, "");
+
+      // Resolve the container's own vars *and* its rows', then offset them.
+      srgAnimRuntime(doc, runtimeConfig(), { only: container });
+
+      const rows = Array.from(
+        container.querySelectorAll<HTMLElement>("[data-anim-in]"),
+      ).filter(
+        (row) => row.closest("[data-anim-stagger]") === container,
+      );
+      if (!rows.length) return;
+
+      for (const row of rows) {
+        cancelSettle(row);
+        // Clearing first is what makes a replay replay — see `anim:replay`.
+        row.removeAttribute(ANIM_RUNTIME_ATTR.state);
+      }
+      // One reflow for the whole group rather than one per row: the rows are
+      // siblings, so a single recalculation restarts all of them.
+      void container.offsetWidth;
+
+      for (const row of rows) {
+        row.setAttribute(ANIM_RUNTIME_ATTR.state, STATE_FOR_SLOT.in);
+
+        const target = row;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const disarm = () => {
+          clearTimeout(timer);
+          target.removeEventListener("animationend", settle);
+        };
+        const settle = () => {
+          disarm();
+          pendingSettle.delete(target);
+          target.removeAttribute(ANIM_RUNTIME_ATTR.state);
+          target.removeAttribute("data-anim-off");
+        };
+
+        target.addEventListener("animationend", settle);
+        timer = setTimeout(settle, settleAfter(target, "in"));
+        pendingSettle.set(target, disarm);
+      }
+    },
+  });
+
   editor.Commands.add(ANIM_CLEAR_COMMAND, {
     run(_editor, _sender, options: { component?: unknown } = {}) {
       const el = elementOf(options.component);

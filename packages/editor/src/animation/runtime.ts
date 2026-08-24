@@ -419,30 +419,45 @@ export function srgAnimRuntime(
    * Stagger
    * ---------------------------------------------------------------- */
 
+  /** The rows one container owns — its nearest stagger ancestor is itself. */
+  function staggerTargetsOf(container: any) {
+    var candidates = container.querySelectorAll("[data-anim-in]");
+    var targets: any[] = [];
+    for (var t = 0; t < candidates.length; t++) {
+      // A nested stagger owns its own rows; without this the delays of the
+      // outer and inner containers would compound.
+      if (candidates[t]!.closest("[data-anim-stagger]") !== container) continue;
+      targets.push(candidates[t]);
+    }
+    return targets;
+  }
+
+  /**
+   * Offsets one container's rows.
+   *
+   * ⚠️ Reads `--ain-dl` as the *authored* delay and writes the sum, so it must
+   * run **after** `writeVars` has reset that property from the attributes and
+   * exactly once per resolution. Running it twice compounds — which is why the
+   * editor's group preview re-resolves every row before calling this.
+   */
+  function staggerContainer(container: any) {
+    var step = Number(container.getAttribute("data-anim-stagger"));
+    if (!isFinite(step) || step <= 0) return;
+
+    var targets = staggerTargetsOf(container);
+    if (targets.length < 2 || targets.length >= STAGGER_ROW_LIMIT) return;
+
+    var capped = Math.min(step, STAGGER_TAIL_CAP / (targets.length - 1));
+    for (var n = 0; n < targets.length; n++) {
+      var style = targets[n].style;
+      var base = parseFloat(style.getPropertyValue("--ain-dl")) || 0;
+      style.setProperty("--ain-dl", base + n * capped + "ms");
+    }
+  }
+
   function applyStagger() {
     var containers = doc.querySelectorAll("[data-anim-stagger]");
-    for (var c = 0; c < containers.length; c++) {
-      var container = containers[c]!;
-      var step = Number(container.getAttribute("data-anim-stagger"));
-      if (!isFinite(step) || step <= 0) continue;
-
-      var candidates = container.querySelectorAll("[data-anim-in]");
-      var targets: any[] = [];
-      for (var t = 0; t < candidates.length; t++) {
-        // A nested stagger owns its own rows; without this the delays of the
-        // outer and inner containers would compound.
-        if (candidates[t]!.closest("[data-anim-stagger]") !== container) continue;
-        targets.push(candidates[t]);
-      }
-      if (targets.length < 2 || targets.length >= STAGGER_ROW_LIMIT) continue;
-
-      var capped = Math.min(step, STAGGER_TAIL_CAP / (targets.length - 1));
-      for (var n = 0; n < targets.length; n++) {
-        var style = targets[n].style;
-        var base = parseFloat(style.getPropertyValue("--ain-dl")) || 0;
-        style.setProperty("--ain-dl", base + n * capped + "ms");
-      }
-    }
+    for (var c = 0; c < containers.length; c++) staggerContainer(containers[c]);
   }
 
   /* ---------------------------------------------------------------- *
@@ -571,11 +586,25 @@ export function srgAnimRuntime(
     win.setTimeout(kick, 60);
   }
 
-  // The editor's one-element preview stops here — vars resolved, nothing armed.
-  // The caller sets the lifecycle state itself, because it knows which slot the
-  // designer asked to see.
+  // The editor's preview stops here — vars resolved, nothing armed. The caller
+  // sets the lifecycle state itself, because it knows which slot the designer
+  // asked to see.
   if (options && options.only) {
-    writeVars(options.only);
+    var only: any = options.only;
+    writeVars(only);
+
+    /*
+     * A stagger container resolves its whole group, then offsets it — otherwise
+     * the editor would preview the rows all starting together, which is the one
+     * thing the control exists to change. Re-resolving each row first is what
+     * makes a second press identical to the first: `staggerContainer` adds to
+     * whatever `--ain-dl` holds, and `writeVars` puts the authored delay back.
+     */
+    if (only.getAttribute && only.getAttribute("data-anim-stagger")) {
+      var rows = staggerTargetsOf(only);
+      for (var r = 0; r < rows.length; r++) writeVars(rows[r]);
+      staggerContainer(only);
+    }
     return;
   }
 
