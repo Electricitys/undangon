@@ -3,3 +3,16 @@
 .gjs-cv-canvas__frames {
   transition: linear 200ms;
 }
+
+/*
+ * The stock insertion placeholder, replaced by plugins/DropPreview (ADR 0048):
+ * double rate-limited to ~10Hz and drawn with a border trick, it is the laggy
+ * green caret the new indicator supersedes.
+ *
+ * Scoped to the canvas tools layer on purpose — GrapesJS's Layers ItemsView
+ * placeholder shares the .gjs-placeholder class, and a global hide is one
+ * upgrade away from killing an unrelated affordance.
+ */
+.gjs-tools-gl > .gjs-placeholder {
+  display: none !important;
+}

@@ -4,6 +4,7 @@ import {
   FRAME_ATTR,
   FREEPOS_ATTR,
 } from "../../plugins/FreePosition/free-position-canvas-css";
+import { LIFTED_ATTR } from "../../plugins/DropPreview/drop-preview-canvas-css";
 import {
   COLLAPSED_ATTR,
   EMPTY_ATTR,
@@ -53,6 +54,9 @@ import {
  * else will catch an omission.
  */
 const AFFORDANCE_ATTRS: readonly string[] = [
+  // The drop preview's lift — a mid-drag capture would bake a 40%-opacity ghost
+  // of the dragged element into a stored thumbnail.
+  LIFTED_ATTR,
   // Designer mode: the mode stamp, the drag grip, its refusal label, the frame.
   FREEPOS_ATTR,
   DRAG_ATTR,

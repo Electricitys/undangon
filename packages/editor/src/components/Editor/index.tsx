@@ -11,6 +11,7 @@ import {
   PluginLayers,
   PluginLayout,
   PluginCanvasViewport,
+  PluginDropPreview,
   PluginEmptyState,
   PluginGeneral,
   PluginCanvasMenu,
@@ -41,6 +42,9 @@ export const DEFAULT_EDITOR_PLUGINS = [
   PluginCanvasMenu,
   PluginAnimation,
   PluginEmptyState,
+  // The flow-drag drop preview — shares EmptyState's drag lifecycle and its
+  // drop-target blue; reordering exists in every editor, so no designer gate.
+  PluginDropPreview,
   // The canvas toggle only. The component types it toggles come from
   // `PluginScrollSnap`, which is in `UNDANGON_RUNTIME_PLUGINS` because they have
   // to be registered on the server render path too.

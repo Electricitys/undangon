@@ -12,6 +12,7 @@ import { LOADER_CANVAS_CSS } from "../../../plugins/LoadingScreen/loader-canvas-
 import { FRAME_CANVAS_CSS } from "../../../layout/frame-canvas-css";
 import { VIDEO_CANVAS_CSS } from "../../../plugins/VideoEmbed/video-canvas-css";
 import { FREE_POSITION_CANVAS_CSS } from "../../../plugins/FreePosition/free-position-canvas-css";
+import { DROP_PREVIEW_CANVAS_CSS } from "../../../plugins/DropPreview/drop-preview-canvas-css";
 import { CANVAS_HOVER_CSS } from "../canvas-hover-css";
 import { NOT_TEXTABLE } from "../../../plugins/General/hotkeys";
 import { buildLottieCss } from "../../../lottie/lottie-css";
@@ -56,10 +57,10 @@ const CANVAS_ANIMATION_CSS = buildAnimationCss(
 const CANVAS_LOTTIE_CSS = buildLottieCss();
 
 export const DEFAULT_EDITOR_OPTIONS: EditorConfig = {
-  // All nine sheets ride here for the same reason, and all nine are absent from
+  // All ten sheets ride here for the same reason, and all ten are absent from
   // `HEADLESS_RENDER_OPTIONS` — which is what keeps any of them off a published
   // page.
-  canvasCss: `${CANVAS_ANIMATION_CSS}\n${EMPTY_STATE_CSS}\n${SCROLL_SNAP_CANVAS_CSS}\n${LOADER_CANVAS_CSS}\n${CANVAS_LOTTIE_CSS}\n${FRAME_CANVAS_CSS}\n${VIDEO_CANVAS_CSS}\n${FREE_POSITION_CANVAS_CSS}\n${CANVAS_HOVER_CSS}`,
+  canvasCss: `${CANVAS_ANIMATION_CSS}\n${EMPTY_STATE_CSS}\n${SCROLL_SNAP_CANVAS_CSS}\n${LOADER_CANVAS_CSS}\n${CANVAS_LOTTIE_CSS}\n${FRAME_CANVAS_CSS}\n${VIDEO_CANVAS_CSS}\n${FREE_POSITION_CANVAS_CSS}\n${DROP_PREVIEW_CANVAS_CSS}\n${CANVAS_HOVER_CSS}`,
 
   /**
    * ## The canvas draws no per-element chrome

@@ -10,6 +10,7 @@ import {
   FRAME_ATTR,
   FREEPOS_ATTR,
 } from "../../plugins/FreePosition/free-position-canvas-css";
+import { LIFTED_ATTR } from "../../plugins/DropPreview/drop-preview-canvas-css";
 import {
   COLLAPSED_ATTR,
   EMPTY_ATTR,
@@ -50,6 +51,7 @@ const node = (attrs: string[] = [], classes: string[] = []) => {
 };
 
 const ALL_ATTRS = [
+  LIFTED_ATTR,
   FREEPOS_ATTR,
   DRAG_ATTR,
   DRAG_LABEL_ATTR,
