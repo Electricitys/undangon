@@ -72,7 +72,7 @@ const statusCopy = (noun: string): Record<string, { label: string; help: string 
 const MODEL_COPY: Record<string, string> = {
   free: "Anyone with an account can use it. No earnings.",
   included:
-    "Unlocked by any paid plan. Every use is recorded against it in your earnings report — the rate paid for an included use is not set yet.",
+    "Unlocked by any plan — the free tier included, while the launch offer runs. Every use is recorded against it in your earnings report — the rate paid for an included use is not set yet.",
   exclusive: "Bought once, at your price. You keep the majority of each sale.",
 };
 

@@ -44,7 +44,7 @@ import { SampleRepeaterField } from "./sample-repeater";
  */
 export const SampleContentPanel: FC = () => {
   const editor = useEditorMaybe();
-  const { fields, contentRecord, setSampleValue } = useContentFields();
+  const { fields, layout, contentRecord, setSampleValue } = useContentFields();
   const record = contentRecord();
 
   // Repeater rows are read straight off the record rather than held in state, so
@@ -107,10 +107,13 @@ export const SampleContentPanel: FC = () => {
       </p>
 
       <RecordWriterProvider write={write}>
-        {groupContentFields(fields).map((group) => (
+        {groupContentFields(fields, layout).map((group) => (
           <div key={group.name} className="flex flex-col gap-3">
             <div>
               <h3 className="text-xs font-medium">{group.name}</h3>
+              {group.description && (
+                <p className="text-muted-foreground text-xs">{group.description}</p>
+              )}
               <Separator className="mt-1" />
             </div>
 

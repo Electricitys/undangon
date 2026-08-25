@@ -53,6 +53,7 @@ const schema = z
     control: z.string().min(1),
     group: z.string().optional(),
     required: z.boolean(),
+    halfWidth: z.boolean(),
     placeholder: z.string().optional(),
     helpText: z.string().optional(),
     default: z.string().optional(),
@@ -105,6 +106,7 @@ const EMPTY: FormValues = {
   control: "text",
   group: "",
   required: false,
+  halfWidth: false,
   placeholder: "",
   helpText: "",
   default: "",
@@ -153,6 +155,7 @@ export const ContentFieldDialog: FC<{
             control: field.control,
             group: field.group ?? "",
             required: field.required ?? false,
+            halfWidth: field.span === "half",
             placeholder: field.placeholder ?? "",
             helpText: field.helpText ?? "",
             default:
@@ -289,6 +292,14 @@ export const ContentFieldDialog: FC<{
           maxItems: optionalCount(values.maxItems),
         }),
       }),
+      // The third of the three mappings `span` travels through (defaults, edit
+      // reset, submit) — `upsert` replaces the whole schema entry, so missing
+      // one silently strips the width off every edited field (the ADR 0010
+      // whole-entry trap). Gated on the same rule `spanOf` renders by.
+      ...(values.halfWidth &&
+        !["repeater", "textarea", "image"].includes(selected.value) && {
+          span: "half" as const,
+        }),
       ...(field?.order !== undefined && { order: field.order }),
     });
     onOpenChange(false);
@@ -636,6 +647,26 @@ export const ContentFieldDialog: FC<{
                 onCheckedChange={(v) => form.setValue("required", v)}
               />
             </div>
+
+            {/* Long text, images and lists always render full width — half a
+                grid cell cannot hold them — so the switch is hidden rather than
+                offered and ignored. */}
+            {!["repeater", "textarea", "image"].includes(control) && (
+              <Field>
+                <div className="flex items-center justify-between">
+                  <FieldLabel htmlFor="cf-half-width">Half width</FieldLabel>
+                  <Switch
+                    id="cf-half-width"
+                    checked={form.watch("halfWidth")}
+                    onCheckedChange={(v) => form.setValue("halfWidth", v)}
+                  />
+                </div>
+                <FieldDescription>
+                  Shares a row with the next half-width field — two short answers
+                  side by side, like the couple&apos;s names.
+                </FieldDescription>
+              </Field>
+            )}
           </div>
 
           <DialogFooter className="mt-4">

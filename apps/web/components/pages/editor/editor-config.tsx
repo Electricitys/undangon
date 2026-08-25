@@ -8,6 +8,7 @@ import {
   PluginResize,
 } from "@repo/editor/plugins";
 import { loadContentFieldPresets } from "@/components/pages/editor/content-field-presets";
+import { renderContentFormPreview } from "@/components/pages/editor/content-form-preview";
 import { FieldFontPicker } from "@/components/pages/editor/fields/field-font-picker";
 import { PluginAssetManager } from "@/components/pages/editor/plugins/asset-manager";
 import { PluginBlockLibrary } from "@/components/pages/editor/plugins/block-library";
@@ -62,7 +63,13 @@ export const UNDANGON_STANDALONE_EDITOR_PLUGINS: Plugin[] = [
  */
 export const templateEditorPlugins = (category?: string | null): Plugin[] => [
   ...UNDANGON_EDITOR_PLUGINS,
-  contentFieldsPlugin({ category, loadPresets: loadContentFieldPresets }),
+  contentFieldsPlugin({
+    category,
+    loadPresets: loadContentFieldPresets,
+    // The customer's real form in a sheet, so a designer sees what their field
+    // list, sections and widths become without leaving the editor.
+    renderFormPreview: renderContentFormPreview,
+  }),
   // Designer mode: free dragging for positioned elements. Designers position;
   // customers fill in. See the note on the invitation set below.
   PluginFreePosition,

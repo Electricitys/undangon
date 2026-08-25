@@ -91,7 +91,18 @@ export function LoginForm({
             </Link>
             <h1 className="text-xl font-bold">Welcome to {APP_NAME}</h1>
             <FieldDescription>
-              Don&apos;t have an account? <Link href="/register">Sign up</Link>
+              {/* Forward the return path: bouncing login → register must not
+                  lose where the visitor was headed (e.g. the onboarding form). */}
+              Don&apos;t have an account?{" "}
+              <Link
+                href={
+                  searchparams.get("to")
+                    ? `/register?to=${encodeURIComponent(searchparams.get("to")!)}`
+                    : "/register"
+                }
+              >
+                Sign up
+              </Link>
             </FieldDescription>
           </div>
           <Field>
@@ -155,8 +166,9 @@ export function LoginForm({
         </FieldGroup>
       </form>
       <FieldDescription className="px-6 text-center">
-        By clicking continue, you agree to our <a href="#">Terms of Service</a>{" "}
-        and <a href="#">Privacy Policy</a>.
+        By clicking continue, you agree to our{" "}
+        <Link href="/terms-of-service">Terms of Service</Link> and{" "}
+        <Link href="/privacy-policy">Privacy Policy</Link>.
       </FieldDescription>
     </div>
   );

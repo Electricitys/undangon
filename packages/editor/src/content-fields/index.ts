@@ -45,10 +45,13 @@ export const CONTENT_RECORD_ID = "values";
 export const CONTENT_FIELD_NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 /**
- * Names that cannot be used as fields: `id` is the record's own key and `__p` is
- * GrapesJS internal bookkeeping.
+ * Names that cannot be used as fields: `id` is the record's own key, `__p` is
+ * GrapesJS internal bookkeeping, and `__layout` is where the form-layout
+ * metadata lives (`layout.ts`) — it passes {@link CONTENT_FIELD_NAME_RE}, so
+ * without this entry `contentFieldsFromSchema` would parse it as a field and a
+ * designer could mint a field that overwrites the layout.
  */
-export const RESERVED_CONTENT_FIELD_NAMES = ["id", "__p"];
+export const RESERVED_CONTENT_FIELD_NAMES = ["id", "__p", "__layout"];
 
 /**
  * How a field is edited. Distinct from `type` because GrapesJS only accepts its
@@ -187,6 +190,12 @@ export type ContentFieldDef = {
   options?: string[];
   /** Sort order within a group; ties fall back to authoring order. */
   order?: number;
+  /**
+   * Render at half the form's width, so related short fields (bride/groom)
+   * share a row. Absent = full width. Coerced by `spanOf` — a repeater,
+   * textarea or image renders full whatever this says.
+   */
+  span?: "half";
   /** Columns of a row. Only meaningful for `control: "repeater"`. */
   fields?: ContentSubFieldDef[];
   /** Singular noun for the add button and row headings: "Photo", "Agenda item". */
@@ -206,6 +215,7 @@ import { CONTENT_DS_ID } from "../data-sources/reserved";
 
 export * from "./data-source";
 export * from "./collection-artifacts";
+export * from "./layout";
 
 const isRecord = isPlainRecord;
 
@@ -233,6 +243,7 @@ export const contentFieldToSchemaEntry = (
   ...(field.default !== undefined && field.default !== "" && { default: field.default }),
   ...(field.options?.length && { options: field.options }),
   ...(field.order !== undefined && { order: field.order }),
+  ...(field.span === "half" && { span: "half" }),
   // Repeater-only. Written unconditionally when present so that clearing the
   // last column persists as `fields: []` rather than leaving the previous list
   // behind — a commit replaces the whole schema, but only with what it is given.
@@ -493,6 +504,7 @@ export function contentFieldsFromSchema(schema: unknown): ContentFieldDef[] {
       ...readScalarField(name, raw),
       ...(typeof raw.group === "string" && { group: raw.group }),
       ...(typeof raw.order === "number" && { order: raw.order }),
+      ...(raw.span === "half" && { span: "half" as const }),
     };
 
     if (field.control === "repeater") {
@@ -556,24 +568,36 @@ export const UNGROUPED_CONTENT_GROUP = "Details";
 /**
  * Fields collected into sections, preserving the designer's ordering.
  *
- * Shared by the customer's Content tab and the designer's Sample form so the two
- * cannot present the same fields in different orders — the Sample form exists
- * precisely to show a designer what a customer will see, which it fails to do the
- * moment the groupings diverge.
+ * Shared by the customer's Content tab, the designer's Sample form, the form
+ * preview and the public onboarding wizard, so no two surfaces can present the
+ * same fields in different orders — the Sample form exists precisely to show a
+ * designer what a customer will see, which it fails to do the moment the
+ * groupings diverge. Group order is first appearance in field order, which is
+ * why "move a section" is a field move rather than stored metadata.
+ *
+ * `layout` (optional — every pre-existing caller behaves identically without
+ * it) decorates each group with its `ContentGroupMeta`, today a `description`.
  */
 export function groupContentFields(
   fields: ContentFieldDef[],
-): { name: string; fields: ContentFieldDef[] }[] {
-  return fields.reduce<{ name: string; fields: ContentFieldDef[] }[]>(
-    (acc, field) => {
-      const name = field.group || UNGROUPED_CONTENT_GROUP;
-      const group = acc.find((g) => g.name === name);
-      if (group) group.fields.push(field);
-      else acc.push({ name, fields: [field] });
-      return acc;
-    },
-    [],
-  );
+  layout?: import("./layout").ContentLayout,
+): { name: string; fields: ContentFieldDef[]; description?: string }[] {
+  return fields.reduce<
+    { name: string; fields: ContentFieldDef[]; description?: string }[]
+  >((acc, field) => {
+    const name = field.group || UNGROUPED_CONTENT_GROUP;
+    const group = acc.find((g) => g.name === name);
+    if (group) group.fields.push(field);
+    else {
+      const description = layout?.groups[name]?.description;
+      acc.push({
+        name,
+        fields: [field],
+        ...(description !== undefined && { description }),
+      });
+    }
+    return acc;
+  }, []);
 }
 
 /**

@@ -1,6 +1,8 @@
+import type { ReactNode } from "react";
 import { Plugin } from "../../types/plugin";
 import { ClipboardListIcon } from "lucide-react";
 import { ContentFieldsPluginContent } from "./content";
+import type { ContentFieldDef, ContentLayout } from "../../content-fields";
 import type { ContentFieldPresetDoc } from "../../content-fields/presets";
 
 export type ContentFieldsPluginOptions = {
@@ -21,6 +23,19 @@ export type ContentFieldsPluginOptions = {
    * handed to GrapesJS, so a new identity on every render would churn the editor.
    */
   loadPresets?: () => Promise<ContentFieldPresetDoc[]>;
+  /**
+   * Renders the customer's content form for the *Preview form* sheet — the
+   * literal component the customer sees, injected for the same reason
+   * `loadPresets` is: the real form lives in `apps/web` (react-hook-form, the
+   * `FormInput` widgets), and this package must not import it. Omit it and the
+   * preview button simply does not render.
+   *
+   * Same stable-reference warning as `loadPresets`.
+   */
+  renderFormPreview?: (
+    fields: ContentFieldDef[],
+    layout: ContentLayout,
+  ) => ReactNode;
 };
 
 /**

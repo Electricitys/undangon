@@ -1,6 +1,11 @@
 import { NotFound, type PayloadHandler } from 'payload'
 import z, { ZodError } from 'zod'
-import { contentFieldDefaults } from '@repo/editor/content-fields'
+import {
+  coerceContentDefault,
+  contentFieldDefaults,
+  normalizeRepeaterValue,
+  readContentFields,
+} from '@repo/editor/content-fields'
 import type { Invitation, Template } from '@/payload-types'
 import { authNormalize } from '@/utils/user-normalize'
 import { relId } from '@/utils/rel-id'
@@ -15,7 +20,48 @@ const bodySchema = z.object({
   templateId: z.union([z.string(), z.number()]),
   title: z.string().min(1).max(200),
   teamId: z.union([z.string(), z.number()]).optional(),
+  // Answers gathered before the invitation existed — the anonymous onboarding
+  // form. Deliberately `unknown` at the schema level: what a value may be
+  // depends on the field the *template* declares, so validation happens against
+  // that declaration in `sanitizedContentValues`, never against the client's
+  // claims.
+  contentValues: z.record(z.string(), z.unknown()).optional(),
 })
+
+/**
+ * The designer's defaults, overlaid with only those submitted answers that the
+ * template actually declares — the same coercions the customer form and the
+ * render path already apply.
+ *
+ * Undeclared keys are dropped by construction (the loop walks the declared
+ * fields, not the body), repeater rows go through `normalizeRepeaterValue` (a
+ * string row would render ghost rows), and scalars through
+ * `coerceContentDefault` (a string `"25"` in a number field makes the Content
+ * tab's Save silently do nothing). A value that cannot be coerced falls back to
+ * the designer's default rather than being stored broken.
+ */
+const sanitizedContentValues = (
+  projectData: Record<string, unknown>,
+  submitted: Record<string, unknown> | undefined,
+): Record<string, unknown> => {
+  const merged = contentFieldDefaults(projectData)
+  if (!submitted) return merged
+
+  for (const field of readContentFields(projectData)) {
+    const raw = submitted[field.name]
+    if (raw === undefined || raw === null) continue
+
+    if (field.control === 'repeater') {
+      if (Array.isArray(raw)) merged[field.name] = normalizeRepeaterValue(field, raw)
+      continue
+    }
+
+    const coerced = coerceContentDefault(field.control, raw)
+    if (coerced !== undefined) merged[field.name] = coerced
+  }
+
+  return merged
+}
 
 /**
  * Starts an invitation from a template — **server-side**.
@@ -116,9 +162,10 @@ export const InvitationFromTemplateHandler: PayloadHandler = async (req) => {
         data: { ...projectData, state: 'draft' },
         // Provenance, and the join the usage ledger is reconciled against.
         template: template.id,
-        // Seed the content form with the designer's placeholders so the page never
-        // renders blank before the customer reaches it.
-        contentValues: contentFieldDefaults(projectData),
+        // Seed the content form with the designer's placeholders — overlaid, when
+        // the onboarding form supplied answers, with only what the template
+        // declares — so the page never renders blank before the customer reaches it.
+        contentValues: sanitizedContentValues(projectData, body.contentValues),
         team: teamId,
       },
       // As the user: quota hooks and team validation must both apply.

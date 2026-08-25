@@ -137,7 +137,13 @@ export default async function BlockListingPage({ params }: { params: Params }) {
 
             <div className="mt-6 flex flex-wrap gap-3">
               <Button asChild>
-                <Link href={token?.value ? "/invitations" : "/register"}>
+                <Link
+                  href={
+                    token?.value
+                      ? "/invitations"
+                      : `/register?to=${encodeURIComponent(`/marketplace/b/${slug}`)}`
+                  }
+                >
                   {token?.value ? "Open the editor" : "Create an account"}
                   <ArrowRightIcon className="size-4" />
                 </Link>

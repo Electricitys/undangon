@@ -145,7 +145,7 @@ pnpm lint
 pnpm format
 ```
 
-### Full stack in Docker
+### Full stack in Docker (local only)
 
 `docker-compose.yml` builds and runs web + api + Postgres together. Ports come from the root
 `.env` (`WEB_PORT`, `API_PORT`, `DB_PORT`):
@@ -154,6 +154,114 @@ pnpm format
 cp .env.example .env
 docker compose up --build
 ```
+
+This is the **development** stack: it publishes ports, and it seeds the default `changeme`
+password. It is *not* how the server runs — see [Deployment](#deployment), which layers
+`docker-compose.prod.yml` on top and publishes no ports at all.
+
+> Give Docker at least **8 GB** of memory. `apps/api`'s build runs Next with
+> `--max-old-space-size=8000`; with less, the build is killed part-way rather than failing with a
+> clear message.
+
+## Deployment
+
+The server runs the `web` and `api` images behind **Cloudflare Tunnel**. `cloudflared` dials *out* and
+reaches the other containers over the internal Docker network, so the VPS needs **no inbound port
+open** — the production overlay publishes none. Traffic goes
+edge → `cloudflared` → `web:3000` → (`proxy.ts` rewrites `/api/*`) → `api:3001` → `db`.
+Full diagram: [docs/ops/deployment.md#topology](./docs/ops/deployment.md#topology).
+
+`ops/deploy.sh` is the supported entry point. It runs eight steps in an order that is itself the
+safety property — notably it **backs up before it migrates**, because a migration is the part a
+rollback cannot undo.
+
+### First deploy
+
+1. **Prepare the host.** Installs Docker, creates `/srv/undangon/{postgres,media}` (outside the
+   checkout, so a `git clean` cannot delete production data), creates `/etc/undangon/`, and sets a
+   deny-all-inbound firewall.
+
+   ```bash
+   git clone <repo> /opt/undangon && cd /opt/undangon
+   sudo ./ops/vps-bootstrap.sh
+   ```
+
+2. **Fill in the secrets.** `/etc/undangon/app.env` and `/etc/undangon/backup.env`, both
+   `chmod 600`, from the [`.env.example`](./.env.example) and
+   [`.env.backup.example`](./.env.backup.example) templates. Then create `.env` beside the compose
+   files with the non-secret deploy knobs (`IMAGE_SOURCE`, `REGISTRY`, `IMAGE_TAG`).
+   Generate values with `openssl rand -base64 32`.
+
+   > **`RESTIC_PASSWORD` is a single point of total loss.** Lose it and every backup is
+   > permanently unreadable ciphertext — there is no recovery path. Store it in a password
+   > manager *and* offline **before** the first backup runs.
+
+3. **Set the CI build variables.** GitHub → *Settings → Secrets and variables → Actions →
+   **Variables***. The seven `NEXT_PUBLIC_*` values are *variables*, not secrets — Next inlines
+   them into JavaScript the browser downloads, so they are public by construction. They belong to
+   the **image**, not the container: changing one needs a rebuild and a new tag, not a restart.
+
+4. **Build and push the images.** Tagging is what triggers
+   [`.github/workflows/release.yml`](./.github/workflows/release.yml), which builds and pushes
+   `undangon-web`, `undangon-api` and `undangon-migrator`:
+
+   ```bash
+   git tag v0.1.0 && git push origin v0.1.0
+   ```
+
+5. **Create the tunnel.** Cloudflare Zero Trust → *Networks → Tunnels → Create a tunnel*
+   (Cloudflared). Copy the token into `TUNNEL_TOKEN`, and add a public hostname routing your
+   domain to `http://web:3000`. Do **not** add one for `api` or `db`.
+
+6. **Deploy:**
+
+   ```bash
+   node ops/preflight.mjs        # names every missing/rejected variable
+   ./ops/deploy.sh --dry-run     # shows the plan, changes nothing
+   IMAGE_TAG=v0.1.0 ./ops/deploy.sh
+   ```
+
+Step-by-step detail: [docs/ops/deployment.md#first-deploy](./docs/ops/deployment.md#first-deploy).
+Work through [docs/ops/deploy-checklist.md](./docs/ops/deploy-checklist.md) before a public URL —
+it lists the open blockers.
+
+### Routine deploys and rollback
+
+```bash
+git tag v0.2.0 && git push origin v0.2.0   # CI builds and pushes
+# then, on the VPS:
+IMAGE_TAG=v0.2.0 ./ops/deploy.sh
+```
+
+Rolling back is a tag change, not a rebuild — set `IMAGE_TAG` to the previous tag and re-run:
+
+```bash
+IMAGE_TAG=v0.1.0 ./ops/deploy.sh
+```
+
+That is why `IMAGE_TAG` must never be a floating tag like `latest`; preflight rejects it. A
+migration is not rolled back by this — check
+[Rollback](./docs/ops/deployment.md#rollback) first.
+
+No registry? `IMAGE_SOURCE=build` compiles on the VPS instead, gated by a RAM check:
+[building on the VPS](./docs/ops/deployment.md#building-on-the-vps).
+
+### Ops reference
+
+| Doc | For |
+| --- | --- |
+| [deployment.md](./docs/ops/deployment.md) | Full reference, topology, and the generated environment-variable table |
+| [deploy-checklist.md](./docs/ops/deploy-checklist.md) | What to verify before shipping, and the gaps to accept knowingly |
+| [migrations.md](./docs/ops/migrations.md) | Dev push vs. production `migrate`, and why `migrate` hangs |
+| [backups.md](./docs/ops/backups.md) | Schedule, restore drill, and restoring for real |
+| [troubleshooting.md](./docs/ops/troubleshooting.md) | Symptom-indexed: it built, it deployed, it does not work |
+
+The environment variables are deliberately **not** listed here. They are generated into
+`docs/ops/deployment.md` from [`packages/env/manifest.json`](./packages/env/manifest.json) by
+`ops/gen-env-docs.mjs` — declare a new one there, not in a second table that will rot.
+
+`apps/font-source` is **not deployed**; see
+[why](./docs/ops/deployment.md#not-deployed-font-source).
 
 ## What's inside?
 
@@ -164,7 +272,6 @@ This Turborepo includes the following packages/apps:
 - `web`: the main [Next.js](https://nextjs.org/) 16 app — Refine-based panel, invitation/template editor, and public site
 - `api`: the [Payload CMS](https://payloadcms.com/) backend — data models, auth, and REST/GraphQL API
 - `font-source`: an Express microservice serving fonts
-- `docs`: a [Next.js](https://nextjs.org/) app (Turborepo starter — not yet a real product surface)
 - `@repo/editor`: the shared [GrapesJS](https://grapesjs.com/) editor wrapper + plugin system (the core feature)
 - `@repo/ui`: a shared React component library (shadcn/ui + Radix)
 - `@repo/font-preview-gen`: font preview generation used by the font pipeline

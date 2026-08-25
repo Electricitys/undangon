@@ -1,4 +1,5 @@
 import "server-only";
+import type { ContentFieldDef, ContentLayout } from "@repo/editor/content-fields";
 import { serverSideClientSDK } from "@/components/providers/server-side-client-sdk";
 
 /** The three things the shop sells. Mirrors `MARKETPLACE_KINDS` on the API. */
@@ -157,3 +158,34 @@ export const fetchMarketplacePack = async (
   slug: string,
 ): Promise<MarketplacePackDetail | null> =>
   (await fetchMarketplaceListing(slug, "block-pack")) as MarketplacePackDetail | null;
+
+/**
+ * What `GET /templates/marketplace/:slug/content-fields` returns: the field
+ * *declarations* and the designer's form layout — never the project JSON. This
+ * is what the anonymous onboarding form (`/start/[slug]`) renders from.
+ */
+export type MarketplaceContentFields = {
+  id: number;
+  slug: string | null;
+  title: string;
+  model: MarketplaceListing["model"];
+  fields: ContentFieldDef[];
+  layout: ContentLayout;
+};
+
+/** A listed template's content-field declarations, or null when not listed. */
+export const fetchMarketplaceContentFields = async (
+  slug: string,
+): Promise<MarketplaceContentFields | null> => {
+  try {
+    const res = await serverSideClientSDK().request({
+      method: "GET",
+      path: `/templates/marketplace/${encodeURIComponent(slug)}/content-fields`,
+      init: { next: { revalidate: 60 } },
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as MarketplaceContentFields;
+  } catch {
+    return null;
+  }
+};

@@ -8,8 +8,11 @@ FROM base AS deps
 RUN apk add --no-cache libc6-compat
 WORKDIR /app
 
-# RUN corepack enable pnpm && pnpm i --frozen-lockfile;
-RUN yarn global add turbo@2.5.6
+# Pinned to the version the root package.json resolves to (pnpm-lock.yaml),
+# because this turbo is what writes the pruned pnpm-lock.yaml that the builder
+# stage installs from. A turbo older than the one that wrote the committed
+# lockfile can emit a pruned lockfile the pinned pnpm then disagrees with.
+RUN yarn global add turbo@2.10.4
 COPY . .
 
 RUN turbo prune api --docker
@@ -20,7 +23,28 @@ WORKDIR /app
 COPY --from=deps /app/out/json/ .
 
 RUN corepack enable pnpm 
-RUN pnpm install
+# `--ignore-scripts` is surgical here, not a blunt instrument. pnpm 10 blocks
+# every dependency lifecycle script unless it is allow-listed, and
+# pnpm-workspace.yaml's `onlyBuiltDependencies` lists exactly one package:
+# `canvas`. No workspace package declares an install/postinstall/prepare script
+# either. So this flag skips precisely one thing — canvas's node-gyp build — and
+# leaves everything else identical.
+#
+# canvas is not a dependency of this app. It arrives as an *optional peer* of
+# jsdom, a test-only devDependency of apps/api and packages/editor; with
+# autoInstallPeers on, pnpm resolved the real canvas from the workspace into
+# that snapshot (see `jsdom@29.1.1(canvas@3.2.3)` in pnpm-lock.yaml, which lists
+# `canvas` under optionalDependencies). Nothing here imports it, jsdom loads it
+# lazily, and there is no musl prebuilt binary — so building it would mean
+# adding python3, g++ and the whole cairo/pango toolchain to compile a module
+# that is never required. If canvas ever becomes a genuine runtime dependency of
+# this image, switch the base to node:20-bookworm-slim instead: glibc has a
+# prebuilt binary, so prebuild-install downloads it and node-gyp never runs.
+#
+# `--frozen-lockfile`: `turbo prune --docker` emits out/json/pnpm-lock.yaml, so
+# the lock is present and the image must not resolve anything the committed
+# lockfile does not already pin.
+RUN pnpm install --frozen-lockfile --ignore-scripts
 COPY --from=deps /app/out/full/ .
 RUN pnpm turbo build
 

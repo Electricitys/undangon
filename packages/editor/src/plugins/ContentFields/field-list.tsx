@@ -6,6 +6,7 @@ import { Separator } from "@repo/ui/components/ui/separator";
 import {
   ChevronDownIcon,
   ChevronUpIcon,
+  Columns2Icon,
   GripVerticalIcon,
   PencilIcon,
   TrashIcon,
@@ -15,8 +16,10 @@ import {
   ContentFieldDef,
   contentFieldPath,
   groupContentFields,
+  spanOf,
 } from "../../content-fields";
 import {
+  moveGroup,
   placeField,
   placementsOf,
   stepField,
@@ -42,6 +45,10 @@ type ContentFieldListProps = {
   onEdit: (field: ContentFieldDef) => void;
   onRemove: (name: string) => void;
   onReorder: (placements: FieldPlacement[]) => void;
+  /** Open the section dialog (rename + description). `null` = ungrouped bucket. */
+  onEditGroup: (group: string | null) => void;
+  /** Flip a field between full and half width. */
+  onToggleSpan: (field: ContentFieldDef) => void;
 };
 
 /**
@@ -67,6 +74,8 @@ export const ContentFieldList: FC<ContentFieldListProps> = ({
   onEdit,
   onRemove,
   onReorder,
+  onEditGroup,
+  onToggleSpan,
 }) => {
   const [dragging, setDragging] = useState<string>();
   const [dropAt, setDropAt] = useState<DropAt>();
@@ -110,6 +119,19 @@ export const ContentFieldList: FC<ContentFieldListProps> = ({
    */
   const actionsFor = (field: ContentFieldDef): RowAction[] => [
     { key: "edit", label: "Edit", icon: <PencilIcon />, run: () => onEdit(field) },
+    // Width is a property, not a position — but it is arrangement work, so it
+    // earns a one-click flip here beside the moves. Hidden for the controls
+    // `spanOf` always renders full, same rule as the dialog's switch.
+    ...(!["repeater", "textarea", "image"].includes(field.control)
+      ? [
+          {
+            key: "toggle-span",
+            label: field.span === "half" ? "Full width" : "Half width",
+            icon: <Columns2Icon />,
+            run: () => onToggleSpan(field),
+          },
+        ]
+      : []),
     {
       key: "move-up",
       label: "Move up",
@@ -140,6 +162,44 @@ export const ContentFieldList: FC<ContentFieldListProps> = ({
       run: () => onRemove(field.name),
     },
   ];
+
+  /**
+   * The section header's actions — same declare-once-render-twice shape as the
+   * rows. `moveGroup` returning `null` is both the move and the disabled state,
+   * exactly as `stepField` is for a row.
+   */
+  const groupActionsFor = (section: Section): RowAction[] => {
+    const group = groupOf(section) ?? null;
+    return [
+      {
+        key: "edit-group",
+        label: "Edit section…",
+        icon: <PencilIcon />,
+        run: () => onEditGroup(group),
+      },
+      {
+        key: "group-up",
+        label: "Move section up",
+        icon: <ChevronUpIcon />,
+        separated: true,
+        disabled: !moveGroup(rows, group, -1),
+        run: () => {
+          const next = moveGroup(rows, group, -1);
+          if (next) onReorder(next);
+        },
+      },
+      {
+        key: "group-down",
+        label: "Move section down",
+        icon: <ChevronDownIcon />,
+        disabled: !moveGroup(rows, group, 1),
+        run: () => {
+          const next = moveGroup(rows, group, 1);
+          if (next) onReorder(next);
+        },
+      },
+    ];
+  };
 
   const overRow = (event: DragEvent, field: ContentFieldDef) => {
     if (!dragging) return;
@@ -194,21 +254,29 @@ export const ContentFieldList: FC<ContentFieldListProps> = ({
       {sections.map((section) => (
         <div key={section.name ?? "__flat"}>
           {section.name !== null && (
-            <div
-              className={cn(
-                "flex items-baseline gap-1 border-b bg-muted/50 px-2 py-1 text-xs font-medium text-muted-foreground",
-                dropAt?.at === `head:${section.name}` &&
-                  "border-b-0 border-t-2 border-t-primary",
-              )}
-              onDragOver={(event) => overHeader(event, section)}
-              onDrop={(event) => {
-                event.preventDefault();
-                commit();
-              }}
-            >
-              <span className="truncate">{section.name}</span>
-              <span className="opacity-60">{section.fields.length}</span>
-            </div>
+            <RowContextMenu actions={groupActionsFor(section)}>
+              <div
+                className={cn(
+                  "flex items-center gap-1 border-b bg-muted/50 px-2 py-1 text-xs font-medium text-muted-foreground",
+                  dropAt?.at === `head:${section.name}` &&
+                    "border-b-0 border-t-2 border-t-primary",
+                )}
+                onDragOver={(event) => overHeader(event, section)}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  commit();
+                }}
+              >
+                <span className="truncate">{section.name}</span>
+                <span className="opacity-60">{section.fields.length}</span>
+                <span className="ml-auto">
+                  <RowActionsMenu
+                    actions={groupActionsFor(section)}
+                    label="Section actions"
+                  />
+                </span>
+              </div>
+            </RowContextMenu>
           )}
 
           {section.fields.map((field) => (
@@ -259,6 +327,9 @@ export const ContentFieldList: FC<ContentFieldListProps> = ({
                         ` · ${field.fields?.length ?? 0} ${
                           field.fields?.length === 1 ? "column" : "columns"
                         }`}
+                      {/* Through `spanOf`, not the raw key, so a stale span on
+                          a control that renders full shows nothing. */}
+                      {spanOf(field) === "half" ? " · ½ width" : ""}
                       {/* Grouped, the heading above already says it. */}
                       {!grouped && field.group ? ` · ${field.group}` : ""}
                     </div>

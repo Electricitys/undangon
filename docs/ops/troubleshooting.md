@@ -106,6 +106,52 @@ the repo is under one.
 The tag was never built, or CI failed. Check the Actions run; confirm with
 `docker manifest inspect ghcr.io/<owner>/undangon-web:<tag>`.
 
+### Build dies in `node_modules/canvas` with `gyp ERR! find Python`
+
+```
+node_modules/canvas install: prebuild-install warn install No prebuilt binaries found
+  (target=7 runtime=napi arch=x64 libc=musl platform=linux)
+node_modules/canvas install: gyp ERR! find Python
+```
+
+`canvas` is not a dependency of `web` or `api`. It is an **optional peer of jsdom**, which both
+devDepend on for tests; with `autoInstallPeers` on, pnpm resolved the real `canvas` from
+`packages/font-preview-gen` into that snapshot, so the lockfile carries it
+(`jsdom@29.1.1(canvas@3.2.3)` lists `canvas` under `optionalDependencies`) and `turbo prune` cannot
+drop it. There is no musl prebuilt binary, so `prebuild-install` falls back to `node-gyp`, and the
+Alpine base has no `python3`/`g++`.
+
+Both Dockerfiles therefore install with `--ignore-scripts`. That is exact rather than blunt:
+`pnpm-workspace.yaml`'s `onlyBuiltDependencies` lists `canvas` alone, and no workspace package has
+an install/postinstall/prepare script, so it skips that one build and nothing else. Nothing imports
+canvas and jsdom loads it lazily. If you ever need it built for real, move the base image to
+`node:20-bookworm-slim` — glibc *does* have a prebuilt binary — rather than adding the cairo/pango
+toolchain to Alpine.
+
+### `error from sender: open postgres: permission denied`
+
+Context transfer fails before any Dockerfile instruction runs. `./postgres` is the dev PGDATA bind
+mount, mode `0700` owned by uid 999, and `.dockerignore` excludes it — so it should never be read.
+
+The cause is a re-include pattern: **a `!` negation containing a `/` disables BuildKit's directory
+pruning entirely**, because an exception might match somewhere inside any excluded directory, so it
+walks into all of them. `!apps/*/.env.example` did exactly this. Root-level negations happen not to
+trigger it, which is why this looks arbitrary. Do not add a `!` line to `.dockerignore`.
+
+### Build fails at `apk add` with `DNS: transient error (try again later)`
+
+Not a repo problem — the Docker daemon is handing containers a nameserver they cannot reach. Usual
+cause is a host `/etc/resolv.conf` whose only entry is the systemd-resolved stub `127.0.0.53`,
+which is loopback and therefore meaningless inside a container netns. Confirm with:
+
+```bash
+docker run --rm alpine:3.23 nslookup dl-cdn.alpinelinux.org
+```
+
+Fix it on the host, by giving the daemon real resolvers in `/etc/docker/daemon.json`
+(`{"dns": ["1.1.1.1", "8.8.8.8"]}`, then restart Docker). To get one build through without touching
+the daemon, `docker buildx build --allow network.host --network=host …`.
+
 ---
 
 ## Containers will not start

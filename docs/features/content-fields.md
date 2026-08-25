@@ -278,6 +278,49 @@ and grouped by each field's `group` (through the shared `groupContentFields`, so
 form and the customer's form cannot present the same fields in different orders). Saves to
 `contentValues` through the invitation update endpoint.
 
+**Anonymous visitor** — the onboarding wizard at `/start/[slug]`, a fourth surface added for the
+v1 funnel. Field declarations come from `GET /templates/marketplace/:slug/content-fields` (never
+`data`); one group renders as one step; image fields are deferred (no session, no asset
+library). Answers reach `POST /invitations/from-template` as an optional `contentValues`,
+sanitized server-side against the template's own declarations.
+
+## Form layout — sections, widths, and one shared renderer
+
+> Contract: [ADR 0050](../decisions/0050-form-layout-is-field-metadata-plus-one-reserved-layout-entry.md).
+> The short version: **group order is derived, width is a property, group metadata is one
+> reserved schema entry.**
+
+What a designer controls beyond field order and `group`:
+
+- **Section order** — the grouped view's header menu moves a whole section up or down. There is
+  no stored group order to get out of sync: a section's position *is* its members' position, so
+  the move is `moveGroup` (`reorder.ts`, pure, tested) re-stitching the flat list through the
+  same whole-list `reorder(placements)` commit a drag uses.
+- **Section rename + description** — one dialog (`group-dialog.tsx`), one commit: members'
+  `group` keys rewritten and the `__layout` metadata carried together. Renaming onto an existing
+  section merges them (the dialog says so). The description renders under the heading everywhere
+  and becomes the wizard step's subtitle.
+- **Half width** — `span: "half"` on a field (dialog switch, or the row menu's one-click flip),
+  rendering two short fields side by side on `sm:`. The pure `spanOf` owns the coercion:
+  repeater, textarea and image are always full, whatever is stored.
+
+Storage: `span` is an ordinary schema-entry key carried by `contentFieldToSchemaEntry` (the only
+serializer — the ADR-0010 whole-entry trap now guards it too); group metadata lives in the
+reserved `schema.__layout` entry, whose name is in `RESERVED_CONTENT_FIELD_NAMES` so it can
+never be parsed as (or shadowed by) a field. Both live inside `data`, so copy-on-use carries
+them and a template with neither reads byte-identically to before. Pure module: `layout.ts`
+(`readContentLayout`, `contentLayoutToSchemaEntry`, `withGroupMeta`, `renameGroupInLayout`,
+`spanOf`), fully unit-tested.
+
+Rendering: `apps/web/components/content-fields/content-form.tsx` is the one shared renderer —
+`buildContentSchema` (validation, works per step by taking any field list), `contentFormDefaults`,
+the completion meter, and `ContentGroupFields` (the width grid) with the **input widget injected
+per surface**: the panel and the *Preview form* sheet inject the Refine-backed `FormInput`
+dispatcher; the public wizard injects plain shadcn inputs, because a public page has neither a
+Refine provider nor the authed asset library. The preview sheet (panel header, eye icon) renders
+the injected customer component against the live, unsaved field list — no second renderer to
+drift, and nothing to save.
+
 ## Sample content — one value, two jobs
 
 > **In a template, the content record *is* the field defaults.** Everything below follows from that

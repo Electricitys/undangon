@@ -7,6 +7,7 @@ import { licensedTemplateIds, resolveTemplateAccess } from '@/utils/template-acc
 import { TemplateListingHandler } from '@/collections/Templates/endpoints/template-listing'
 import { TemplatesMarketplaceHandler } from '@/collections/Templates/endpoints/templates-marketplace'
 import { TemplateMarketplaceDetailHandler } from '@/collections/Templates/endpoints/template-marketplace-detail'
+import { TemplateContentFieldsHandler } from '@/collections/Templates/endpoints/template-content-fields'
 import { InvitationFromTemplateHandler } from '@/collections/Invitations/endpoints/invitation-from-template'
 import { OrderRequestHandler } from '@/collections/Orders/endpoints/order-request'
 
@@ -607,6 +608,185 @@ describe('Marketplace', () => {
       expect(a.status).toEqual(404)
       expect(a.body).toEqual(b.body)
       await deleteDocs(payload, 'templates', [unlisted.id])
+    })
+  })
+
+  // --- the onboarding form's two halves ------------------------------------
+  // The anonymous funnel reads field *declarations* from one endpoint and hands
+  // *answers* back to `from-template`. Between them sits the funnel's guarantee:
+  // a visitor sees no design, and an invitation stores nothing the template did
+  // not declare.
+  describe('the anonymous onboarding contract', () => {
+    let richTemplate: Template
+
+    const contentFields = async (slug: unknown) => {
+      const req = { payload, routeParams: { slug } } as unknown as PayloadRequest
+      const res = await TemplateContentFieldsHandler(req)
+      return { status: res.status, body: (await res.json()) as Record<string, any> }
+    }
+
+    beforeAll(async () => {
+      richTemplate = await makeTemplate({
+        listing: { model: 'free', status: 'listed' },
+        data: {
+          ...project,
+          dataSources: [
+            {
+              id: 'content',
+              records: [{ id: 'values', brideName: 'Ayu', guestCount: 2 }],
+              // `order` is stamped explicitly, as the panel always does — jsonb
+              // does not preserve key order, which is the whole reason it exists.
+              schema: {
+                brideName: {
+                  type: 'string',
+                  control: 'text',
+                  label: 'Bride',
+                  group: 'Couple',
+                  default: 'Ayu',
+                  span: 'half',
+                  order: 0,
+                },
+                guestCount: {
+                  type: 'number',
+                  control: 'number',
+                  label: 'Guests',
+                  default: 2,
+                  order: 1,
+                },
+                gallery: {
+                  type: 'json',
+                  control: 'repeater',
+                  label: 'Gallery',
+                  order: 2,
+                  fields: [
+                    { name: 'caption', type: 'string', control: 'text', label: 'Caption' },
+                  ],
+                },
+                __layout: { groups: { Couple: { description: 'Who is getting married' } } },
+              },
+            },
+          ],
+        },
+      })
+    })
+
+    afterAll(async () => {
+      await deleteDocs(payload, 'templates', [richTemplate?.id])
+    })
+
+    describe('GET /templates/marketplace/:slug/content-fields', () => {
+      it('serves the declarations and layout, and never the project JSON', async () => {
+        const { status, body } = await contentFields(richTemplate.slug)
+        expect(status).toEqual(200)
+        expect(body.id).toEqual(richTemplate.id)
+        expect(body.model).toEqual('free')
+        expect(body.data).toBeUndefined()
+        expect(body.fields.map((f: any) => f.name)).toEqual([
+          'brideName',
+          'guestCount',
+          'gallery',
+        ])
+        expect(body.fields[0]).toMatchObject({ group: 'Couple', span: 'half' })
+        expect(body.layout).toEqual({
+          groups: { Couple: { description: 'Who is getting married' } },
+        })
+      })
+
+      it('404s an unlisted slug identically to an unknown one', async () => {
+        const unlisted = await makeTemplate({ listing: { model: 'free', status: 'none' } })
+        const a = await contentFields(unlisted.slug)
+        const b = await contentFields(`nope-${uid()}`)
+        expect(a.status).toEqual(404)
+        expect(a.body).toEqual(b.body)
+        await deleteDocs(payload, 'templates', [unlisted.id])
+      })
+    })
+
+    describe('POST /invitations/from-template with contentValues', () => {
+      it('stores submitted answers, coerced against the declaration', async () => {
+        const { status, body } = await use(
+          {
+            templateId: richTemplate.id,
+            title: 'Prefilled',
+            contentValues: {
+              brideName: 'Sari',
+              // The onboarding form is a browser form: numbers arrive as text.
+              guestCount: '25',
+              gallery: [{ caption: 'Us', stray: 'dropped' }, 'not-a-row'],
+              undeclared: 'never stored',
+            },
+          },
+          customer,
+        )
+
+        expect(status).toEqual(201)
+        createdInvitations.push(body.id)
+
+        const invitation = await payload.findByID({ collection: 'invitations', id: body.id })
+        expect(invitation.contentValues).toEqual({
+          brideName: 'Sari',
+          guestCount: 25,
+          gallery: [{ caption: 'Us' }],
+        })
+      })
+
+      it('falls back to the designer defaults for anything missing or uncoercible', async () => {
+        const { status, body } = await use(
+          {
+            templateId: richTemplate.id,
+            title: 'Partial',
+            contentValues: { guestCount: 'not a number' },
+          },
+          customer,
+        )
+
+        expect(status).toEqual(201)
+        createdInvitations.push(body.id)
+
+        const invitation = await payload.findByID({ collection: 'invitations', id: body.id })
+        expect(invitation.contentValues).toMatchObject({
+          brideName: 'Ayu',
+          guestCount: 2,
+        })
+      })
+
+      it('behaves exactly as before when contentValues is omitted', async () => {
+        const { status, body } = await use(
+          { templateId: richTemplate.id, title: 'Defaults' },
+          customer,
+        )
+
+        expect(status).toEqual(201)
+        createdInvitations.push(body.id)
+
+        const invitation = await payload.findByID({ collection: 'invitations', id: body.id })
+        expect(invitation.contentValues).toMatchObject({
+          brideName: 'Ayu',
+          guestCount: 2,
+          gallery: [{ caption: '' }],
+        })
+      })
+
+      it('does not soften the entitlement gate', async () => {
+        // A fresh priced row: the suite has already granted this customer a
+        // licence for `paidTemplate` and a live subscription, so neither can
+        // stand in for "unentitled" here.
+        const priced = await makeTemplate({
+          listing: { model: 'exclusive', status: 'listed', priceCents: 1_000_000 },
+        })
+
+        const { status } = await use(
+          {
+            templateId: priced.id,
+            title: 'Still refused',
+            contentValues: { brideName: 'x' },
+          },
+          customer,
+        )
+        expect(status).toEqual(402)
+
+        await deleteDocs(payload, 'templates', [priced.id])
+      })
     })
   })
 

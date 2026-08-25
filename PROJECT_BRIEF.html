@@ -137,9 +137,9 @@
     </div>
     <div class="grid stats">
       <div class="stat"><div class="n">4</div><div class="l">apps in the monorepo</div></div>
-      <div class="stat"><div class="n">400</div><div class="l">API integration tests</div></div>
-      <div class="stat"><div class="n">1,327</div><div class="l">unit tests, now in a gate</div></div>
-      <div class="stat"><div class="n">104</div><div class="l">Playwright journeys</div></div>
+      <div class="stat"><div class="n">426</div><div class="l">API integration tests</div></div>
+      <div class="stat"><div class="n">1,605</div><div class="l">unit tests, in a gate</div></div>
+      <div class="stat"><div class="n">196</div><div class="l">Playwright journeys</div></div>
     </div>
     <div class="card" style="margin-top:16px">
       <h3>Architecture</h3>
@@ -195,6 +195,9 @@
       <div class="item s-built"><h4><span class="dot"></span>Animation<span class="tag">Built</span></h4><p>Entrance, ambient and exit presets with one trigger per element, stored as attributes so a repeat carries them &mdash; and nothing is ever hidden by CSS.</p></div>
       <div class="item s-built"><h4><span class="dot"></span>Lottie animation<span class="tag">Built</span></h4><p>A curated Lottie block from an admin-vetted library, shipping a still frame in the markup so a blocked or slow player leaves an illustration rather than a hole.</p></div>
 
+      <div class="item s-built"><h4><span class="dot"></span>Onboarding funnel<span class="tag">Built</span></h4><p>An anonymous visitor fills a template&rsquo;s content form step by step at /start/[slug] and registers only on submit &mdash; the invitation is then created with their answers.</p></div>
+      <div class="item s-built"><h4><span class="dot"></span>Launch free access<span class="tag">Built</span></h4><p>The default Free plan grants marketplace access for the v1 launch, so every listed template is free to use &mdash; ended later by one operator edit of the live plan row.</p></div>
+      <div class="item s-built"><h4><span class="dot"></span>Content-form layout<span class="tag">Built</span></h4><p>Designers arrange the customer form: sections move and rename, carry descriptions, fields go half-width, and a preview sheet renders the literal customer component.</p></div>
       <div class="item s-built"><h4><span class="dot"></span>Deployment<span class="tag">Built</span></h4><p>One script runs preflight, backup, migrate, release and verify against CI-built images pulled by tag, behind a tunnel that publishes no port &mdash; rollback is a tag change.</p></div>
       <div class="item s-built"><h4><span class="dot"></span>Environment validation<span class="tag">Built</span></h4><p>One manifest checked at deploy, at build and at boot; every failure names the variable and the file to set it in, and secrets report only that they are set.</p></div>
 
@@ -314,6 +317,9 @@
         <li><span class="date">2026-08-25</span><b>Two complaints, one already built</b><p>Animation times accept <code>1.5s</code> and run past the slider, and any container can stagger its children into dominoes &mdash; which the runtime had always supported.</p></li>
         <li><span class="date">2026-08-25</span><b>The container decides the gesture</b><p>Layout containers re-order like a document, freeform ones move children freely &mdash; and converting keeps every element exactly where and how it was, to the pixel.</p></li>
         <li><span class="date">2026-08-25</span><b>The drag shows its work</b><p>Flow drags gain a Figma-style drop preview: a sliding insertion bar, a ghost of the held element trailing the cursor, and the dragged element receding &mdash; at 50Hz, not the old 10.</p></li>
+        <li><span class="date">2026-08-25</span><b>The funnel</b><p>A signed-out visitor fills a template&rsquo;s content form before registering &mdash; and building it exposed that registration had never actually signed anyone in.</p></li>
+        <li><span class="date">2026-08-25</span><b>The free launch</b><p>Free-for-new-users is one field on the default plan &mdash; marketplace access on the Free tier &mdash; ended later by one operator edit, with no coupon machinery built.</p></li>
+        <li><span class="date">2026-08-25</span><b>The form the designer arranges</b><p>Sections move, rename and carry descriptions; fields go half-width; a preview sheet shows the literal customer form &mdash; group order stays derived from field order.</p></li>
 </ul>
     </div>
     <p class="muted">Full milestone log with links: <code>docs/journey.md</code>.</p>

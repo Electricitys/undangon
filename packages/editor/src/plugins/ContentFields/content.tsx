@@ -25,20 +25,29 @@ import {
   TabsTrigger,
 } from "@repo/ui/components/ui/tabs";
 import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@repo/ui/components/ui/sheet";
+import {
   ClipboardListIcon,
+  EyeIcon,
   FlaskConicalIcon,
   FolderTreeIcon,
   ListIcon,
   PlusIcon,
   SparklesIcon,
 } from "lucide-react";
-import { ContentFieldDef } from "../../content-fields";
+import { ContentFieldDef, UNGROUPED_CONTENT_GROUP } from "../../content-fields";
 import {
   presetFieldsFrom,
   type ContentFieldPresetDoc,
 } from "../../content-fields/presets";
 import { ContentFieldsProvider, useContentFields } from "./provider";
 import { ContentFieldDialog } from "./field-dialog";
+import { ContentGroupDialog } from "./group-dialog";
 import { ContentFieldList } from "./field-list";
 import { SampleContentPanel } from "./sample-content";
 import { useLocalStorage } from "../../hooks/use-local-storage";
@@ -47,10 +56,15 @@ import type { ContentFieldsPluginOptions } from "./index";
 export const ContentFieldsPluginContent: FC<ContentFieldsPluginOptions> = ({
   category,
   loadPresets,
+  renderFormPreview,
 }) => (
   <WithEditor>
     <ContentFieldsProvider>
-      <ContentFieldsPanel category={category} loadPresets={loadPresets} />
+      <ContentFieldsPanel
+        category={category}
+        loadPresets={loadPresets}
+        renderFormPreview={renderFormPreview}
+      />
     </ContentFieldsProvider>
   </WithEditor>
 );
@@ -65,10 +79,24 @@ type Mode = "fields" | "sample";
 const ContentFieldsPanel: FC<ContentFieldsPluginOptions> = ({
   category,
   loadPresets,
+  renderFormPreview,
 }) => {
-  const { fields, names, upsert, addMany, remove, reorder } = useContentFields();
+  const {
+    fields,
+    names,
+    layout,
+    upsert,
+    addMany,
+    remove,
+    reorder,
+    renameGroup,
+    setGroupMeta,
+  } = useContentFields();
   const [editing, setEditing] = useState<ContentFieldDef | undefined>();
   const [isOpen, setIsOpen] = useState(false);
+  /** The section dialog's subject: unset = closed, `null` = ungrouped bucket. */
+  const [editingGroup, setEditingGroup] = useState<string | null>();
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [mode, setMode] = useState<Mode>("fields");
   const [presets, setPresets] = useState<ContentFieldPresetDoc[] | null>(null);
   /**
@@ -123,6 +151,28 @@ const ContentFieldsPanel: FC<ContentFieldsPluginOptions> = ({
   const openEdit = (field: ContentFieldDef) => {
     setEditing(field);
     setIsOpen(true);
+  };
+
+  /** The name the dialog shows and `__layout` keys on — the bucket included. */
+  const groupDisplayName = (group: string | null) =>
+    group ?? UNGROUPED_CONTENT_GROUP;
+
+  const submitGroup = (name: string, description: string) => {
+    if (editingGroup === undefined) return;
+    const current = groupDisplayName(editingGroup);
+    if (name !== current) {
+      // Rename carries the description in the same commit — one undo step.
+      renameGroup(editingGroup, name, { description: description || undefined });
+    } else {
+      setGroupMeta(current, { description: description || undefined });
+    }
+  };
+
+  const toggleSpan = (field: ContentFieldDef) => {
+    // The WHOLE definition, span flipped — `upsert` replaces the schema entry,
+    // so anything not passed here is destroyed (the ADR 0010 trap).
+    const { span: _current, ...rest } = field;
+    upsert(field.span === "half" ? rest : { ...rest, span: "half" });
   };
 
   return (
@@ -188,6 +238,16 @@ const ContentFieldsPanel: FC<ContentFieldsPluginOptions> = ({
             >
               <FolderTreeIcon />
             </Toggle>
+            {renderFormPreview && fields.length > 0 && (
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                onClick={() => setPreviewOpen(true)}
+                title="Preview the customer's form"
+              >
+                <EyeIcon />
+              </Button>
+            )}
           </>
         )}
       </h2>
@@ -248,6 +308,8 @@ const ContentFieldsPanel: FC<ContentFieldsPluginOptions> = ({
             onEdit={openEdit}
             onRemove={remove}
             onReorder={reorder}
+            onEditGroup={setEditingGroup}
+            onToggleSpan={toggleSpan}
           />
         )}
       </ScrollArea>
@@ -258,6 +320,42 @@ const ContentFieldsPanel: FC<ContentFieldsPluginOptions> = ({
         field={editing}
         takenNames={names}
         onSubmit={upsert}
+      />
+
+      {renderFormPreview && (
+        <Sheet open={previewOpen} onOpenChange={setPreviewOpen}>
+          <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-xl">
+            <SheetHeader>
+              <SheetTitle>The customer&apos;s form</SheetTitle>
+              <SheetDescription>
+                Rendered by the same component customers use, from the live
+                field list — this is a preview, customers save on their own copy.
+              </SheetDescription>
+            </SheetHeader>
+            {/* Injected from apps/web, and keyed so reopening re-seeds from the
+                current fields rather than resuming a stale preview form. */}
+            <div className="px-4 pb-8">
+              {previewOpen && renderFormPreview(fields, layout)}
+            </div>
+          </SheetContent>
+        </Sheet>
+      )}
+
+      <ContentGroupDialog
+        open={editingGroup !== undefined}
+        onOpenChange={(open) => {
+          if (!open) setEditingGroup(undefined);
+        }}
+        group={editingGroup ?? null}
+        description={
+          editingGroup === undefined
+            ? ""
+            : (layout.groups[groupDisplayName(editingGroup)]?.description ?? "")
+        }
+        groupNames={[
+          ...new Set(fields.map((f) => f.group).filter((g): g is string => !!g)),
+        ]}
+        onSubmit={submitGroup}
       />
     </div>
   );

@@ -9,7 +9,12 @@
 > The public [legal pages](../../apps/web/app/(public)/(legal)/) are what customers
 > are *promised*; nothing here may contradict them.
 >
-> **Last verified against the code:** 18 August 2026.
+> **Last verified against the code:** 25 August 2026.
+>
+> **The v1 launch offer (2026-09-01) is live in the seed:** the Free (default) plan grants
+> `marketplaceAccess`, so every `included` template is free to use until an operator unchecks
+> that field on the live plan row. See §2 (Customer), §7, and
+> [ADR 0049](../decisions/0049-launch-free-access-through-the-default-plan.md).
 >
 > **Per-item sales (`exclusive`) are currently closed.** The model exists, the rails
 > exist, and every entitlement check still honours a row that carries it — but both
@@ -65,9 +70,20 @@ Read this section first to answer "can X do Y".
 
 ### Customer (any signed-in user, `roles: ['user']`)
 - Create invitations, upload assets, publish pages — subject to their team's plan.
-- Use `free` marketplace templates; use `included` ones if their plan grants it.
-  Buying an `exclusive` one is **refused while per-item sales are closed** — an
-  order request for one 400s, whatever the row says.
+- Use `free` marketplace templates; use `included` ones if their plan grants it —
+  **which, during the launch offer, the default Free plan does**
+  ([ADR 0049](../decisions/0049-launch-free-access-through-the-default-plan.md)):
+  the seeded Free tier carries `marketplaceAccess: true`, so a fresh account can
+  use every listed template at no cost. Such uses still write
+  `via: 'plan', planSlug: 'free'` to `template-usages`, so attribution survives
+  the free period; how a royalty pool eventually *values* them is part of the
+  unbuilt payout math. Buying an `exclusive` one is **refused while per-item
+  sales are closed** — an order request for one 400s, whatever the row says.
+- Start all of that **before having an account**: the anonymous onboarding
+  funnel (`/start/[slug]`) collects a listed template's content-field answers
+  from a signed-out visitor and creates the invitation at registration. The
+  entitlement and quota checks are unchanged — the funnel only moves *when* the
+  form is filled, never *who may create*.
 - Request a plan upgrade for a space they own, and withdraw that request while it
   is unpaid.
 - **Buy a team** — request one; they do not own it until the order is paid.
@@ -388,6 +404,15 @@ document that implies more than exists is worse than none.
 **No payment gateway.** `POST /orders/request` and the `→ paid` transition are the
 two seams. Integrating one means calling the second from a webhook instead of an
 admin button.
+
+**`included` templates earn nothing while the launch offer runs — by choice.**
+The seeded Free plan grants `marketplaceAccess` for the v1 launch, so plan-gated
+templates are effectively free to every account. Ending the offer is one operator
+edit of the live Free plan row (plus the two coupled copy sites — the marketplace
+detail's `included` line and the `/pricing` bullet). The offer changes no
+invariant: prices are still computed server-side, only `→ paid` still grants, and
+usage attribution still lands in `template-usages`.
+→ [ADR 0049](../decisions/0049-launch-free-access-through-the-default-plan.md)
 
 **Nothing recurs.** A term lapses; it never auto-renews. Consequently:
 > **A monthly term is twelve of these a year.** Both business tiers are now sold

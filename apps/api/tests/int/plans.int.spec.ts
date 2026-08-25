@@ -5,6 +5,7 @@ import type { Plan, User } from '@/payload-types'
 import { createTestUser, deleteDocs, deleteUsers, initPayload, uid } from './helpers'
 import { PlansPublicHandler, toPublicPlan } from '@/collections/Plans/endpoints/plans-public'
 import { FREE_FALLBACK } from '@/collections/Plans/features'
+import { seedPlans } from '@/seeds/plans'
 
 let payload: Payload
 
@@ -23,6 +24,21 @@ describe('Plans Service', () => {
   afterAll(async () => {
     await deleteDocs(payload, 'plans', [plan?.id, hiddenPlan?.id])
     await deleteUsers(payload, [customer?.id, admin?.id])
+  })
+
+  it('seeds the free tier with the launch offer, over an unchanged floor', async () => {
+    // The v1 launch offer: the seeded Free tier grants `marketplaceAccess`, the
+    // ONE deliberate divergence from FREE_FALLBACK (which only applies against
+    // an empty plans table, and stays conservative). Asserted against the seed
+    // *definition*, not the live row — `ensureSeedPlan` never rewrites an
+    // existing row, so a pre-launch database legitimately differs until an
+    // operator edits it. If the offer is ever ended by changing the seed, this
+    // test is the reminder to shrink the marketing copy with it.
+    const free = seedPlans().find((p) => p.slug === 'free')!
+
+    expect(free.isDefault).toBe(true)
+    expect(free.features).toEqual({ ...FREE_FALLBACK, marketplaceAccess: true })
+    expect(FREE_FALLBACK.marketplaceAccess).toBe(false)
   })
 
   it('creates a plan with typed features', async () => {

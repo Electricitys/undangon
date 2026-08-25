@@ -16,6 +16,18 @@ Two standing constraints shape everything below:
 
 ## Now — the near edge
 
+### End (or keep) the launch free-access offer
+
+The v1 launch ships the seeded Free plan with `marketplaceAccess: true`, so every `included`
+template is usable at no cost ([ADR 0049](./decisions/0049-launch-free-access-through-the-default-plan.md)).
+This is deliberate revenue forgone, and it stays that way until someone acts: **ending it is one
+operator edit** — uncheck *Marketplace access* on the live Free plan row in Payload admin
+(immediate, via lazy entitlement resolution) — plus the two coupled copy sites in the same
+change: the marketplace detail's `included` line and the Free plan's `/pricing` bullet, both of
+which currently say "launch offer" and must shrink with it. No date is promised anywhere, so
+there is no deadline — only a decision to revisit once there is data on what `included` usage
+looks like.
+
 ### AI template seeding — finish the loop
 
 The four-stage generator is built and runs (see [`journey.md`](./journey.md) and

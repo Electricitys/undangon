@@ -32,6 +32,12 @@ type RegisterParams =
       username: string;
       email: string;
       password: string;
+      /**
+       * Where to land after the account exists — the register page passes the
+       * `?to=` it was opened with, so a funnel that sent someone here (e.g. the
+       * anonymous onboarding form) gets them back. Absent means the dashboard.
+       */
+      redirectTo?: string;
     }
   | { provider: "google"; redirectTo: string }
   | { provider: "github"; redirectTo: string };
@@ -154,7 +160,23 @@ export const authProvider = (): AuthProvider => {
           },
           { credentials: "include" },
         );
-        return { success: true, redirectTo: "/dashboard" };
+
+        // Creating a user does NOT log them in — Payload's create operation
+        // returns the document and sets no token cookie; only `/users/login`
+        // does. Without this, "Create Account" landed on a redirect the panel
+        // layout immediately bounced back to /login, and the onboarding
+        // funnel's resume step saw a signed-out visitor.
+        const session = await authenticate(params.email, params.password);
+        if (!session.success) {
+          // The account exists but the sign-in failed (races, rate limits) —
+          // send them to login rather than pretending, with the return path kept.
+          return {
+            success: true,
+            redirectTo: `/login?to=${encodeURIComponent(params.redirectTo ?? "/dashboard")}`,
+          };
+        }
+
+        return { success: true, redirectTo: params.redirectTo ?? "/dashboard" };
       } catch (err) {
         return {
           success: false,

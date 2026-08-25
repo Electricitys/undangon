@@ -19,12 +19,23 @@ apps/api/media
 # inlined localhost values for every NEXT_PUBLIC_*. Production values now
 # arrive as build args (see apps/web/Dockerfile); anything a .env could supply
 # here would only shadow them.
+#
+# Do NOT add a `!` re-include pattern here. This block used to end with
+# `!.env.example` and `!apps/*/.env.example`, and the second one broke every
+# build: a negation containing a `/` makes BuildKit's context walker unable to
+# prune ANY excluded directory, since an exception might match somewhere inside
+# it. So it descended into `postgres/` below — PGDATA, mode 0700 owned by uid
+# 999 — and the build died at context transfer with
+# `error from sender: open postgres: permission denied`, long before any
+# Dockerfile instruction ran. A root-level `!foo` happens not to trigger it;
+# rely on that distinction and the next person will not.
+#
+# Nothing in the build reads a .env.example anyway — check-env.mjs loads only
+# .env[.mode][.local] — so the re-includes bought nothing and cost the prune.
 .env
 .env.*
-!.env.example
 apps/*/.env
 apps/*/.env.*
-!apps/*/.env.example
 
 # Build output and test artifacts.
 .next

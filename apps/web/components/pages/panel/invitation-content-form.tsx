@@ -3,7 +3,6 @@
 import { FC, useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import * as z from "zod";
 import { useCustomMutation } from "@refinedev/core";
 import { toast } from "sonner";
 import { ChevronDownIcon } from "lucide-react";
@@ -11,8 +10,8 @@ import {
   ContentFieldControl,
   ContentFieldDef,
   groupContentFields,
-  normalizeRepeaterValue,
   readContentFields,
+  readContentLayoutFromProject,
 } from "@repo/editor/content-fields";
 import { Button } from "@repo/ui/components/ui/button";
 import {
@@ -29,6 +28,12 @@ import {
 } from "@repo/ui/components/ui/empty";
 import { Separator } from "@repo/ui/components/ui/separator";
 import { cn } from "@repo/ui/lib/utils";
+import {
+  buildContentSchema,
+  ContentCompletionMeter,
+  contentFormDefaults,
+  ContentGroupFields,
+} from "@/components/content-fields/content-form";
 import { FormInput } from "@/components/pages/panel/form-input";
 import type { FormInputProps } from "@/components/pages/panel/form-input/types";
 
@@ -49,108 +54,6 @@ const CONTROL_TO_INPUT: Record<ContentFieldControl, FormInputProps["type"]> = {
   repeater: "repeater",
 };
 
-
-/** A boolean is answered by existing; everything else needs a non-empty value. */
-const isFilled = (field: ContentFieldDef, value: unknown): boolean => {
-  if (field.control === "boolean") return value !== undefined && value !== null;
-  // Checked before the `String(value)` fallback below, which would call an empty
-  // array `""` but a one-empty-row array `"[object Object]"` — filled, wrongly.
-  if (field.control === "repeater") {
-    return Array.isArray(value) && value.length > 0;
-  }
-  if (typeof value === "number") return !Number.isNaN(value);
-  return value !== undefined && value !== null && String(value).trim() !== "";
-};
-
-/**
- * Turns the designer's field list into a resolver, so `required` is enforced
- * rather than decorative.
- *
- * Built per field list rather than declared once: the shape is only known at
- * runtime, and the designer's `required` flag has until now been a `*` in a
- * label with nothing behind it — a customer could save a half-filled invitation
- * and only discover the gap on the published page.
- */
-/**
- * The rule for one scalar control. Shared by top-level fields and by a
- * repeater's columns, so a `url` column is validated exactly as a `url` field
- * is — including the two-refine dance that keeps an empty optional link valid.
- */
-const schemaForControl = (field: {
-  control: ContentFieldControl;
-  label: string;
-  required?: boolean;
-}): z.ZodTypeAny => {
-  const requiredMessage = `${field.label} is required.`;
-
-  switch (field.control) {
-    case "boolean":
-      return z.coerce.boolean();
-    case "number": {
-      const base = z.union([z.number(), z.literal("")]);
-      return field.required
-        ? base.refine((v) => typeof v === "number" && !Number.isNaN(v), {
-            message: requiredMessage,
-          })
-        : base;
-    }
-    case "url":
-      return z
-        .string()
-        .refine((v) => !field.required || v.trim() !== "", {
-          message: requiredMessage,
-        })
-        // An empty optional link must stay valid; only validate what was typed.
-        .refine((v) => v.trim() === "" || /^https?:\/\/|^\//.test(v.trim()), {
-          message: "Enter a full link starting with http:// or https://",
-        });
-    default:
-      return field.required
-        ? z.string().trim().min(1, requiredMessage)
-        : z.string();
-  }
-};
-
-const buildSchema = (fields: ContentFieldDef[]) => {
-  const shape: Record<string, z.ZodTypeAny> = {};
-
-  for (const field of fields) {
-    if (field.control === "repeater") {
-      // Without this branch the array would fall through to `z.string()`,
-      // fail silently, and `handleSubmit` would never fire — a Save button
-      // that does nothing at all, with no error anywhere.
-      const row = z.object(
-        Object.fromEntries(
-          (field.fields ?? []).map((sub) => [sub.name, schemaForControl(sub)]),
-        ),
-      );
-
-      let list = z.array(row);
-      if (field.minItems) {
-        list = list.min(
-          field.minItems,
-          `Add at least ${field.minItems} ${(field.itemLabel ?? "item").toLowerCase()}${
-            field.minItems === 1 ? "" : "s"
-          }.`,
-        );
-      }
-      if (field.maxItems !== undefined) {
-        list = list.max(
-          field.maxItems,
-          `At most ${field.maxItems} allowed.`,
-        );
-      }
-      shape[field.name] = list;
-      continue;
-    }
-
-    shape[field.name] = schemaForControl(field);
-  }
-
-  // Unknown keys are stripped anyway when the payload is rebuilt below.
-  return z.object(shape);
-};
-
 /**
  * The customer's side of the content-fields contract: a plain form built from
  * whatever the designer declared on the template.
@@ -160,6 +63,12 @@ const buildSchema = (fields: ContentFieldDef[]) => {
  * drag-and-drop editor. Values are saved to `invitations.contentValues` and
  * merged into the reserved `content` data source at render time, so the
  * published page updates without touching the design.
+ *
+ * Validation, defaults, the meter and the width grid all come from
+ * `components/content-fields/content-form.tsx`, which the anonymous onboarding
+ * wizard shares — the two surfaces cannot disagree about the form's shape, only
+ * about which inputs paint it (this one injects the Refine-backed `FormInput`;
+ * a public page cannot).
  */
 export const InvitationContentForm: FC<{
   invitationId: string | number;
@@ -169,27 +78,13 @@ export const InvitationContentForm: FC<{
   onSaved?: () => void;
 }> = ({ invitationId, data, contentValues, onSaved }) => {
   const fields = useMemo(() => readContentFields(data), [data]);
-  const schema = useMemo(() => buildSchema(fields), [fields]);
+  const layout = useMemo(() => readContentLayoutFromProject(data), [data]);
+  const schema = useMemo(() => buildContentSchema(fields), [fields]);
 
-  const defaultValues = useMemo(() => {
-    const values: Record<string, unknown> = {};
-    for (const field of fields) {
-      const stored = contentValues?.[field.name];
-      if (field.control === "repeater") {
-        // Normalised rather than trusted: `contentValues` is untyped jsonb, and
-        // a stale row from a since-removed column would otherwise be handed to
-        // `useFieldArray` as a field it has no input for.
-        values[field.name] = normalizeRepeaterValue(
-          field,
-          stored ?? field.default ?? [],
-        );
-        continue;
-      }
-      values[field.name] =
-        stored ?? field.default ?? (field.control === "boolean" ? false : "");
-    }
-    return values;
-  }, [fields, contentValues]);
+  const defaultValues = useMemo(
+    () => contentFormDefaults(fields, contentValues),
+    [fields, contentValues],
+  );
 
   const form = useForm<Record<string, unknown>>({
     resolver: zodResolver(schema),
@@ -203,10 +98,6 @@ export const InvitationContentForm: FC<{
 
   // Watched so the meter tracks typing, not just the last save.
   const watched = form.watch();
-  const filledCount = fields.filter((f) => isFilled(f, watched[f.name])).length;
-  const missingRequired = fields.filter(
-    (f) => f.required && !isFilled(f, watched[f.name]),
-  ).length;
 
   const { mutateAsync, mutation } = useCustomMutation();
 
@@ -256,11 +147,9 @@ export const InvitationContentForm: FC<{
     );
   }
 
-  // Shared with the designer's Sample form, so the two cannot show the same
-  // fields in a different order.
-  const groups = groupContentFields(fields);
-
-  const percent = Math.round((filledCount / fields.length) * 100);
+  // Shared with the designer's Sample form and the onboarding wizard, so no
+  // two surfaces can show the same fields in a different order.
+  const groups = groupContentFields(fields, layout);
 
   return (
     <Form {...form}>
@@ -268,33 +157,13 @@ export const InvitationContentForm: FC<{
         onSubmit={form.handleSubmit(handleSubmit)}
         className="flex max-w-xl flex-col gap-8"
       >
-        <div className="flex flex-col gap-2">
-          <div className="flex items-baseline justify-between gap-4">
-            <p className="text-sm font-medium">
-              {filledCount} of {fields.length} filled
-            </p>
-            {missingRequired > 0 && (
-              <p className="text-xs text-muted-foreground">
-                {missingRequired} required field
-                {missingRequired === 1 ? "" : "s"} still empty
-              </p>
-            )}
-          </div>
-          <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-            <div
-              className={cn(
-                "h-full rounded-full transition-all",
-                percent === 100 ? "bg-primary" : "bg-foreground/40",
-              )}
-              style={{ width: `${percent}%` }}
-            />
-          </div>
-        </div>
+        <ContentCompletionMeter fields={fields} values={watched} />
 
         {groups.map((group) => (
           <ContentFieldGroup
             key={group.name}
             name={group.name}
+            description={group.description}
             fields={group.fields}
             control={form.control}
           />
@@ -312,9 +181,10 @@ export const InvitationContentForm: FC<{
 
 const ContentFieldGroup: FC<{
   name: string;
+  description?: string;
   fields: ContentFieldDef[];
   control: ReturnType<typeof useForm<Record<string, unknown>>>["control"];
-}> = ({ name, fields, control }) => {
+}> = ({ name, description, fields, control }) => {
   const [open, setOpen] = useState(true);
 
   return (
@@ -334,39 +204,44 @@ const ContentFieldGroup: FC<{
             />
           </button>
         </CollapsibleTrigger>
+        {description && (
+          <p className="text-muted-foreground mt-1 text-sm">{description}</p>
+        )}
         <Separator className="mt-2" />
       </div>
 
-      <CollapsibleContent className="flex flex-col gap-4">
-        {fields.map((field) => (
-          <FormInput
-            key={field.name}
-            // `FormInput`'s props are a discriminated union on `type`, and
-            // `type` here is computed from the designer's schema at runtime.
-            // TypeScript cannot narrow a dynamic discriminant, so the union
-            // collapses to the base member and rejects `options`. The cast is
-            // the narrowing we can prove but it cannot.
-            {...({
-              control,
-              name: field.name,
-              type: CONTROL_TO_INPUT[field.control],
-              label: field.label,
-              required: field.required,
-              helperText: field.helpText,
-              placeholder: field.placeholder,
-              options: (field.options ?? []).map((o) => ({
-                label: o,
-                value: o,
-              })),
-              // Repeater-only, and inert for every other type.
-              fields: field.fields ?? [],
-              itemLabel: field.itemLabel,
-              minItems: field.minItems,
-              maxItems: field.maxItems,
-              className: "w-full",
-            } as FormInputProps<Record<string, unknown>>)}
-          />
-        ))}
+      <CollapsibleContent>
+        <ContentGroupFields
+          fields={fields}
+          renderField={(field) => (
+            <FormInput
+              // `FormInput`'s props are a discriminated union on `type`, and
+              // `type` here is computed from the designer's schema at runtime.
+              // TypeScript cannot narrow a dynamic discriminant, so the union
+              // collapses to the base member and rejects `options`. The cast is
+              // the narrowing we can prove but it cannot.
+              {...({
+                control,
+                name: field.name,
+                type: CONTROL_TO_INPUT[field.control],
+                label: field.label,
+                required: field.required,
+                helperText: field.helpText,
+                placeholder: field.placeholder,
+                options: (field.options ?? []).map((o) => ({
+                  label: o,
+                  value: o,
+                })),
+                // Repeater-only, and inert for every other type.
+                fields: field.fields ?? [],
+                itemLabel: field.itemLabel,
+                minItems: field.minItems,
+                maxItems: field.maxItems,
+                className: "w-full",
+              } as FormInputProps<Record<string, unknown>>)}
+            />
+          )}
+        />
       </CollapsibleContent>
     </Collapsible>
   );

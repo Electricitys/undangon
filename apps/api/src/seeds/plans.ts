@@ -68,7 +68,7 @@ type SeedPlan = Pick<
  * plan's monthly sibling by matching names within an audience group to compute
  * the advertised saving. A rename only costs the saving label, never a price.
  */
-const seedPlans = (): SeedPlan[] => [
+export const seedPlans = (): SeedPlan[] => [
   {
     name: 'Free',
     slug: 'free',
@@ -84,11 +84,24 @@ const seedPlans = (): SeedPlan[] => [
     // Spread rather than retyped: `FREE_FALLBACK` is what the code falls back to
     // when no default plan exists, so the seeded free tier and that floor must be
     // the same numbers or `/billing` would report different limits depending on
-    // whether the plans table happened to be populated.
-    features: { ...FREE_FALLBACK },
+    // whether the plans table happened to be populated — with ONE deliberate
+    // divergence, dated below.
+    //
+    // `marketplaceAccess: true` is the v1 launch offer (2026-09-01): every
+    // `included` template in the catalog is usable on the free tier, so the
+    // anonymous onboarding funnel never dead-ends a new user on the template
+    // they just filled a form for. To end the offer, an operator unchecks
+    // Marketplace access on the live Free plan row in Payload admin — lazy
+    // entitlement resolution makes that immediate, and `ensureSeedPlan` never
+    // rewrites an existing row, so no deploy can silently re-open it. The
+    // FALLBACK keeps `false`: it only applies when the plans table is empty,
+    // and a floor should stay a floor.
+    features: { ...FREE_FALLBACK, marketplaceAccess: true },
     marketingFeatures: [
       { label: '3 undangan aktif' },
-      { label: 'Semua template gratis di katalog' },
+      // "Semua template" is the launch offer above, not the durable free tier —
+      // if the offer ends, this label must shrink with it (never over-promise).
+      { label: 'Semua template di katalog — promo peluncuran' },
       { label: '50 MB penyimpanan aset' },
       { label: 'Publikasi & bagikan lewat link' },
       // Deliberately **not** the word "RSVP". The free tier has no saved guest list

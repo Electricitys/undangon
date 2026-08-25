@@ -111,6 +111,33 @@ promising otherwise had to be rewritten in three places. Reopening the shop mean
 The split is enforced (guards, nav, editor surfaces), but `designer` is a role flag, not an
 identity: no public profile, no portfolio, no payout details. A marketplace needs all three.
 
+### The launch offer is revenue forgone until an operator remembers it {#launch-free-access}
+
+The seeded Free plan grants `marketplaceAccess` for the v1 launch
+([ADR 0049](./decisions/0049-launch-free-access-through-the-default-plan.md)), so every
+`included` template is free to every account, indefinitely — nothing expires it, because there
+is no scheduler and no date was promised. The risk is not the offer but its *invisibility*: the
+lever is one unchecked field in Payload admin plus two copy sites, and nothing will prompt
+anyone to pull it. Tracked as a Now item in [`ROADMAP.md`](./ROADMAP.md). The same edit is needed
+**in reverse** on any pre-launch database (dev, staging) — `ensureSeedPlan` never updates an
+existing row, so only a fresh database gets the offer from the seed.
+
+### An onboarding draft lives in the visitor's localStorage {#start-draft-storage}
+
+The `/start/[slug]` form parks its answers (names, dates, venues — self-entered event data)
+under `undangon:start-draft:<templateId>` for up to 7 days, so they survive the register round
+trip. Device-local and self-entered, so low sensitivity — but it is personal data at rest on a
+shared computer, and nothing on the page says so. Cleared on successful creation and swept by
+TTL; a privacy-page mention is cheap if anyone asks.
+
+### `contentDataSource` rebuilds do not carry `__layout` {#content-layout-rebuild}
+
+`contentDataSource(fields)` builds the reserved source from a field list, and a field list does
+not know the form-layout metadata ([ADR 0050](./decisions/0050-form-layout-is-field-metadata-plus-one-reserved-layout-entry.md)).
+Its two callers today (the AI assembler, category-preset seeding) have no layout to lose; a
+future caller that clones an existing template through it would silently drop section
+descriptions and nothing would error. Clone `data` verbatim instead — copy-on-use already does.
+
 ---
 
 ## Editor

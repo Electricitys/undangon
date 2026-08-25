@@ -15,6 +15,7 @@ import { canReadTemplateData } from './data-access'
 import { TemplateListingHandler } from './endpoints/template-listing'
 import { TemplatesMarketplaceHandler } from './endpoints/templates-marketplace'
 import { TemplateMarketplaceDetailHandler } from './endpoints/template-marketplace-detail'
+import { TemplateContentFieldsHandler } from './endpoints/template-content-fields'
 import { OwnerField } from '@/fields/owner-field'
 import { seedTemplateContentFields } from './seed-content-fields'
 
@@ -154,6 +155,14 @@ export const Templates: CollectionConfig = {
       path: '/marketplace/:slug',
       method: 'get',
       handler: TemplateMarketplaceDetailHandler,
+    },
+    {
+      // Field declarations only — what the anonymous onboarding form renders.
+      // Between the two above: more than the detail (fields), far less than the
+      // render endpoint (never `data`).
+      path: '/marketplace/:slug/content-fields',
+      method: 'get',
+      handler: TemplateContentFieldsHandler,
     },
   ],
 }

@@ -2856,3 +2856,39 @@ be a drag.
 Blue, not fuchsia: this codebase already speaks two accent languages — blue for drop targets
 (EmptyState's dashes), fuchsia for alignment (snap guides) — and the indicator is the solid
 completion of the sentence EmptyState's dashes begin.
+
+## 2026-08-25 · The funnel, the free launch, and the form the designer arranges
+
+The v1 launch (September 1st) work, landed as one piece because the three halves meet in the
+middle: an anonymous visitor's first contact is a designer's form, and what it costs them is
+nothing.
+
+**The funnel.** A signed-out visitor on a `/marketplace` listing no longer bounces to `/login` —
+the CTA leads to `/start/[slug]`, a step-by-step form of the template's content fields (one
+designer section = one step), rendered from a new schema-only endpoint that serves declarations
+and never `data`. Answers wait in a localStorage draft; "Create my invitation" is where the
+account happens, and the return trip auto-creates the invitation through `from-template`, whose
+new optional `contentValues` is sanitized server-side against the template's own declarations.
+Image fields defer to the Content tab — a public page has no asset library to offer.
+
+*Worth remembering:* building the funnel exposed that **registration had never signed anyone
+in** — Payload's user-create sets no token cookie, only `/users/login` does, so every registrant
+landed on a redirect the panel bounced straight back to the login form. The auth provider now
+authenticates right after creating the account, and the `?to=` return path survives both auth
+forms and their cross-links.
+
+**The free launch.** "Free for new users, no time limit" was already structurally true — no
+subscription row means the default Free plan, which is perpetual — except that `included`
+templates 402'd the very user the funnel baited. The launch offer is one field on the seeded
+Free plan (`marketplaceAccess: true`), ended later by one operator edit of the live row, with
+the floor (`FREE_FALLBACK`) unchanged and the divergence pinned by a test. No coupons, no comped
+rows, nothing to sweep. → [ADR 0049](./decisions/0049-launch-free-access-through-the-default-plan.md)
+
+**The form layout.** The designer's "onboarding editor" turned out to be mostly already built —
+the grouped drag view *was* the layout editor — so what shipped is the missing section-level
+authoring: move/rename a whole section (order stays derived from field order; a section move is
+a block-move through the existing `reorder` primitive), a per-group description, an optional
+half-width per field, and a *Preview form* sheet that renders the literal customer component
+against the live field list. One shared renderer now feeds the panel form, the wizard and the
+preview, with the input widget injected per surface.
+→ [ADR 0050](./decisions/0050-form-layout-is-field-metadata-plus-one-reserved-layout-entry.md)

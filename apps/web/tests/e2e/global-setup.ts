@@ -186,6 +186,17 @@ export type E2EFixtures = {
      */
     invitationSlug: string;
   };
+  /**
+   * A **listed** marketplace template with content fields (two sections, two
+   * half-width fields, one image field) — what the anonymous onboarding funnel
+   * at `/start/[slug]` renders. Seeded through the real path: submitted by a
+   * selling designer, approved by the admin.
+   */
+  startFunnel: {
+    templateId: number;
+    slug: string;
+    title: string;
+  };
 };
 
 const json = async (res: Awaited<ReturnType<APIRequestContext["post"]>>) => {
@@ -309,6 +320,72 @@ const projectWith = (components: unknown[], dataSources: unknown[] = []) => ({
 });
 
 const projectWithRsvp = () => projectWith([{ type: "srg-comp-rsvp-1" }]);
+
+/**
+ * The start-funnel fixture's design: a content-field contract with everything
+ * the anonymous onboarding form has to handle — two half-width fields under a
+ * described section, a date under a second section, and an image field, which
+ * the form must *defer* (no asset library without a session) rather than render.
+ *
+ * `order` is stamped explicitly for the reason the panel always stamps it:
+ * jsonb does not preserve key order.
+ */
+const projectWithContentFieldsForm = () =>
+  projectWith(
+    [{ type: "text", content: "Undangan" }],
+    [
+      {
+        id: "content",
+        records: [
+          { id: "values", brideName: "Ayu", groomName: "Budi", eventDate: "2027-01-17" },
+        ],
+        schema: {
+          brideName: {
+            type: "string",
+            control: "text",
+            label: "Bride's name",
+            group: "Couple",
+            required: true,
+            default: "Ayu",
+            span: "half",
+            order: 0,
+          },
+          groomName: {
+            type: "string",
+            control: "text",
+            label: "Groom's name",
+            group: "Couple",
+            required: true,
+            default: "Budi",
+            span: "half",
+            order: 1,
+          },
+          eventDate: {
+            type: "date",
+            control: "date",
+            label: "Event date",
+            group: "Event",
+            default: "2027-01-17",
+            order: 2,
+          },
+          couplePhoto: {
+            type: "string",
+            control: "image",
+            label: "Couple photo",
+            group: "Event",
+            order: 3,
+          },
+          __layout: {
+            groups: { Couple: { description: "Who is getting married" } },
+          },
+        },
+      },
+    ],
+  );
+
+/** A 1×1 transparent PNG — the smallest thing the listing gate accepts as a preview. */
+const TINY_PNG =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
 
 /**
  * A cover block on its own invitation.
@@ -1334,6 +1411,50 @@ async function globalSetup() {
     projectWithBoxedHeading(),
   );
 
+  // --- The start-funnel fixture: a LISTED template with content fields -------
+  // The anonymous onboarding form reads from `GET /marketplace/:slug/content-fields`,
+  // which only serves listed rows — so this fixture walks the whole real path:
+  // a selling designer, a published template with a description and a preview,
+  // a submission, an admin approval.
+  const funnelDesigner = await seedUser(admin, { canSellTemplates: true }, [
+    "user",
+    "designer",
+  ]);
+  const funnelTitle = `E2E Funnel ${stamp()}`;
+  const funnelTemplate = await seedTemplate(
+    funnelDesigner.ctx,
+    funnelTitle,
+    projectWithContentFieldsForm(),
+  );
+  // The listing gate wants a description and a generated preview; the editor's
+  // save path accepts both, so the fixture uses it rather than writing around it.
+  await json(
+    await funnelDesigner.ctx.patch(
+      `/api/templates/update-template/${funnelTemplate.id}`,
+      {
+        data: {
+          description: "A wedding invitation for the funnel journey.",
+          thumbnailAsset: TINY_PNG,
+        },
+      },
+    ),
+  );
+  await json(
+    await funnelDesigner.ctx.patch(`/api/templates/publish/${funnelTemplate.id}`, {
+      data: { published: true },
+    }),
+  );
+  await json(
+    await funnelDesigner.ctx.patch(`/api/templates/listing/${funnelTemplate.id}`, {
+      data: { status: "pending", model: "free" },
+    }),
+  );
+  await json(
+    await admin.patch(`/api/templates/listing/${funnelTemplate.id}`, {
+      data: { status: "listed" },
+    }),
+  );
+
   const fixtures: E2EFixtures = {
     paid: {
       username: paid.username,
@@ -1403,6 +1524,11 @@ async function globalSetup() {
       templateId: designerTemplate.id,
       slug: designerTemplate.slug,
       invitationSlug: designerInvitation.slug,
+    },
+    startFunnel: {
+      templateId: funnelTemplate.id,
+      slug: funnelTemplate.slug,
+      title: funnelTitle,
     },
     assembled: {
       invitationId: assembledInvitation.id,

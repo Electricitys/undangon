@@ -5,6 +5,11 @@ services:
     build:
       context: .
       dockerfile: ./apps/web/Dockerfile
+      # `runner` happens to be last in apps/web/Dockerfile, so this is
+      # currently redundant — stated anyway so appending a stage cannot
+      # silently change what this service builds, which is exactly how the
+      # `api` service ended up building the migrator.
+      target: runner
     restart: always
     environment:
       - SERVER_URL=http://api:3001/api
@@ -29,6 +34,13 @@ services:
     build:
       context: .
       dockerfile: ./apps/api/Dockerfile
+      # Required, not decorative. `migrator` is the LAST stage in that
+      # Dockerfile, so without this the default target is the migrator and
+      # `docker compose up --build` gives you an api container whose CMD is
+      # `payload migrate` — it runs migrations and exits instead of serving.
+      # CI gets this right explicitly (release.yml passes target: runner), which
+      # is why only the local stack was affected.
+      target: runner
     restart: always
     environment:
       - POSTGRES_URI=postgres://postgres:changeme@db/undangon-db

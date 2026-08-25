@@ -14,15 +14,26 @@ import {
 } from "react";
 import {
   CONTENT_DS_ID,
+  CONTENT_LAYOUT_KEY,
   CONTENT_RECORD_ID,
   ContentFieldDef,
+  ContentGroupMeta,
+  ContentLayout,
   contentFieldToSchemaEntry,
+  contentLayoutToSchemaEntry,
   editorContentFields,
   normalizeRepeaterValue,
+  readContentLayout,
+  renameGroupInLayout,
   repeaterRowDefaults,
+  withGroupMeta,
 } from "../../content-fields";
 import { syncRepeatBlocks } from "./repeat-blocks";
-import type { FieldPlacement } from "./reorder";
+import {
+  placementsOf,
+  renameGroup as renameGroupPlacements,
+  type FieldPlacement,
+} from "./reorder";
 import { withSchemaDefault } from "./sample-values";
 import { updateDataRecord } from "../../data-sources/update-record";
 
@@ -30,6 +41,12 @@ type ContentFieldsContextValue = {
   fields: ContentFieldDef[];
   /** Names already taken, so the dialog can reject duplicates. */
   names: string[];
+  /**
+   * Group metadata from the reserved `__layout` schema entry — what a section
+   * carries beyond its name (today: a description). Group *order* is not here;
+   * it is derived from field order, so moving a section is a {@link reorder}.
+   */
+  layout: ContentLayout;
   /** Create or replace a field definition. `name` is the identity. */
   upsert: (field: ContentFieldDef) => void;
   /**
@@ -52,6 +69,16 @@ type ContentFieldsContextValue = {
    * the designer just did. See {@link FieldPlacement}.
    */
   reorder: (placements: FieldPlacement[]) => void;
+  /**
+   * Re-home every field of a section under a new heading, carrying its
+   * `__layout` metadata across — one commit, one undo step. `from: null` names
+   * the ungrouped bucket. Renaming onto an existing section merges the two,
+   * which the dialog states rather than prevents. `meta`, when given, replaces
+   * the section's metadata in the same commit (the rename dialog edits both).
+   */
+  renameGroup: (from: string | null, to: string, meta?: ContentGroupMeta) => void;
+  /** Set or clear one section's `__layout` metadata. */
+  setGroupMeta: (group: string, meta: ContentGroupMeta) => void;
   /** The reserved `values` record, created if absent. Sample mode writes here. */
   contentRecord: () => DataRecord | null;
   /**
@@ -101,9 +128,20 @@ const sameFields = (a: ContentFieldDef[], b: ContentFieldDef[]): boolean =>
  * Ensures the source exists on mount, so the panel works on a template authored
  * before this feature — and so the customer's answers have somewhere to land.
  */
+const EMPTY_LAYOUT: ContentLayout = { groups: {} };
+
+/**
+ * Same job as {@link sameFields}, same reasoning — and the same trap it guards:
+ * without the compare, a Sample-mode keystroke's `data` event would hand the
+ * panel a fresh layout object and re-render the form being typed into.
+ */
+const sameLayout = (a: ContentLayout, b: ContentLayout): boolean =>
+  JSON.stringify(a) === JSON.stringify(b);
+
 export const ContentFieldsProvider: FC<PropsWithChildren> = ({ children }) => {
   const editor = useEditorMaybe();
   const [fields, setFields] = useState<ContentFieldDef[]>([]);
+  const [layout, setLayout] = useState<ContentLayout>(EMPTY_LAYOUT);
 
   /** The reserved source, created on first access. */
   const source = useCallback(() => {
@@ -144,6 +182,12 @@ export const ContentFieldsProvider: FC<PropsWithChildren> = ({ children }) => {
     const sync = () => {
       const next = editorContentFields(editor);
       setFields((current) => (sameFields(current, next) ? current : next));
+      const nextLayout = readContentLayout(
+        editor.DataSources.get(CONTENT_DS_ID)?.get("schema"),
+      );
+      setLayout((current) =>
+        sameLayout(current, nextLayout) ? current : nextLayout,
+      );
     };
 
     source();
@@ -237,6 +281,9 @@ export const ContentFieldsProvider: FC<PropsWithChildren> = ({ children }) => {
    */
   const reorder = useCallback(
     (placements: FieldPlacement[]) => {
+      // ⚠️ This loop walks *placements*, never the schema's own keys — which is
+      // what keeps the reserved `__layout` entry (and anything else that is not
+      // a field) out of the restamp.
       const schema = rawSchema();
       placements.forEach(({ name, group }, index) => {
         const entry = schema[name];
@@ -247,6 +294,49 @@ export const ContentFieldsProvider: FC<PropsWithChildren> = ({ children }) => {
       commit(schema);
     },
     [commit, rawSchema],
+  );
+
+  /** Replace the reserved `__layout` entry in `schema`, in place. */
+  const stampLayout = useCallback(
+    (schema: Record<string, unknown>, nextLayout: ContentLayout) => {
+      const entry = contentLayoutToSchemaEntry(nextLayout);
+      if (entry) schema[CONTENT_LAYOUT_KEY] = entry;
+      else delete schema[CONTENT_LAYOUT_KEY];
+    },
+    [],
+  );
+
+  const renameGroup = useCallback(
+    (from: string | null, to: string, meta?: ContentGroupMeta) => {
+      // Both halves — every member's `group` key and the `__layout` entry — in
+      // ONE commit: two would put a half-renamed section on the undo stack and
+      // re-run `syncRepeatBlocks` twice.
+      const schema = rawSchema();
+      const placements = renameGroupPlacements(placementsOf(fields), from, to);
+      placements.forEach(({ name, group }, index) => {
+        const entry = schema[name];
+        if (!entry || typeof entry !== "object") return;
+        const { group: _previous, ...rest } = entry as Record<string, unknown>;
+        schema[name] = { ...rest, ...(group && { group }), order: index };
+      });
+
+      let nextLayout =
+        from === null ? layout : renameGroupInLayout(layout, from, to);
+      if (meta) nextLayout = withGroupMeta(nextLayout, to, meta);
+      stampLayout(schema, nextLayout);
+
+      commit(schema);
+    },
+    [commit, fields, layout, rawSchema, stampLayout],
+  );
+
+  const setGroupMeta = useCallback(
+    (group: string, meta: ContentGroupMeta) => {
+      const schema = rawSchema();
+      stampLayout(schema, withGroupMeta(layout, group, meta));
+      commit(schema);
+    },
+    [commit, layout, rawSchema, stampLayout],
   );
 
   /** The single reserved record, created on demand. */
@@ -344,14 +434,28 @@ export const ContentFieldsProvider: FC<PropsWithChildren> = ({ children }) => {
     () => ({
       fields,
       names: fields.map((f) => f.name),
+      layout,
       upsert,
       addMany,
       remove,
       reorder,
+      renameGroup,
+      setGroupMeta,
       contentRecord,
       setSampleValue,
     }),
-    [fields, upsert, addMany, remove, reorder, contentRecord, setSampleValue],
+    [
+      fields,
+      layout,
+      upsert,
+      addMany,
+      remove,
+      reorder,
+      renameGroup,
+      setGroupMeta,
+      contentRecord,
+      setSampleValue,
+    ],
   );
 
   return (

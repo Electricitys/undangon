@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  moveGroup,
   placeField,
   placementsOf,
+  renameGroup,
   stepField,
   type FieldPlacement,
 } from "./reorder";
@@ -112,5 +114,67 @@ describe("stepField", () => {
 
   it("leaves an unknown name alone", () => {
     expect(stepField(rows("a"), "zzz", 1)).toBe(null);
+  });
+});
+
+describe("moveGroup", () => {
+  // Grouped view: [a b] Couple, [c] Venue, [d] ungrouped.
+  const grouped = () => rows("a@Couple", "b@Couple", "c@Venue", "d");
+
+  it("block-moves a section down, keeping the order within every section", () => {
+    expect(groups(moveGroup(grouped(), "Couple", 1))).toBe(
+      "c@Venue a@Couple b@Couple d@-",
+    );
+  });
+
+  it("block-moves a section up", () => {
+    expect(groups(moveGroup(grouped(), "Venue", -1))).toBe(
+      "c@Venue a@Couple b@Couple d@-",
+    );
+  });
+
+  it("moves the ungrouped bucket like any other section", () => {
+    expect(groups(moveGroup(grouped(), null, -1))).toBe(
+      "a@Couple b@Couple d@- c@Venue",
+    );
+  });
+
+  it("is null at the edges — the disabled state", () => {
+    expect(moveGroup(grouped(), "Couple", -1)).toBe(null);
+    expect(moveGroup(grouped(), null, 1)).toBe(null);
+  });
+
+  it("is null for an unknown section", () => {
+    expect(moveGroup(grouped(), "Nowhere", 1)).toBe(null);
+  });
+
+  it("re-stitches interleaved sections into contiguous blocks", () => {
+    // A flat-view drag can interleave sections; a section move re-stitches.
+    const interleaved = rows("a@Couple", "c@Venue", "b@Couple");
+    expect(groups(moveGroup(interleaved, "Couple", 1))).toBe(
+      "c@Venue a@Couple b@Couple",
+    );
+  });
+});
+
+describe("renameGroup", () => {
+  it("re-homes every member and nothing else", () => {
+    const renamed = renameGroup(rows("a@Couple", "b@Couple", "c@Venue"), "Couple", "Us");
+    expect(groups(renamed)).toBe("a@Us b@Us c@Venue");
+  });
+
+  it("assigns the ungrouped bucket a real section", () => {
+    const renamed = renameGroup(rows("a", "b@Venue"), null, "Details");
+    expect(groups(renamed)).toBe("a@Details b@Venue");
+  });
+
+  it("merges onto an existing section by sharing its name", () => {
+    const renamed = renameGroup(rows("a@Couple", "b@Venue"), "Couple", "Venue");
+    expect(groups(renamed)).toBe("a@Venue b@Venue");
+  });
+
+  it("keeps every position", () => {
+    const renamed = renameGroup(rows("a@X", "b@Y", "c@X"), "X", "Z");
+    expect(names(renamed)).toBe("a b c");
   });
 });

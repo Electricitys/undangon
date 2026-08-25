@@ -74,19 +74,25 @@ export default async function MarketplaceListingPage({ params }: { params: Param
   const included = listing.model === "included";
 
   /**
-   * Signed out, every path starts at login and returns here. Signed in, `/catalog`
-   * is where the entitlement is actually resolved and the invitation created —
-   * this page has no session and must not guess whether the visitor already owns it.
+   * Signed out, a free or included template goes straight to the onboarding
+   * form at `/start/[slug]` — fill in your details first, register when you
+   * submit. Only the priced legacy rows still start at login, because their
+   * purchase flow lives in the panel's `UseTemplateDialog` and must not be
+   * duplicated anonymously. Signed in, `/catalog` is where the entitlement is
+   * actually resolved and the invitation created — this page has no session and
+   * must not guess whether the visitor already owns it.
    */
   const primaryHref = isAuth
     ? `/catalog?template=${listing.id}`
-    : `/login?to=${encodeURIComponent(`/catalog?template=${listing.id}`)}`;
+    : paid
+      ? `/login?to=${encodeURIComponent(`/catalog?template=${listing.id}`)}`
+      : `/start/${slug}`;
 
   const primaryLabel = paid
     ? "Buy this template"
-    : included
-      ? "Use with a plan"
-      : "Use this template";
+    : isAuth && included
+      ? "Use with your plan"
+      : "Create your invitation";
 
   return (
     <div className="bg-background min-h-screen">
@@ -154,8 +160,13 @@ export default async function MarketplaceListingPage({ params }: { params: Param
               </p>
             )}
             {included && (
+              // Launch-offer wording: the seeded Free plan currently grants
+              // marketplace access, so "paid plan" would misstate the gate. If
+              // the offer ends (operator unchecks it on the Free plan row),
+              // this line must go back to naming a paid plan — same rule as
+              // the pricing page's bullet.
               <p className="text-muted-foreground mt-1 text-sm">
-                Unlocked by any paid plan, alongside every other included template.
+                Included with every plan — free while the launch offer runs.
               </p>
             )}
 
@@ -167,7 +178,9 @@ export default async function MarketplaceListingPage({ params }: { params: Param
               </Button>
               {!isAuth && (
                 <p className="text-muted-foreground text-center text-xs">
-                  You will be asked to sign in first.
+                  {paid
+                    ? "You will be asked to sign in first."
+                    : "Fill in your details first — sign up when you're ready."}
                 </p>
               )}
             </div>

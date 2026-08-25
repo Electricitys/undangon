@@ -93,3 +93,69 @@ export const stepField = (
   const target = rows.indexOf(swap);
   return placeField(rows, name, direction < 0 ? target : target + 1);
 };
+
+/**
+ * The grouped view's section list, in first-appearance order — the same
+ * derivation `groupContentFields` uses, over placements instead of fields, so
+ * "move a section" and "render the sections" cannot disagree about what the
+ * sections are.
+ */
+const groupsOf = (rows: FieldPlacement[]): (string | null)[] => {
+  const seen: (string | null)[] = [];
+  for (const row of rows) {
+    const group = placementGroup(row);
+    if (!seen.includes(group)) seen.push(group);
+  }
+  return seen;
+};
+
+/**
+ * Block-move every field of `group` past the adjacent section, preserving the
+ * order within every section — or `null` at the edge, which doubles as the
+ * menu item's disabled state, the same contract as {@link stepField}.
+ *
+ * A section's position **is** its members' position in the flat list (group
+ * order is first appearance — nothing else stores it), so moving a section is a
+ * re-stitch of the flat list: the sections in their new order, each keeping its
+ * own rows. One `reorder(placements)` commit, one undo step.
+ *
+ * `group: null` names the ungrouped bucket, which is a section like any other
+ * in the grouped view and must be movable like one.
+ */
+export const moveGroup = (
+  rows: FieldPlacement[],
+  group: string | null,
+  direction: -1 | 1,
+): FieldPlacement[] | null => {
+  const order = groupsOf(rows);
+  const from = order.indexOf(group);
+  if (from < 0) return null;
+
+  const to = from + direction;
+  if (to < 0 || to >= order.length) return null;
+
+  const next = order.slice();
+  [next[from], next[to]] = [next[to]!, next[from]!];
+
+  return next.flatMap((name) =>
+    rows.filter((row) => placementGroup(row) === name),
+  );
+};
+
+/**
+ * Re-home every field of `from` under `to`, keeping every position.
+ *
+ * `from: null` names the ungrouped bucket — assigning the "Details" fields a
+ * real section is a legitimate act. Renaming **onto an existing section** is a
+ * merge: the two share a heading afterwards, which the dialog states rather
+ * than prevents. The `__layout` metadata move is the caller's half
+ * (`renameGroupInLayout`) — this function only knows placements.
+ */
+export const renameGroup = (
+  rows: FieldPlacement[],
+  from: string | null,
+  to: string,
+): FieldPlacement[] =>
+  rows.map((row) =>
+    placementGroup(row) === from ? { name: row.name, group: to } : row,
+  );
