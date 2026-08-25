@@ -24,6 +24,9 @@ export const FREE_POSITION_COMMAND = "designer:free-position";
  */
 export const FREE_POSITION_ELEMENT_COMMAND = "designer:free-position-element";
 
+/** The Freeform container toggle's command id ([ADR 0047]) — same housing rule. */
+export const FREEFORM_CONTAINER_COMMAND = "designer:freeform-container";
+
 /**
  * The loading screen is refused **by name**: `loader-canvas-css.ts` asserts its
  * position with `!important` while the published sheet does not, so a drag would

@@ -264,6 +264,12 @@ claim has been corrected in place rather than left standing.
 The live measurements ran on `/testing-editor?fixture=template` — the one editor route that needs no
 session, no record and no database.
 
+> **2026-08-25, [ADR 0047](../decisions/0047-the-container-decides-the-gesture.md):** the storage
+> question below is now settled for one case. `data-srg-freeform` is the first stored intent
+> attribute in the positioning system — a container *mode* is not derivable from CSS when the
+> container is empty — and it is **editor-read-only**: the render path never parses it, so the
+> `decodeFrameOpts` discipline is not needed until someone adds a reader, which requires its own ADR.
+
 ### 1. The snap guides — ✅ answered, and better than assumed
 
 - **Snapping is unconditional.** `Dragger.snapGuides` runs whenever `guidesTarget.length`, with no

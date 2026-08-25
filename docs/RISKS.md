@@ -605,6 +605,17 @@ explained anywhere the designer can see it. The workaround is one click in the p
 per-axis label on the drag, which needs Workstream D's canvas chrome
 ([`features/editor-layout-model-build.md`](./features/editor-layout-model-build.md) §5).
 
+### Freeform OFF keeps the frame's own styles {#freeform-off-keeps-frame-styles}
+
+Turning a container's Freeform mode off returns every child to flow, but the container's
+`position: relative` and `aspect-ratio` are deliberately left alone
+([ADR 0047](./decisions/0047-the-container-decides-the-gesture.md)): they are ordinary visible
+declarations, and other arrangements may depend on them. The honest cost: after OFF the container
+can be **taller than its reflowed content** until the designer clears `aspect-ratio` in the Size
+group — the box holds the proportions freeform gave it, with the children now stacked at its top.
+Recovery is one visible edit; removing the styles automatically could not be safely attributed to
+this feature.
+
 ### A hand-typed `absolute` flips a container's gesture {#freeform-attribute-vs-derived}
 
 A container is freeform by its `data-srg-freeform` attribute **or** by derivation — one element

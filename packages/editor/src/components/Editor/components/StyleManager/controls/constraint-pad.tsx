@@ -199,12 +199,12 @@ export const ConstraintPad: FC<{ className?: string }> = ({ className }) => {
       const style = constraintStyleFor({ axis, mode, ...measured, unit });
 
       /**
-       * One `addStyle` is already one undo entry, so there is deliberately no
-       * `UndoManager.stop()` window here. That pattern exists in
-       * `FREE_POSITION_ELEMENT_COMMAND` because it writes to *two* components — the
-       * parent frame and the child — and needs the pair to collapse into one entry.
-       * Wrapping a single write in it would only make the change **un-undoable**,
-       * since a write inside the window is not recorded at all.
+       * One `addStyle` is one undo entry, and no `UndoManager.stop()` anywhere:
+       * a write inside that window is **not recorded at all** — suppression, not
+       * coalescing. Multi-write gestures (the free-position conversion, the
+       * Freeform container toggle) coalesce through GrapesJS's magic fusion
+       * instead: tracked writes in one synchronous callstack share a fusion
+       * index, and `undo()` defaults to undoing the whole group ([ADR 0047]).
        */
       component.addStyle(style);
       // Debounced fields re-read on this; `addStyle` alone does not notify them.

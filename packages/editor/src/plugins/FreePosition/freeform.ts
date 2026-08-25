@@ -17,6 +17,8 @@
  * bring the `decodeFrameOpts` never-throw discipline and a superseding ADR.
  */
 
+import { elementStyleFor, frameStyleFor } from "./free-position";
+
 /** Presence means freeform. Written via `addAttributes` — model, undoable, saved. */
 export const FREEFORM_ATTR = "data-srg-freeform";
 
@@ -38,3 +40,104 @@ export const TEXT_HEIGHT_TYPES: ReadonlySet<string> = new Set(["text", "link"]);
 /** Whether a conversion should pin this component's rendered height. */
 export const snapshotsHeight = (type: string): boolean =>
   !TEXT_HEIGHT_TYPES.has(type);
+
+/* ------------------------------------------------------------------ *
+ * The container toggle's planning — pure, so the geometry is testable
+ * ------------------------------------------------------------------ */
+
+/**
+ * Which component types may carry the Freeform toggle.
+ *
+ * ⚠️ **An allow-list, not a deny-list**, on `RESIZE_POLICY`'s argument: a wrong
+ * "no" costs nothing — the per-element Free-position switch still works on any
+ * child — while a wrong "yes" lets the toggle's OFF write `position: static`
+ * onto a cover block's `absolute inset-0` scrim and destroy it. A plain Box
+ * (`""`) and a snap panel are containers a designer composes by hand; everything
+ * else manages its own children.
+ *
+ * A *derived*-freeform container outside this list keeps the freeform gesture
+ * ([ADR 0047]'s fallback) but never renders the toggle — deliberate.
+ */
+export const FREEFORM_CONTAINER_TYPES: ReadonlySet<string> = new Set([
+  "",
+  "srg-comp-snap-panel-1",
+]);
+
+/** Whether the Freeform toggle means anything on this container. */
+export const canBeFreeformContainer = (input: {
+  type: string;
+  isWrapper: boolean;
+  inCollection: boolean;
+  isFluidViewport: boolean;
+  elementChildCount: number;
+  /** Already freeform — keeps OFF reachable even with no in-flow children. */
+  isFreeform: boolean;
+}): boolean => {
+  if (input.isWrapper) return false;
+  if (input.inCollection) return false;
+  // A measured conversion at the fluid viewport writes an arbitrary width's
+  // geometry into base — the same hazard the drag's refusal names.
+  if (input.isFluidViewport) return false;
+  if (!FREEFORM_CONTAINER_TYPES.has(input.type)) return false;
+
+  return input.isFreeform || input.elementChildCount > 0;
+};
+
+/** One child's readings, taken before any write — see `freeformOnPlan`. */
+export type MeasuredChild = {
+  type: string;
+  /** Computed position, so already-absolute children are passed over. */
+  position: string;
+  /** Border-box offsets and size, relative to the frame's border box, in px. */
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+};
+
+/**
+ * What turning a container's Freeform mode ON writes, computed from measurements
+ * taken **before the first write**.
+ *
+ * ⚠️ That ordering is the whole discipline: converting child 1 removes it from
+ * flow and reflows children 2..N, so measuring lazily would place every child
+ * after the first against a layout that no longer exists. The caller reads all
+ * rects up front and this function never touches the DOM — the test *is* the
+ * discipline.
+ *
+ * `childStyles[i]` is `null` for a child that is already `absolute`/`fixed` —
+ * its arrangement is the designer's, not this toggle's to restate. The frame
+ * gets `aspect-ratio` whenever at least one child converts (it empties of that
+ * child's flow contribution by construction), and `position: relative` when it
+ * was static.
+ */
+export const freeformOnPlan = (
+  frame: { position: string; width: number; height: number },
+  children: MeasuredChild[],
+): {
+  frameStyle: Record<string, string>;
+  childStyles: (Record<string, string> | null)[];
+} => {
+  const childStyles = children.map((child) => {
+    if (child.position === "absolute" || child.position === "fixed") return null;
+    return elementStyleFor({
+      left: child.left,
+      top: child.top,
+      width: child.width,
+      height: snapshotsHeight(child.type) ? child.height : undefined,
+      frameWidth: frame.width,
+      frameHeight: frame.height,
+    });
+  });
+
+  const converted = childStyles.some((style) => style !== null);
+
+  const frameStyle = frameStyleFor({
+    needsPosition: frame.position === "static" || frame.position === "",
+    needsHeight: converted,
+    width: frame.width,
+    height: frame.height,
+  });
+
+  return { frameStyle, childStyles };
+};

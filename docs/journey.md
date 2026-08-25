@@ -2789,3 +2789,42 @@ so whatever strips it predates this work. Asserting it would have been asserting
 editor tests read `--ain-dl`; the published-page test reads computed `animation-delay`, where the
 whole chain is live. Written down in `RISKS.md` so the next person does not spend the afternoon I
 did discovering it.
+
+## 2026-08-25 · The container decides the gesture
+
+The user's report read as one bug — "in designer mode it auto-converts to absolute but the size
+was not retained… in layout mode it should look like GrapesJS default, in freeform mode move
+freely" — and unpacked into four, plus an architecture correction.
+
+**The architecture first.** ADR 0045's convert-on-any-drag had the right direction and the wrong
+scope: Figma has no global designer mode — *the container decides*. A container is now layout
+(dragging a static child re-orders through the flow Sorter, insertion placeholder and all — the
+gesture 0045 removed globally is back where it belongs) or freeform (children absolute, drags move
+freely, conversion scoped there). The direct parent decides, because the Sorter reorders within the
+direct parent's children and nothing else honestly owns the question. The mode is
+`data-srg-freeform` — the first stored intent attribute in the positioning system, because a chosen
+mode with nothing converted yet is the one thing CSS cannot express — plus a derivation fallback
+(one absolute child makes a container behave freeform) that keeps every pre-attribute document
+working with no migration.
+
+**The size bug was three bugs.** Margins were never cleared — CSS `left`/`top` offset the *margin*
+edge, so an `mt-8` element dropped 32px at the moment of conversion. Height was never written, so
+flex-stretched boxes collapsed; `snapshotsHeight` now pins the rendered height for everything
+except text, the same asymmetry the resize policy already encodes. And the parent's `aspect-ratio`
+was written only when the *last* in-flow child left — but a partial collapse is just as fatal, and
+the measurement proved it: freeing one of three children shrank the parent, and the freed element's
+own just-written percentages re-based against the smaller box — it rose 29.7px and lost 40% of its
+height in the same frame. After the fixes: top 372.02 → 372.00, height 24 → 24.
+
+**And the undo model was wrong, in writing, since ADR 0045.** `um.stop()` does not coalesce — it
+*suppresses*: backbone-undo's `addToStack` begins `if (stack.track && …)`, so the conversion's
+parent write was never recorded and silently survived every undo. Nobody noticed because the test
+polls only the child. The real batching is GrapesJS's magic fusion — tracked writes in one
+synchronous callstack share a fusion index, and `undo()` defaults to undoing the whole group — so
+the container toggle batches N children + frame styles + the attribute into one honest ⌘Z with no
+tracker suspension at all, and the per-element conversion's undo now genuinely un-frames the
+parent. The e2e that pins it is the tripwire for the next GrapesJS upgrade.
+
+One assertion has now flipped twice across ADRs 0045 and 0047 — the selection grip on a static
+element — and its comment records the history, because a test whose meaning changed twice without
+a paper trail is how the next person breaks it confidently.

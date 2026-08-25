@@ -46,7 +46,10 @@ export type PropertySource<P extends NamedProperty> = {
  * nothing else, which is why declaring a slot early costs nothing — `size-mode`
  * (Figma's Fixed/Hug/Fill) is still in that state.
  */
-export type ArrangementControl = "position-controls" | "size-mode";
+export type ArrangementControl =
+  | "position-controls"
+  | "layout-controls"
+  | "size-mode";
 
 export type ArrangementGroup = {
   /** Stable across renames — it is the section's `data-style-group` handle. */
@@ -107,6 +110,9 @@ export const DESIGN_GROUPS: readonly ArrangementGroup[] = [
   {
     id: "layout",
     label: "Auto layout",
+    // The Freeform switch — a container's layout mode belongs where flex, gap
+    // and padding already live ([ADR 0047]).
+    control: "layout-controls",
     properties: [
       "display",
       "flex-direction",

@@ -2,7 +2,11 @@ import type { Component, Editor, Plugin } from "grapesjs";
 import { isCollection, isCollectionItem } from "../../blocks/collection-item";
 import { RESPONSIVE_DEVICE_ID } from "../../components/Editor/constants/devices";
 import { getDeviceMedias } from "../../helper/device-medias";
-import { FREEFORM_ATTR, snapshotsHeight } from "./freeform";
+import {
+  FREEFORM_ATTR,
+  freeformOnPlan,
+  snapshotsHeight,
+} from "./freeform";
 import {
   constraintUnitFor,
   dragConstraintStyleFor,
@@ -27,6 +31,7 @@ import {
   elementStyleFor,
   frameStyleFor,
   freeDragVerdict,
+  freePositionOffStyleFor,
   hasCompetingAnchor,
   AUTO_FREE_LABEL,
   REFUSAL_LABEL,
@@ -96,6 +101,7 @@ import {
 export { FREE_POSITION_COMMAND, DENY_SELECTOR } from "./free-position-gate";
 import {
   canFreePositionNow as gateCanFreePositionNow,
+  FREEFORM_CONTAINER_COMMAND,
   inFreeformContainer,
   DENY_SELECTOR,
   FREE_POSITION_COMMAND,
@@ -280,13 +286,14 @@ export const GjsPluginFreePosition: Plugin = (editor: Editor) => {
    * re-checks internally, and the verdict is re-read after it runs — a conversion
    * that failed for any reason leaves the gesture with the Sorter, not broken.
    *
-   * Undo is **two entries**, deliberately: the conversion is one (its own
-   * `um.stop()`/`um.start()` pair), the drag another. Coalescing would mean holding
-   * the undo tracker open across a gesture that can end anywhere — the leak the
-   * constraint pad's docblock warns about. First ⌘Z returns the element to where the
-   * drag picked it up, still free; the second restores flow. And an Escape-cancel
-   * leaves the element freed but unmoved, because `Dragger.stop` restores only
-   * `left`/`top` — one ⌘Z clears it.
+   * Undo is **two entries**, deliberately: the conversion is one (its writes are
+   * a single synchronous callstack, so magic fusion groups them — see the command
+   * itself), the drag another, because the drag's writes land in later callstacks
+   * with their own fusion index. First ⌘Z returns the element to where the drag
+   * picked it up, still free; the second restores flow — and now genuinely
+   * un-frames the parent, which the old `um.stop()` framing silently kept. An
+   * Escape-cancel leaves the element freed but unmoved, because `Dragger.stop`
+   * restores only `left`/`top` — one ⌘Z clears it.
    */
   editor.on(
     "command:run:before:tlb-move",
@@ -876,18 +883,107 @@ export const GjsPluginFreePosition: Plugin = (editor: Editor) => {
         frameHeight: parentRect.height,
       });
 
-      // One undo entry for the whole gesture: `UndoManager.stop()` suspends
-      // tracking, and the trailing write with tracking back on carries the
-      // pre-gesture state as its `before`.
-      const um = editor.UndoManager;
-      um.stop();
+      /*
+       * ⚠️ One ⌘Z for the pair — via **magic fusion**, not `um.stop()`.
+       *
+       * The old framing (`um.stop()` around the parent write) was measured wrong:
+       * backbone-undo's `addToStack` begins `if (stack.track && …)`, so a write
+       * while tracking is stopped is **never recorded** — the parent's
+       * `relative`/`aspect-ratio` silently survived undo. What actually
+       * coalesces is `magicFusionIndex`: every tracked action in one synchronous
+       * callstack shares an index (it advances per macrotask via `_.defer`), and
+       * `UndoManager.undo(all)` defaults `all = true` — `core:undo` calls it
+       * bare. Two synchronous `addStyle`s are already one ⌘Z, and now the undo
+       * genuinely un-frames the parent too.
+       */
       if (Object.keys(frameStyle).length) parent.addStyle(frameStyle);
-      um.start();
       target.addStyle(elementStyle);
 
       em.select(target);
       schedule(target);
       schedule(parent);
+    },
+  });
+
+  /**
+   * The Freeform container toggle's command ([ADR 0047]).
+   *
+   * ON converts every in-flow element child at once — the same measured
+   * conversion the per-element switch runs, planned by the pure `freeformOnPlan`
+   * from rects **all read before the first write**: converting child 1 removes it
+   * from flow and reflows children 2..N, so lazy measurement would place every
+   * later child against a layout that no longer exists. OFF returns every
+   * absolutely-positioned child to flow with the per-element OFF write; the
+   * parent's `relative`/`aspect-ratio` are left alone — they are ordinary
+   * visible declarations, and other arrangements may depend on them.
+   *
+   * The whole batch is one ⌘Z by magic fusion (see the note above): styles,
+   * children and the attribute all land in one synchronous callstack.
+   */
+  editor.Commands.add(FREEFORM_CONTAINER_COMMAND, {
+    noStop: true,
+    run(em, _sender, options?: { component?: Component; on?: boolean }) {
+      const container = options?.component ?? em.getSelected();
+      const el = container ? elementOf(container) : undefined;
+      const win = el?.ownerDocument?.defaultView;
+      if (!container || !el || !win) return;
+
+      const childComponents = container
+        .components()
+        .filter((child: Component) => !!elementOf(child));
+
+      if (options?.on === false) {
+        for (const child of childComponents) {
+          const childEl = elementOf(child)!;
+          if (win.getComputedStyle(childEl).position !== "absolute") continue;
+          const style = freePositionOffStyleFor();
+          child.addStyle(style);
+          editor.trigger("component:styleUpdate", child, { style });
+          schedule(child);
+        }
+        container.removeAttributes([FREEFORM_ATTR]);
+        schedule(container);
+        return;
+      }
+
+      // ON: measure everything, then write.
+      const parentRect = el.getBoundingClientRect();
+      const measured = childComponents.map((child: Component) => {
+        const childEl = elementOf(child)!;
+        const rect = childEl.getBoundingClientRect();
+        return {
+          component: child,
+          child: {
+            type: (child.get("type") as string) ?? "",
+            position: win.getComputedStyle(childEl).position,
+            left: rect.left - parentRect.left,
+            top: rect.top - parentRect.top,
+            width: rect.width,
+            height: rect.height,
+          },
+        };
+      });
+
+      const plan = freeformOnPlan(
+        {
+          position: win.getComputedStyle(el).position,
+          width: parentRect.width,
+          height: parentRect.height,
+        },
+        measured.map((entry) => entry.child),
+      );
+
+      if (Object.keys(plan.frameStyle).length) container.addStyle(plan.frameStyle);
+      measured.forEach((entry, index) => {
+        const style = plan.childStyles[index];
+        if (!style) return;
+        entry.component.addStyle(style);
+        editor.trigger("component:styleUpdate", entry.component, { style });
+        schedule(entry.component);
+      });
+
+      container.addAttributes({ [FREEFORM_ATTR]: "true" });
+      schedule(container);
     },
   });
 

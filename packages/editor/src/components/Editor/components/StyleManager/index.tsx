@@ -21,6 +21,7 @@ import {
 } from "./arrangements";
 import { ConstraintPad } from "./controls/constraint-pad";
 import { FreePositionToggle } from "./controls/free-position-toggle";
+import { FreeformToggle } from "./controls/freeform-toggle";
 import {
   PANEL_MODE_DEFAULT,
   PANEL_MODE_KEY,
@@ -179,6 +180,7 @@ const DesignSection: React.FC<{
             <ConstraintPad />
           </>
         )}
+        {control === "layout-controls" && <FreeformToggle />}
         {properties.map((prop) => (
           <StylePropertyField
             key={prop.getId()}
