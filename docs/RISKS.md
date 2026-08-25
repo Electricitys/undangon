@@ -616,6 +616,21 @@ group — the box holds the proportions freeform gave it, with the children now 
 Recovery is one visible edit; removing the styles automatically could not be safely attributed to
 this feature.
 
+### The drop preview's cleanup rests on one event {#drop-preview-cleanup}
+
+The flow-drag preview ([ADR 0048](./decisions/0048-the-drop-preview-is-drawn-from-the-sorters-events.md))
+stamps a transient `data-srg-lifted` on the dragged element and clears it — along with the
+indicator and the ghost — when the drag ends. Every exit path was verified to funnel through
+`sorter:drag:end` in GrapesJS 0.23.2: drop, Escape (`Sorter.rollback`), and drop-on-nothing all
+reach `finalizeMove`, which always fires it. `component:drag:end` and `block:drag:stop` are wired
+as belt-and-braces.
+
+The risk is an upgrade quietly adding an exit path that fires none of the three, leaving an
+element at 40% opacity with no drag in flight. The tripwire is the Escape e2e in
+`drop-preview.e2e.spec.ts`, which cancels mid-drag and polls everything clean — and the gate's
+ordering assumption (`component:drag:start` fires before `sorter:drag:start`) is pinned by the
+mid-drag test.
+
 ### A hand-typed `absolute` flips a container's gesture {#freeform-attribute-vs-derived}
 
 A container is freeform by its `data-srg-freeform` attribute **or** by derivation — one element

@@ -2828,3 +2828,31 @@ parent. The e2e that pins it is the tripwire for the next GrapesJS upgrade.
 One assertion has now flipped twice across ADRs 0045 and 0047 — the selection grip on a static
 element — and its comment records the history, because a test whose meaning changed twice without
 a paper trail is how the next person breaks it confidently.
+
+## 2026-08-25 · The drag finally shows its work
+
+A flow drag's only affordance was the stock green caret — drawn with a border trick and throttled
+to ~10Hz by a second rate limiter stacked on the sorter's own — and nothing followed the cursor at
+all, because GrapesJS preventDefaults the native drag and its ghost API is dead code. The fix is
+ADR 0043's move repeated: `sorter:drag` already publishes the container, every child's rect
+measured in canvas space, the placement and the pointer at ~50Hz — take the numbers, leave the DOM.
+
+Three pieces. **The indicator**: a 2px rounded bar with Figma's end-cap dots at the insertion
+edge, an inset rect for drops into empty containers — one persistent element whose geometry
+transitions at 130ms ease-out, so it slides between slots instead of teleporting. **The ghost**:
+an abstract card at the dragged element's true size (capped — an uncapped section would be a
+windshield over the very slots being aimed at), a name chip, no transitions, because functional
+motion tracks the pointer 1:1. Abstract deliberately: the element's styles live inside the iframe,
+and an in-frame pixel clone would inject content nodes the thumbnail paths could capture. **The
+lift**: the held element recedes to 40% via a transient attribute and one paint-only canvas rule.
+
+Two traps found in core while building. The Layers panel's sorter fires the same event names — so
+nothing here reacts until a *canvas* drag opens a gate, and the stock placeholder's suppression is
+scoped to the canvas tools layer because core's Layers placeholder shares the class. And the
+Blocks panel uses native HTML5 drag, which a simulated pointer cannot arm across an iframe — its
+e2e drives the editor's event bus instead, and says so in its docblock rather than pretending to
+be a drag.
+
+Blue, not fuchsia: this codebase already speaks two accent languages — blue for drop targets
+(EmptyState's dashes), fuchsia for alignment (snap guides) — and the indicator is the solid
+completion of the sentence EmptyState's dashes begin.
