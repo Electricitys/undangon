@@ -2,7 +2,7 @@ import type { Component, Editor, Plugin } from "grapesjs";
 import { isCollection, isCollectionItem } from "../../blocks/collection-item";
 import { RESPONSIVE_DEVICE_ID } from "../../components/Editor/constants/devices";
 import { getDeviceMedias } from "../../helper/device-medias";
-import { snapshotsHeight } from "./freeform";
+import { FREEFORM_ATTR, snapshotsHeight } from "./freeform";
 import {
   constraintUnitFor,
   dragConstraintStyleFor,
@@ -96,6 +96,7 @@ import {
 export { FREE_POSITION_COMMAND, DENY_SELECTOR } from "./free-position-gate";
 import {
   canFreePositionNow as gateCanFreePositionNow,
+  inFreeformContainer,
   DENY_SELECTOR,
   FREE_POSITION_COMMAND,
   FREE_POSITION_ELEMENT_COMMAND,
@@ -303,6 +304,15 @@ export const GjsPluginFreePosition: Plugin = (editor: Editor) => {
 
       let verdict = verdictFor(target);
       if (!verdict.ok && verdict.reason === "not-positioned") {
+        /*
+         * ⚠️ **The container decides** ([ADR 0047], narrowing [ADR 0045]). A
+         * static child of a *freeform* container converts and moves freely; a
+         * static child of a *layout* container falls through untouched, so
+         * `tlb-move` runs its flow Sorter and the drag **reorders** with the
+         * insertion placeholder — the gesture ADR 0045 had removed globally.
+         */
+        if (!inFreeformContainer(target)) return;
+
         editor.runCommand(FREE_POSITION_ELEMENT_COMMAND, { component: target });
         // Synchronous by construction: the command's writes land through the
         // CssComposer before it returns, and Hook B's reads are computed style.
@@ -556,6 +566,16 @@ export const GjsPluginFreePosition: Plugin = (editor: Editor) => {
 
       if (!isOn()) continue;
 
+      /*
+       * An attribute-freeform container wears the frame hairline even before it
+       * has a free child — the mode was chosen, and a canvas that shows nothing
+       * for it reads as a toggle that did not work ([ADR 0047]).
+       */
+      const attributes = component.getAttributes?.() as
+        | Record<string, unknown>
+        | undefined;
+      if (attributes && attributes[FREEFORM_ATTR] != null) frames.add(el);
+
       const verdict = verdictFor(component);
       if (verdict.ok) {
         el.setAttribute(DRAG_ATTR, "free");
@@ -563,13 +583,19 @@ export const GjsPluginFreePosition: Plugin = (editor: Editor) => {
         if (frame?.nodeType === 1) frames.add(frame as HTMLElement);
       } else if (verdict.reason === "not-positioned") {
         /*
-         * Not a refusal any more — the drag converts this itself ([ADR 0045]).
-         * A distinct value rather than "free", so the canvas never claims an
-         * element is positioned when it is not, and e2e can tell the states apart.
-         * The label is a hint, shown on selection like the refusal labels.
+         * Which gesture a static element gets depends on its container
+         * ([ADR 0047]). In a freeform one the drag converts it — "auto", with the
+         * hint. In a layout one the drag is a plain flow reorder — "flow", no
+         * label and no CSS rule of its own: the Sorter's insertion placeholder is
+         * the mid-drag affordance, and the value exists so a test can assert the
+         * routing without performing a drag.
          */
-        el.setAttribute(DRAG_ATTR, "auto");
-        el.setAttribute(DRAG_LABEL_ATTR, AUTO_FREE_LABEL);
+        if (inFreeformContainer(component)) {
+          el.setAttribute(DRAG_ATTR, "auto");
+          el.setAttribute(DRAG_LABEL_ATTR, AUTO_FREE_LABEL);
+        } else {
+          el.setAttribute(DRAG_ATTR, "flow");
+        }
       } else {
         el.setAttribute(DRAG_ATTR, verdict.reason);
         el.setAttribute(DRAG_LABEL_ATTR, REFUSAL_LABEL[verdict.reason]);

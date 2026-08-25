@@ -119,10 +119,16 @@ export const FREE_POSITION_CANVAS_CSS = `
 }
 
 /*
+ * "flow" — a static element in a *layout* container ([ADR 0047]) — has no rule
+ * at all, deliberately: its drag is a flow reorder, and the Sorter's own
+ * insertion placeholder is the affordance. The value exists for tests.
+ */
+
+/*
  * A refused element, but only while selected — an outline on every static box in
  * the document would be the same noise the frame hairline avoids.
  */
-[${FREEPOS_ATTR}] .gjs-selected[${DRAG_ATTR}]:not([${DRAG_ATTR}="free"]) {
+[${FREEPOS_ATTR}] .gjs-selected[${DRAG_ATTR}]:not([${DRAG_ATTR}="free"]):not([${DRAG_ATTR}="flow"]) {
   outline: 1px dashed ${REFUSE_LINE};
   outline-offset: -1px;
 }

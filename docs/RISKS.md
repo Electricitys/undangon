@@ -605,10 +605,24 @@ explained anywhere the designer can see it. The workaround is one click in the p
 per-axis label on the drag, which needs Workstream D's canvas chrome
 ([`features/editor-layout-model-build.md`](./features/editor-layout-model-build.md) §5).
 
+### A hand-typed `absolute` flips a container's gesture {#freeform-attribute-vs-derived}
+
+A container is freeform by its `data-srg-freeform` attribute **or** by derivation — one element
+child whose computed `position` is `absolute`
+([ADR 0047](./decisions/0047-the-container-decides-the-gesture.md)). The derivation is what keeps
+every pre-attribute document behaving as its designer left it, and it has a flip side: typing
+`position: absolute` into one child in the CSS tab silently changes what dragging *every other
+child* of that container does, with no attribute anywhere saying so.
+
+Bounded, deliberately: the Freeform toggle reads the merged predicate, so the panel and the canvas
+can never disagree about the answer — and turning the toggle OFF converts the very children that
+caused the derivation, which resolves the ambiguity through the one control that exposes it.
+
 ### An auto-freed drag takes two undos to fully revert {#auto-free-two-undo-entries}
 
-Dragging a static element in designer mode converts it and moves it in one gesture
-([ADR 0045](./decisions/0045-designer-mode-is-the-default-and-a-gesture-converts-what-it-needs.md)),
+Dragging a static element **inside a freeform container** converts it and moves it in one gesture
+([ADR 0045](./decisions/0045-designer-mode-is-the-default-and-a-gesture-converts-what-it-needs.md),
+scoped by [ADR 0047](./decisions/0047-the-container-decides-the-gesture.md)),
 but the undo stack holds **two** entries: the conversion and the drag. First ⌘Z returns the element
 to where the drag picked it up — still free — and only the second restores flow. A designer
 expecting one gesture ↔ one undo will press once and think it half-worked.

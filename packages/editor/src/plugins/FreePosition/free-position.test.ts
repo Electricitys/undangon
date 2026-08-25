@@ -544,6 +544,17 @@ describe("the canvas sheet", () => {
   });
 
   /**
+   * "flow" — a static element in a layout container — deliberately has **no rule
+   * and no refusal outline** ([ADR 0047]): its drag is a flow reorder and the
+   * Sorter's insertion placeholder is the affordance.
+   */
+  it("gives a flow element no rule and keeps the refusal outline off it", () => {
+    const sheet = declarations();
+    expect(sheet).not.toMatch(/\[data-srg-drag="flow"\]\s*\{/);
+    expect(sheet).toContain(`:not([${DRAG_ATTR}="flow"])`);
+  });
+
+  /**
    * The auto-freeable state gets a cursor and nothing else at rest ([ADR 0045]):
    * a resting outline on every static box would be the noise the frame hairline
    * deliberately avoids. On selection it inherits the shared dashed-outline and

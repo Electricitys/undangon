@@ -1,6 +1,8 @@
 # 0045 — Designer mode is the default, and a gesture converts what it needs
 
-- **Status:** Accepted
+- **Status:** Accepted — **§1 superseded by
+  [ADR 0047](./0047-the-container-decides-the-gesture.md)**: the conversion-on-drag is now scoped
+  to freeform containers; a drag in a layout container re-orders through the flow Sorter again.
 - **Date:** 2026-08-24
 - **Amends:** [ADR 0027](./0027-free-drag-is-a-gesture-not-a-component-property.md) — two of its
   consequences ("refusals fall through to the Sorter", "the mode is off on every open") are
@@ -83,6 +85,8 @@ doing it would be an invisible surprise. Each press is one undo entry; burst coa
 - **The biggest behavioural change, verbatim:** in designer editors, drag-reordering a *static*
   element through the flow Sorter is gone — a drag frees it instead. Reordering is the Layers
   panel, or toggle the mode off for the session.
+  *Reversed by [ADR 0047](./0047-the-container-decides-the-gesture.md): the Sorter is back for
+  layout containers; conversion-on-drag survives only inside freeform ones.*
 - **Two undo entries per auto-free drag** — `RISKS.md {#auto-free-two-undo-entries}`.
 - **Arrows never scroll the canvas** while a non-text element has focus in a designer editor —
   `RISKS.md {#arrow-keys-claimed-in-designer-mode}`.

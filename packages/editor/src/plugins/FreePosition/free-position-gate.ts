@@ -4,6 +4,7 @@ import { RESPONSIVE_DEVICE_ID } from "../../components/Editor/constants/devices"
 import { isCollection, isCollectionItem } from "../../blocks/collection-item";
 import { LOADER_ATTR } from "../../loader/vocabulary";
 import { canFreePosition, freeDragVerdict } from "./free-position";
+import { FREEFORM_ATTR } from "./freeform";
 import { DRAG_ATTR } from "./free-position-canvas-css";
 
 /**
@@ -106,6 +107,59 @@ export const isFreePositioned = (component: Component): boolean =>
   elementOf(component)?.getAttribute(DRAG_ATTR) === "free";
 
 /**
+ * Whether this element has at least one absolutely-positioned element child.
+ *
+ * The **derivation half** of the freeform question ([ADR 0047]): a container
+ * visibly holding floating children *is* a freeform canvas, whether or not anyone
+ * ever pressed the toggle — which is what keeps every document built before the
+ * attribute existed behaving the way its designer left it. Text nodes are skipped
+ * (`children`, not `childNodes`); only computed `absolute` counts, because a
+ * `fixed` child was never positioned against this container.
+ */
+export const hasAbsoluteElementChild = (el: HTMLElement): boolean => {
+  const view = el.ownerDocument?.defaultView;
+  if (!view) return false;
+  for (const child of Array.from(el.children)) {
+    if (view.getComputedStyle(child as HTMLElement).position === "absolute") {
+      return true;
+    }
+  }
+  return false;
+};
+
+/**
+ * Whether this container arranges its children freely.
+ *
+ * The attribute wins (read from `getAttributes()` — the model, never the DOM,
+ * for the staleness reason above), and the derivation covers everything older
+ * than the attribute. Never cached: a class edit or an undo can change the
+ * answer, and a cached verdict going stale is the exact failure the plugin's own
+ * docblocks warn about.
+ */
+export const isFreeformContainer = (container: Component): boolean => {
+  const attributes = container.getAttributes?.() as
+    | Record<string, unknown>
+    | undefined;
+  if (attributes && attributes[FREEFORM_ATTR] != null) return true;
+
+  const el = elementOf(container);
+  return !!el && hasAbsoluteElementChild(el);
+};
+
+/**
+ * Whether a drag on this component lands in a freeform container.
+ *
+ * The **direct parent** decides, not the nearest freeform ancestor and not the
+ * `offsetParent`: the flow Sorter reorders within the direct parent's children,
+ * so it is the only honest owner of "what does dragging a child of mine mean".
+ * A layout row inside a freeform poster still sorts its own children.
+ */
+export const inFreeformContainer = (component: Component): boolean => {
+  const parent = component.parent();
+  return !!parent && isFreeformContainer(parent);
+};
+
+/**
  * Whether a **free drag** would work on this component right now.
  *
  * The companion to {@link canFreePositionNow}: that one answers "could this be
@@ -140,8 +194,14 @@ export const canFreeDragNow = (
     selectionCount: editor.getSelectedAll().length,
   });
 
-  // Free, **or freeable by the drag itself**: `not-positioned` is the one refusal
-  // the gesture converts on the way ([ADR 0045]), so a grip that stayed dead on a
-  // static element would deny a drag the canvas is about to allow.
-  return verdict.ok || verdict.reason === "not-positioned";
+  /*
+   * Free, or freeable by the drag itself — but only **inside a freeform
+   * container** ([ADR 0047] narrowing [ADR 0045]): in a layout container a static
+   * element's drag goes to the flow Sorter, and the grip stays a passive badge
+   * there for the same reason it does with the mode off.
+   */
+  return (
+    verdict.ok ||
+    (verdict.reason === "not-positioned" && inFreeformContainer(component))
+  );
 };
