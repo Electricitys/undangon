@@ -155,9 +155,9 @@ cp .env.example .env
 docker compose up --build
 ```
 
-This is the **development** stack: it publishes ports, and it seeds the default `changeme`
-password. It is *not* how the server runs — see [Deployment](#deployment), which layers
-`docker-compose.prod.yml` on top and publishes no ports at all.
+This is the **development** stack: it publishes ports on all interfaces and seeds the default
+`changeme` password. It is *not* how the server runs — see [Deployment](#deployment), which layers
+`docker-compose.prod.yml` on top and publishes only `127.0.0.1:3000`.
 
 > Give Docker at least **8 GB** of memory. `apps/api`'s build runs Next with
 > `--max-old-space-size=8000`; with less, the build is killed part-way rather than failing with a
@@ -165,60 +165,74 @@ password. It is *not* how the server runs — see [Deployment](#deployment), whi
 
 ## Deployment
 
-The server runs the `web` and `api` images behind **Cloudflare Tunnel**. `cloudflared` dials *out* and
-reaches the other containers over the internal Docker network, so the VPS needs **no inbound port
-open** — the production overlay publishes none. Traffic goes
-edge → `cloudflared` → `web:3000` → (`proxy.ts` rewrites `/api/*`) → `api:3001` → `db`.
+The server runs the `web`, `api` and `font-source` images behind a **Cloudflare tunnel that runs on
+the host**, not in the stack. The stack publishes exactly one port, bound to `127.0.0.1:3000`, and
+the connector dials it — so the VPS still needs **no inbound port open**. `api`, `db` and
+`font-source` publish nothing and are reachable only over the compose network; the browser reaches
+both the API and the font previews through `web`'s middleware rewrite. Traffic goes
+edge → host `cloudflared` → `127.0.0.1:3000` → `web` → (`proxy.ts` rewrites `/api/*` and `/fonts/*`)
+→ `api:3001` / `font-source:3003` → `db`.
 Full diagram: [docs/ops/deployment.md#topology](./docs/ops/deployment.md#topology).
 
-`ops/deploy.sh` is the supported entry point. It runs eight steps in an order that is itself the
-safety property — notably it **backs up before it migrates**, because a migration is the part a
-rollback cannot undo.
+> Binding to loopback is the actual control, not the firewall: Docker publishes ports by writing
+> iptables rules directly and bypasses `ufw` entirely. Your host proxy must also terminate TLS and
+> route only `web` — see [ADR 0051](./docs/decisions/0051-the-tunnel-moves-to-the-host-and-one-prefixed-env-file-configures-everything.md).
+
+Images are built by **GitHub Actions on a version tag**, not on the server or your laptop; the VPS
+pulls them by tag. All configuration comes from one `.env` beside the compose files, with every key
+prefixed by the service that consumes it. `ops/deploy.sh` is the supported entry point. It runs eight steps in an order
+that is itself the safety property — notably it **backs up before it migrates**, because a migration
+is the part a rollback cannot undo.
+
+> First time? [**docs/ops/deploy-tutorial.md**](./docs/ops/deploy-tutorial.md) walks the whole thing
+> through and explains why each piece exists. The steps below are the condensed version.
 
 ### First deploy
 
 1. **Prepare the host.** Installs Docker, creates `/srv/undangon/{postgres,media}` (outside the
-   checkout, so a `git clean` cannot delete production data), creates `/etc/undangon/`, and sets a
-   deny-all-inbound firewall.
+   checkout, so a `git clean` cannot delete production data) and sets a deny-all-inbound firewall.
 
    ```bash
    git clone <repo> /opt/undangon && cd /opt/undangon
    sudo ./ops/vps-bootstrap.sh
    ```
 
-2. **Fill in the secrets.** `/etc/undangon/app.env` and `/etc/undangon/backup.env`, both
-   `chmod 600`, from the [`.env.example`](./.env.example) and
-   [`.env.backup.example`](./.env.backup.example) templates. Then create `.env` beside the compose
-   files with the non-secret deploy knobs (`IMAGE_SOURCE`, `REGISTRY`, `IMAGE_TAG`).
-   Generate values with `openssl rand -base64 32`.
+2. **Fill in `.env`** — one file, beside the compose files, and the only one you edit:
+   `cp .env.example .env && chmod 600 .env`. Every key is prefixed with the service that consumes
+   it (`WEB_`, `API_`, `DB_`, `FONTS_`, `BACKUP_`, `DEPLOY_`); compose maps each onto the name the
+   service actually reads. Generate values with `openssl rand -base64 32`.
+
+   > `.env` is gitignored, so `git clean -xdf` deletes it. Keep a copy in a password manager.
 
    > **`RESTIC_PASSWORD` is a single point of total loss.** Lose it and every backup is
    > permanently unreadable ciphertext — there is no recovery path. Store it in a password
    > manager *and* offline **before** the first backup runs.
 
 3. **Set the CI build variables.** GitHub → *Settings → Secrets and variables → Actions →
-   **Variables***. The seven `NEXT_PUBLIC_*` values are *variables*, not secrets — Next inlines
-   them into JavaScript the browser downloads, so they are public by construction. They belong to
-   the **image**, not the container: changing one needs a rebuild and a new tag, not a restart.
+   **Variables***. The `NEXT_PUBLIC_*` values are *variables*, not secrets — Next inlines them into
+   JavaScript the browser downloads, so they are public by construction. They belong to the
+   **image**, not the container: changing one needs a rebuild and a new tag, not a restart. All of
+   them are **optional**, so the image builds green with none set.
 
 4. **Build and push the images.** Tagging is what triggers
    [`.github/workflows/release.yml`](./.github/workflows/release.yml), which builds and pushes
-   `undangon-web`, `undangon-api` and `undangon-migrator`:
+   `undangon-web`, `undangon-api`, `undangon-migrator` and `undangon-font-source`:
 
    ```bash
    git tag v0.1.0 && git push origin v0.1.0
    ```
 
-5. **Create the tunnel.** Cloudflare Zero Trust → *Networks → Tunnels → Create a tunnel*
-   (Cloudflared). Copy the token into `TUNNEL_TOKEN`, and add a public hostname routing your
-   domain to `http://web:3000`. Do **not** add one for `api` or `db`.
+5. **Point your host tunnel at the stack.** The connector runs on the host, so there is no token in
+   this repo. Route your domain to `http://127.0.0.1:3000` — the one port the stack publishes. Route
+   **only** that: not `api`, not `db`, not `font-source`. It must terminate TLS, or `Secure` cookies
+   stop working and the public TLS statements become untrue.
 
 6. **Deploy:**
 
    ```bash
    node ops/preflight.mjs        # names every missing/rejected variable
    ./ops/deploy.sh --dry-run     # shows the plan, changes nothing
-   IMAGE_TAG=v0.1.0 ./ops/deploy.sh
+   DEPLOY_IMAGE_TAG=v0.1.0 ./ops/deploy.sh
    ```
 
 Step-by-step detail: [docs/ops/deployment.md#first-deploy](./docs/ops/deployment.md#first-deploy).
@@ -230,26 +244,27 @@ it lists the open blockers.
 ```bash
 git tag v0.2.0 && git push origin v0.2.0   # CI builds and pushes
 # then, on the VPS:
-IMAGE_TAG=v0.2.0 ./ops/deploy.sh
+DEPLOY_IMAGE_TAG=v0.2.0 ./ops/deploy.sh
 ```
 
-Rolling back is a tag change, not a rebuild — set `IMAGE_TAG` to the previous tag and re-run:
+Rolling back is a tag change, not a rebuild — set `DEPLOY_IMAGE_TAG` to the previous tag and re-run:
 
 ```bash
-IMAGE_TAG=v0.1.0 ./ops/deploy.sh
+DEPLOY_IMAGE_TAG=v0.1.0 ./ops/deploy.sh
 ```
 
-That is why `IMAGE_TAG` must never be a floating tag like `latest`; preflight rejects it. A
+That is why `DEPLOY_IMAGE_TAG` must never be a floating tag like `latest`; preflight rejects it. A
 migration is not rolled back by this — check
 [Rollback](./docs/ops/deployment.md#rollback) first.
 
-No registry? `IMAGE_SOURCE=build` compiles on the VPS instead, gated by a RAM check:
+No registry? `DEPLOY_IMAGE_SOURCE=build` compiles on the VPS instead, gated by a RAM check:
 [building on the VPS](./docs/ops/deployment.md#building-on-the-vps).
 
 ### Ops reference
 
 | Doc | For |
 | --- | --- |
+| [**deploy-tutorial.md**](./docs/ops/deploy-tutorial.md) | **Never deployed this before? Start here** — one deploy, end to end, explained |
 | [deployment.md](./docs/ops/deployment.md) | Full reference, topology, and the generated environment-variable table |
 | [deploy-checklist.md](./docs/ops/deploy-checklist.md) | What to verify before shipping, and the gaps to accept knowingly |
 | [migrations.md](./docs/ops/migrations.md) | Dev push vs. production `migrate`, and why `migrate` hangs |
@@ -260,8 +275,8 @@ The environment variables are deliberately **not** listed here. They are generat
 `docs/ops/deployment.md` from [`packages/env/manifest.json`](./packages/env/manifest.json) by
 `ops/gen-env-docs.mjs` — declare a new one there, not in a second table that will rot.
 
-`apps/font-source` is **not deployed**; see
-[why](./docs/ops/deployment.md#not-deployed-font-source).
+`apps/font-source` now ships as its own image and is reached at `/fonts/*` through the web app,
+so it needs no hostname of its own.
 
 ## What's inside?
 
@@ -271,7 +286,7 @@ This Turborepo includes the following packages/apps:
 
 - `web`: the main [Next.js](https://nextjs.org/) 16 app — Refine-based panel, invitation/template editor, and public site
 - `api`: the [Payload CMS](https://payloadcms.com/) backend — data models, auth, and REST/GraphQL API
-- `font-source`: an Express microservice serving fonts
+- `font-source`: an Express microservice that renders font preview images (node-canvas)
 - `@repo/editor`: the shared [GrapesJS](https://grapesjs.com/) editor wrapper + plugin system (the core feature)
 - `@repo/ui`: a shared React component library (shadcn/ui + Radix)
 - `@repo/font-preview-gen`: font preview generation used by the font pipeline

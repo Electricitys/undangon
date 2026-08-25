@@ -2,17 +2,24 @@
 /**
  * Deploy preflight — layer 1 of three.
  *
- * Validates the infrastructure variables (registry, database credentials,
- * tunnel token, restic/S3 config) before deploy.sh starts a single container.
- * These never reach the application, so there is no overlap with the runtime
- * schemas in apps/api and apps/web — but all three read the same manifest, so
- * required-ness cannot drift between them.
+ * Validates `.env` before deploy.sh starts a single container. Catching a
+ * problem here is worth far more than catching it later: nothing has been
+ * pulled, no database has been touched, and the running stack is still the last
+ * known-good one.
  *
- * Catching a problem here is worth far more than catching it later: nothing has
- * been pulled, no database has been touched, and the running stack is still the
- * last known-good one.
+ * It checks EVERY stage, not just `infra`. That used to be the right scope,
+ * because the runtime variables arrived from separate secret files that this
+ * script could not see. Now there is one `.env` beside the compose files and
+ * every service's configuration comes from it, so a missing PAYLOAD_SECRET is
+ * knowable here rather than at container boot — after the old version has
+ * already been replaced.
  *
- * Usage:  node ops/preflight.mjs [--stage infra] [--node-env production]
+ * Lookup is by `composeKey`, the prefixed name in `.env`, not by the name the
+ * service reads. Variables with no `composeKey` are skipped: they are derived by
+ * compose (POSTGRES_URI) or development-only (SQLITE_*), and nobody should be
+ * setting them here.
+ *
+ * Usage:  node ops/preflight.mjs [--stage <one stage>] [--node-env production]
  */
 // Imported by relative path, not by package name. This runs from the checkout
 // root, where `@repo/env` is not a declared dependency and so would not
@@ -25,11 +32,17 @@ const arg = (name, fallback) => {
   return i !== -1 && process.argv[i + 1] ? process.argv[i + 1] : fallback
 }
 
-const stage = arg('stage', 'infra')
+const ALL_STAGES = ['infra', 'build', 'runtime-web', 'runtime-api']
+
+const only = arg('stage', null)
+const stages = only ? [only] : ALL_STAGES
 const nodeEnv = arg('node-env', process.env.NODE_ENV || 'production')
 
 const color = stderrColor()
-const { problems, warnings } = checkEnv({ stage, nodeEnv })
+// `stage` is passed only for the report's header label; the scope comes from
+// `stages`.
+const stage = only ?? undefined
+const { problems, warnings } = checkEnv({ stages, nodeEnv, lookup: 'composeKey' })
 
 if (warnings.length > 0) process.stderr.write(formatReport({ stage, warnings, color }))
 
@@ -38,4 +51,4 @@ if (problems.length > 0) {
   process.exit(1)
 }
 
-console.log(`Preflight OK (stage: ${stage}, NODE_ENV: ${nodeEnv})`)
+console.log(`Preflight OK (${stages.join(', ')}; NODE_ENV: ${nodeEnv})`)

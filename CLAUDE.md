@@ -33,7 +33,10 @@ Refine 5**. It's a **Turborepo monorepo** (pnpm).
 
 - `apps/web` — Next.js 16 + Refine frontend (panel, editor, public site). API calls proxy via `apps/web/proxy.ts`.
 - `apps/api` — Payload CMS backend. Data models in `apps/api/src/collections/`.
-- `apps/font-source` — Express font microservice.
+- `apps/font-source` — Express font microservice (node-canvas previews). **The one image built on
+  Debian and installed *without* `--ignore-scripts`**, because `canvas` is a real runtime dependency
+  there; web and api use that flag precisely to skip it. Reached at `/fonts/*` via `apps/web/proxy.ts`,
+  never published.
 - `packages/editor` — shared GrapesJS editor + plugin system (core feature). Plugin contract: `packages/editor/src/types/plugin.ts`.
 - `packages/ui` — shadcn/ui + Radix component library.
 - `docs/` — top-level: `STATUS.md`, `ROADMAP.md`, `journey.md`, `RISKS.md`, `architecture.md`,
@@ -55,13 +58,24 @@ Refine 5**. It's a **Turborepo monorepo** (pnpm).
   the same `listing` group, the same three sale models (`free` / `included` / `exclusive`), and
   resolve to one entitlement question each (`utils/template-access.ts`, `utils/block-access.ts`).
 - **`NEXT_PUBLIC_*` is baked into the web image at build time.** Next inlines it during
-  `next build`, so it belongs to the *image*, not the container — setting one in compose or an
-  env_file does nothing, and changing one needs a rebuild and a new tag. Add any new one to
+  `next build`, so it belongs to the *image*, not the container — setting one in compose does
+  nothing, and changing one needs a rebuild and a new tag. Add any new one to
   `packages/env/manifest.json` **and** `turbo.json`'s `build.env`, or a cached build will replay
-  with the old value inlined.
-- **Every environment variable is declared once**, in `packages/env/manifest.json`. The deploy
-  preflight, the build gate and container boot all read it. Add variables there rather than to a
-  single app's schema, and give each a `setIn` — naming the file to edit is the whole point.
+  with the old value inlined. All five remaining ones are **optional**, so the web image builds
+  with no build args at all; prefer runtime config over adding a sixth.
+- **One `.env`, two names per variable.** Configuration lives in a single `.env` beside the compose
+  files. Keys there are prefixed by the service that consumes them (`WEB_`/`API_`/`DB_`/`FONTS_`/
+  `BACKUP_`/`DEPLOY_`); `docker-compose` maps each onto the name the service actually reads, which is
+  frequently not ours to choose — Next only inlines `NEXT_PUBLIC_*`, the postgres image insists on
+  `POSTGRES_*`, `restic` reads `RESTIC_*`. `packages/env/manifest.json` declares both (`composeKey`
+  and `name`) plus a `service`; add variables there, never to a single app's schema. The clearest
+  case for the prefixes: `SERVER_URL` exists twice with opposite meanings, and in `.env` it is
+  unmistakably `WEB_SERVER_URL` vs `API_SERVER_URL`. See
+  [ADR 0051](./docs/decisions/0051-the-tunnel-moves-to-the-host-and-one-prefixed-env-file-configures-everything.md).
+- **The stack publishes exactly one port, `127.0.0.1:3000`.** Cloudflare runs on the *host*, not in
+  the stack. `ufw` does not filter Docker-published ports — Docker writes iptables directly — so
+  loopback binding, not the firewall, is what keeps `web` off the internet. Never change it to
+  `0.0.0.0`, and never publish `api`, `db` or `font-source`.
 - **A block's `components` must be definition objects, never an HTML string.** GrapesJS parses a
   string through `DOMParser`, which does not exist in Node — so an HTML-string block renders in
   the editor and **500s the published page**. Enforced in `@repo/editor/blocks`'s validator, the

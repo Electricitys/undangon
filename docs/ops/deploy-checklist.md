@@ -32,12 +32,28 @@
 
 ## Secrets & network
 
-- [ ] **Rotate `PAYLOAD_SECRET` and `SERVER_API_KEY`.** The dev values have been exposed in
+- [ ] **The host proxy terminates TLS.** Cloudflare (or whatever fronts the stack) now runs on the
+      host, so nothing in this repository can check this. Three public pages and the DPA's Art. 32
+      summary all state that traffic is encrypted in transit, and the session cookie is `Secure` —
+      over plain HTTP login breaks *and* those statements become false.
+      → [ADR 0051](../decisions/0051-the-tunnel-moves-to-the-host-and-one-prefixed-env-file-configures-everything.md)
+- [ ] **The host proxy routes only `web`.** `security/page.tsx` states that browser requests reach
+      the API through the web app's own origin, which is what makes the session cookie first-party.
+      Do not route `api`, `db` or `font-source`.
+- [ ] **`web` is published on `127.0.0.1`, not `0.0.0.0`.** Confirm with
+      `dc ps --format '{{.Service}}  {{.Ports}}'` — only `web` should show a port, and it must be
+      loopback-bound. `ufw` does **not** catch a mistake here: Docker writes iptables rules directly
+      and bypasses it, so a `0.0.0.0` binding is internet-facing while the firewall reports
+      deny-all-inbound.
+- [ ] **`.env` is mode 600, and a copy exists off the box.** It holds every secret now, it lives in
+      the checkout, and it is gitignored — so `git clean -xdf` deletes it.
+- [ ] **Rotate `API_PAYLOAD_SECRET` and `WEB_SERVER_API_KEY`.** The dev values have been exposed in
       terminals and logs. → [RISKS: secrets](../RISKS.md#secrets)
-- [ ] **Set `ALLOWED_ORIGINS`** for the target environment. It is empty by default in production,
+- [ ] **Set `API_ALLOWED_ORIGINS`** for the target environment. It is empty by default in production,
       and cross-origin credentialed calls fail closed without it. → [RISKS: allowed-origins](../RISKS.md#allowed-origins)
-- [ ] **Change the seeded `admin@undangon.com` password** (and set `SEED_*` env vars if you want the
-      platform accounts provisioned with chosen credentials).
+- [ ] **Set `API_SEED_ADMIN_PASSWORD` before the first deploy.** In production the seed refuses to
+      create a known-password superuser, so leaving it unset on a fresh database means **no admin
+      account exists at all**. Change `API_SEED_ADMIN_EMAIL` off the `admin@undangon.com` default too.
 
 ## Legal identity
 

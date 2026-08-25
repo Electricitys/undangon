@@ -70,6 +70,48 @@ expected.
 
 ---
 
+### TLS and API isolation are now the host's job, unverifiable from here {#host-ingress}
+
+Cloudflare moved out of the compose stack, so two controls that public pages promise are enforced by
+configuration this repository cannot see:
+
+- **Encryption in transit.** `security/page.tsx`, `privacy-policy`, `cookie-policy` and the DPA's
+  Art. 32 summary all state it. The session cookie is `Secure`, so plain HTTP breaks login as well
+  as making those statements false.
+- **Only `web` is routed.** `security/page.tsx` states browser requests reach the API through the web
+  app's own origin, which is what makes the session cookie first-party.
+
+Both are on [deploy-checklist.md](./ops/deploy-checklist.md). A `0.0.0.0` binding would also be
+internet-facing despite `ufw` reporting deny-all-inbound, because Docker bypasses `ufw`.
+→ [ADR 0051](./decisions/0051-the-tunnel-moves-to-the-host-and-one-prefixed-env-file-configures-everything.md)
+
+### `.env` now lives in the checkout, where `git clean` deletes it {#env-in-checkout}
+
+Every secret is in one `.env` beside the compose files. It is gitignored, so `git clean -xdf` removes
+it — the previous `/etc/undangon/` location survived that. `ops/deploy.sh` treats a missing `.env` as
+fatal rather than continuing on defaults, and `.dockerignore` keeps it out of image layers, but the
+only real mitigation is a copy kept off the box.
+
+### `PAYLOAD_TOKEN_KEY` is always the default in the browser {#payload-token-key-browser}
+
+`apps/web/components/constants.ts` reads `process.env.PAYLOAD_TOKEN_KEY` in a module that client
+components import. Next inlines only `NEXT_PUBLIC_*`, so in the browser this expression is always
+`"payload-token"`. Harmless today because that matches Payload's own cookie name — a real bug the
+moment anyone sets `WEB_PAYLOAD_TOKEN_KEY` to something else, since server-side reads would use the
+new name and client-side reads would not.
+
+### font-source serves PNG bytes labelled `image/webp`, and swallows route errors {#font-source-rough-edges}
+
+Two pre-existing rough edges in `apps/font-source`, neither blocking:
+
+- `generate-preview.ts` writes `<family>_preview.webp` but `canvas.toBuffer("image/png")` produces
+  PNG, so `res.sendFile` sets the wrong `Content-Type`. Browsers sniff and render it, which is why it
+  went unnoticed.
+- `errorHandler` in `error-handler.ts` takes one argument, so Express registers it as ordinary
+  middleware rather than an error handler, and its body is empty. The real four-argument
+  `errorConfigure` is never wired. A request matching no route therefore hangs — which is why the
+  container healthcheck targets `GET /` and not an unknown path.
+
 ## Marketplace
 
 ### A priced template's design is still lift-able from one endpoint {#priced-template-lift}

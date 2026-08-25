@@ -8,11 +8,12 @@
 # anything and never touches application data.
 #
 # Deliberately NOT done here:
-#   - writing /etc/undangon/*.env. The template is printed at the end and you
-#     fill it in yourself. A bootstrap script that generates secrets tends to
-#     leave them in shell history and in this file's own logs.
-#   - opening any inbound port beyond SSH. Cloudflare Tunnel dials *out*, so
-#     nothing needs to be reachable from the internet.
+#   - writing the .env. You copy the template and fill it in yourself. A
+#     bootstrap script that generates secrets tends to leave them in shell
+#     history and in this file's own logs.
+#   - opening any inbound port beyond SSH. Cloudflare runs on this host and
+#     dials *out*; the stack publishes only 127.0.0.1:3000 for it to connect to,
+#     so nothing needs to be reachable from the internet.
 
 set -euo pipefail
 
@@ -20,7 +21,6 @@ set -euo pipefail
 
 TARGET_USER=${SUDO_USER:-root}
 DATA_ROOT=/srv/undangon
-SECRETS_DIR=/etc/undangon
 
 BOLD=$(tput bold 2>/dev/null || true); RESET=$(tput sgr0 2>/dev/null || true)
 step() { echo; echo "${BOLD}==> $*${RESET}"; }
@@ -58,18 +58,6 @@ chmod 755 "${DATA_ROOT}/media"
 echo "    ${DATA_ROOT}/postgres  (999:999, 700)"
 echo "    ${DATA_ROOT}/media     (1001:1001, 755)"
 
-# ── Secrets ─────────────────────────────────────────────────────────────────
-step "Secrets directory ${SECRETS_DIR}"
-mkdir -p "${SECRETS_DIR}"
-chmod 700 "${SECRETS_DIR}"
-for f in app.env backup.env; do
-  if [ ! -f "${SECRETS_DIR}/${f}" ]; then
-    touch "${SECRETS_DIR}/${f}"
-    echo "    created empty ${SECRETS_DIR}/${f}"
-  fi
-  chmod 600 "${SECRETS_DIR}/${f}"
-done
-
 # ── Firewall ────────────────────────────────────────────────────────────────
 step "Firewall"
 if command -v ufw >/dev/null; then
@@ -79,8 +67,11 @@ if command -v ufw >/dev/null; then
   ufw --force enable
   echo "    deny-all inbound except SSH"
   echo "    NOTE: docker publishes ports by writing iptables rules directly, which"
-  echo "          bypasses ufw. docker-compose.prod.yml publishes none, which is"
-  echo "          what actually keeps the API and database unreachable."
+  echo "          bypasses ufw entirely. So ufw is NOT what protects the stack."
+  echo "          docker-compose.prod.yml publishes exactly one port and binds it"
+  echo "          to 127.0.0.1, for the host Cloudflare/proxy to dial. Binding to"
+  echo "          loopback is the real control; 0.0.0.0 would be internet-facing"
+  echo "          no matter what ufw says."
 else
   echo "    ufw not installed; skipping. Configure your provider's firewall to"
   echo "    allow only SSH inbound."
@@ -101,35 +92,50 @@ cat <<EOF
 
 ${BOLD}Host ready. Remaining steps:${RESET}
 
-  1. Fill in ${SECRETS_DIR}/app.env:
+  1. Create the .env beside the compose files and fill it in:
 
-       PAYLOAD_SECRET=\$(openssl rand -base64 32)
-       POSTGRES_PASSWORD=\$(openssl rand -base64 24)
-       POSTGRES_DB=undangon-db
-       POSTGRES_USER=postgres
-       SERVER_URL=https://your-domain.com/api
-       ALLOWED_ORIGINS=https://your-domain.com
-       SERVER_API_KEY=<from the keys collection>
-       SEED_ADMIN_PASSWORD=\$(openssl rand -base64 24)
-       SEED_SYSADMIN_PASSWORD=\$(openssl rand -base64 24)
-       GHCR_USER=<github username>
-       GHCR_TOKEN=<PAT with read:packages>
-       TUNNEL_TOKEN=<from the Cloudflare Zero Trust dashboard>
+       cd /opt/undangon
+       cp .env.example .env && chmod 600 .env
 
-  2. Fill in ${SECRETS_DIR}/backup.env:
+     Every key there is prefixed with the service that consumes it, so it is
+     obvious what belongs where. The ones with no safe default:
 
-       RESTIC_REPOSITORY=s3:<endpoint>/<bucket>
-       RESTIC_PASSWORD=\$(openssl rand -base64 32)   # STORE THIS OFFLINE TOO
-       AWS_ACCESS_KEY_ID=<bucket-scoped key>
-       AWS_SECRET_ACCESS_KEY=<secret>
-       HEALTHCHECK_URL=<dead-man's-switch ping URL>
+       DEPLOY_IMAGE_TAG          the tag to deploy (never \`latest\`)
+       DEPLOY_GHCR_USER          github username
+       DEPLOY_GHCR_TOKEN         PAT with read:packages
+       API_PAYLOAD_SECRET        openssl rand -base64 32
+       API_SERVER_URL            https://your-domain.com/api
+       API_ALLOWED_ORIGINS       https://your-domain.com
+       API_SEED_ADMIN_PASSWORD   openssl rand -base64 24
+       API_SEED_SYSADMIN_PASSWORD
+       WEB_SITE_URL              https://your-domain.com
+       DB_PASSWORD               openssl rand -base64 24
+       BACKUP_RESTIC_REPOSITORY  s3:<endpoint>/<bucket>
+       BACKUP_RESTIC_PASSWORD    openssl rand -base64 32
+       BACKUP_AWS_ACCESS_KEY_ID  bucket-scoped key, never account-wide
+       BACKUP_AWS_SECRET_ACCESS_KEY
+       BACKUP_HEALTHCHECK_URL    dead-man's-switch ping
 
-     ${BOLD}Losing RESTIC_PASSWORD makes every backup permanently unreadable.${RESET}
-     Save it in a password manager and somewhere offline before the first run.
+     Without API_SEED_ADMIN_PASSWORD the seed refuses to create a
+     known-password superuser, so a fresh database gets NO admin login at all.
 
-  3. Create the .env beside the compose files with IMAGE_TAG and IMAGE_SOURCE.
-  4. Point the Cloudflare tunnel's public hostname at http://web:3000.
-  5. ./ops/deploy.sh
+     ${BOLD}Losing BACKUP_RESTIC_PASSWORD makes every backup permanently
+     unreadable.${RESET} Save it in a password manager and offline before the
+     first run. Note .env is gitignored, so \`git clean -xdf\` deletes it —
+     keep a copy off the box.
+
+  2. Check your work, without starting anything:
+
+       node ops/preflight.mjs
+
+  3. Point your host-side Cloudflare tunnel (or reverse proxy) at
+     http://127.0.0.1:3000. That is the only port the stack publishes, and it
+     is bound to loopback. Route the web app only — never expose the API or
+     the database directly, or the session cookie stops being first-party.
+     It must terminate TLS: the public security page and the DPA both state
+     that traffic is encrypted in transit, and \`Secure\` cookies require it.
+
+  4. ./ops/deploy.sh
 
   Full walkthrough: docs/ops/deployment.md
 EOF

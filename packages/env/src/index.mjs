@@ -1,2 +1,2 @@
-export { checkEnv, assertEnv, summarise, varsForStage, EnvValidationError, VARS } from './check.mjs'
+export { checkEnv, assertEnv, summarise, varsForStage, keyOf, EnvValidationError, VARS } from './check.mjs'
 export { formatReport, STAGE_LABELS } from './report.mjs'

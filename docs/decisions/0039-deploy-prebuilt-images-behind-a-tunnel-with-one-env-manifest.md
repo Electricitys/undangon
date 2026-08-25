@@ -1,6 +1,10 @@
 # 0039 — Deploy prebuilt images behind a tunnel, and declare every environment variable once
 
-- **Status:** Accepted
+- **Status:** Accepted — two sections superseded by
+  [0051](./0051-the-tunnel-moves-to-the-host-and-one-prefixed-env-file-configures-everything.md):
+  *"Cloudflare Tunnel, so nothing is published"* (the tunnel now runs on the host, and `web`
+  publishes one loopback port) and the use of `/etc/undangon/` for secrets (one prefixed `.env`
+  beside the compose files). Everything else stands.
 - **Date:** 2026-08-23
 
 ## Context

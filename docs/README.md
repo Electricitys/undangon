@@ -16,7 +16,8 @@ AI-assistant guidance is in [`../CLAUDE.md`](../CLAUDE.md). This index routes th
 
 - [architecture.md](./architecture.md) — the deep wiring (editor internals, subsystems) and the
   Key Files map.
-- [ops/](./ops/) — runbooks: [deployment](./ops/deployment.md),
+- [ops/](./ops/) — runbooks: the [deploy tutorial](./ops/deploy-tutorial.md) (start here),
+  [deployment](./ops/deployment.md),
   [backups & restore](./ops/backups.md), [troubleshooting](./ops/troubleshooting.md),
   [migrations](./ops/migrations.md), the [pre-deploy checklist](./ops/deploy-checklist.md).
 

@@ -2892,3 +2892,21 @@ half-width per field, and a *Preview form* sheet that renders the literal custom
 against the live field list. One shared renderer now feeds the panel form, the wizard and the
 preview, with the input widget injected per surface.
 → [ADR 0050](./decisions/0050-form-layout-is-field-metadata-plus-one-reserved-layout-entry.md)
+
+## 2026-08-25 · One env file, a host-side tunnel, and font previews in production
+
+Configuration collapsed from three files into one `.env` beside the compose files, with every key
+prefixed by the service that consumes it and `docker-compose` mapping each onto the name the service
+actually reads. `cloudflared` left the stack — Cloudflare runs on the host now, and the stack
+publishes exactly one port, bound to `127.0.0.1`. `apps/font-source` got its first Dockerfile and is
+served at `/fonts/*` through the web app's middleware. And the web image stopped needing any
+build-time configuration at all: `NEXT_PUBLIC_SERVER_URL` was deleted outright and `SITE_URL` became
+runtime. → [ADR 0051](./decisions/0051-the-tunnel-moves-to-the-host-and-one-prefixed-env-file-configures-everything.md)
+
+*Worth remembering:* `NEXT_PUBLIC_SERVER_URL` was **never read by the browser** — `client-sdk.ts`
+already used `window.location.origin`, and `proxy.ts` rewrites `/api/*` at request time. It was a
+build-time dependency on a value nothing consumed, and the classic failure it caused (an image
+shipping a bundle that points at `localhost`) is now structurally impossible rather than merely
+documented. The other half of that lesson: a literal rename to `WEB_NEXT_PUBLIC_*` cannot work,
+because Next inlines only names that *begin* `NEXT_PUBLIC_` — hence two names per variable rather
+than one.

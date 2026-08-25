@@ -3,7 +3,19 @@ import { normalizeFamily } from "./helper/normalize-family";
 import { existsSync, writeFileSync } from "node:fs";
 import { FontPreviewGenerator } from "@repo/font-preview-gen/dist";
 
-const dir = path.join(import.meta.dirname, "../../../images");
+/**
+ * Where generated previews are cached.
+ *
+ * `FONT_CACHE_DIR` is not optional in a container, it is the whole point. The
+ * fallback below counts directory levels from wherever this module happens to
+ * sit, and that moves between dev and a build: under `tsx` this file is at
+ * `src/services/font-preview-gen/`, so three levels up is the app root — but
+ * rollup emits ONE flat `dist/index.js`, so the same expression resolves three
+ * levels up from `dist/`, i.e. *above* the app root. The image therefore sets
+ * the variable explicitly and mounts a volume there rather than depending on
+ * that arithmetic staying true.
+ */
+const dir = process.env.FONT_CACHE_DIR || path.join(import.meta.dirname, "../../../images");
 
 export const fontGenLightMode = new FontPreviewGenerator({
   color: "black",

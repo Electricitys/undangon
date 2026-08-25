@@ -4,7 +4,6 @@ import { BaseRecord, CreateResponse, DataProvider } from "@refinedev/core";
 import { clientSDK } from "./client-sdk";
 import { convertRefineSortToPayload } from "./query-converter/sort";
 import { convertRefineFilterToPayload } from "./query-converter/filter";
-import { SERVER_URL } from "../constants";
 import { JoinQuery } from "payload";
 // import { useLocalStorage } from "../hooks/use-local-storage";
 

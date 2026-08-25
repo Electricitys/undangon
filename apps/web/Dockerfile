@@ -58,16 +58,18 @@ COPY --from=deps /app/out/full/ .
 # naming any required var that is missing. Do not add defaults here: a default
 # would let a wrong-but-plausible value ship silently, which is the exact
 # failure this is meant to prevent.
-ARG NEXT_PUBLIC_SERVER_URL
-ARG NEXT_PUBLIC_SITE_URL
+#
+# Every one left here is OPTIONAL and has a fallback, so this image builds with
+# no build args at all. The two that used to be required are gone:
+# NEXT_PUBLIC_SERVER_URL was never read by the browser (it reaches the API
+# through this app's own origin — see proxy.ts), and SITE_URL is now a runtime
+# variable. That is what makes one image usable in every environment.
 ARG NEXT_PUBLIC_APP_NAME
 ARG NEXT_PUBLIC_APP_DESCRIPTION
 ARG NEXT_PUBLIC_PAYLOAD_ADMIN_URL
 ARG NEXT_PUBLIC_FONT_SOURCE_URL
 ARG NEXT_PUBLIC_MARKETPLACE_PAID_ITEMS
 
-ENV NEXT_PUBLIC_SERVER_URL=$NEXT_PUBLIC_SERVER_URL
-ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL
 ENV NEXT_PUBLIC_APP_NAME=$NEXT_PUBLIC_APP_NAME
 ENV NEXT_PUBLIC_APP_DESCRIPTION=$NEXT_PUBLIC_APP_DESCRIPTION
 ENV NEXT_PUBLIC_PAYLOAD_ADMIN_URL=$NEXT_PUBLIC_PAYLOAD_ADMIN_URL

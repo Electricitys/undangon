@@ -18,18 +18,12 @@ export const PAYLOAD_TOKEN_KEY = process.env.PAYLOAD_TOKEN_KEY || "payload-token
 export const ACTIVE_SPACE_KEY = "undangon-space";
 
 /**
- * Required — the build fails without it, so the non-null assertion is backed by
- * a check rather than a hope. See `scripts/check-env.mjs`.
- */
-export const SERVER_URL = process.env.NEXT_PUBLIC_SERVER_URL!;
-
-/**
  * Origin of the Payload admin UI, for the handful of operator surfaces the panel
  * deliberately does not reimplement (plan CRUD).
  *
- * Deliberately its own variable, and **optional**: `SERVER_URL` is the *proxied*
- * `/api` path the browser calls (`http://localhost:3000/api`), so deriving an
- * admin URL from it produces `…/api/admin/...` — a dead link. Callers must
+ * Deliberately its own variable, and **optional**: the browser reaches the API
+ * through this app's own origin at `/api` (see `proxy.ts`), so deriving an admin
+ * URL from that produces `…/api/admin/...` — a dead link. Callers must
  * render nothing when this is unset rather than guess; a broken operator link is
  * the same class of defect as the hand-listed footer that shipped
  * `/temrs-of-service`.
@@ -278,7 +272,6 @@ export const DESIGNER_ROLES = ["designer", "admin"];
 export const ADMIN_ROLES = ["system-admin", "admin"];
 
 export default {
-  SERVER_URL,
   FONT_SOURCE_URL,
   APP_NAME,
   ROLE_OPTIONS,

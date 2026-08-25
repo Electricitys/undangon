@@ -1,3 +1,15 @@
+# Base definition — DEVELOPMENT. Publishes ports, builds locally, and carries
+# working defaults so a bare `docker compose up` runs.
+#
+# Production layers docker-compose.prod.yml on top of this; `ops/deploy.sh` is
+# the supported way to run that pair. The overlay resets or overrides most of
+# what is here.
+#
+# Every `${...}` is read from `.env` beside this file. Keys there are prefixed by
+# service (WEB_ / API_ / DB_ / FONTS_ / BACKUP_ / DEPLOY_) and mapped onto the
+# name each service actually requires, which is often not renameable — Next only
+# inlines NEXT_PUBLIC_*, the postgres image insists on POSTGRES_*. The mapping is
+# the `environment:` blocks below. See .env.example.
 services:
   web:
     # container_name: web
@@ -10,18 +22,33 @@ services:
       # silently change what this service builds, which is exactly how the
       # `api` service ended up building the migrator.
       target: runner
+      # Only NEXT_PUBLIC_* is inlined by Next, so only these belong at build
+      # time. All optional — the image builds with none of them set.
+      args:
+        NEXT_PUBLIC_APP_NAME: ${WEB_NEXT_PUBLIC_APP_NAME:-}
+        NEXT_PUBLIC_APP_DESCRIPTION: ${WEB_NEXT_PUBLIC_APP_DESCRIPTION:-}
+        NEXT_PUBLIC_PAYLOAD_ADMIN_URL: ${WEB_NEXT_PUBLIC_PAYLOAD_ADMIN_URL:-}
+        NEXT_PUBLIC_FONT_SOURCE_URL: ${WEB_NEXT_PUBLIC_FONT_SOURCE_URL:-}
+        NEXT_PUBLIC_MARKETPLACE_PAID_ITEMS: ${WEB_NEXT_PUBLIC_MARKETPLACE_PAID_ITEMS:-off}
     restart: always
     environment:
-      - SERVER_URL=http://api:3001/api
+      # Internal address of the API on this network. Read per request by
+      # proxy.ts, so genuinely runtime config. Note `api` below has a variable of
+      # the same name holding its own PUBLIC origin — a different value in the
+      # opposite direction. In .env they are WEB_SERVER_URL and API_SERVER_URL,
+      # which is what keeps them apart.
+      - SERVER_URL=${WEB_SERVER_URL:-http://api:3001/api}
+      # Canonical public origin: canonical URLs, robots.txt, sitemap. Runtime,
+      # not NEXT_PUBLIC_* — nothing in the browser bundle reads it.
+      - SITE_URL=${WEB_SITE_URL:-http://localhost:3000}
       # Optional. Public pages authenticate with nothing (they use the API's
       # /public/:slug endpoints); this is only a fallback for server-side calls
       # made outside a user session.
-      - SERVER_API_KEY=${SERVER_API_KEY:-}
-      # NEXT_PUBLIC_MARKETPLACE_PAID_ITEMS is deliberately *not* here: Next inlines
-      # every NEXT_PUBLIC_* value at build time, so setting it as a container env
-      # var does nothing. It comes from apps/web/.env when the image is built, the
-      # same way NEXT_PUBLIC_SERVER_URL does. Turning per-item sales on therefore
-      # means a web rebuild plus the API's own MARKETPLACE_PAID_ITEMS below.
+      - SERVER_API_KEY=${WEB_SERVER_API_KEY:-}
+      - PAYLOAD_TOKEN_KEY=${WEB_PAYLOAD_TOKEN_KEY:-payload-token}
+      # Where proxy.ts sends /fonts/*. The browser only ever sees the relative
+      # /fonts path, so font-source needs no published port or public hostname.
+      - FONT_SOURCE_INTERNAL_URL=${WEB_FONT_SOURCE_INTERNAL_URL:-http://font-source:3003/api}
     ports:
       - ${WEB_PORT:-3000}:3000
   api:
@@ -43,16 +70,17 @@ services:
       target: runner
     restart: always
     environment:
-      - POSTGRES_URI=postgres://postgres:changeme@db/undangon-db
-      - POSTGRES_PUSH=false
+      - POSTGRES_URI=postgres://${DB_USER:-postgres}:${DB_PASSWORD:-changeme}@db/${DB_NAME:-undangon-db}
+      - POSTGRES_PUSH=${API_POSTGRES_PUSH:-false}
       - PAYLOAD_SECRET=${API_PAYLOAD_SECRET:-super-secure-jwt-payload-key-32}
-      - SERVER_URL=localhost:3001
+      # The API's own public origin — see the note on `web`'s SERVER_URL above.
+      - SERVER_URL=${API_SERVER_URL:-localhost:3001}
       # Origins allowed to send cookie-authenticated requests (CORS + CSRF).
-      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-http://localhost:3000}
+      - ALLOWED_ORIGINS=${API_ALLOWED_ORIGINS:-http://localhost:3000}
       # Per-item marketplace sales. Off unless exactly `on` — there are no payouts
       # yet, so a completed sale would leave us holding the designer's share.
       # See docs/decisions/0016-per-item-sales-closed-until-payouts.md.
-      - MARKETPLACE_PAID_ITEMS=${MARKETPLACE_PAID_ITEMS:-off}
+      - MARKETPLACE_PAID_ITEMS=${API_MARKETPLACE_PAID_ITEMS:-off}
     ports:
       # Bound to loopback only. `web` reaches the API over the internal Docker
       # network (http://api:3001), so this mapping exists purely so you can open
@@ -62,13 +90,34 @@ services:
       - 127.0.0.1:${API_PORT:-3001}:3001
     volumes:
       - ./apps/api/media:/app/apps/api/media
+  font-source:
+    image: undangon-font-source:latest
+    build:
+      context: .
+      dockerfile: ./apps/font-source/Dockerfile
+      # Same rule as `api`: state the stage rather than relying on it being last.
+      target: runner
+    restart: unless-stopped
+    environment:
+      - PORT=3003
+      - FONT_CACHE_DIR=/var/cache/font-source
+    ports:
+      # Loopback only. The browser never talks to this service directly — it
+      # requests /fonts/* from the web app, which rewrites here over the internal
+      # network. This mapping is only so you can curl it while debugging.
+      - 127.0.0.1:${FONTS_PORT:-3003}:3003
+    volumes:
+      # Rendering a preview means downloading the font from jsDelivr and running
+      # it through canvas. Without a persistent cache every restart pays that
+      # cost again, for every family the picker shows.
+      - font-cache:/var/cache/font-source
   db:
     image: postgres:17
     restart: unless-stopped
     environment:
-      - POSTGRES_DB=undangon-db
-      - POSTGRES_USER=postgres
-      - POSTGRES_PASSWORD=changeme
+      - POSTGRES_DB=${DB_NAME:-undangon-db}
+      - POSTGRES_USER=${DB_USER:-postgres}
+      - POSTGRES_PASSWORD=${DB_PASSWORD:-changeme}
       - PGDATA=/data/postgres
     volumes:
       - ./postgres:/data/postgres
@@ -76,3 +125,6 @@ services:
       # Loopback only — `api` connects over the internal network. This mapping is
       # just for local psql / GUI clients, and the password is a known default.
       - 127.0.0.1:${DB_PORT:-5432}:5432
+
+volumes:
+  font-cache:

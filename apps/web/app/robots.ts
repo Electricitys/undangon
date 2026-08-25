@@ -7,6 +7,16 @@ import { SITE_URL } from "@/components/pages/legal/legal-meta";
  * it keeps well-behaved crawlers from turning "anyone with the link" into
  * "anyone who searches for the venue name".
  */
+/**
+ * Rendered per request, not at build time.
+ *
+ * `SITE_URL` is a runtime variable now. Without this export App Router
+ * prerenders this route during `next build`, which would freeze whatever value
+ * the build environment happened to have into a static file — the exact failure
+ * that moving it out of `NEXT_PUBLIC_*` was meant to end.
+ */
+export const dynamic = "force-dynamic";
+
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: [

@@ -9,7 +9,7 @@ Start here:
 cd /opt/undangon
 alias dc='docker compose -f docker-compose.yml -f docker-compose.prod.yml'
 dc ps                    # what is up, and is it healthy
-dc logs --tail 100 api   # or web, db, cloudflared, backup
+dc logs --tail 100 api   # or web, db, font-source, backup
 ```
 
 ---
@@ -21,8 +21,8 @@ dc logs --tail 100 api   # or web, db, cloudflared, backup
 **Cause:** the web image was built without the right `NEXT_PUBLIC_SERVER_URL`.
 
 Next **inlines** `NEXT_PUBLIC_*` into the JavaScript bundle at build time. The value is baked into
-the image. Setting it in `docker-compose.prod.yml`, `/etc/undangon/app.env`, or anywhere else at
-run time does nothing at all.
+the image. Setting it in `docker-compose.prod.yml`, `.env`, or anywhere else at run time does
+nothing at all.
 
 **Fix:** set the GitHub repository *variables*, push a new tag, deploy the new tag. A restart will
 not help. Confirm before deploying:
@@ -140,17 +140,38 @@ trigger it, which is why this looks arbitrary. Do not add a `!` line to `.docker
 
 ### Build fails at `apk add` with `DNS: transient error (try again later)`
 
-Not a repo problem — the Docker daemon is handing containers a nameserver they cannot reach. Usual
-cause is a host `/etc/resolv.conf` whose only entry is the systemd-resolved stub `127.0.0.53`,
-which is loopback and therefore meaningless inside a container netns. Confirm with:
+Not a repo problem — this is the build machine's Docker networking. **Diagnose egress before
+blaming DNS**, because a container with no route out looks exactly like a DNS failure:
 
 ```bash
+# 1. Can a container reach anything at all? (no DNS involved)
+docker run --rm alpine:3.23 nc -z -w3 1.1.1.1 443 && echo OK || echo "no egress"
+# 2. Only if step 1 says OK, look at resolvers:
+docker run --rm alpine:3.23 cat /etc/resolv.conf
 docker run --rm alpine:3.23 nslookup dl-cdn.alpinelinux.org
 ```
 
-Fix it on the host, by giving the daemon real resolvers in `/etc/docker/daemon.json`
-(`{"dns": ["1.1.1.1", "8.8.8.8"]}`, then restart Docker). To get one build through without touching
-the daemon, `docker buildx build --allow network.host --network=host …`.
+**If step 1 fails**, DNS is a symptom, not the cause — the bridge network cannot route. Check
+`cat /proc/sys/net/ipv4/ip_forward` (must be `1`), then whether a host firewall (ufw, firewalld,
+plain nftables) or a VPN client such as Tailscale is dropping or hijacking forwarded traffic from
+`172.17.0.0/16`. Docker's own rules bypass ufw, so a ufw rule is not proof of anything either way.
+Restarting Docker after the firewall re-establishes its chains often fixes it.
+
+**If step 1 succeeds but step 2 cannot resolve**, the daemon handed the container unreachable
+resolvers. When `/etc/resolv.conf` is the systemd-resolved stub (`127.0.0.53`), Docker substitutes
+the contents of `/run/systemd/resolve/resolv.conf` — so a LAN-only or VPN-only resolver listed
+there (for example Tailscale's `100.100.100.100`) is copied in and is unreachable from a container
+netns. Give the daemon explicit resolvers in `/etc/docker/daemon.json`, keeping any keys already
+there:
+
+```json
+{ "dns": ["1.1.1.1", "8.8.8.8"] }
+```
+
+Then `sudo systemctl restart docker`.
+
+Either way you do not need a working local build to deploy — CI builds the images. See
+[deploy-tutorial.md](./deploy-tutorial.md).
 
 ---
 
@@ -188,22 +209,58 @@ free plan caps bodies at 100 MB, so it is not the constraint.
 
 ---
 
-## Tunnel
+## Ingress
+
+The connector runs on the **host**, not in this stack — `docker compose logs` will not show it. The
+stack publishes exactly one port, `127.0.0.1:3000`. Start by deciding which side is broken:
+
+```bash
+curl -I http://127.0.0.1:3000/healthz   # the stack. 200 => the problem is the host proxy.
+```
 
 ### 502 from Cloudflare
 
-`cloudflared` cannot reach the service. Check the public hostname in the Zero Trust dashboard is
+The host connector cannot reach the service. Check the public hostname in the Zero Trust dashboard is
 `http://web:3000` — the compose **service name**, not `localhost` and not an IP. Then `dc ps web`.
 
 ### Tunnel connects but the site is unreachable
 
-Confirm the DNS record points at the tunnel (the dashboard creates it), and that `cloudflared` is
-running: `dc logs cloudflared`.
+Confirm the DNS record points at the tunnel (the dashboard creates it), and that the host connector
+is running — it is a host service now, so `systemctl status cloudflared` and
+`journalctl -u cloudflared`, not `docker compose logs`.
 
 ### Login works but requests are rejected as cross-origin
 
 `ALLOWED_ORIGINS` must be the public HTTPS origin — `https://your-domain.com`, no trailing slash,
 not the localhost default.
+
+---
+
+### Login works in the browser but the session is dropped
+
+Check the host proxy is serving **HTTPS**. The session cookie is `Secure` in production, so a browser
+will not send it back over plain HTTP — the symptom is a successful login followed by immediate
+logout. This also makes the public security page and the DPA untrue, both of which state that traffic
+is encrypted in transit.
+
+### The site is reachable from a machine that should not reach it
+
+The published port is bound to `0.0.0.0` rather than `127.0.0.1`. `ufw` does **not** catch this:
+Docker writes iptables rules directly and they are traversed first, so the firewall reports
+deny-all-inbound while the port is on the internet. Check it:
+
+```bash
+dc ps --format '{{.Service}}  {{.Ports}}'   # web must show 127.0.0.1:3000->3000/tcp
+```
+
+Only `web` should list a port at all.
+
+### Font previews are broken images rather than family names
+
+Names-not-thumbnails is the *correct* degradation when the font service is absent. Broken images mean
+`NEXT_PUBLIC_FONT_SOURCE_URL` is baked into the web image but `WEB_FONT_SOURCE_INTERNAL_URL` is unset
+or wrong, so `/fonts/*` falls through to a 404. Either set the internal URL, or rebuild the web image
+without the public one.
 
 ---
 
@@ -227,7 +284,7 @@ Only do this when no backup is actually running.
 ### `wrong password or no key found`
 
 `RESTIC_PASSWORD` does not match the repository. There is no recovery if the real one is lost —
-check for a typo or trailing whitespace in `/etc/undangon/backup.env` first.
+check for a typo or trailing whitespace in `BACKUP_RESTIC_PASSWORD` in `.env` first.
 
 ### The restore drill fails with `table 'users' restored empty`
 
@@ -246,9 +303,9 @@ tag.
 
 | Observation | Reality |
 | --- | --- |
-| Font picker shows names, no preview thumbnails | `font-source` is not deployed. Expected — see [deployment.md](./deployment.md#not-deployed-font-source). |
+| Font picker shows names, no preview thumbnails | `WEB_FONT_SOURCE_INTERNAL_URL` unset, or `NEXT_PUBLIC_FONT_SOURCE_URL` not baked in. Both are needed. |
 | `! OPTIONAL ... unset` warnings during build | Informational. Each names the feature it disables. |
 | "Buy once" missing for designers | Per-item sales are off until payouts exist ([ADR 0016](../decisions/0016-per-item-sales-closed-until-payouts.md)). Needs *both* `MARKETPLACE_PAID_ITEMS=on` and a web rebuild. |
 | Email settings toggle says "Not sending yet" | Accurate. There is no mail transport; `utils/notify-email.ts` is a deliberate no-op. |
-| Payload admin unreachable from a browser | By design — no public hostname. Use `ssh -L 3001:localhost:3001 user@vps`. |
+| Payload admin unreachable from a browser | By design — the API publishes no port and the proxy routes only `web`. Use `ssh -L 3001:localhost:3001 user@vps`. |
 | `docker compose logs` shows the seed on every boot | Expected. Seeders are find-or-create and never modify existing rows. |

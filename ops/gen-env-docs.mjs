@@ -24,16 +24,28 @@ const DOC = resolve(HERE, '../docs/ops/deployment.md')
 const BEGIN = '<!-- BEGIN GENERATED ENV TABLE -->'
 const END = '<!-- END GENERATED ENV TABLE -->'
 
-const STAGES = [
-  ['infra', 'Infrastructure', 'Read by `ops/deploy.sh` and the compose files. Never reaches the application.'],
-  [
-    'build',
-    'Build-time (baked into the web image)',
-    'Next inlines these into the JavaScript bundle during `next build`. They are properties of the **image**, not the container — setting them at run time does nothing, and changing one requires a rebuild.',
-  ],
-  ['runtime-web', 'Web container', 'Read at boot or per request by the web server.'],
-  ['runtime-api', 'API container', 'Read at boot by `apps/api/src/env.ts`.'],
+/**
+ * Grouped by the service that consumes a variable, because that is how someone
+ * filling in `.env` reads it. The stage is still shown per row — it decides
+ * *when* the value is read, which is a different question from *who* reads it,
+ * and the build-time rows are the ones that need a rebuild rather than a
+ * restart.
+ */
+const SERVICES = [
+  ['deploy', 'Deploy', 'Read by `ops/deploy.sh` itself, to decide which images to fetch. Never reaches a container.'],
+  ['web', 'Web', 'The Next.js frontend. Rows marked `build` are inlined into the JavaScript bundle by `next build`: they belong to the **image**, so changing one needs a rebuild and a new tag, not a restart. Everything else is read per request or at boot.'],
+  ['api', 'API', 'The Payload CMS backend. Read at boot by `apps/api/src/env.ts`, which refuses to start if one is missing.'],
+  ['db', 'Database', 'Consumed by the official `postgres` image. Its variable names are fixed by that image, which is why the `.env` keys are prefixed instead.'],
+  ['font-source', 'Font source', 'The font preview service. Never published — the web app proxies `/fonts/*` to it over the compose network.'],
+  ['backup', 'Backup', 'The backup sidecar. `RESTIC_*` and `AWS_*` are read by the `restic` binary, so those names are not ours to change either.'],
 ]
+
+const STAGE_NOTE = {
+  build: '`build` — inlined into the image',
+  'runtime-web': '`runtime`',
+  'runtime-api': '`runtime`',
+  infra: '`deploy`',
+}
 
 const cell = (s) => String(s ?? '').replace(/\|/g, '\\|').replace(/\n/g, ' ')
 
@@ -43,7 +55,8 @@ const requiredLabel = (v) => {
   }
   if (v.requiredWhen) {
     const [[k, val]] = Object.entries(v.requiredWhen)
-    return `when \`${k}=${val}\``
+    const other = VARS.find((x) => x.name === k)
+    return `when \`${other?.composeKey ?? k}=${val}\``
   }
   return 'optional'
 }
@@ -59,16 +72,28 @@ const notes = (v) => {
 }
 
 const lines = []
-for (const [stage, heading, blurb] of STAGES) {
-  const rows = VARS.filter((v) => v.stage === stage)
+lines.push(
+  'Two names per variable. **Set in `.env`** is the key you type, prefixed by service.',
+  '**Reaches the service as** is the name the running process reads — usually not ours to',
+  'choose, since Next only inlines `NEXT_PUBLIC_*`, the postgres image insists on',
+  '`POSTGRES_*`, and `restic` reads `RESTIC_*`. `docker-compose` maps between them.',
+  '',
+  'A blank first column means the value never travels through `.env`: it is either derived',
+  'by compose, or development-only.',
+  '',
+)
+
+for (const [service, heading, blurb] of SERVICES) {
+  const rows = VARS.filter((v) => v.service === service)
   if (rows.length === 0) continue
 
   lines.push(`### ${heading}`, '', blurb, '')
-  lines.push('| Variable | Required | Set in | Description | Notes |')
-  lines.push('| --- | --- | --- | --- | --- |')
+  lines.push('| Set in `.env` | Reaches the service as | Required | When | Description | Notes |')
+  lines.push('| --- | --- | --- | --- | --- | --- |')
   for (const v of rows) {
+    const key = v.composeKey ? `\`${v.composeKey}\`` : '—'
     lines.push(
-      `| \`${v.name}\` | ${requiredLabel(v)} | ${cell(v.setIn ? `\`${v.setIn}\`` : '—')} | ${cell(v.description)} | ${cell(notes(v))} |`,
+      `| ${key} | \`${v.name}\` | ${requiredLabel(v)} | ${STAGE_NOTE[v.stage] ?? v.stage} | ${cell(v.description)} | ${cell(notes(v))} |`,
     )
   }
   lines.push('')

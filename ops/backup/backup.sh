@@ -33,8 +33,8 @@ set -o pipefail 2>/dev/null || {
   exit 1
 }
 
-: "${RESTIC_REPOSITORY:?RESTIC_REPOSITORY is required (see /etc/undangon/backup.env)}"
-: "${RESTIC_PASSWORD:?RESTIC_PASSWORD is required (see /etc/undangon/backup.env)}"
+: "${RESTIC_REPOSITORY:?RESTIC_REPOSITORY is required (set BACKUP_RESTIC_REPOSITORY in .env)}"
+: "${RESTIC_PASSWORD:?RESTIC_PASSWORD is required (set BACKUP_RESTIC_PASSWORD in .env)}"
 : "${POSTGRES_HOST:=db}"
 : "${POSTGRES_USER:=postgres}"
 : "${POSTGRES_DB:=undangon-db}"

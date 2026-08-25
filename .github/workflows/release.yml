@@ -1,6 +1,6 @@
 name: Release
 
-# Builds and pushes the three production images on a version tag.
+# Builds and pushes the four production images on a version tag.
 #
 # Building in CI rather than on the VPS is the default for a reason: the api
 # build asks for an 8 GB Node heap (`--max-old-space-size=8000`), which a small
@@ -45,17 +45,17 @@ jobs:
           echo "sha=${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
           echo "prefix=${{ env.REGISTRY }}/${OWNER}/undangon" >> "$GITHUB_OUTPUT"
 
-      # The web image is the only environment-specific one: Next inlines every
-      # NEXT_PUBLIC_* value into the bundle at build time, so these values are
-      # baked in and cannot be changed by a container env var afterwards. A
-      # staging deployment needs its own build with its own values.
+      # Next inlines every NEXT_PUBLIC_* value into the bundle at build time, so
+      # these belong to the image and no container env var can change them
+      # afterwards. Every one left here is OPTIONAL with a fallback, so this
+      # builds green with none of them set — the two that used to be required
+      # are gone (the browser reaches the API through this app's own origin, and
+      # SITE_URL is runtime now), which is what makes one image usable in every
+      # environment.
       #
-      # Set these as repository *variables* (Settings → Secrets and variables →
+      # Set them as repository *variables* (Settings → Secrets and variables →
       # Actions → Variables), not secrets — they are public by construction,
       # they end up in JavaScript the browser downloads.
-      #
-      # apps/web's `prebuild` runs scripts/check-env.mjs, which fails this step
-      # with a message naming any required variable that is missing.
       - name: Build and push web
         uses: docker/build-push-action@v6
         with:
@@ -66,8 +66,6 @@ jobs:
             ${{ steps.tags.outputs.prefix }}-web:${{ steps.tags.outputs.version }}
             ${{ steps.tags.outputs.prefix }}-web:${{ steps.tags.outputs.sha }}
           build-args: |
-            NEXT_PUBLIC_SERVER_URL=${{ vars.NEXT_PUBLIC_SERVER_URL }}
-            NEXT_PUBLIC_SITE_URL=${{ vars.NEXT_PUBLIC_SITE_URL }}
             NEXT_PUBLIC_APP_NAME=${{ vars.NEXT_PUBLIC_APP_NAME }}
             NEXT_PUBLIC_APP_DESCRIPTION=${{ vars.NEXT_PUBLIC_APP_DESCRIPTION }}
             NEXT_PUBLIC_PAYLOAD_ADMIN_URL=${{ vars.NEXT_PUBLIC_PAYLOAD_ADMIN_URL }}
@@ -105,17 +103,33 @@ jobs:
           cache-from: type=gha,scope=api
           cache-to: type=gha,scope=migrator,mode=max
 
+      # Debian-based and installs WITHOUT --ignore-scripts, because canvas is a
+      # real runtime dependency here. Its own cache scope: it shares no layers
+      # with the Alpine images.
+      - name: Build and push font-source
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./apps/font-source/Dockerfile
+          target: runner
+          push: true
+          tags: |
+            ${{ steps.tags.outputs.prefix }}-font-source:${{ steps.tags.outputs.version }}
+            ${{ steps.tags.outputs.prefix }}-font-source:${{ steps.tags.outputs.sha }}
+          cache-from: type=gha,scope=font-source
+          cache-to: type=gha,scope=font-source,mode=max
+
       - name: Summary
         run: |
           {
             echo "### Images pushed"
             echo
-            for image in web api migrator; do
+            for image in web api migrator font-source; do
               echo "- \`${{ steps.tags.outputs.prefix }}-${image}:${{ steps.tags.outputs.version }}\`"
             done
             echo
             echo "Deploy with:"
             echo '```bash'
-            echo "IMAGE_TAG=${{ steps.tags.outputs.version }} ./ops/deploy.sh"
+            echo "DEPLOY_IMAGE_TAG=${{ steps.tags.outputs.version }} ./ops/deploy.sh"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"

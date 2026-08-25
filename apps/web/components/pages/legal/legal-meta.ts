@@ -42,6 +42,19 @@ export const HOSTING_REGION = "Singapore (ap-southeast)";
  */
 export const LEGAL_EFFECTIVE_DATE = "8 August 2026";
 
-/** Canonical public origin, used for canonical URLs and the sitemap. */
-export const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL || "https://undangon.com";
+/**
+ * Canonical public origin, used for canonical URLs and the sitemap.
+ *
+ * A **runtime** variable, not `NEXT_PUBLIC_*`: nothing in the browser bundle
+ * reads it. Every consumer is server-side — `sitemap.ts`, `robots.ts`,
+ * `metadataBase`, and the `canonical`/`openGraph.url` of the public pages — so
+ * the `NEXT_PUBLIC_` prefix only bought the ability to bake a wrong value into
+ * the image. `sitemap.ts` and `robots.ts` are `force-dynamic` so that this is
+ * read per request rather than frozen at build.
+ *
+ * Deliberately configured rather than derived from the request Host header: this
+ * is the *canonical* origin, and it appears on the legal pages. Deriving it
+ * would make any host that reaches the app its own canonical origin. For the
+ * per-request case see `components/pages/public/request-origin.ts`.
+ */
+export const SITE_URL = process.env.SITE_URL || "https://undangon.com";

@@ -53,20 +53,32 @@ const indent = (text, spaces = 12) =>
 /**
  * Renders one problem as a labelled block:
  *
- *   MISSING   NEXT_PUBLIC_SERVER_URL
- *             API base URL the browser calls...
- *             Set in: CI build-arg (...)
- *             Example: https://undangon.com/api
+ *   MISSING   WEB_SITE_URL
+ *             Canonical public origin...
+ *             Set in: .env
+ *             Reaches the web service as: SITE_URL
+ *             Example: https://undangon.com
  */
 const renderProblem = (problem, c) => {
   const { kind, variable, value, detail } = problem
+  const key = problem.key ?? variable.name
   const tag = { MISSING: 'MISSING ', REJECTED: 'REJECTED', INVALID: 'INVALID ' }[kind] ?? kind
-  const lines = [`  ${c(ANSI.red, c(ANSI.bold, tag))}  ${c(ANSI.bold, variable.name)}`]
+  const lines = [`  ${c(ANSI.red, c(ANSI.bold, tag))}  ${c(ANSI.bold, key)}`]
 
   if (kind !== 'MISSING') lines.push(`            ${showValue(variable, value)}`)
   if (detail) lines.push(`            ${indent(detail)}`)
   if (variable.description) lines.push(`            ${c(ANSI.dim, indent(variable.description))}`)
   if (variable.setIn) lines.push(`            Set in: ${c(ANSI.cyan, variable.setIn)}`)
+  // Only worth saying when the two names differ — otherwise it is noise. This is
+  // the line that explains why .env says WEB_SERVER_URL but a container log says
+  // SERVER_URL.
+  if (key !== variable.name) {
+    const as =
+      variable.service === 'deploy'
+        ? `Read by ops/deploy.sh as: ${variable.name}`
+        : `Reaches the ${variable.service ?? 'service'} container as: ${variable.name}`
+    lines.push(`            ${c(ANSI.dim, as)}`)
+  }
   if (variable.example) lines.push(`            ${c(ANSI.dim, `Example: ${variable.example}`)}`)
 
   return lines.join('\n')
@@ -79,9 +91,10 @@ const renderProblem = (problem, c) => {
  */
 const renderWarning = (warning, c) => {
   const { variable } = warning
+  const key = warning.key ?? variable.name
   const consequence =
     variable.whenUnset ?? `no value set${variable.default ? `; defaults to ${variable.default}` : ''}`
-  return `  ${c(ANSI.yellow, '! OPTIONAL')}  ${c(ANSI.bold, variable.name)} unset — ${indent(consequence, 14)}`
+  return `  ${c(ANSI.yellow, '! OPTIONAL')}  ${c(ANSI.bold, key)} unset — ${indent(consequence, 14)}`
 }
 
 /**
@@ -99,8 +112,23 @@ const renderWarning = (warning, c) => {
  */
 export const formatReport = ({ stage, problems = [], warnings = [], color = false }) => {
   const c = paint(color === true)
-  const label = STAGE_LABELS[stage] ?? stage
+  const label = STAGE_LABELS[stage] ?? stage ?? 'all services'
   const out = []
+
+  /**
+   * Grouped by service, because that is the question being answered: not "which
+   * of forty variables is missing" but "what does `db` still need". Entries with
+   * no `service` fall under `other` rather than being dropped.
+   */
+  const byService = (entries) => {
+    const groups = new Map()
+    for (const entry of entries) {
+      const service = entry.variable.service ?? 'other'
+      if (!groups.has(service)) groups.set(service, [])
+      groups.get(service).push(entry)
+    }
+    return groups
+  }
 
   if (problems.length > 0) {
     const count = `${problems.length} problem${problems.length === 1 ? '' : 's'}`
@@ -108,10 +136,14 @@ export const formatReport = ({ stage, problems = [], warnings = [], color = fals
     out.push(
       `${c(ANSI.red, 'x')} ${c(ANSI.bold, 'Environment validation failed')} — ${count}   ${c(ANSI.dim, `[stage: ${label}]`)}`,
     )
-    out.push('')
-    for (const problem of problems) {
-      out.push(renderProblem(problem, c))
+    for (const [service, entries] of byService(problems)) {
       out.push('')
+      out.push(`  ${c(ANSI.bold, `[${service}]`)}`)
+      out.push('')
+      for (const problem of entries) {
+        out.push(renderProblem(problem, c))
+        out.push('')
+      }
     }
   }
 
@@ -121,9 +153,12 @@ export const formatReport = ({ stage, problems = [], warnings = [], color = fals
       out.push(
         `${c(ANSI.yellow, '!')} ${c(ANSI.bold, 'Environment warnings')}   ${c(ANSI.dim, `[stage: ${label}]`)}`,
       )
-      out.push('')
     }
-    for (const warning of warnings) out.push(renderWarning(warning, c))
+    for (const [service, entries] of byService(warnings)) {
+      out.push('')
+      out.push(`  ${c(ANSI.bold, `[${service}]`)}`)
+      for (const warning of entries) out.push(renderWarning(warning, c))
+    }
     out.push('')
   }
 

@@ -6,13 +6,20 @@
 #
 # What this overlay changes, and why:
 #
-#   - **No published ports.** Cloudflare Tunnel dials *out* from `cloudflared`
-#     and reaches the other services over this network, so the VPS needs no
-#     inbound port open at all. `ports:` entries in the base file are for local
-#     development only; `!reset []` removes them rather than merging.
+#   - **Only `web` is published, and only on 127.0.0.1.** Cloudflare runs on the
+#     host, not in this stack, and dials the loopback address. So the VPS still
+#     needs no inbound port open — the firewall stays deny-all-except-SSH — while
+#     `api`, `db` and `font-source` remain unreachable from outside the compose
+#     network. Loopback binding is the real control here, not ufw: Docker writes
+#     its own iptables rules and bypasses ufw entirely, so `0.0.0.0` would be
+#     internet-reachable no matter what ufw says.
 #   - **Images, not builds.** Pulled from a registry by immutable tag so a
 #     rollback is a tag change, not a rebuild.
-#   - **Secrets from files**, never from this file — see /etc/undangon/.
+#   - **Every value comes from `.env` beside these files**, mapped per service.
+#     Keys there are prefixed (WEB_ / API_ / DB_ / BACKUP_ / DEPLOY_) and
+#     translated below onto the name each service actually requires. There is no
+#     `env_file:` any more: wholesale injection was how the two same-named
+#     SERVER_URL values could shadow each other.
 #   - **Health-gated startup**, because the API runs its whole seed in `onInit`
 #     and is not ready when its port opens.
 #   - **No `user: ${UID}:${GID}`** on `api`. The base file's value breaks any
@@ -21,27 +28,31 @@
 
 services:
   web:
-    image: ${REGISTRY:-ghcr.io/ilomon10}/undangon-web:${IMAGE_TAG}
+    image: ${DEPLOY_REGISTRY:-ghcr.io/ilomon10}/undangon-web:${DEPLOY_IMAGE_TAG:?set DEPLOY_IMAGE_TAG in .env}
     build: !reset null
     restart: unless-stopped
-    ports: !reset []
-    env_file:
-      # `required: false` so `docker compose config` works on a machine without
-      # the secrets file. Absence is not silently tolerated: deploy.sh's
-      # preflight names every missing variable, and the `:?` guards below stop
-      # the stack outright.
-      - path: /etc/undangon/app.env
-        required: false
-    # `!override` replaces the base list instead of merging into it. Compose
-    # gives `environment:` HIGHER precedence than `env_file:`, so any base entry
-    # left standing here — SERVER_API_KEY, and on `api` also PAYLOAD_SECRET,
-    # SERVER_URL and ALLOWED_ORIGINS — would silently shadow the value in
-    # /etc/undangon/app.env with a development default. Everything not listed
-    # below therefore comes from the secrets file.
+    # The single ingress. Loopback only — the host's Cloudflare tunnel or reverse
+    # proxy connects here. `!override` replaces the base list rather than merging,
+    # so the base file's all-interfaces mapping cannot survive.
+    ports: !override
+      - 127.0.0.1:${WEB_PORT:-3000}:3000
+    # `!override` replaces the base list instead of merging into it. Each entry
+    # maps a prefixed key from .env onto the name the service reads. `:?` on the
+    # values that must not fall back to a development default.
     environment: !override
       # Internal address of the API on this network. Read at request time by
-      # proxy.ts, so unlike NEXT_PUBLIC_* this genuinely is runtime config.
-      - SERVER_URL=http://api:3001/api
+      # proxy.ts, so unlike NEXT_PUBLIC_* this genuinely is runtime config. Note
+      # `api` below sets a variable of the SAME name to its own public origin —
+      # a different value in the opposite direction.
+      - SERVER_URL=${WEB_SERVER_URL:-http://api:3001/api}
+      # Canonical public origin — canonical URLs, robots.txt, sitemap. Publicly
+      # visible if wrong, hence no silent default.
+      - SITE_URL=${WEB_SITE_URL:?set WEB_SITE_URL in .env}
+      - SERVER_API_KEY=${WEB_SERVER_API_KEY:-}
+      - PAYLOAD_TOKEN_KEY=${WEB_PAYLOAD_TOKEN_KEY:-payload-token}
+      # Where proxy.ts sends /fonts/*. The browser only ever requests the
+      # relative /fonts path, which is why font-source needs no public hostname.
+      - FONT_SOURCE_INTERNAL_URL=${WEB_FONT_SOURCE_INTERNAL_URL:-http://font-source:3003/api}
       - NODE_ENV=production
     depends_on:
       api:
@@ -59,30 +70,36 @@ services:
         max-file: '3'
 
   api:
-    image: ${REGISTRY:-ghcr.io/ilomon10}/undangon-api:${IMAGE_TAG}
+    image: ${DEPLOY_REGISTRY:-ghcr.io/ilomon10}/undangon-api:${DEPLOY_IMAGE_TAG:?set DEPLOY_IMAGE_TAG in .env}
     build: !reset null
     user: !reset null
     restart: unless-stopped
     ports: !reset []
-    env_file:
-      # `required: false` so `docker compose config` works on a machine without
-      # the secrets file. Absence is not silently tolerated: deploy.sh's
-      # preflight names every missing variable, and the `:?` guards below stop
-      # the stack outright.
-      - path: /etc/undangon/app.env
-        required: false
-    # See the note on `web` above — this is the service where it matters most:
-    # the base file defaults PAYLOAD_SECRET, SERVER_URL and ALLOWED_ORIGINS.
     environment: !override
       - NODE_ENV=production
-      - DATABASE_TYPE=postgres
-      # deploy.sh sources /etc/undangon/app.env before invoking compose, so the
-      # same file supplies both `env_file` values and `${...}` interpolation.
-      - POSTGRES_URI=postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@db/${POSTGRES_DB:-undangon-db}
+      - DATABASE_TYPE=${API_DATABASE_TYPE:-postgres}
+      # Built from the DB_* keys, so the credentials are stated once in .env.
+      - POSTGRES_URI=postgres://${DB_USER:-postgres}:${DB_PASSWORD:?set DB_PASSWORD in .env}@db/${DB_NAME:-undangon-db}
       # Inert in production regardless — payload.config.ts gates push on
       # NODE_ENV === 'development' — but stated explicitly so nobody has to
       # go and check that before a deploy.
       - POSTGRES_PUSH=false
+      # A wrong-but-plausible value here is silent auth compromise, not an
+      # outage, which is why there is no default.
+      - PAYLOAD_SECRET=${API_PAYLOAD_SECRET:?set API_PAYLOAD_SECRET in .env}
+      # The API's own public origin — see the note on `web`'s SERVER_URL above.
+      - SERVER_URL=${API_SERVER_URL:?set API_SERVER_URL in .env}
+      - ALLOWED_ORIGINS=${API_ALLOWED_ORIGINS:?set API_ALLOWED_ORIGINS in .env}
+      - MARKETPLACE_PAID_ITEMS=${API_MARKETPLACE_PAID_ITEMS:-off}
+      # Without these the seed refuses to create a known-password superuser in
+      # production, which on a fresh database means no admin login exists at all.
+      - SEED_ADMIN_PASSWORD=${API_SEED_ADMIN_PASSWORD:-}
+      - SEED_SYSADMIN_PASSWORD=${API_SEED_SYSADMIN_PASSWORD:-}
+      - SEED_ADMIN_USERNAME=${API_SEED_ADMIN_USERNAME:-admin}
+      - SEED_ADMIN_EMAIL=${API_SEED_ADMIN_EMAIL:-admin@undangon.com}
+      - SEED_SYSADMIN_USERNAME=${API_SEED_SYSADMIN_USERNAME:-sys-admin}
+      - SEED_SYSADMIN_EMAIL=${API_SEED_SYSADMIN_EMAIL:-sys-admin@undangon.com}
+      - SEED_GENERATOR_API_KEY=${API_SEED_GENERATOR_API_KEY:-}
     volumes:
       # Moved out of the git checkout: these used to live at ./apps/api/media
       # and ./postgres, where `git clean -xdf` or a fresh clone would delete
@@ -102,21 +119,46 @@ services:
       start_period: 90s
     logging: *logging
 
+  font-source:
+    image: ${DEPLOY_REGISTRY:-ghcr.io/ilomon10}/undangon-font-source:${DEPLOY_IMAGE_TAG:?set DEPLOY_IMAGE_TAG in .env}
+    build: !reset null
+    restart: unless-stopped
+    # Never published. The browser requests /fonts/* from `web`, which rewrites
+    # here over this network — that is also what keeps the unauthenticated,
+    # minutes-long /api/font/sync-fontsources route off the public internet.
+    ports: !reset []
+    environment: !override
+      - NODE_ENV=production
+      - PORT=3003
+      - FONT_CACHE_DIR=/var/cache/font-source
+    volumes:
+      - font-cache:/var/cache/font-source
+    healthcheck:
+      # `GET /` returns the version JSON. Deliberately not an unknown path: the
+      # Express error handler is registered with the wrong arity, so a request
+      # that matches no route never gets a response.
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3003/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    logging: *logging
+
   db:
     image: postgres:17
     restart: unless-stopped
     ports: !reset []
     environment:
-      - POSTGRES_DB=${POSTGRES_DB:-undangon-db}
-      - POSTGRES_USER=${POSTGRES_USER:-postgres}
+      - POSTGRES_DB=${DB_NAME:-undangon-db}
+      - POSTGRES_USER=${DB_USER:-postgres}
       # No default. An unset password here must fail the deploy, not silently
       # stand up a database with a known one — deploy.sh checks this first.
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required; see /etc/undangon/app.env}
+      - POSTGRES_PASSWORD=${DB_PASSWORD:?set DB_PASSWORD in .env}
       - PGDATA=/data/postgres
     volumes:
       - /srv/undangon/postgres:/data/postgres
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-undangon-db}']
+      test: ['CMD-SHELL', 'pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-undangon-db}']
       interval: 10s
       timeout: 5s
       retries: 5
@@ -127,34 +169,17 @@ services:
   # with `run --rm migrator` between the database becoming healthy and the app
   # being released.
   migrator:
-    image: ${REGISTRY:-ghcr.io/ilomon10}/undangon-migrator:${IMAGE_TAG}
+    image: ${DEPLOY_REGISTRY:-ghcr.io/ilomon10}/undangon-migrator:${DEPLOY_IMAGE_TAG:?set DEPLOY_IMAGE_TAG in .env}
     profiles: ['tools']
-    env_file:
-      # `required: false` so `docker compose config` works on a machine without
-      # the secrets file. Absence is not silently tolerated: deploy.sh's
-      # preflight names every missing variable, and the `:?` guards below stop
-      # the stack outright.
-      - path: /etc/undangon/app.env
-        required: false
     environment:
       - NODE_ENV=production
-      - DATABASE_TYPE=postgres
-      - POSTGRES_URI=postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@db/${POSTGRES_DB:-undangon-db}
+      - DATABASE_TYPE=${API_DATABASE_TYPE:-postgres}
+      - POSTGRES_URI=postgres://${DB_USER:-postgres}:${DB_PASSWORD:?set DB_PASSWORD in .env}@db/${DB_NAME:-undangon-db}
+      - PAYLOAD_SECRET=${API_PAYLOAD_SECRET:?set API_PAYLOAD_SECRET in .env}
     depends_on:
       db:
         condition: service_healthy
     restart: 'no'
-    logging: *logging
-
-  cloudflared:
-    image: cloudflare/cloudflared:latest
-    restart: unless-stopped
-    command: tunnel --no-autoupdate run
-    environment:
-      - TUNNEL_TOKEN=${TUNNEL_TOKEN:?TUNNEL_TOKEN is required; see /etc/undangon/app.env}
-    depends_on:
-      web:
-        condition: service_healthy
     logging: *logging
 
   backup:
@@ -162,14 +187,22 @@ services:
       context: ./ops/backup
     image: undangon-backup:local
     restart: unless-stopped
-    env_file:
-      - path: /etc/undangon/backup.env
-        required: false
     environment:
       - POSTGRES_HOST=db
-      - POSTGRES_USER=${POSTGRES_USER:-postgres}
-      - POSTGRES_DB=${POSTGRES_DB:-undangon-db}
-      - PGPASSWORD=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      - POSTGRES_USER=${DB_USER:-postgres}
+      - POSTGRES_DB=${DB_NAME:-undangon-db}
+      - PGPASSWORD=${DB_PASSWORD:?set DB_PASSWORD in .env}
+      # Read by the restic binary itself, so these names are not ours to change.
+      - RESTIC_REPOSITORY=${BACKUP_RESTIC_REPOSITORY:?set BACKUP_RESTIC_REPOSITORY in .env}
+      - RESTIC_PASSWORD=${BACKUP_RESTIC_PASSWORD:?set BACKUP_RESTIC_PASSWORD in .env}
+      - AWS_ACCESS_KEY_ID=${BACKUP_AWS_ACCESS_KEY_ID:?set BACKUP_AWS_ACCESS_KEY_ID in .env}
+      - AWS_SECRET_ACCESS_KEY=${BACKUP_AWS_SECRET_ACCESS_KEY:?set BACKUP_AWS_SECRET_ACCESS_KEY in .env}
+      - HEALTHCHECK_URL=${BACKUP_HEALTHCHECK_URL:-}
+      # Retention is tied to the 35-day window the privacy policy and security
+      # page both state. Change these and those pages together.
+      - KEEP_DAILY=${BACKUP_KEEP_DAILY:-7}
+      - KEEP_WEEKLY=${BACKUP_KEEP_WEEKLY:-5}
+      - KEEP_MONTHLY=${BACKUP_KEEP_MONTHLY:-0}
     volumes:
       # Read-only on purpose: the backup job must never be able to mutate the
       # thing it is backing up.
@@ -184,3 +217,4 @@ services:
 
 volumes:
   restic-cache:
+  font-cache:

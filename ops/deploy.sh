@@ -24,7 +24,7 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${REPO_ROOT}"
 
 COMPOSE_FILES=(-f docker-compose.yml -f docker-compose.prod.yml)
-SECRETS_FILE=${SECRETS_FILE:-/etc/undangon/app.env}
+ENV_FILE=${ENV_FILE:-.env}
 DRY_RUN=false
 RUN_BACKUP=true
 
@@ -76,39 +76,49 @@ docker compose version >/dev/null 2>&1 || die "the docker compose plugin is not 
 docker info >/dev/null 2>&1 || die "cannot talk to the docker daemon (is it running? are you in the docker group?)"
 command -v node >/dev/null || die "node is required to run the environment preflight."
 
-# The secrets file feeds BOTH `env_file:` (for the containers) and `${...}`
-# interpolation in the compose files. Sourcing it here is what keeps those two
-# mechanisms reading the same values.
-if [ -f "${SECRETS_FILE}" ]; then
-  info "sourcing ${SECRETS_FILE}"
-  set -a
-  # shellcheck disable=SC1090
-  . "${SECRETS_FILE}"
-  set +a
-
-  perms=$(stat -c '%a' "${SECRETS_FILE}")
-  case "${perms}" in
-    600 | 400) ;;
-    *) warn "${SECRETS_FILE} is mode ${perms}; it holds secrets and should be 600." ;;
-  esac
-else
-  warn "${SECRETS_FILE} not found — relying on the current environment."
+# One env file, beside the compose files. Compose reads it on its own for
+# `${...}` interpolation; sourcing it here as well is what lets this script make
+# decisions from the same values (which images to pull, whether to build).
+#
+# Missing is fatal rather than a warning: every service now takes its
+# configuration from here, so continuing would either fail on a `:?` guard
+# halfway through or — worse — stand something up on a development default.
+if [ ! -f "${ENV_FILE}" ]; then
+  die "${ENV_FILE} not found. Copy the template and fill it in:
+       cp .env.example ${ENV_FILE} && chmod 600 ${ENV_FILE}"
 fi
 
-# .env alongside the compose files carries non-secret deploy knobs (IMAGE_TAG,
-# IMAGE_SOURCE, REGISTRY).
-if [ -f .env ]; then
-  set -a
-  # shellcheck disable=SC1091
-  . ./.env
-  set +a
-fi
+info "sourcing ${ENV_FILE}"
+set -a
+# The `./` is required for a bare filename: POSIX `.` searches PATH when the
+# operand contains no slash, so `. .env` would look in /usr/bin and elsewhere
+# before the working directory. An operand that already has a slash — an
+# absolute ENV_FILE override — must be left alone.
+case "${ENV_FILE}" in
+  */*) # shellcheck disable=SC1090
+       . "${ENV_FILE}" ;;
+  *)   # shellcheck disable=SC1090
+       . "./${ENV_FILE}" ;;
+esac
+set +a
+
+perms=$(stat -c '%a' "${ENV_FILE}")
+case "${perms}" in
+  600 | 400) ;;
+  *) warn "${ENV_FILE} is mode ${perms}; it holds secrets and should be 600." ;;
+esac
 
 export NODE_ENV=${NODE_ENV:-production}
-IMAGE_SOURCE=${IMAGE_SOURCE:-registry}
-export IMAGE_SOURCE
+# The .env keys carry service prefixes so it is obvious who consumes what; this
+# script's own knobs are the DEPLOY_* set.
+IMAGE_SOURCE=${DEPLOY_IMAGE_SOURCE:-registry}
+IMAGE_TAG=${DEPLOY_IMAGE_TAG:-}
+REGISTRY=${DEPLOY_REGISTRY:-ghcr.io/ilomon10}
+GHCR_USER=${DEPLOY_GHCR_USER:-}
+GHCR_TOKEN=${DEPLOY_GHCR_TOKEN:-}
+export IMAGE_SOURCE IMAGE_TAG REGISTRY
 
-node ops/preflight.mjs --stage infra --node-env "${NODE_ENV}" \
+node ops/preflight.mjs --node-env "${NODE_ENV}" \
   || die "environment preflight failed. Nothing was started; fix the variables above and re-run."
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -129,7 +139,7 @@ if [ "${IMAGE_SOURCE}" = "registry" ]; then
       || die "docker login failed. Check GHCR_USER / GHCR_TOKEN (the PAT needs read:packages)."
   fi
   info "pulling tag ${IMAGE_TAG}"
-  run compose pull --quiet web api || die "could not pull images for tag ${IMAGE_TAG}."
+  run compose pull --quiet web api font-source || die "could not pull images for tag ${IMAGE_TAG}."
   run docker pull "${REGISTRY:-ghcr.io/ilomon10}/undangon-migrator:${IMAGE_TAG}" \
     || die "could not pull the migrator image for tag ${IMAGE_TAG}."
 
@@ -175,7 +185,7 @@ elif [ "${IMAGE_SOURCE}" = "build" ]; then
   info "stopping the stack for the build"
   run compose down
   info "building (this takes a while)"
-  run compose build web api
+  run compose build web api font-source
   run docker build -f apps/api/Dockerfile --target migrator \
     -t "${REGISTRY:-ghcr.io/ilomon10}/undangon-migrator:${IMAGE_TAG}" . \
     || die "migrator image build failed."
@@ -242,7 +252,7 @@ run compose up -d --remove-orphans
 step "7/8  Verify"
 
 if [ "${DRY_RUN}" = false ]; then
-  for service in api web; do
+  for service in api font-source web; do
     info "waiting for ${service}"
     healthy=false
     for _ in $(seq 1 60); do
@@ -255,7 +265,7 @@ if [ "${DRY_RUN}" = false ]; then
       echo
       compose logs --tail 40 "${service}" || true
       die "${service} did not become healthy. Logs above.
-       Roll back with: IMAGE_TAG=<previous> ./ops/deploy.sh"
+       Roll back with: DEPLOY_IMAGE_TAG=<previous> ./ops/deploy.sh"
     fi
     info "${service} healthy"
   done
@@ -271,5 +281,5 @@ info "dangling images pruned"
 echo
 echo "${GREEN}${BOLD}Deployed ${IMAGE_TAG:-<built locally>}.${RESET}"
 echo "  Logs:     docker compose -f docker-compose.yml -f docker-compose.prod.yml logs -f"
-echo "  Rollback: IMAGE_TAG=<previous-tag> ./ops/deploy.sh"
+echo "  Rollback: DEPLOY_IMAGE_TAG=<previous-tag> ./ops/deploy.sh"
 echo "            (code only — a schema change needs a restore; see docs/ops/backups.md)"

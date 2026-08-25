@@ -20,6 +20,19 @@ import { listingHref } from "@/components/pages/marketplace/listing-card";
  * it is the raw render of the same template, so indexing it would compete with the
  * listing page for the same content. Blocks have no equivalent raw route at all.
  */
+/**
+ * Rendered per request, not at build time.
+ *
+ * `SITE_URL` is a runtime variable now. Without this export App Router
+ * prerenders this route during `next build`, which would freeze whatever value
+ * the build environment happened to have into a static file — the exact failure
+ * that moving it out of `NEXT_PUBLIC_*` was meant to end.
+ *
+ * It also removes a build-time dependency on the API: the marketplace
+ * fetches below used to have to succeed during `next build`.
+ */
+export const dynamic = "force-dynamic";
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const marketing = [
     { path: "/welcome", priority: 1, changeFrequency: "weekly" as const },

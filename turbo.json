@@ -12,6 +12,11 @@
     "GEN_API_URL",
     "GEN_API_KEY",
     "SERVER_URL",
+    // Runtime, like SERVER_URL. It was NEXT_PUBLIC_SITE_URL and therefore a
+    // cache key; nothing in the browser bundle ever read it, and every consumer
+    // (sitemap, robots, metadataBase, canonical URLs) is server-side.
+    "SITE_URL",
+    "FONT_SOURCE_INTERNAL_URL",
     "SEED_GENERATOR_API_KEY",
     "SEED_SYSADMIN_USERNAME",
     // Runtime-only, like SERVER_URL above: the web server reads it per request
@@ -31,15 +36,17 @@
       // value: the env check passes, and the artifact is still wrong. That is the
       // one failure this whole validation layer cannot otherwise see.
       "env": [
-        "NEXT_PUBLIC_SERVER_URL",
-        "NEXT_PUBLIC_SITE_URL",
         "NEXT_PUBLIC_APP_NAME",
         "NEXT_PUBLIC_APP_DESCRIPTION",
         "NEXT_PUBLIC_PAYLOAD_ADMIN_URL",
         "NEXT_PUBLIC_FONT_SOURCE_URL",
         "NEXT_PUBLIC_MARKETPLACE_PAID_ITEMS"
       ],
-      "outputs": [".next/**", "!.next/cache/**"]
+      // `dist/**` matters as much as `.next/**`: font-source builds with rollup and
+      // @repo/font-preview-gen with tsc, and an undeclared output is not restored
+      // on a cache hit. That looks like a successful build with an empty `dist`,
+      // and the Docker runner stage then has nothing to copy.
+      "outputs": [".next/**", "!.next/cache/**", "dist/**"]
     },
     "lint": {
       "dependsOn": ["^lint"]

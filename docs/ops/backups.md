@@ -9,11 +9,11 @@ Nightly encrypted backups of the database and uploaded media to S3-compatible ob
 | **RTO** (measured) | _to be filled in from the first production restore drill — see [Restore drill](#restore-drill)_ |
 | **Retention** | 7 daily · 5 weekly · **no monthly** — max age ~35 days, matching the public promise |
 | **Scope** | Postgres (logical dump) + `/srv/undangon/media` |
-| **Not covered** | Container images (rebuildable from a git tag), secrets in `/etc/undangon` (**back these up yourself**) |
+| **Not covered** | Container images (rebuildable from a git tag), the `.env` file (**back this up yourself**) |
 
 > **`RESTIC_PASSWORD` is a single point of total loss.** The repository is encrypted with it; lose
 > it and every backup is permanently unreadable ciphertext. No support path, no recovery. Store it
-> in a password manager *and* offline, and note that a backup of `/etc/undangon/backup.env` on the
+> in a password manager *and* offline, and note that a backup of `.env` on the
 > same VPS does not count.
 
 ## Design
@@ -142,16 +142,16 @@ harmless, a missing one is a broken page.
 ### Whole-host loss
 
 1. Provision a new VPS, clone the repo, run `ops/vps-bootstrap.sh`.
-2. Recreate `/etc/undangon/app.env` and `backup.env` — **including `RESTIC_PASSWORD`**, which is
+2. Recreate `.env` — **including `BACKUP_RESTIC_PASSWORD`**, which is
    why it must exist somewhere other than the box that just died.
 3. `IMAGE_TAG=<last good> ./ops/deploy.sh --no-backup` (nothing to back up yet).
 4. Restore the database and media as above.
-5. Repoint the Cloudflare tunnel, or reuse the same `TUNNEL_TOKEN`.
+5. Reinstall and repoint the host Cloudflare connector at `http://127.0.0.1:3000`.
 
 ## Retention and public promises
 
 Retention is `KEEP_DAILY=7`, `KEEP_WEEKLY=5`, `KEEP_MONTHLY=0` — a maximum snapshot age of about
-**35 days**. Set in `/etc/undangon/backup.env`, defaulted in `ops/backup/backup.sh`.
+**35 days**. Set as `BACKUP_KEEP_*` in `.env`, defaulted in `ops/backup/backup.sh`.
 
 That number is fixed by two public pages, not by taste:
 
@@ -177,5 +177,7 @@ page admits — is the same failure pointed the other way.
   when losing a day of invitations stops being merely annoying.
 - **No second destination.** One off-box S3 repository. A second provider would protect against
   that provider failing; bucket versioning plus object lock is the cheaper first step.
-- **Secrets are not backed up.** `/etc/undangon/*.env` is deliberately outside this job's reach.
+- **Secrets are not backed up.** `.env` is deliberately outside this job's reach — and since it now
+  lives in the checkout, where `git clean -xdf` would delete it, keeping a copy off the box matters
+  more than it did.
   Copy it somewhere safe by hand.
