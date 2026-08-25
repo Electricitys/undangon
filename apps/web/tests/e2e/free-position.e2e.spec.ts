@@ -284,6 +284,37 @@ test.describe("Designer mode", () => {
     });
 
     /**
+     * ⚠️ The conversion-fidelity claim ([ADR 0047]): freeing an element must not
+     * move it or resize it — position AND size, margins included. `#e2e-flow-b`
+     * carries `mt-8` precisely because CSS `left`/`top` offset the *margin* edge:
+     * before the fix, converting it dropped the box 32px on the spot. And it is a
+     * plain div, so the height snapshot is exercised too — a text element would
+     * skip it by design.
+     */
+    test("frees a margined element without moving or resizing it", async ({
+      page,
+    }) => {
+      await openTemplate(page);
+      const before = await boxOf(page, "#e2e-flow-b");
+      expect(before.position).toBe("static");
+
+      await canvas(page).locator("#e2e-flow-b").click();
+      await toggle(page).click();
+
+      const after = await boxOf(page, "#e2e-flow-b");
+      expect(after.position).toBe("absolute");
+      expect(Math.abs(after.left - before.left)).toBeLessThan(2);
+      expect(Math.abs(after.top - before.top)).toBeLessThan(2);
+      expect(Math.abs(parseFloat(after.width) - parseFloat(before.width))).toBeLessThan(2);
+      expect(Math.abs(parseFloat(after.height) - parseFloat(before.height))).toBeLessThan(2);
+
+      const rules = await rulesFor(page, "e2e-flow-b");
+      // A non-text element snapshots its height; margins are explicit zeros.
+      expect(rules).toMatch(/height:\s*[\d.]+%/);
+      expect(rules).toMatch(/margin-block:\s*0/);
+    });
+
+    /**
      * ⚠️ The OFF write is an explicit `static`, not a deletion — asserted through
      * `rulesFor` because a deletion and an override *compute* the same here, and
      * only the authored rule can tell them apart.

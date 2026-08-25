@@ -344,23 +344,42 @@ export const frameStyleFor = (args: {
 /**
  * What to write on the element being freed, given its measured box in the frame.
  *
- * Percentages on all three, so the element scales with the frame rather than
+ * Percentages on every length, so the element scales with the frame rather than
  * drifting out of it.
  *
  * `width` is included because an absolutely positioned box is shrink-to-fit: in
  * flow it filled its parent, and out of flow it would collapse to its text the
- * instant `position` changed. **Height is deliberately left alone** — keeping it
- * content-driven is what stops a longer name, or an Indonesian translation of a
- * short English label, from being clipped.
+ * instant `position` changed. **`height` is written only when the caller passes
+ * one** — `snapshotsHeight` in `freeform.ts` says which types that is. Text stays
+ * content-driven so a longer name or a translated label is never clipped;
+ * everything else keeps its exact rendered height, because a flex-stretched box
+ * collapsing at the moment of conversion was the reported bug.
+ *
+ * ## ⚠️ Margins are zeroed, explicitly — the fix for the conversion jump
+ *
+ * CSS `left`/`top` on an absolute box offset the **margin** edge, so an element
+ * carrying `mt-8` used to land 32px below where it was measured, at the instant
+ * of conversion. Explicit zeros rather than deletions, for the same reason the
+ * OFF path writes an explicit `static`: a deleted declaration cannot beat a
+ * Tailwind margin class, and the jump would quietly return. With margins zero,
+ * the margin edge *is* the border edge, and `left`/`top` place the box exactly
+ * where `getBoundingClientRect` saw it. (A border on the frame still shifts the
+ * containing-block origin by its width — pre-existing, `{#percentage-basis-mismatch}`.)
  */
 export const elementStyleFor = (args: {
   left: number;
   top: number;
   width: number;
+  /** The rendered height, passed only for types that snapshot it. */
+  height?: number;
   frameWidth: number;
   frameHeight: number;
 }): Record<string, string> => {
-  const style: Record<string, string> = { position: "absolute" };
+  const style: Record<string, string> = {
+    position: "absolute",
+    "margin-inline": "0",
+    "margin-block": "0",
+  };
 
   const left = pxToPercent(args.left, args.frameWidth);
   const top = pxToPercent(args.top, args.frameHeight);
@@ -369,6 +388,11 @@ export const elementStyleFor = (args: {
   if (left) style.left = left;
   if (top) style.top = top;
   if (width) style.width = width;
+
+  if (typeof args.height === "number") {
+    const height = pxToPercent(args.height, args.frameHeight);
+    if (height) style.height = height;
+  }
 
   return style;
 };

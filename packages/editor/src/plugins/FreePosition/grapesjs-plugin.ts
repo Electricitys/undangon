@@ -2,6 +2,7 @@ import type { Component, Editor, Plugin } from "grapesjs";
 import { isCollection, isCollectionItem } from "../../blocks/collection-item";
 import { RESPONSIVE_DEVICE_ID } from "../../components/Editor/constants/devices";
 import { getDeviceMedias } from "../../helper/device-medias";
+import { snapshotsHeight } from "./freeform";
 import {
   constraintUnitFor,
   dragConstraintStyleFor,
@@ -813,26 +814,25 @@ export const GjsPluginFreePosition: Plugin = (editor: Editor) => {
       const needsPosition =
         parentPosition === "static" || parentPosition === "";
 
-      // Every sibling still in flow once this one leaves. If there are none, the
-      // frame has no height of its own left.
-      const inFlowSiblings = parent
-        .components()
-        .filter((sibling: Component) => {
-          if (sibling === target) return false;
-          const siblingEl = elementOf(sibling);
-          if (!siblingEl) return false;
-          const position = win.getComputedStyle(siblingEl).position;
-          return position !== "absolute" && position !== "fixed";
-        }).length;
 
       // One rect pair, read before anything is written — measuring after the parent
       // gains `position: relative` would measure the new layout, not the old one.
       const rect = el.getBoundingClientRect();
       const parentRect = parentEl.getBoundingClientRect();
 
+      /*
+       * ⚠️ `needsHeight` is unconditional, and a measured bug is why. It used to be
+       * `inFlowSiblings === 0` — "only when the frame would collapse to zero". But
+       * a partial collapse is just as fatal: freeing one of three children shrinks
+       * the parent by that child's extent, and the `%` top/height *just written*
+       * resolve against the shrunken height — measured, the freed element rose
+       * 29.7px and lost 40% of its height in the same frame. The ratio pins the
+       * parent at its rendered proportions; content taller than the ratio still
+       * stretches it, and an explicit height still beats it, so it never clips.
+       */
       const frameStyle = frameStyleFor({
         needsPosition,
-        needsHeight: inFlowSiblings === 0,
+        needsHeight: true,
         width: parentRect.width,
         height: parentRect.height,
       });
@@ -841,6 +841,11 @@ export const GjsPluginFreePosition: Plugin = (editor: Editor) => {
         left: rect.left - parentRect.left,
         top: rect.top - parentRect.top,
         width: rect.width,
+        // Text keeps a content-driven height; everything else keeps its exact
+        // rendered one — `snapshotsHeight` owns that judgement ([ADR 0047]).
+        height: snapshotsHeight((target.get("type") as string) ?? "")
+          ? rect.height
+          : undefined,
         frameWidth: parentRect.width,
         frameHeight: parentRect.height,
       });

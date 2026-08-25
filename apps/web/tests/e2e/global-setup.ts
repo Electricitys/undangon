@@ -999,6 +999,42 @@ const projectWithBoxedHeading = ({ constrained = false } = {}) => ({
           : []),
       ],
     },
+    /**
+     * A pure **layout** container ([ADR 0047]) — no `position` style and no
+     * `data-srg-freeform` attribute, so it is layout by attribute AND by
+     * derivation, and a drag inside it goes through the flow Sorter.
+     *
+     * `#e2e-flow-b` carries `mt-8` deliberately: it is the margined element the
+     * conversion-fidelity tests free and measure, because CSS `left` offsets the
+     * margin edge and the old conversion dropped such an element 32px.
+     */
+    ...(constrained
+      ? [
+          {
+            tagName: "div",
+            attributes: { id: "e2e-flow", class: "p-4" },
+            components: [
+              {
+                tagName: "h3",
+                type: "text",
+                attributes: { id: "e2e-flow-a" },
+                components: [{ type: "textnode", content: "First" }],
+              },
+              {
+                tagName: "div",
+                attributes: { id: "e2e-flow-b", class: "mt-8" },
+                components: [{ type: "textnode", content: "Second" }],
+              },
+              {
+                tagName: "h3",
+                type: "text",
+                attributes: { id: "e2e-flow-c" },
+                components: [{ type: "textnode", content: "Third" }],
+              },
+            ],
+          },
+        ]
+      : []),
   ]),
   /**
    * `#e2e-px` arrives already positioned **in pixels**, which is what a designer

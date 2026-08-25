@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import grapesjs, { type Component, type Editor } from "grapesjs";
+import { snapshotsHeight } from "./freeform";
 import {
   DEFAULT_EDITOR_OPTIONS,
   HEADLESS_RENDER_OPTIONS,
@@ -414,6 +415,8 @@ describe("the element style", () => {
   it("positions in percentages", () => {
     expect(elementStyleFor(measured)).toEqual({
       position: "absolute",
+      "margin-inline": "0",
+      "margin-block": "0",
       left: "10%",
       top: "10%",
       width: "50%",
@@ -421,12 +424,43 @@ describe("the element style", () => {
   });
 
   /**
-   * Height stays content-driven on purpose: an out-of-flow box is shrink-to-fit,
-   * so `width` has to be pinned or the element collapses to its text — but pinning
-   * the height would clip a longer name or a translated label.
+   * ⚠️ The conversion-jump fix ([ADR 0047]). CSS `left`/`top` offset the *margin*
+   * edge, so an `mt-8` element used to land 32px below where it was measured.
+   * Explicit zeros, never deletions — a deleted declaration cannot beat a
+   * Tailwind margin class, and the jump would quietly return.
    */
-  it("never writes a height", () => {
+  it("zeroes both margin axes so left and top place the measured border box", () => {
+    const style = elementStyleFor(measured);
+    expect(style["margin-inline"]).toBe("0");
+    expect(style["margin-block"]).toBe("0");
+  });
+
+  /**
+   * Height stays content-driven **for the callers that pass none** — text, per
+   * `snapshotsHeight`. An out-of-flow box is shrink-to-fit, so `width` has to be
+   * pinned or the element collapses to its text — but pinning a text element's
+   * height would clip a longer name or a translated label.
+   */
+  it("writes no height when none is given", () => {
     expect(elementStyleFor(measured).height).toBeUndefined();
+  });
+
+  /** The reported bug: a flex-stretched box lost its height at conversion. */
+  it("writes height as a percentage of the frame when given one", () => {
+    expect(elementStyleFor({ ...measured, height: 211 }).height).toBe("25%");
+  });
+});
+
+describe("which types keep a content-driven height", () => {
+  it("is text and link, the same asymmetry the resize policy encodes", () => {
+    expect(snapshotsHeight("text")).toBe(false);
+    expect(snapshotsHeight("link")).toBe(false);
+  });
+
+  it("snapshots a plain div, an image and every srg composite", () => {
+    expect(snapshotsHeight("")).toBe(true);
+    expect(snapshotsHeight("image")).toBe(true);
+    expect(snapshotsHeight("srg-comp-columns-1")).toBe(true);
   });
 });
 
